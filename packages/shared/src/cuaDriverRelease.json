@@ -1,0 +1,10 @@
+{
+  "version": "0.28.2",
+  "source": "7fe7c33f741ee2dd5961ba80044d59f93b48ba47",
+  "sha256": "d0c276a933465e70765d60e1c244d803276b5b5805e6b9e4311841169620470e",
+  "nativeRevision": 49,
+  "patchSha256": "38ac88035e9c4649aa1942183f6f950ea9475fddd2ebf40b6a056421939e8f38",
+  "linuxBrowserPatchSha256": "746d49708c966d35cb84c1dfda8f9ea4ec420ba31b9e57d022ee79190fd0903f",
+  "linuxBrowserInputControl": 1,
+  "rustVersion": "1.97.1"
+}

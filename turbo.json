@@ -1,0 +1,66 @@
+{
+  "$schema": "https://turbo.build/schema.json",
+  "globalEnv": [
+    "AZURE_TRUSTED_SIGNING_SUBJECT_DN",
+    "PORT",
+    "VITE_WS_URL",
+    "VITE_PROFILES_PUBLIC_ORIGIN",
+    "VITE_DEV_SERVER_URL",
+    "ELECTRON_RENDERER_PORT",
+    "SPACEVIBE_HOME",
+    "SPACEVIBE_DESKTOP_WS_URL",
+    "SPACEVIBE_BROWSER_HOST_PIPE_PATH",
+    "SPACEVIBE_BROWSER_USE_PIPE_PATH",
+    "SPACEVIBE_BROWSER_PERF",
+    "SPACEVIBE_PROVIDER_RUNTIME_IDLE_STOP_MS",
+    "SPACEVIBE_GROK_ACP_DEBUG",
+    "SPACEVIBE_WEB_SOURCEMAP",
+    "SPACEVIBE_DEV_REACT_COMPILER",
+    "SPACEVIBE_SERVER_SOURCEMAP",
+    "SPACEVIBE_DESKTOP_SOURCEMAP",
+    "SPACEVIBE_MODE",
+    "SPACEVIBE_PORT",
+    "SPACEVIBE_NO_BROWSER",
+    "SPACEVIBE_AUTH_TOKEN",
+    "SPACEVIBE_PUBLIC_URL",
+    "SPACEVIBE_ALLOW_INSECURE_REMOTE",
+    "SPACEVIBE_LOG_WS_EVENTS",
+    "SPACEVIBE_HOST",
+    "SPACEVIBE_AUTO_BOOTSTRAP_PROJECT_FROM_CWD",
+    "SPACEVIBE_ACCOUNT_URL",
+    "SPACEVIBE_ACCOUNT_PROFILE_SYNC"
+  ],
+  "tasks": {
+    "build": {
+      "dependsOn": ["^build"],
+      "outputs": ["dist/**", "dist-electron/**"]
+    },
+    "transit": {
+      "dependsOn": ["^transit"]
+    },
+    "dev": {
+      "cache": false,
+      "persistent": true
+    },
+    "typecheck": {
+      "dependsOn": ["^typecheck"],
+      "outputs": [],
+      "cache": false
+    },
+    "typecheck:native": {
+      "dependsOn": ["^typecheck:native"],
+      "outputs": [],
+      "cache": false
+    },
+    "typecheck:legacy": {
+      "dependsOn": ["^typecheck:legacy"],
+      "outputs": [],
+      "cache": false
+    },
+    "test": {
+      "cache": false,
+      "passThroughEnv": ["TEST_DATABASE_URL"],
+      "outputs": []
+    }
+  }
+}

@@ -1,0 +1,26 @@
+{
+  "name": "@spacevibe/e2e",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "echo 'no build step'",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run --maxWorkers=1 --no-file-parallelism"
+  },
+  "dependencies": {
+    "@effect/platform-node": "catalog:",
+    "@spacevibe/contracts": "workspace:*",
+    "@spacevibe/shared": "workspace:*",
+    "effect": "catalog:",
+    "ws": "^8.21.0"
+  },
+  "devDependencies": {
+    "@types/bun": "catalog:",
+    "@types/node": "catalog:",
+    "@types/ws": "^8.18.1",
+    "playwright": "^1.58.2",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}
