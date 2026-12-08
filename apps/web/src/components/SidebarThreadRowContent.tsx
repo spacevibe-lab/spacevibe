@@ -9,7 +9,11 @@ import { pluralize } from "~/i18n/pluralize";
 
 import { useThreadHasPendingDraft } from "../composerDraftStore";
 import { resolveThreadHandoffBadgeLabel } from "../lib/threadHandoff";
-import { SIDEBAR_ROW_LABEL_TEXT_CLASS_NAME } from "../sidebarRowStyles";
+import {
+  SIDEBAR_ROW_LABEL_TEXT_CLASS_NAME,
+  SIDEBAR_THREAD_ROW_LINE1_CLASS_NAME,
+  SIDEBAR_THREAD_ROW_LINE2_CLASS_NAME,
+} from "../sidebarRowStyles";
 import type { SidebarThreadSummary } from "../types";
 import { TerminalIcon } from "../lib/icons";
 import { cn } from "../lib/utils";
@@ -159,39 +163,67 @@ export function SidebarThreadRowContent({
     />
   ) : null;
 
+  const titleNode = (
+    <span
+      className={cn(
+        // Pinned rows size the title from its text so the suffix yields width first.
+        "min-w-0 truncate-fade text-ui-lg font-semibold leading-5",
+        variant === "pinned" ? "flex-auto" : "flex-1",
+        isActive ? "text-foreground" : SIDEBAR_ROW_LABEL_TEXT_CLASS_NAME,
+      )}
+      data-testid={variant === "pinned" ? `thread-title-${thread.id}` : undefined}
+    >
+      {thread.title || (
+        <i className="text-muted-foreground">{t("workspace:untitledConversation")}</i>
+      )}
+    </span>
+  );
+
+  const pendingBadge = pendingStatusColorClass ? (
+    <span
+      aria-label={t("workspace:pendingApproval")}
+      className={cn("shrink-0 text-ui-xs font-medium", pendingStatusColorClass)}
+    >
+      {t("workspace:pending")}
+    </span>
+  ) : null;
+
+  if (variant === "pinned") {
+    return (
+      <>
+        {hideLeadingGlyph ? (
+          <span aria-hidden="true" className="invisible flex shrink-0 items-center">
+            {leadingGlyph ?? <span className="size-3" />}
+          </span>
+        ) : (
+          leadingGlyph
+        )}
+        <div className="flex min-w-0 flex-1 items-center gap-1.5 text-left">
+          {titleNode}
+          {hasPendingDraft ? <SidebarDraftGlyph /> : null}
+          {pendingBadge}
+          {suffix}
+        </div>
+      </>
+    );
+  }
+
+  // D4/D5: line 1 is just the title (plus its small badges); line 2 is the agent's
+  // logo and the latest reply, one line with ellipsis — no agent name, no timestamp.
   return (
     <>
-      {hideLeadingGlyph ? (
-        <span aria-hidden="true" className="invisible flex shrink-0 items-center">
-          {leadingGlyph ?? <span className="size-3" />}
-        </span>
-      ) : (
-        leadingGlyph
-      )}
-      <div className="flex min-w-0 flex-1 items-center gap-1.5 text-left">
-        <span
-          className={cn(
-            // Pinned rows size the title from its text so the suffix yields width first.
-            "min-w-0 truncate-fade text-ui leading-5",
-            variant === "pinned" ? "flex-auto" : "flex-1",
-            isActive ? "text-foreground" : SIDEBAR_ROW_LABEL_TEXT_CLASS_NAME,
-          )}
-          data-testid={variant === "pinned" ? `thread-title-${thread.id}` : undefined}
-        >
-          {thread.title}
-        </span>
+      <div className={SIDEBAR_THREAD_ROW_LINE1_CLASS_NAME}>
+        {titleNode}
         {hasPendingDraft ? <SidebarDraftGlyph /> : null}
-        {pendingStatusColorClass ? (
-          <span
-            aria-label={t("workspace:pendingApproval")}
-            className={cn("shrink-0 text-ui-xs font-medium", pendingStatusColorClass)}
-          >
-            {t("workspace:pending")}
-          </span>
-        ) : null}
-        {variant === "pinned" ? suffix : null}
+        {pendingBadge}
+        {suffix}
       </div>
-      {variant === "pinned" ? null : suffix}
+      <div className={SIDEBAR_THREAD_ROW_LINE2_CLASS_NAME}>
+        {leadingGlyph ?? <span aria-hidden="true" className="size-3 shrink-0" />}
+        <span className="min-w-0 flex-1 truncate" dir="auto">
+          {thread.latestReplyPreview || t("workspace:noMessagesYet")}
+        </span>
+      </div>
     </>
   );
 }

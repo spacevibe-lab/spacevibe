@@ -3,7 +3,7 @@
 // Layer: Sidebar UI primitive
 
 import { StatusDot } from "~/components/ui/status-chip";
-import { ClockIcon, PencilIcon } from "~/lib/icons";
+import { CircleAlertIcon, ClockIcon, PencilIcon } from "~/lib/icons";
 import { cn } from "~/lib/utils";
 import { THREAD_STATUS_LABEL_KEYS, type ThreadStatusPill } from "./Sidebar.logic";
 import { ThreadBackgroundWorkSpinner, ThreadRunningSpinner } from "./ThreadRunningSpinner";
@@ -18,6 +18,21 @@ export function SidebarUnreadCompletionGlyph({ className }: { className?: string
       aria-label={t("workspace:unreadCompletion")}
       className={cn("size-[7px] shrink-0 rounded-full bg-[var(--color-text-accent)]", className)}
     />
+  );
+}
+
+/** The thread's latest turn failed and the user has not looked at it yet. */
+export function SidebarErrorGlyph({ className }: { className?: string }) {
+  const { t } = useTranslation();
+
+  return (
+    <span
+      role="img"
+      aria-label={t("workspace:status_error")}
+      className={cn("inline-flex shrink-0 text-red-500 dark:text-red-400", className)}
+    >
+      <CircleAlertIcon className="size-4" aria-hidden />
+    </span>
   );
 }
 
@@ -37,9 +52,42 @@ export function SidebarDraftGlyph({ className }: { className?: string }) {
   );
 }
 
-export function SidebarStatusTrailingGlyph({ status }: { status: ThreadStatusPill }) {
+/**
+ * `appearance="flow"` is the restyled sidebar list (spec 2026-12-08-sidebar-thread-list,
+ * D6): a failed turn shows a red "!", an unseen completion a foreground dot, and every
+ * "needs you" status one accent dot. Other surfaces keep the default glyphs.
+ */
+export function SidebarStatusTrailingGlyph({
+  status,
+  appearance = "default",
+}: {
+  status: ThreadStatusPill;
+  appearance?: "default" | "flow";
+}) {
   const { t } = useTranslation();
 
+  if (appearance === "flow") {
+    if (status.label === "Completed") {
+      return status.failed ? (
+        <SidebarErrorGlyph />
+      ) : (
+        <SidebarUnreadCompletionGlyph className="bg-foreground" />
+      );
+    }
+    if (
+      status.label === "Pending Approval" ||
+      status.label === "Awaiting Input" ||
+      status.label === "Plan Ready"
+    ) {
+      return (
+        <StatusDot
+          role="img"
+          aria-label={t(THREAD_STATUS_LABEL_KEYS[status.label])}
+          className="bg-[var(--color-text-accent)]"
+        />
+      );
+    }
+  }
   if (status.label === "Completed") {
     return <SidebarUnreadCompletionGlyph />;
   }

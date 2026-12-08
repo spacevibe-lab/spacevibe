@@ -27,11 +27,12 @@ import {
   orderPinnedItemsFirst,
 } from "../pinning.logic";
 import {
-  SIDEBAR_ROW_ACTIVE_CLASS_NAME,
-  SIDEBAR_ROW_HOVER_CLASS_NAME,
   SIDEBAR_ROW_IDLE_TEXT_CLASS_NAME,
   SIDEBAR_ROW_SNOOZE_REMINDER_CLASS_NAME,
+  SIDEBAR_THREAD_ROW_ACTIVE_OUTLINE_CLASS_NAME,
   SIDEBAR_THREAD_ROW_BASE_CLASS_NAME,
+  SIDEBAR_THREAD_ROW_HOVER_OUTLINE_CLASS_NAME,
+  SIDEBAR_THREAD_ROW_OUTLINE_CLASS_NAME,
 } from "../sidebarRowStyles";
 import { isDuplicateProjectCreateError } from "../lib/projectCreateRecovery";
 import { isThreadReachableFromSpace } from "../lib/spaceNavigation";
@@ -555,6 +556,8 @@ export type SidebarDerivedProjectData = {
   canShowLessThreads: boolean;
   activeEntryId: ThreadId | null;
   projectStatus: ReturnType<typeof resolveProjectStatusIndicator>;
+  /** Status the restyled collapsed project header shows (failed > needs you > running). */
+  projectHeaderStatus: ThreadStatusPill | null;
 };
 
 export interface ThreadStatusPill {
@@ -575,6 +578,8 @@ export interface ThreadStatusPill {
   dismissalKey?: string;
   /** Outstanding background tasks behind an "In Background" status. */
   backgroundTaskCount?: number;
+  /** A "Completed" status whose latest turn or session failed: drawn as the error glyph. */
+  failed?: boolean;
 }
 
 /**
@@ -775,12 +780,12 @@ export function pruneProjectThreadListPagingForCollapsedProjects<
   return changed ? nextThreadListExtraPagesByProjectCwd : threadListExtraPagesByProjectCwd;
 }
 
-// The in-flow trailing cluster keeps metadata and shortcut hints clear of the title.
-const THREAD_ROW_BASE_CLASS_NAME = cn(SIDEBAR_THREAD_ROW_BASE_CLASS_NAME, "rounded-xl");
-// Active/selected rows take a soft tint of the theme accent (pink in Spore).
-const THREAD_ROW_ACTIVE_CLASS_NAME = cn(
-  SIDEBAR_ROW_ACTIVE_CLASS_NAME,
-  "bg-[color-mix(in_srgb,var(--color-text-accent)_12%,transparent)] hover:bg-[color-mix(in_srgb,var(--color-text-accent)_16%,transparent)]",
+// D1/D2: the row carries no padding or fill. Selection/hover is a 1px outline drawn
+// 7px into the surrounding gap (SIDEBAR_THREAD_ROW_OUTLINE_CLASS_NAME's pseudo-element),
+// so neither state shifts the title or touches neighboring rows.
+const THREAD_ROW_BASE_CLASS_NAME = cn(
+  SIDEBAR_THREAD_ROW_BASE_CLASS_NAME,
+  SIDEBAR_THREAD_ROW_OUTLINE_CLASS_NAME,
 );
 
 export function resolveThreadRowClassName(input: {
@@ -789,24 +794,19 @@ export function resolveThreadRowClassName(input: {
   isSnoozeReminder?: boolean;
 }): string {
   const baseClassName = THREAD_ROW_BASE_CLASS_NAME;
-  const activeClassName = THREAD_ROW_ACTIVE_CLASS_NAME;
 
-  if (input.isSelected && input.isActive) {
-    return cn(baseClassName, activeClassName);
-  }
-
-  if (input.isSelected) {
-    return cn(baseClassName, activeClassName);
-  }
-
-  if (input.isActive) {
-    return cn(baseClassName, activeClassName);
+  if (input.isSelected || input.isActive) {
+    return cn(
+      baseClassName,
+      SIDEBAR_ROW_IDLE_TEXT_CLASS_NAME,
+      SIDEBAR_THREAD_ROW_ACTIVE_OUTLINE_CLASS_NAME,
+    );
   }
 
   return cn(
     baseClassName,
     SIDEBAR_ROW_IDLE_TEXT_CLASS_NAME,
-    SIDEBAR_ROW_HOVER_CLASS_NAME,
+    SIDEBAR_THREAD_ROW_HOVER_OUTLINE_CLASS_NAME,
     input.isSnoozeReminder === true && SIDEBAR_ROW_SNOOZE_REMINDER_CLASS_NAME,
   );
 }
@@ -964,10 +964,42 @@ export function resolveThreadStatusPill(input: {
       pulse: false,
       dismissible: true,
       ...(dismissalKey ? { dismissalKey } : {}),
+      ...(thread.latestTurn?.state === "error" || thread.session?.status === "error"
+        ? { failed: true }
+        : {}),
     };
   }
 
   return null;
+}
+
+// Rollup order for a collapsed project header (spec D3): a failed turn first, then
+// anything waiting on the user, then live work, then plain unseen completions.
+function projectHeaderStatusRank(status: ThreadStatusPill): number {
+  if (status.label === "Completed") return status.failed ? 4 : 1;
+  if (
+    status.label === "Pending Approval" ||
+    status.label === "Awaiting Input" ||
+    status.label === "Plan Ready"
+  ) {
+    return 3;
+  }
+  if (status.label === "Reminder") return 1;
+  return 2;
+}
+
+/** The single status a collapsed project header shows for its threads. */
+export function resolveProjectHeaderStatus(
+  statuses: ReadonlyArray<ThreadStatusPill | null>,
+): ThreadStatusPill | null {
+  let best: ThreadStatusPill | null = null;
+  for (const status of statuses) {
+    if (status === null) continue;
+    if (best === null || projectHeaderStatusRank(status) > projectHeaderStatusRank(best)) {
+      best = status;
+    }
+  }
+  return best;
 }
 
 export function resolveProjectStatusIndicator(
@@ -1842,20 +1874,23 @@ export function deriveSidebarProjectData(input: {
     const allProjectThreads = input.sortedSidebarThreadsByProjectId.get(project.id) ?? [];
     const projectThreads = getUnpinnedThreadsForSidebar(allProjectThreads, input.pinnedThreadIds);
     const statusThreads = input.statusThreadsByProjectId?.get(project.id);
-    const projectStatus = resolveProjectStatusIndicator(
-      (statusThreads
+    const projectStatuses = (
+      statusThreads
         ? [...allProjectThreads, ...statusThreads.filter((thread) => thread.parentThreadId)]
         : allProjectThreads
-      ).map((thread) =>
-        input.resolveThreadStatus
-          ? input.resolveThreadStatus(thread)
-          : resolveThreadStatusPill({
-              thread,
-              hasPendingApprovals: thread.hasPendingApprovals,
-              hasPendingUserInput: thread.hasPendingUserInput,
-            }),
-      ),
+    ).map((thread) =>
+      input.resolveThreadStatus
+        ? input.resolveThreadStatus(thread)
+        : resolveThreadStatusPill({
+            thread,
+            hasPendingApprovals: thread.hasPendingApprovals,
+            hasPendingUserInput: thread.hasPendingUserInput,
+          }),
     );
+    const projectStatus = resolveProjectStatusIndicator(projectStatuses);
+    const projectHeaderStatus = project.expanded
+      ? null
+      : resolveProjectHeaderStatus(projectStatuses);
     const requestedExtraPages =
       input.threadListExtraPagesByProjectCwd.get(input.normalizeProjectCwd(project.cwd)) ?? 0;
     // Collapsed folders should not build or render their full tree; large projects can
@@ -1907,6 +1942,7 @@ export function deriveSidebarProjectData(input: {
         canShowLessThreads: false,
         activeEntryId: activeThread?.id ?? null,
         projectStatus,
+        projectHeaderStatus,
       });
       continue;
     }
@@ -1947,6 +1983,7 @@ export function deriveSidebarProjectData(input: {
       canShowLessThreads: paging.canShowLess,
       activeEntryId: activeEntry?.rowId ?? null,
       projectStatus,
+      projectHeaderStatus,
     });
   }
 

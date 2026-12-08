@@ -12,6 +12,7 @@ export function SidebarProjectRowContent({
   icon,
   label,
   labelAccessory,
+  labelClassName,
   hostName,
   iconClassName,
   reserveClassName,
@@ -20,6 +21,8 @@ export function SidebarProjectRowContent({
   icon: ReactNode;
   label: string;
   labelAccessory?: ReactNode;
+  /** Extra classes merged onto the name, e.g. to make it semibold. */
+  labelClassName?: string;
   hostName?: string;
   iconClassName?: string;
   reserveClassName?: string;
@@ -40,7 +43,13 @@ export function SidebarProjectRowContent({
           reserveClassName,
         )}
       >
-        <span className={cn(SIDEBAR_PROJECT_NAME_CLASS_NAME, labelAccessory && "flex-initial")}>
+        <span
+          className={cn(
+            SIDEBAR_PROJECT_NAME_CLASS_NAME,
+            labelAccessory && "flex-initial",
+            labelClassName,
+          )}
+        >
           {label}
         </span>
         {labelAccessory}

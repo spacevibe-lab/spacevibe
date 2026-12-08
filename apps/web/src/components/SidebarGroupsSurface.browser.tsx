@@ -110,6 +110,7 @@ function projectData(thread: SidebarThreadSummary): SidebarDerivedProjectData {
     canShowLessThreads: false,
     activeEntryId: null,
     projectStatus: null,
+    projectHeaderStatus: null,
   };
 }
 
@@ -124,6 +125,7 @@ function emptyProjectData(): SidebarDerivedProjectData {
     canShowLessThreads: false,
     activeEntryId: null,
     projectStatus: null,
+    projectHeaderStatus: null,
   };
 }
 

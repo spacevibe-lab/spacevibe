@@ -696,6 +696,15 @@ const PROJECT_CONTEXT_MENU_ITEM_CLASS_NAME = SIDEBAR_CONTEXT_MENU_ITEM_CLASS_NAM
 const PROJECT_CONTEXT_MENU_ICON_CLASS_NAME = SIDEBAR_CONTEXT_MENU_ICON_CLASS_NAME;
 
 // Same gap and tone as the Chats header chevron.
+// D3: the restyled project header shows its thread count and chevron on hover, on
+// keyboard focus and while the project is collapsed.
+// Thread rows sit 16px apart (D1), so each child-thread stem piece reaches up across
+// the gap above its row to meet the piece of the row before it.
+const CHILD_STEM_BRIDGE_CLASS_NAME = "-top-[17px] -bottom-px";
+
+const PROJECT_HEADER_FLOW_REVEAL_CLASS_NAME =
+  "pointer-events-none flex shrink-0 items-center opacity-0 transition-opacity group-hover/project-header:pointer-events-auto group-hover/project-header:opacity-100 group-data-[collapsed=true]/project-header:pointer-events-auto group-data-[collapsed=true]/project-header:opacity-100 project-header-focus:pointer-events-auto project-header-focus:opacity-100";
+
 const PROJECT_ROW_CHEVRON_CLASS_NAME = "-ml-1 text-[var(--color-text-foreground-tertiary)]";
 
 function ProjectContextMenuIcon({ icon }: { icon: LucideIcon }) {
@@ -1388,7 +1397,7 @@ function renderChildThreadStems(
       <span
         key={level}
         aria-hidden="true"
-        className={cn(SIDEBAR_CHILD_STEM_CLASS_NAME, "-inset-y-px border-l")}
+        className={cn(SIDEBAR_CHILD_STEM_CLASS_NAME, CHILD_STEM_BRIDGE_CLASS_NAME, "border-l")}
         style={{ left: stemX(level) }}
       />,
     );
@@ -1408,8 +1417,8 @@ function renderChildThreadStems(
         className={cn(
           SIDEBAR_CHILD_STEM_CLASS_NAME,
           isLast
-            ? "-top-px h-[calc(var(--app-density-row-height,1.75rem)/2+1px)] rounded-bl-md border-b border-l"
-            : "-inset-y-px border-l",
+            ? "-top-[17px] h-[calc(var(--app-density-row-height,1.75rem)/2+17px)] rounded-bl-md border-b border-l"
+            : cn(CHILD_STEM_BRIDGE_CLASS_NAME, "border-l"),
         )}
         style={parentStemStyle}
       />,
@@ -6100,7 +6109,7 @@ export default function Sidebar() {
             title={trailingStatus.label}
             className={threadRowStatusSlotClassName(input.timestampToneClassName)}
           >
-            <SidebarStatusTrailingGlyph status={trailingStatus} />
+            <SidebarStatusTrailingGlyph status={trailingStatus} appearance="flow" />
           </span>
         ) : null}
         {input.prChip ? (
@@ -6632,7 +6641,7 @@ export default function Sidebar() {
                 ) : undefined
               }
             />
-            <div className="flex min-w-0 items-center">
+            <div className="col-start-2 row-start-1 flex min-w-0 items-center self-center">
               {renderThreadRowTrailingCluster({
                 threadJumpLabel,
                 rightMetaChips,
@@ -6787,18 +6796,27 @@ export default function Sidebar() {
   function renderProjectItem(
     project: (typeof sortedProjects)[number],
     dragHandleProps: SortableProjectHandleProps | null,
+    // The Spore header (logo in the gutter, hover-revealed count/chevron, group
+    // hairline) is the restyled look; the rail's compact Spaces drill-in keeps the
+    // pre-existing header, out of scope for this redesign.
+    headerStyle: "flow" | "legacy" = "flow",
+    hideGroupDivider = false,
   ) {
     const isProjectPinned = pinnedProjectIdSet.has(project.id);
     const projectSidebarData = surfaceProjectSidebarDataById.get(project.id);
     if (!projectSidebarData) {
       return null;
     }
-    const { allProjectThreadCount, projectStatus } = projectSidebarData;
+    const { allProjectThreadCount, projectStatus, projectHeaderStatus } = projectSidebarData;
     const projectFolderIconClassName = isProjectPinned
       ? "opacity-0"
       : sidebarHoverRevealHideClassName("project-header");
     const isProjectRunning = isSidebarProjectRunning(project.id);
-    const collapsedProjectStatus = project.expanded ? null : projectStatus;
+    const collapsedProjectStatus = project.expanded
+      ? null
+      : headerStyle === "flow"
+        ? projectHeaderStatus
+        : projectStatus;
     // The "open dev server" affordance now lives in the project context menu, so
     // the hover toolbar always reserves space for the three thread actions. The
     // reserve lives on the *name* container (not the button) so only the truncating
@@ -6812,6 +6830,11 @@ export default function Sidebar() {
 
     return (
       <div className="group/collapsible">
+        {headerStyle === "flow" && !hideGroupDivider ? (
+          // D3: 24px below the previous group's last thread: the list's 8px bottom
+          // padding + the project list's 12px item gap + 4px here.
+          <div aria-hidden="true" className="mt-1 ml-2 h-px bg-[var(--sidebar-border)]" />
+        ) : null}
         <PreviewCard>
           <PreviewCardTrigger
             {...SIDEBAR_HOVER_CARD_TRIGGER_PROPS}
@@ -6819,16 +6842,22 @@ export default function Sidebar() {
               <div
                 className="group/project-header relative"
                 data-project-hover-anchor={project.id}
+                data-collapsed={!project.expanded}
               />
             }
           >
             <SidebarMenuButton
               ref={isManualProjectSorting ? dragHandleProps?.setActivatorNodeRef : undefined}
               size="sm"
+              aria-expanded={project.expanded}
               className={cn(
                 SIDEBAR_HEADER_ROW_CLASS_NAME,
                 "hover:bg-[var(--sidebar-accent)] group-hover/project-header:bg-[var(--sidebar-accent)] group-hover/project-header:text-[var(--sidebar-accent-foreground)]",
                 isManualProjectSorting ? "cursor-grab active:cursor-grabbing" : "cursor-pointer",
+                // D8: the restyled header carries no hover fill.
+                headerStyle === "flow"
+                  ? "h-9 hover:bg-transparent group-hover/project-header:bg-transparent"
+                  : null,
               )}
               {...(isManualProjectSorting && dragHandleProps ? dragHandleProps.attributes : {})}
               {...(isManualProjectSorting && dragHandleProps ? dragHandleProps.listeners : {})}
@@ -6867,8 +6896,9 @@ export default function Sidebar() {
                   />
                 }
                 label={projectRowLabel}
+                {...(headerStyle === "flow" ? { labelClassName: "font-semibold" } : {})}
                 labelAccessory={
-                  isProjectPinned ? (
+                  headerStyle === "flow" ? null : isProjectPinned ? (
                     <DisclosureChevron
                       open={project.expanded}
                       className={PROJECT_ROW_CHEVRON_CLASS_NAME}
@@ -6882,34 +6912,62 @@ export default function Sidebar() {
                     />
                   )
                 }
-                iconClassName={projectFolderIconClassName}
+                iconClassName={cn(
+                  projectFolderIconClassName,
+                  headerStyle === "flow" &&
+                    "grayscale opacity-85 transition-[filter,opacity] duration-150 group-hover/project-header:grayscale-0 group-hover/project-header:opacity-100",
+                )}
                 reserveClassName={projectToolbarReserveClassName}
                 trailing={
-                  isProjectRunning || collapsedProjectStatus ? (
-                    <span
-                      aria-label={
-                        collapsedProjectStatus
-                          ? t("workspace:projectStatus", {
-                              value0: t(THREAD_STATUS_LABEL_KEYS[collapsedProjectStatus.label]),
-                            })
-                          : undefined
-                      }
-                      title={
-                        collapsedProjectStatus
-                          ? t(THREAD_STATUS_LABEL_KEYS[collapsedProjectStatus.label])
-                          : undefined
-                      }
-                      className={cn(
-                        "ml-auto flex min-w-[1.625rem] shrink-0 items-center justify-end gap-2 self-center",
-                        sidebarHoverRevealHideClassName("project-header"),
-                      )}
-                    >
-                      {isProjectRunning ? <ProjectRunIndicatorDot /> : null}
-                      {collapsedProjectStatus ? (
-                        <SidebarStatusTrailingGlyph status={collapsedProjectStatus} />
-                      ) : null}
-                    </span>
-                  ) : null
+                  <span className="ml-auto flex shrink-0 items-center gap-2 self-center">
+                    {headerStyle === "flow" ? (
+                      <span
+                        aria-hidden="true"
+                        className={cn(
+                          PROJECT_HEADER_FLOW_REVEAL_CLASS_NAME,
+                          "text-ui-xs text-[var(--color-text-foreground-tertiary)] tabular-nums",
+                        )}
+                      >
+                        {allProjectThreadCount}
+                      </span>
+                    ) : null}
+                    {isProjectRunning || collapsedProjectStatus ? (
+                      <span
+                        aria-label={
+                          collapsedProjectStatus
+                            ? t("workspace:projectStatus", {
+                                value0: t(THREAD_STATUS_LABEL_KEYS[collapsedProjectStatus.label]),
+                              })
+                            : undefined
+                        }
+                        title={
+                          collapsedProjectStatus
+                            ? t(THREAD_STATUS_LABEL_KEYS[collapsedProjectStatus.label])
+                            : undefined
+                        }
+                        className={cn(
+                          "flex min-w-[1.625rem] shrink-0 items-center justify-end gap-2",
+                          sidebarHoverRevealHideClassName("project-header"),
+                        )}
+                      >
+                        {isProjectRunning ? <ProjectRunIndicatorDot /> : null}
+                        {collapsedProjectStatus ? (
+                          <SidebarStatusTrailingGlyph
+                            status={collapsedProjectStatus}
+                            appearance={headerStyle === "flow" ? "flow" : "default"}
+                          />
+                        ) : null}
+                      </span>
+                    ) : null}
+                    {headerStyle === "flow" ? (
+                      <span aria-hidden="true" className={PROJECT_HEADER_FLOW_REVEAL_CLASS_NAME}>
+                        <DisclosureChevron
+                          open={project.expanded}
+                          className={PROJECT_ROW_CHEVRON_CLASS_NAME}
+                        />
+                      </span>
+                    ) : null}
+                  </span>
                 }
               />
             </SidebarMenuButton>
@@ -6954,7 +7012,10 @@ export default function Sidebar() {
             <SidebarMenuSub
               className={cn(
                 "mx-0 my-0 w-full translate-x-0 border-l-0 px-0 py-0",
-                SIDEBAR_NESTED_LIST_GAP_CLASS_NAME,
+                // The restyled thread row (D1) draws no padding of its own, so the
+                // 16px gap between threads lives on the list instead.
+                // py-2 keeps the first and last rows' outlines clear of the disclosure clip.
+                headerStyle === "flow" ? "gap-4 py-2" : SIDEBAR_NESTED_LIST_GAP_CLASS_NAME,
                 disclosureContentClassName(project.expanded),
               )}
             >
@@ -6966,13 +7027,29 @@ export default function Sidebar() {
     );
   }
 
+  // D3: a hairline separates project groups, except above the first one and between
+  // two collapsed headers, which stack as one tight list.
+  function shouldHideProjectGroupDivider(
+    entries: ReadonlyArray<WorkspaceProjectEntry>,
+    index: number,
+  ): boolean {
+    if (index === 0) return true;
+    const isCollapsed = (entry: WorkspaceProjectEntry | undefined) =>
+      entry !== undefined && projectById.get(entry.project.id)?.expanded === false;
+    return isCollapsed(entries[index]) && isCollapsed(entries[index - 1]);
+  }
+
   function renderWorkspaceProject(
     entry: WorkspaceProjectEntry,
     dragHandleProps: SortableProjectHandleProps | null,
+    headerStyle: "flow" | "legacy" = "flow",
+    hideGroupDivider = false,
   ) {
     if (!entry.session) {
       const project = projectById.get(entry.project.id);
-      return project ? renderProjectItem(project, dragHandleProps) : null;
+      return project
+        ? renderProjectItem(project, dragHandleProps, headerStyle, hideGroupDivider)
+        : null;
     }
     const threadRows = workspaceProjectThreadData.get(entry.key);
     if (!threadRows) return null;
@@ -7118,7 +7195,7 @@ export default function Sidebar() {
                         renderRailSpacesProjectRow(item.project)
                       ) : (
                         <SidebarMenuItem key={item.entry.key}>
-                          {renderWorkspaceProject(item.entry, null)}
+                          {renderWorkspaceProject(item.entry, null, "legacy")}
                         </SidebarMenuItem>
                       ),
                     )}
@@ -8416,9 +8493,14 @@ export default function Sidebar() {
                   {isOnGroups ? (
                     <SidebarGroupsSurface
                       groupProjects={groupProjects}
-                      remoteProjects={remoteGroupProjects.map((entry) => (
+                      remoteProjects={remoteGroupProjects.map((entry, index) => (
                         <SidebarMenuItem key={entry.key}>
-                          {renderWorkspaceProject(entry, null)}
+                          {renderWorkspaceProject(
+                            entry,
+                            null,
+                            "flow",
+                            shouldHideProjectGroupDivider(remoteGroupProjects, index),
+                          )}
                         </SidebarMenuItem>
                       ))}
                       projectSidebarDataById={groupProjectSidebarDataById}
@@ -8558,10 +8640,15 @@ export default function Sidebar() {
                               items={workspaceProjects.map((entry) => entry.key)}
                               strategy={verticalListSortingStrategy}
                             >
-                              {workspaceProjects.map((entry) => (
+                              {workspaceProjects.map((entry, index) => (
                                 <SortableProjectItem key={entry.key} projectId={entry.key}>
                                   {(dragHandleProps) =>
-                                    renderWorkspaceProject(entry, dragHandleProps)
+                                    renderWorkspaceProject(
+                                      entry,
+                                      dragHandleProps,
+                                      "flow",
+                                      shouldHideProjectGroupDivider(workspaceProjects, index),
+                                    )
                                   }
                                 </SortableProjectItem>
                               ))}
@@ -8574,9 +8661,14 @@ export default function Sidebar() {
                           ref={attachProjectListAutoAnimateRef}
                           className="gap-3"
                         >
-                          {workspaceProjects.map((entry) => (
+                          {workspaceProjects.map((entry, index) => (
                             <SidebarMenuItem key={entry.key} className="rounded-md">
-                              {renderWorkspaceProject(entry, null)}
+                              {renderWorkspaceProject(
+                                entry,
+                                null,
+                                "flow",
+                                shouldHideProjectGroupDivider(workspaceProjects, index),
+                              )}
                             </SidebarMenuItem>
                           ))}
                         </SidebarMenu>

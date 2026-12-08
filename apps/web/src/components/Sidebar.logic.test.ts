@@ -57,6 +57,7 @@ import {
   shouldClearThreadSelectionOnMouseDown,
   sortProjectsForSidebar,
   sortThreadsForSidebar,
+  resolveProjectHeaderStatus,
 } from "./Sidebar.logic";
 import { ProjectId, SpaceId, ThreadId } from "@spacevibe/contracts";
 import { buildActivityViewModel } from "./SidebarActivityView.logic";
@@ -1092,6 +1093,39 @@ describe("resolveThreadStatusPill", () => {
     ).toMatchObject({ label: "Completed", pulse: false });
   });
 
+  it("marks an unseen failed turn as a failed completion, cleared like any completion", () => {
+    const failedTurn = {
+      ...(makeLatestTurn() as NonNullable<ReturnType<typeof makeLatestTurn>>),
+      state: "error" as const,
+    };
+    expect(
+      resolveThreadStatusPill({
+        thread: {
+          ...baseThread,
+          interactionMode: "default",
+          latestTurn: failedTurn,
+          lastVisitedAt: "2026-03-09T10:04:00.000Z",
+          session: readySession,
+        },
+        hasPendingApprovals: false,
+        hasPendingUserInput: false,
+      }),
+    ).toMatchObject({ label: "Completed", failed: true, dismissible: true });
+    expect(
+      resolveThreadStatusPill({
+        thread: {
+          ...baseThread,
+          interactionMode: "default",
+          latestTurn: failedTurn,
+          lastVisitedAt: "2026-03-09T10:06:00.000Z",
+          session: readySession,
+        },
+        hasPendingApprovals: false,
+        hasPendingUserInput: false,
+      }),
+    ).toBeNull();
+  });
+
   it("hides a dismissible status when its dismissal key matches", () => {
     expect(
       resolveThreadStatusPill({
@@ -1135,6 +1169,36 @@ describe("resolveProjectStatusIndicator", () => {
     },
   ])("$name", ({ pills, expected }) => {
     expect(resolveProjectStatusIndicator(pills)).toMatchObject(expected);
+  });
+});
+
+describe("resolveProjectHeaderStatus", () => {
+  it.each([
+    {
+      name: "a failed turn outranks a pending request and live work",
+      pills: [
+        { ...pill("Working", "w"), pulse: true },
+        pill("Pending Approval", "p"),
+        { ...pill("Completed", "f"), failed: true },
+      ],
+      expected: { label: "Completed", failed: true },
+    },
+    {
+      name: "plan-ready (needs you) outranks live work",
+      pills: [{ ...pill("Working", "w"), pulse: true }, pill("Plan Ready", "p")],
+      expected: { label: "Plan Ready" },
+    },
+    {
+      name: "live work outranks a plain unseen completion",
+      pills: [pill("Completed", "c"), { ...pill("Working", "w"), pulse: true }],
+      expected: { label: "Working" },
+    },
+  ])("$name", ({ pills, expected }) => {
+    expect(resolveProjectHeaderStatus(pills)).toMatchObject(expected);
+  });
+
+  it("returns null when no thread has a status", () => {
+    expect(resolveProjectHeaderStatus([null, null])).toBeNull();
   });
 });
 

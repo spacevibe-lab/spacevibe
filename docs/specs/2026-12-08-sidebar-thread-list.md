@@ -35,11 +35,16 @@ Approved mock: [2026-12-08-sidebar-thread-list.mock.html](2026-12-08-sidebar-thr
 
 ## Inferred, not decided
 
-| Line                                                                                             | Source                   |
-| ------------------------------------------------------------------------------------------------ | ------------------------ |
-| Agent logos keep their brand colors (G1 monochrome logos not chosen).                            | owner picked F + G2 only |
-| G5 line-2 cleanup (strip text repeated by the glyph, shorten paths, no blinking) is not applied. | open                     |
-| Agent logos and project icons reuse `ProviderIcon` and `ProjectSidebarIcon`.                     | app convention           |
+| Line                                                                                                                                                               | Source                            |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------- |
+| Agent logos keep their brand colors (G1 monochrome logos not chosen).                                                                                              | owner picked F + G2 only          |
+| G5 line-2 cleanup (strip text repeated by the glyph, shorten paths, no blinking) is not applied.                                                                   | open                              |
+| Agent logos and project icons reuse `ProviderIcon` and `ProjectSidebarIcon`.                                                                                       | app convention                    |
+| Implementation order: thread rows and project headers first, AppRail kept; D7/D8 (icon nav, rail removal) come later.                                              | owner picked option 1, 2026-12-08 |
+| A failed turn shows the red "!" only while unseen, cleared on visit like any completion; Inbox and Activity keep treating it as before.                            | agent, after review               |
+| Collapsed header rollup order: failed turn > needs you (approval, input, plan ready) > running > unseen completion.                                                | agent, from D3                    |
+| The new row glyphs (white unseen dot, one pink needs-you dot, red "!") apply only in the sidebar list; Activity, Canvas, Kanban and hover cards keep their glyphs. | agent, UI scope                   |
+| Long thread titles keep the app's fade-out truncation instead of an ellipsis.                                                                                      | existing app convention           |
 
 ## Behavior and error cases
 
@@ -58,10 +63,10 @@ Approved mock: [2026-12-08-sidebar-thread-list.mock.html](2026-12-08-sidebar-thr
 
 ## Status
 
-- Done: direction explored in 8 concepts plus variants; F + G2 approved; clean mock and screenshots committed; project header and collapsed-state fixes (2026-12-08) in the mock.
-- Remaining: implement in `apps/web/src/components/Sidebar.tsx` (thread row via `resolveThreadRowClassName` in `Sidebar.logic.ts`, project header, nav) and remove the AppRail.
+- Done: direction explored in 8 concepts plus variants; F + G2 approved; clean mock and screenshots committed; project header and collapsed-state fixes (2026-12-08) in the mock. Thread rows and project headers built in the app (D1–D6, D9, D10): outline in the gap, agent message on line 2, right-side status glyph, hanging project logo, hairlines, collapsed rollup glyph.
+- Remaining: D7 icon nav and D8 AppRail removal (needs a home for usage meter, help, update button, More menu, shortcuts and the `railItemOrder` setting); pinned and snoozed rows still use the old one-line layout; the top-level Chats list keeps its old spacing.
 - Checkout / branch / PR: this worktree, the Spore redesign branch, no PR.
-- Checks run: mock rendered headless (dark, light, worst-case data) → 0 overflow, 0 overlap, 0 page errors; header measured logo edge 12px, logo–name gap 8px, vertical offset 0, name left = title left, collapsed height 36px.
+- Checks run: mock rendered headless (dark, light, worst-case data) → 0 overflow, 0 overlap, 0 page errors. App (isolated dev instance, real Claude turns, 2 projects, 5 threads): 0 rows past the sidebar edge, hover shifts the title 0px, project name left = thread title left (90px), last thread → hairline 24px, collapsed header 36px with count + chevron, dark and light screenshots. `bun run lint`, `typecheck`, `brand:check`, `check:ui` pass; web unit suite 6666 passed; sidebar/canvas/hosts browser tests 341 passed.
 - Blockers: none.
 
 /goal The sidebar in the dev app matches the approved mock in dark and light, passes AC2 and AC3 measurements, and `bun run check` passes.

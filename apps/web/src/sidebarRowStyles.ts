@@ -3,6 +3,7 @@
 // Layer: Sidebar UI styling
 // Exports: row dimension, radius, hover/active, header + thread row class names
 
+import { cn } from "./lib/utils";
 import { hoverRevealHideClassName, type HoverRevealGroup } from "./rowHoverReveal";
 
 /** Compact sidebar row height shared by projects, threads, chats, and settings nav. */
@@ -77,14 +78,48 @@ export const SIDEBAR_HEADER_ROW_CLASS_NAME = [
   SIDEBAR_ROW_FOCUS_CLASS_NAME,
 ].join(" ");
 
-/** Thread rows nested under a project. */
+/**
+ * Thread rows nested under a project. Two stacked lines (title + status, then
+ * agent + latest message) in a two-column grid so the status glyph pins to the
+ * row's right edge on line 1 while the message spans the full width on line 2.
+ * The row itself carries no padding or fill: `SIDEBAR_THREAD_ROW_OUTLINE_CLASS_NAME`
+ * draws the selection/hover ring into the surrounding gap instead, so neither state
+ * shifts the text.
+ */
 export const SIDEBAR_THREAD_ROW_BASE_CLASS_NAME = [
-  "w-full translate-x-0 cursor-pointer justify-start text-left select-none",
-  SIDEBAR_ROW_HEIGHT_CLASS_NAME,
-  SIDEBAR_ROW_RADIUS_CLASS_NAME,
-  "pl-8 text-ui-lg",
-  SIDEBAR_ROW_FOCUS_CLASS_NAME,
+  "relative grid h-auto w-full translate-x-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-0.5 justify-start py-0 text-left select-none",
+  "pl-8 pr-2 text-ui-lg",
+  // The menu button's own fills, focus ring and overflow clip would hide the outline (D2, D8).
+  "overflow-visible bg-transparent hover:bg-transparent active:bg-transparent data-[active=true]:bg-transparent focus-visible:ring-0 outline-hidden",
 ].join(" ");
+
+/**
+ * Thread row's selection/hover outline (D2): a pseudo-element 7px above and below the
+ * row, reaching into the 16px list gap, and 9px left of the title (`pl-8` minus 9px).
+ * It ends at the row's right edge, which `pr-2` keeps 8px past the status glyph.
+ * `resolveThreadRowClassName` only recolors its border, so the text never shifts.
+ */
+export const SIDEBAR_THREAD_ROW_OUTLINE_CLASS_NAME =
+  "before:absolute before:-inset-y-[7px] before:left-[23px] before:right-0 before:rounded-[10px] before:border before:border-transparent before:pointer-events-none before:transition-colors";
+
+// Keyboard focus reads the same as hover (no separate focus ring), per the rulebook.
+export const SIDEBAR_THREAD_ROW_HOVER_OUTLINE_CLASS_NAME =
+  "hover:before:border-[var(--sidebar-border)] focus-visible:before:border-[var(--sidebar-border)]";
+
+/** Selected/open row: a neutral line a step stronger than hover, never a fill or accent. */
+export const SIDEBAR_THREAD_ROW_ACTIVE_OUTLINE_CLASS_NAME =
+  "before:border-[color-mix(in_srgb,var(--sidebar-foreground)_18%,transparent)]";
+
+/** Line 1 of a thread row (title + trailing status): fixed to the shared row height so
+ * agent-created child-thread stems and chips (anchored to that CSS var) still land on it. */
+export const SIDEBAR_THREAD_ROW_LINE1_CLASS_NAME = cn(
+  "col-start-1 row-start-1 flex min-w-0 items-center gap-1.5",
+  SIDEBAR_ROW_HEIGHT_CLASS_NAME,
+);
+
+/** Line 2 of a thread row: agent/provider logo + latest agent message, one line, ellipsis. */
+export const SIDEBAR_THREAD_ROW_LINE2_CLASS_NAME =
+  "col-span-2 row-start-2 flex min-w-0 items-center gap-1.5 text-ui-xs text-[var(--color-text-foreground-tertiary)]";
 
 /** Left padding of a thread row (`pl-8` above), where its provider glyph starts. */
 export const SIDEBAR_THREAD_ROW_PADDING_PX = 32;
