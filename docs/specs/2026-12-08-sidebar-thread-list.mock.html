@@ -822,7 +822,7 @@
          repo name brighter than thread meta, equal-weight gray logos, count and
          chevron only on hover or when collapsed. */
       .v-flow .list {
-        padding-left: 30px;
+        padding-left: 36px;
       }
       .v-head .gh {
         position: relative;
@@ -833,6 +833,34 @@
         color: #c8c8c8;
         cursor: pointer;
         user-select: none;
+        --ghpt: 20px;
+        padding: var(--ghpt) 0 12px;
+        border-top: 0;
+      }
+      /* Divider spans from the hanging logo to the content edge. */
+      .v-head .gh::before {
+        content: "";
+        position: absolute;
+        top: 0;
+        left: -24px;
+        right: 0;
+        height: 1px;
+        background: var(--line);
+      }
+      .v-head .gh:first-child::before,
+      .v-head .gh.collapsed + .gh.collapsed::before {
+        display: none;
+      }
+      /* Collapsed groups stack tightly: ~36px per project. */
+      .v-head .gh.collapsed {
+        --ghpt: 10px;
+        padding: 10px 0;
+      }
+      .v-head .gh.collapsed + .gh.collapsed {
+        margin-top: 0;
+      }
+      .gh .ghr .g {
+        margin-left: 4px;
       }
       html.light .v-head .gh {
         color: #3a3a3a;
@@ -844,8 +872,8 @@
       .v-head .pl {
         position: absolute;
         left: -24px;
-        top: 50%;
-        transform: translateY(-50%);
+        /* Center on the name's first line, not on the padded header box. */
+        top: calc(var(--ghpt) + 0.5lh - 8px);
         width: 16px;
         height: 16px;
         color: var(--muted);
@@ -1212,6 +1240,19 @@
               return r.p === g;
             });
             var closed = !!COLLAPSED[g];
+            var worst = null;
+            if (closed)
+              ["error", "needs", "running"].some(function (st) {
+                if (
+                  items.some(function (r) {
+                    return r.s === st;
+                  })
+                ) {
+                  worst = st;
+                  return true;
+                }
+                return false;
+              });
             h +=
               '<div class="gh' +
               (closed ? " collapsed" : "") +
@@ -1225,6 +1266,7 @@
               esc(g) +
               '</span><span class="ghr">' +
               items.length +
+              (worst ? '<span class="g">' + glyph({ s: worst }) + "</span>" : "") +
               '<svg class="chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></span></div>';
             if (!closed)
               items.forEach(function (r) {
