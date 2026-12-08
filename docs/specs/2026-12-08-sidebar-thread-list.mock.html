@@ -817,6 +817,79 @@
         cursor: pointer;
         z-index: 9;
       }
+
+      /* Project header v2: one left axis (logo hangs in the gutter), normal-case
+         repo name brighter than thread meta, equal-weight gray logos, count and
+         chevron only on hover or when collapsed. */
+      .v-flow .list {
+        padding-left: 30px;
+      }
+      .v-head .gh {
+        position: relative;
+        text-transform: none;
+        letter-spacing: 0;
+        font-size: 13px;
+        font-weight: 600;
+        color: #c8c8c8;
+        cursor: pointer;
+        user-select: none;
+      }
+      html.light .v-head .gh {
+        color: #3a3a3a;
+      }
+      .v-head .gn {
+        position: static;
+        gap: 0;
+      }
+      .v-head .pl {
+        position: absolute;
+        left: -24px;
+        top: 50%;
+        transform: translateY(-50%);
+        width: 16px;
+        height: 16px;
+        color: var(--muted);
+        filter: grayscale(1);
+        opacity: 0.85;
+        transition:
+          filter 0.15s,
+          opacity 0.15s;
+      }
+      .v-head .pl svg {
+        width: 16px;
+        height: 16px;
+      }
+      /* .gh span:first/last-child set grid-column on the logo span; reset it so
+         the absolutely positioned logo resolves against the whole header row. */
+      .v-head .gh span.pl {
+        grid-column: auto;
+      }
+      .v-head .gh:hover .pl {
+        filter: none;
+        opacity: 1;
+        color: var(--text);
+      }
+      .gh .ghr {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        color: var(--muted);
+        font-weight: 500;
+        opacity: 0;
+        transition: opacity 0.15s;
+      }
+      .gh:hover .ghr,
+      .gh.collapsed .ghr {
+        opacity: 1;
+      }
+      .gh .chev {
+        width: 14px;
+        height: 14px;
+        transition: transform 0.15s;
+      }
+      .gh.collapsed .chev {
+        transform: rotate(-90deg);
+      }
     </style>
   </head>
   <body class="v-flow v-head">
@@ -1131,23 +1204,32 @@
           });
           return o;
         }
+        var COLLAPSED = {};
         function render() {
           var h = "";
           GROUPS.forEach(function (g) {
             var items = T.filter(function (r) {
               return r.p === g;
             });
+            var closed = !!COLLAPSED[g];
             h +=
-              '<div class="gh"><span class="gn"><span class="pl">' +
+              '<div class="gh' +
+              (closed ? " collapsed" : "") +
+              '" data-g="' +
+              esc(g) +
+              '" role="button" aria-expanded="' +
+              !closed +
+              '"><span class="gn"><span class="pl">' +
               (PLOGO[g] || FOLDER) +
               "</span>" +
               esc(g) +
-              "</span><span>" +
+              '</span><span class="ghr">' +
               items.length +
-              "</span></div>";
-            items.forEach(function (r) {
-              h += rowHTML(r);
-            });
+              '<svg class="chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></span></div>';
+            if (!closed)
+              items.forEach(function (r) {
+                h += rowHTML(r);
+              });
           });
           list.innerHTML = h;
           requestAnimationFrame(radar);
@@ -1181,6 +1263,12 @@
           if (row) row.scrollIntoView({ block: "center", behavior: "smooth" });
         });
         list.addEventListener("click", function (e) {
+          var gh = e.target.closest(".gh");
+          if (gh) {
+            COLLAPSED[gh.dataset.g] = !COLLAPSED[gh.dataset.g];
+            render();
+            return;
+          }
           var ok = e.target.closest("[data-ok]");
           if (ok) {
             var r = T.find(function (x) {
