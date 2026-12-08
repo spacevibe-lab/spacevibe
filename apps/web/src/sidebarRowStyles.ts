@@ -108,7 +108,7 @@ export const SIDEBAR_THREAD_ROW_HOVER_OUTLINE_CLASS_NAME =
 
 /** Selected/open row: a neutral line a step stronger than hover, never a fill or accent. */
 export const SIDEBAR_THREAD_ROW_ACTIVE_OUTLINE_CLASS_NAME =
-  "before:border-[color-mix(in_srgb,var(--sidebar-foreground)_18%,transparent)]";
+  "before:border-[color-mix(in_srgb,var(--sidebar-foreground)_34%,transparent)]";
 
 /** Line 1 of a thread row (title + trailing status): fixed to the shared row height so
  * agent-created child-thread stems and chips (anchored to that CSS var) still land on it. */
