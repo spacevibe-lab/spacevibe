@@ -32,7 +32,7 @@ describe("parseStoredThemeState", () => {
     const state = parseStoredThemeState(raw);
     expect(state.codeThemeIds).toEqual({ dark: "spacevibe", light: "spacevibe" });
     expect(state.chromeThemes.dark.accent).toBe("#e34998");
-    expect(state.chromeThemes.light.accent).toBe("#c42878");
+    expect(state.chromeThemes.light.accent).toBe("#e34998");
     expect(state.mode).toBe("system");
   });
 
@@ -406,6 +406,11 @@ describe("buildThemeCssVariables", () => {
 });
 
 describe("window translucency", () => {
+  // SpaceVibe ships opaque windows; glass is opt-in, so these cases open the glass switch.
+  const glassPack = (variant: "dark" | "light") => {
+    const pack = resolveThemePack(DEFAULT_THEME_STATE, variant);
+    return { ...pack, theme: { ...pack.theme, opaqueWindows: false } };
+  };
   const macDesktop = { windowTranslucency: "native" as const };
 
   const sidebarOnly = (opacity: number) => ({
@@ -413,16 +418,16 @@ describe("window translucency", () => {
     translucency: { opacity, blur: 0, sidebarOnly: true },
   });
 
-  it("defaults both themes to full-window glass with 90% opacity and 64 blur", () => {
+  it("defaults both themes to an opaque window with no custom blur", () => {
     const state = normalizeThemeState({});
     expect(state.translucency).toEqual({
-      dark: { opacity: 90, blur: 64, sidebarOnly: false },
-      light: { opacity: 90, blur: 64, sidebarOnly: false },
+      dark: { opacity: 100, blur: null, sidebarOnly: false },
+      light: { opacity: 100, blur: null, sidebarOnly: false },
     });
   });
 
   it("makes the whole window one translucent coat when not limited to the sidebar", () => {
-    const dark = buildThemeCssVariables(resolveThemePack(DEFAULT_THEME_STATE, "dark"), "dark", {
+    const dark = buildThemeCssVariables(glassPack("dark"), "dark", {
       ...macDesktop,
       translucency: { opacity: 72, blur: null, sidebarOnly: false },
     });
@@ -447,7 +452,7 @@ describe("window translucency", () => {
       dark.variables["--app-glass-raised-surface"],
     );
     expect(dark.variables["--app-overlay-backing"]).toBe("");
-    const light = buildThemeCssVariables(resolveThemePack(DEFAULT_THEME_STATE, "light"), "light", {
+    const light = buildThemeCssVariables(glassPack("light"), "light", {
       ...macDesktop,
       translucency: { opacity: 38, blur: null, sidebarOnly: false },
     });
@@ -457,7 +462,7 @@ describe("window translucency", () => {
   });
 
   it("keeps the content opaque and the shell clear for opaque windows", () => {
-    const opaque = buildThemeCssVariables(resolveThemePack(DEFAULT_THEME_STATE, "dark"), "dark", {
+    const opaque = buildThemeCssVariables(glassPack("dark"), "dark", {
       windowTranslucency: null,
     });
     expect(opaque.material).toBe("opaque");
@@ -471,7 +476,7 @@ describe("window translucency", () => {
   });
 
   it("projects the same glass on a compositor-blurred window as on macOS vibrancy", () => {
-    const pack = resolveThemePack(DEFAULT_THEME_STATE, "dark");
+    const pack = glassPack("dark");
     const translucency = { opacity: 72, blur: null, sidebarOnly: false };
     const compositor = buildThemeCssVariables(pack, "dark", {
       windowTranslucency: "compositor",
@@ -491,16 +496,8 @@ describe("window translucency", () => {
   });
 
   it("keeps the long-standing sidebar fills when limited to the sidebar", () => {
-    const dark = buildThemeCssVariables(
-      resolveThemePack(DEFAULT_THEME_STATE, "dark"),
-      "dark",
-      sidebarOnly(72),
-    );
-    const light = buildThemeCssVariables(
-      resolveThemePack(DEFAULT_THEME_STATE, "light"),
-      "light",
-      sidebarOnly(38),
-    );
+    const dark = buildThemeCssVariables(glassPack("dark"), "dark", sidebarOnly(72));
+    const light = buildThemeCssVariables(glassPack("light"), "light", sidebarOnly(38));
     expect(dark.material).toBe("translucent");
     expect(dark.translucencyScope).toBe("sidebar");
     expect(dark.variables["--app-window-background"]).toBe("transparent");
@@ -523,7 +520,7 @@ describe("window translucency", () => {
   });
 
   it("scales the sidebar and rail fills with the chosen opacity", () => {
-    const pack = resolveThemePack(DEFAULT_THEME_STATE, "light");
+    const pack = glassPack("light");
     const clear = buildThemeCssVariables(pack, "light", sidebarOnly(0));
     const dense = buildThemeCssVariables(pack, "light", sidebarOnly(90));
     expect(clear.variables["--app-sidebar-surface"]).toMatch(/ 0%, transparent\)$/);
@@ -534,7 +531,7 @@ describe("window translucency", () => {
   it("gives stored states without translucency the defaults and clamps edits", () => {
     const legacy = normalizeThemeState({ mode: "dark" });
     expect(legacy.translucency).toEqual(DEFAULT_THEME_STATE.translucency);
-    expect(legacy.translucency.dark.blur).toBe(64);
+    expect(legacy.translucency.dark.blur).toBeNull();
 
     // Missing scope uses the default while preserving explicit opacity and blur.
     expect(

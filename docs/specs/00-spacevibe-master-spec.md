@@ -82,7 +82,8 @@ flowchart LR
 2. **Hệ màu nhận diện SpaceVibe (`#E34998`):**
    - Thay thế preset mặc định `"spacevibe"` trong `theme.seed.generated.ts`:
      - **Dark mode:** `accent: "#e34998"`
-     - **Light mode:** `accent: "#c42878"` (cùng hue `#E34998`, giữ chuẩn tương phản WCAG AA trên nền trắng)
+     - **Light mode:** `accent: "#e34998"` (owner, 2026-12-08: Spore restyle keeps the brand pink in both modes; primary buttons use semibold text to offset the ~3.6:1 white-on-pink contrast)
+   - **Spore restyle (owner, 2026-12-08):** Uniswap Spore style, current layout kept (no top bar). `spacevibe` surfaces light `#FFFFFF`/`#F9F9F9`, dark `#131313`/`#1B1B1B`, hairline borders, opaque windows by default, pill buttons, solid pink primary/send button, Light/Dark quick toggle at the bottom of the AppRail, empty-thread landing groups heading + composer in one centered 24px card.
    - Đồng bộ 3 file onboarding (`OnboardingScreen.tsx`, `ProvidersStep.tsx`, `ReadyStep.tsx`) và `stageTokens.ts` thay màu cứng `#317CFF` sang token accent của theme.
    - `SplashScreen.tsx` và `ChatEmptyStateHero.tsx` đã gọn sẵn và gắn `SpaceVibeLogo`, chỉ đổi 2 chỗ `text-sm` ở `SplashScreen.tsx` sang `text-ui-sm` (không viết lại từ đầu). Onboarding hiện tại là 5 bước (`welcome → agents → import → tasks → ready`).
 3. **Mega-files (`Sidebar.tsx`, `ChatView.tsx`):**

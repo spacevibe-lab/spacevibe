@@ -85,7 +85,7 @@ it.each(["dark", "light"] as const)(
   "replaces Linear completely with Codex and the SpaceVibe accent when selecting SpaceVibe (%s)",
   async (variant) => {
     const title = variant === "dark" ? "Dark" : "Light";
-    const accent = variant === "dark" ? "#e34998" : "#c42878";
+    const accent = "#e34998";
     const otherVariant = variant === "dark" ? "light" : "dark";
     const stored = {
       ...DEFAULT_THEME_STATE,
@@ -111,11 +111,14 @@ it.each(["dark", "light"] as const)(
     await expect.poll(() => root.getAttribute("data-code-theme-id")).toBe("spacevibe");
 
     const saved = parseStoredThemeState(localStorage.getItem("spacevibe:theme"));
+    // SpaceVibe now carries its own Spore surfaces on top of the Codex ink and semantic colors.
     const codex = getCodeThemeSeed("codex", variant);
-    expect(saved.chromeThemes[variant]).toEqual({ ...codex, accent });
+    const spacevibe = getCodeThemeSeed("spacevibe", variant);
+    expect(spacevibe.accent).toBe(accent);
+    expect(saved.chromeThemes[variant]).toEqual({ ...codex, ...spacevibe });
     expect(saved.chromeThemes[otherVariant]).toEqual(stored.chromeThemes[otherVariant]);
     expect(root.style.getPropertyValue("--codex-base-accent")).toBe(accent);
-    expect(root.style.getPropertyValue("--codex-base-surface")).toBe(codex.surface);
+    expect(root.style.getPropertyValue("--codex-base-surface")).toBe(spacevibe.surface);
     expect(root.style.getPropertyValue("--codex-base-ink")).toBe(codex.ink);
     expect(root.style.getPropertyValue("--color-accent-purple")).toBe(codex.semanticColors.skill);
     expect(root.style.getPropertyValue("--theme-font-ui-family")).toBe("");

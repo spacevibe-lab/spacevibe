@@ -29,6 +29,7 @@ import {
   RAIL_MORE_GLYPHS,
   type AppRailItem,
 } from "./AppRail";
+import { AppRailThemeToggle } from "./AppRailThemeToggle";
 import { AppRailUsage } from "./AppRailUsage";
 import { DesktopUpdateRailButton } from "./DesktopUpdateRailButton";
 import { SidebarIconButton } from "./SidebarIconButton";
@@ -131,6 +132,7 @@ function RailFixture({
           bottomSlot={
             <>
               <AppRailUsage onOpenUsageSettings={vi.fn()} />
+              <AppRailThemeToggle />
               <SidebarIconButton
                 icon={CircleQuestionIcon}
                 label="Help"

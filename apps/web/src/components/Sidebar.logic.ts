@@ -781,18 +781,23 @@ export function resolveThreadRowClassName(input: {
   isSnoozeReminder?: boolean;
 }): string {
   // The in-flow trailing cluster keeps metadata and shortcut hints clear of the title.
-  const baseClassName = SIDEBAR_THREAD_ROW_BASE_CLASS_NAME;
+  const baseClassName = cn(SIDEBAR_THREAD_ROW_BASE_CLASS_NAME, "rounded-xl");
+  // Active/selected rows take a soft tint of the theme accent (pink in Spore).
+  const activeClassName = cn(
+    SIDEBAR_ROW_ACTIVE_CLASS_NAME,
+    "bg-[color-mix(in_srgb,var(--color-text-accent)_12%,transparent)] hover:bg-[color-mix(in_srgb,var(--color-text-accent)_16%,transparent)]",
+  );
 
   if (input.isSelected && input.isActive) {
-    return cn(baseClassName, SIDEBAR_ROW_ACTIVE_CLASS_NAME);
+    return cn(baseClassName, activeClassName);
   }
 
   if (input.isSelected) {
-    return cn(baseClassName, SIDEBAR_ROW_ACTIVE_CLASS_NAME);
+    return cn(baseClassName, activeClassName);
   }
 
   if (input.isActive) {
-    return cn(baseClassName, SIDEBAR_ROW_ACTIVE_CLASS_NAME);
+    return cn(baseClassName, activeClassName);
   }
 
   return cn(

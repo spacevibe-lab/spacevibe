@@ -37,6 +37,22 @@ afterEach(() => {
 
 // Playwright cannot fill range inputs; drive them the way a drag does, through React's
 // value tracker and a native input event.
+// SpaceVibe ships solid windows; glass is opt-in, so these cases start with the switch open.
+function glassState(opacity = 90) {
+  return {
+    ...DEFAULT_THEME_STATE,
+    mode: "dark",
+    chromeThemes: {
+      ...DEFAULT_THEME_STATE.chromeThemes,
+      dark: { ...DEFAULT_THEME_STATE.chromeThemes.dark, opaqueWindows: false },
+    },
+    translucency: {
+      ...DEFAULT_THEME_STATE.translucency,
+      dark: { opacity, blur: 64, sidebarOnly: false },
+    },
+  };
+}
+
 function setSliderValue(label: string, value: number) {
   const input = document.querySelector<HTMLInputElement>(`input[aria-label="${label}"]`);
   if (!input) throw new Error(`Missing slider ${label}`);
@@ -52,7 +68,7 @@ function bodyAlpha() {
 }
 
 it("tunes opacity, desktop blur, and scope, then switches to a solid window", async () => {
-  localStorage.setItem("spacevibe:theme", JSON.stringify({ ...DEFAULT_THEME_STATE, mode: "dark" }));
+  localStorage.setItem("spacevibe:theme", JSON.stringify(glassState()));
   await render(<ThemePackEditor variant="dark" />);
   await expect.poll(() => root.getAttribute("data-window-material")).toBe("translucent");
   await expect.poll(() => root.getAttribute("data-window-translucency")).toBe("window");
@@ -114,9 +130,10 @@ it("tunes opacity, desktop blur, and scope, then switches to a solid window", as
 
 it("leaves the blur to Hyprland on a compositor-blurred window", async () => {
   windowTranslucency.current = "compositor";
-  localStorage.setItem("spacevibe:theme", JSON.stringify({ ...DEFAULT_THEME_STATE, mode: "dark" }));
+  localStorage.setItem("spacevibe:theme", JSON.stringify(glassState(80)));
   window.dispatchEvent(new StorageEvent("storage", { key: "spacevibe:theme" }));
   await render(<ThemePackEditor variant="dark" />);
+  window.dispatchEvent(new StorageEvent("storage", { key: "spacevibe:theme" }));
   await expect.poll(() => root.getAttribute("data-window-material")).toBe("translucent");
   await expect.poll(() => root.getAttribute("data-window-translucency")).toBe("window");
   await expect.element(page.getByText("Set by your compositor")).toBeInTheDocument();

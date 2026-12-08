@@ -318,6 +318,7 @@ import {
   SidebarSnoozedThreadsSection,
 } from "./SidebarActivityView";
 import { DesktopUpdateRailButton } from "./DesktopUpdateRailButton";
+import { AppRailThemeToggle } from "./AppRailThemeToggle";
 import { SidebarIconButton, sidebarIconButtonSlotClass } from "./SidebarIconButton";
 import {
   ACTIVITY_COACHMARK_STORAGE_KEY,
@@ -8214,6 +8215,7 @@ export default function Sidebar() {
             void navigate({ to: "/settings", search: { section: "usage", computer: "local" } });
           }}
         />
+        <AppRailThemeToggle />
         <SidebarHelpMenu inRail {...sidebarHelpMenuProps} />
         {showDesktopUpdateButton && desktopUpdateState ? (
           <DesktopUpdateRailButton

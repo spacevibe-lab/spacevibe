@@ -130,8 +130,15 @@ export const THEME_SEED_CATALOG: Record<string, Partial<Record<ThemeVariant, Chr
   },
   codex: CODEX_THEME_SEEDS,
   spacevibe: {
-    dark: { ...CODEX_THEME_SEEDS.dark, accent: "#e34998" },
-    light: { ...CODEX_THEME_SEEDS.light, accent: "#c42878" },
+    // Uniswap "Spore" surfaces: pure white / near-black background; the panel and sidebar
+    // tone (#F9F9F9 / #1B1B1B) is derived in theme.logic.ts.
+    dark: { ...CODEX_THEME_SEEDS.dark, accent: "#E34998", opaqueWindows: true, surface: "#131313" },
+    light: {
+      ...CODEX_THEME_SEEDS.light,
+      accent: "#E34998",
+      opaqueWindows: true,
+      surface: "#FFFFFF",
+    },
   },
   dracula: {
     dark: {

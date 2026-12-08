@@ -300,10 +300,10 @@ export const DEFAULT_CHROME_THEME_BY_VARIANT: Record<ThemeVariant, ChromeTheme> 
   },
 };
 
-// Full-window glass defaults shared by light and dark themes.
+// Window glass defaults shared by light and dark themes: opaque (glass is opt-in).
 export const DEFAULT_WINDOW_TRANSLUCENCY_BY_VARIANT: Record<ThemeVariant, WindowTranslucency> = {
-  dark: { opacity: 90, blur: 64, sidebarOnly: false },
-  light: { opacity: 90, blur: 64, sidebarOnly: false },
+  dark: { opacity: 100, blur: null, sidebarOnly: false },
+  light: { opacity: 100, blur: null, sidebarOnly: false },
 };
 
 /** Thinnest glass fill: below this the window reads as see-through rather than as glass. */
@@ -858,7 +858,10 @@ export function buildThemeCssVariables(
   // The under-surface is reserved for the window body behind the content (see
   // --app-shell-background / --background). Sourcing the sidebar from the primary
   // surface keeps its pure color matching Codex in both light and dark.
-  const sidebarSurface = readCodexVariable("--color-background-surface");
+  // Spore: the sidebar shares the panel tone (#F9F9F9 / #1B1B1B) instead of the page surface.
+  const sidebarSurface = isSporePack(pack)
+    ? readCodexVariable("--color-background-panel")
+    : readCodexVariable("--color-background-surface");
   const settingsSurface = readCodexVariable("--color-background-surface");
   const contentSurface = readCodexVariable("--color-background-surface");
   // The glass fill at the chosen opacity. Dark themes deepen it toward black so it reads
@@ -974,7 +977,7 @@ export function buildThemeCssVariables(
     "--ring": readCodexVariable("--color-border-focus"),
     "--secondary": readCodexVariable("--color-background-button-secondary"),
     "--secondary-foreground": readCodexVariable("--color-text-button-secondary"),
-    "--sidebar": readCodexVariable("--color-background-surface"),
+    "--sidebar": sidebarSurface,
     "--sidebar-accent": readCodexVariable("--color-background-button-secondary-hover"),
     "--sidebar-accent-active": readCodexVariable("--color-background-button-secondary-hover"),
     // Selected sidebar row shares the user-message bubble gray so it pairs with the theme.
@@ -1009,11 +1012,14 @@ export function buildResolvedThemeTokens(
   pack: ThemePack,
   variant: ThemeVariant,
 ): ResolvedThemeTokens {
-  const computedTheme = buildComputedTheme(pack.theme, variant);
-  const derived =
+  const computedTheme = buildComputedTheme(pack.theme, variant, isSporePack(pack));
+  const baseDerived =
     variant === "light"
       ? buildLightDerivedTokens(computedTheme)
       : buildDarkDerivedTokens(computedTheme);
+  const derived = computedTheme.spore
+    ? applySporeDerivedTokens(baseDerived, computedTheme)
+    : baseDerived;
   const panel = buildPanelBackground(computedTheme);
   const codexVariables = buildCodexCssVariables(computedTheme, derived, panel);
 
@@ -1030,7 +1036,19 @@ export function buildResolvedThemeTokens(
   };
 }
 
-function buildComputedTheme(theme: ChromeTheme, variant: ThemeVariant) {
+/** Preset whose chrome follows the Uniswap "Spore" style (solid surfaces, pink primary). */
+const SPORE_CODE_THEME_ID = "spacevibe";
+const SPORE_PANEL_BY_VARIANT: Record<ThemeVariant, string> = {
+  dark: "#1B1B1B",
+  light: "#F9F9F9",
+};
+const SPORE_BORDER_ALPHA = 0.08;
+
+function isSporePack(pack: ThemePack): boolean {
+  return pack.codeThemeId.trim().toLowerCase() === SPORE_CODE_THEME_ID;
+}
+
+function buildComputedTheme(theme: ChromeTheme, variant: ThemeVariant, spore = false) {
   const contrast = normalizeContrastStrength(theme.contrast, variant);
   const surface = parseHexColor(theme.surface);
   const ink = parseHexColor(theme.ink);
@@ -1041,8 +1059,11 @@ function buildComputedTheme(theme: ChromeTheme, variant: ThemeVariant) {
     editorBackground:
       variant === "light" ? mixRgb(surface, WHITE, 0.12) : mixRgb(surface, ink, 0.07),
     ink,
+    spore,
     surface,
-    surfaceUnder: buildSurfaceUnder(theme, surface, ink, variant),
+    surfaceUnder: spore
+      ? SPORE_PANEL_BY_VARIANT[variant]
+      : buildSurfaceUnder(theme, surface, ink, variant),
     theme,
     variant,
   };
@@ -1257,6 +1278,29 @@ function getRequiredVariable(variables: Record<string, string>, name: string): s
   return value;
 }
 
+// Spore: hairline 8% ink borders and a solid accent primary button with white text.
+function applySporeDerivedTokens<T extends ReturnType<typeof buildLightDerivedTokens>>(
+  derived: T,
+  theme: ReturnType<typeof buildComputedTheme>,
+): T {
+  const accent = theme.theme.accent;
+  const border = formatRgba(theme.ink, SPORE_BORDER_ALPHA);
+  return {
+    ...derived,
+    border,
+    borderHeavy: formatRgba(theme.ink, SPORE_BORDER_ALPHA * 1.5),
+    borderLight: border,
+    borderOpaque: formatOpaqueRgb(
+      mixRgb(parseHexColor(theme.theme.surface), theme.ink, SPORE_BORDER_ALPHA),
+    ),
+    buttonPrimaryBackground: accent,
+    buttonPrimaryBackgroundActive: mixHex(accent, "#000000", 0.14),
+    buttonPrimaryBackgroundHover: mixHex(accent, "#000000", 0.08),
+    buttonPrimaryBackgroundInactive: formatRgba(parseHexColor(accent), 0.4),
+    textButtonPrimary: "#FFFFFF",
+  };
+}
+
 function buildLightDerivedTokens(theme: ReturnType<typeof buildComputedTheme>) {
   // Mirrors Codex Electron's light chrome derivation from chrome-theme-C3NmvE0H.js.
   const controlBase = mixRgb(theme.surface, WHITE, 0.09 + theme.contrast * 0.04);
@@ -1405,6 +1449,9 @@ function buildSurfaceUnder(
 }
 
 function buildPanelBackground(theme: ReturnType<typeof buildComputedTheme>): string {
+  if (theme.spore) {
+    return SPORE_PANEL_BY_VARIANT[theme.variant];
+  }
   const anchor = theme.variant === "light" ? WHITE : theme.ink;
   return mixHex(
     theme.theme.surface,

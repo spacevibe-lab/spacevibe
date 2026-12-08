@@ -331,6 +331,8 @@
   "continueAsAHub": "Continue as a hub",
   "coordinatorModel": "Coordinator model",
   "customizeSidebar": "Customize sidebar",
+  "railThemeToLight": "Switch to light mode",
+  "railThemeToDark": "Switch to dark mode",
   "enable": "Enable {{value0}}",
   "findingProjects": "Finding projects…",
   "editor_hideDiffSidebar": "Hide diff sidebar",

@@ -170,7 +170,7 @@ describe("useAccount", () => {
       handle: "ada-l",
       displayName: "Ada",
       avatarColor: "#22c55e",
-      themeAccent: { light: "#c42878", dark: "#e34998" },
+      themeAccent: { light: "#e34998", dark: "#e34998" },
     });
     expect(queryClient.getQueryData<AccountStatus>(accountQueryKeys.status())).toEqual({
       state: "signed-in",

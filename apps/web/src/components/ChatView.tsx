@@ -7189,91 +7189,96 @@ export default function ChatView({
                   CHAT_COLUMN_GUTTER_CLASS_NAME,
                 )}
               >
-                {/* The heading floats centered in the space above the composer, which is
-                    anchored to the bottom of the pane (with its workspace-tools rail
-                    stacked on top of the input) so starting a chat keeps the composer
-                    where it lives for the rest of the conversation. */}
-                <div className="relative flex min-h-0 flex-1 items-center justify-center">
+                {/* Swap-card landing: heading, composer and send button share one centered
+                    card. Once messages exist, the started branch anchors the composer to
+                    the bottom as before. */}
+                <div className="relative flex min-h-0 flex-1 items-center justify-center py-4">
                   <div
+                    data-empty-landing-card
                     className={cn(
-                      "flex flex-col items-center gap-4 px-6 text-center select-none",
+                      "flex flex-col gap-4 rounded-3xl border border-border bg-card p-4 sm:p-5",
                       CHAT_COLUMN_FRAME_CLASS_NAME,
                     )}
                   >
-                    <SpaceVibeLogo aria-label={t("chat:chat_spacevibeLogo")} className="size-10" />
-                    <h2
-                      data-testid="empty-landing-heading"
-                      // A combobox contributes its (empty) value, not its text, to the
-                      // heading's name, which read as "What should we do in ?".
-                      aria-label={
-                        isEmptyChatLanding
-                          ? undefined
-                          : t("chat:whatShouldWeDoIn", {
-                              value0: activeProjectDisplayName ?? t("chat:emptyState_thisFolder"),
-                            })
-                      }
-                      className="text-[26px] font-normal leading-[1.15] tracking-[-0.015em] text-foreground sm:text-[30px]"
-                    >
-                      {isEmptyChatLanding ? (
-                        t("chat:emptyState_whatToWorkOn")
-                      ) : (
-                        <Translation
-                          message="chat:emptyLandingProjectHeading"
-                          components={{
-                            project: showEmptyLandingProjectPicker ? (
-                              <ProjectPicker
-                                align="center"
-                                side="bottom"
-                                selectionMode="project"
-                                selectedProjectId={activeProject.id}
-                                selectedWorkspaceRoot={activeProject.cwd}
-                                showResetToHome
-                                onSelectProject={handleSelectProjectForEmptyDraft}
-                                onCreateProjectFromPath={handleCreateProjectFromPickerPath}
-                                onResetToHome={handleResetWorkspaceToHome}
-                                renderTrigger={
-                                  <button
-                                    type="button"
-                                    data-testid="empty-landing-heading-project-trigger"
-                                    className="cursor-pointer rounded-sm text-inherit underline decoration-dotted decoration-[1.5px] underline-offset-[6px] transition-colors duration-150 ease-out hover:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60 motion-reduce:transition-none"
-                                  >
-                                    {activeProjectDisplayName ?? t("chat:emptyState_thisFolder")}
-                                  </button>
-                                }
-                              />
-                            ) : (
-                              <span className="text-inherit">
-                                {activeProjectDisplayName ?? t("chat:emptyState_thisFolder")}
-                              </span>
-                            ),
-                          }}
-                        />
-                      )}
-                    </h2>
-                  </div>
-                </div>
-                {/* Positioned so it paints above the empty chat background. */}
-                <div className="relative w-full shrink-0 pb-3 sm:pb-4">
-                  {activeThread.error ? (
-                    <div className="flex shrink-0 justify-center px-3 pt-2">
-                      <ThreadErrorBanner
-                        error={activeThread.error}
-                        onDismiss={dismissActiveThreadError}
-                        onUnblock={unblockThread}
-                        unblocking={unblockingActiveThread}
+                    <div className="flex flex-col items-center gap-4 px-2 text-center select-none">
+                      <SpaceVibeLogo
+                        aria-label={t("chat:chat_spacevibeLogo")}
+                        className="size-10"
                       />
+                      <h2
+                        data-testid="empty-landing-heading"
+                        // A combobox contributes its (empty) value, not its text, to the
+                        // heading's name, which read as "What should we do in ?".
+                        aria-label={
+                          isEmptyChatLanding
+                            ? undefined
+                            : t("chat:whatShouldWeDoIn", {
+                                value0: activeProjectDisplayName ?? t("chat:emptyState_thisFolder"),
+                              })
+                        }
+                        className="text-[26px] font-normal leading-[1.15] tracking-[-0.015em] text-foreground sm:text-[30px]"
+                      >
+                        {isEmptyChatLanding ? (
+                          t("chat:emptyState_whatToWorkOn")
+                        ) : (
+                          <Translation
+                            message="chat:emptyLandingProjectHeading"
+                            components={{
+                              project: showEmptyLandingProjectPicker ? (
+                                <ProjectPicker
+                                  align="center"
+                                  side="bottom"
+                                  selectionMode="project"
+                                  selectedProjectId={activeProject.id}
+                                  selectedWorkspaceRoot={activeProject.cwd}
+                                  showResetToHome
+                                  onSelectProject={handleSelectProjectForEmptyDraft}
+                                  onCreateProjectFromPath={handleCreateProjectFromPickerPath}
+                                  onResetToHome={handleResetWorkspaceToHome}
+                                  renderTrigger={
+                                    <button
+                                      type="button"
+                                      data-testid="empty-landing-heading-project-trigger"
+                                      className="cursor-pointer rounded-sm text-inherit underline decoration-dotted decoration-[1.5px] underline-offset-[6px] transition-colors duration-150 ease-out hover:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60 motion-reduce:transition-none"
+                                    >
+                                      {activeProjectDisplayName ?? t("chat:emptyState_thisFolder")}
+                                    </button>
+                                  }
+                                />
+                              ) : (
+                                <span className="text-inherit">
+                                  {activeProjectDisplayName ?? t("chat:emptyState_thisFolder")}
+                                </span>
+                              ),
+                            }}
+                          />
+                        )}
+                      </h2>
                     </div>
-                  ) : null}
-                  {composerSection}
-                  {relocateComposerLeadingControls ? (
-                    <div className={COMPOSER_COLUMN_FRAME_CLASS_NAME}>
-                      <div className="flex w-full items-center gap-1">
-                        <div className="flex shrink-0 items-center gap-1 pl-1">
-                          {renderComposerLeadingControls({ iconOnly: true })}
+                    {/* Positioned so it paints above the empty chat background. */}
+                    <div className="relative w-full shrink-0">
+                      {activeThread.error ? (
+                        <div className="flex shrink-0 justify-center px-3 pt-2">
+                          <ThreadErrorBanner
+                            error={activeThread.error}
+                            onDismiss={dismissActiveThreadError}
+                            onUnblock={unblockThread}
+                            unblocking={unblockingActiveThread}
+                          />
                         </div>
-                      </div>
+                      ) : null}
+                      {composerSection}
+                      {relocateComposerLeadingControls ? (
+                        <div className={COMPOSER_COLUMN_FRAME_CLASS_NAME}>
+                          <div className="flex w-full items-center gap-1">
+                            <div className="flex shrink-0 items-center gap-1 pl-1">
+                              {renderComposerLeadingControls({ iconOnly: true })}
+                            </div>
+                          </div>
+                        </div>
+                      ) : null}
                     </div>
-                  ) : null}
+                  </div>
                 </div>
               </div>
             ) : null}

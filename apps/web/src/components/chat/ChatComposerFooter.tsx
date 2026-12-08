@@ -427,7 +427,7 @@ export function ChatComposerFooter({
               ) : null}
               <Button
                 type={showResume ? "button" : "submit"}
-                variant="prominent"
+                variant="default"
                 size="icon-xs"
                 className={COMPOSER_ACTION_CIRCLE_CLASS_NAME}
                 disabled={
