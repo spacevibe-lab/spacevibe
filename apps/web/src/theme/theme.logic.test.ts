@@ -287,6 +287,9 @@ describe("code theme seeds", () => {
     const nextState = setThemeCodeThemeId(
       {
         ...DEFAULT_THEME_STATE,
+        // Start from a preset that does not own its window material, so the user's
+        // opaqueWindows choice is theirs to keep.
+        codeThemeIds: { ...DEFAULT_THEME_STATE.codeThemeIds, dark: "codex" },
         chromeThemes: {
           ...DEFAULT_THEME_STATE.chromeThemes,
           dark: {
@@ -402,6 +405,42 @@ describe("buildThemeCssVariables", () => {
     expect(cssVariables.variables["--app-chat-code-surface"]).toBe(
       cssVariables.variables["--app-user-message-background"],
     );
+  });
+});
+
+describe("Spore preset", () => {
+  it.each([
+    { variant: "light" as const, panel: "#f9f9f9" },
+    { variant: "dark" as const, panel: "#1b1b1b" },
+  ])("derives the sidebar from the panel tone and primary from the accent ($variant)", (c) => {
+    const pack = { codeThemeId: "spacevibe", theme: getCodeThemeSeed("spacevibe", c.variant) };
+    const { variables } = buildThemeCssVariables(pack, c.variant);
+    expect(variables["--sidebar"]?.toLowerCase()).toBe(c.panel);
+    expect(variables["--primary"]?.toLowerCase()).toBe("#e34998");
+  });
+
+  it("does not force the panel tone when the surface was edited", () => {
+    const pack = {
+      codeThemeId: "spacevibe",
+      theme: { ...getCodeThemeSeed("spacevibe", "light"), surface: "#ffeedd" },
+    };
+    const { variables } = buildThemeCssVariables(pack, "light");
+    expect(variables["--sidebar"]?.toLowerCase()).not.toBe("#f9f9f9");
+    expect(variables["--primary"]?.toLowerCase()).not.toBe("#e34998");
+  });
+
+  it("leaves codex output without Spore overrides", () => {
+    const pack = { codeThemeId: "codex", theme: getCodeThemeSeed("codex", "light") };
+    const { variables } = buildThemeCssVariables(pack, "light");
+    expect(variables["--primary"]?.toLowerCase()).not.toBe("#e34998");
+    expect(variables["--sidebar"]?.toLowerCase()).not.toBe("#f9f9f9");
+  });
+
+  it("resets opaqueWindows when switching from spacevibe to codex", () => {
+    const spacevibe = setThemeCodeThemeId(DEFAULT_THEME_STATE, "light", "spacevibe");
+    expect(spacevibe.chromeThemes.light.opaqueWindows).toBe(true);
+    const codex = setThemeCodeThemeId(spacevibe, "light", "codex");
+    expect(codex.chromeThemes.light.opaqueWindows).toBe(false);
   });
 });
 

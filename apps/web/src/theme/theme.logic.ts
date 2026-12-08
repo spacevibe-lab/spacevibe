@@ -232,7 +232,7 @@ const CODE_THEME_SEED_PATCH_METADATA: Partial<
   },
   spacevibe: {
     // Selecting SpaceVibe explicitly applies the complete Codex-based preset, including
-    // its native fonts and translucent material, rather than retaining Linear's style.
+    // its native fonts and solid (opaque) window material, rather than retaining Linear's style.
     dark: { contrast: true, fonts: { code: true, ui: true }, opaqueWindows: true },
     light: { contrast: true, fonts: { code: true, ui: true }, opaqueWindows: true },
   },
@@ -647,9 +647,13 @@ export function setThemeCodeThemeId(
   codeThemeId: string,
 ): ThemeState {
   const normalized = normalizeCodeThemeId(codeThemeId, variant);
-  const previousTheme = resolveThemePack(state, variant).theme;
+  const previousPack = resolveThemePack(state, variant);
+  const previousTheme = previousPack.theme;
   const nextTheme = normalizeChromeTheme(
-    mergeThemeSeedPatch(previousTheme, getCodeThemeSeedPatch(normalized, variant)),
+    mergeThemeSeedPatch(
+      previousTheme,
+      getCodeThemeSeedPatch(normalized, variant, previousPack.codeThemeId),
+    ),
     variant,
   );
   return {
@@ -671,7 +675,11 @@ export function getCodeThemeSeed(codeThemeId: string, variant: ThemeVariant): Ch
   return themeSeed ? normalizeChromeTheme(themeSeed, variant) : fallback;
 }
 
-function getCodeThemeSeedPatch(codeThemeId: string, variant: ThemeVariant): ChromeThemeSeedPatch {
+function getCodeThemeSeedPatch(
+  codeThemeId: string,
+  variant: ThemeVariant,
+  previousCodeThemeId?: string,
+): ChromeThemeSeedPatch {
   const themeSeed = THEME_SEED_CATALOG[codeThemeId]?.[variant];
   if (!themeSeed) {
     return {};
@@ -690,8 +698,15 @@ function getCodeThemeSeedPatch(codeThemeId: string, variant: ThemeVariant): Chro
     patch.contrast = normalizedSeed.contrast;
   }
 
+  // A preset that owns its window material applies it. Leaving such a preset (e.g. the
+  // opaque SpaceVibe default) drops the material it set; otherwise the user's choice stays.
   if (metadata?.opaqueWindows) {
     patch.opaqueWindows = normalizedSeed.opaqueWindows;
+  } else if (
+    previousCodeThemeId &&
+    CODE_THEME_SEED_PATCH_METADATA[previousCodeThemeId]?.[variant]?.opaqueWindows
+  ) {
+    patch.opaqueWindows = false;
   }
 
   if (metadata?.fonts) {
@@ -859,7 +874,7 @@ export function buildThemeCssVariables(
   // --app-shell-background / --background). Sourcing the sidebar from the primary
   // surface keeps its pure color matching Codex in both light and dark.
   // Spore: the sidebar shares the panel tone (#F9F9F9 / #1B1B1B) instead of the page surface.
-  const sidebarSurface = isSporePack(pack)
+  const sidebarSurface = isSporePack(pack, variant)
     ? readCodexVariable("--color-background-panel")
     : readCodexVariable("--color-background-surface");
   const settingsSurface = readCodexVariable("--color-background-surface");
@@ -1012,7 +1027,7 @@ export function buildResolvedThemeTokens(
   pack: ThemePack,
   variant: ThemeVariant,
 ): ResolvedThemeTokens {
-  const computedTheme = buildComputedTheme(pack.theme, variant, isSporePack(pack));
+  const computedTheme = buildComputedTheme(pack.theme, variant, isSporePack(pack, variant));
   const baseDerived =
     variant === "light"
       ? buildLightDerivedTokens(computedTheme)
@@ -1044,8 +1059,16 @@ const SPORE_PANEL_BY_VARIANT: Record<ThemeVariant, string> = {
 };
 const SPORE_BORDER_ALPHA = 0.08;
 
-function isSporePack(pack: ThemePack): boolean {
-  return pack.codeThemeId.trim().toLowerCase() === SPORE_CODE_THEME_ID;
+/**
+ * Spore chrome applies only to the SpaceVibe preset while its surface is still the seed
+ * surface; a user-edited or imported surface falls back to the normal derivation.
+ */
+function isSporePack(pack: ThemePack, variant: ThemeVariant): boolean {
+  if (pack.codeThemeId.trim().toLowerCase() !== SPORE_CODE_THEME_ID) {
+    return false;
+  }
+  const seedSurface = getCodeThemeSeed(SPORE_CODE_THEME_ID, variant).surface;
+  return pack.theme.surface.trim().toLowerCase() === seedSurface.trim().toLowerCase();
 }
 
 function buildComputedTheme(theme: ChromeTheme, variant: ThemeVariant, spore = false) {

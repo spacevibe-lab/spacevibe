@@ -34,8 +34,9 @@ const headerButtonDarkBorderClassName =
 // className override at the call site.
 //
 // The `shape` axis is orthogonal to variant × size: `capsule` turns any
-// variant into a fully rounded pill (dialog footers detect the `rounded-full`
-// class and skip their radius/sizing override for capsules).
+// variant into a fully rounded pill with its own geometry. Every button is already
+// pill-shaped by the base class, so capsules are marked `data-shape="capsule"`;
+// dialog footers use that attribute to skip their sizing override for capsules.
 const buttonVariants = cva(
   extendButtonIconChildSelectors(
     "[&_svg]:-mx-0.5 relative inline-flex shrink-0 cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-full border font-medium text-ui outline-none pointer-coarse:after:absolute pointer-coarse:after:size-full pointer-coarse:after:min-h-11 pointer-coarse:after:min-w-11 focus-visible:ring-2 focus-visible:ring-[color:var(--color-border-focus)] focus-visible:ring-offset-1 focus-visible:ring-offset-background disabled:pointer-events-none disabled:opacity-64 sm:text-ui [&_svg:not([class*='opacity-'])]:opacity-80 [&_svg:not([class*='size-'])]:size-4.5 sm:[&_svg:not([class*='size-'])]:size-4 [&_svg]:pointer-events-none [&_svg]:shrink-0",
@@ -145,6 +146,7 @@ function Button({ className, variant, size, shape, render, ...props }: ButtonPro
 
   const defaultProps = {
     className: cn(buttonVariants({ className, shape, size, variant })),
+    "data-shape": shape === "capsule" ? "capsule" : undefined,
     "data-slot": "button",
     type: typeValue,
   };
@@ -157,7 +159,6 @@ function Button({ className, variant, size, shape, render, ...props }: ButtonPro
 }
 
 /** Dialog footers and inline error actions share this sizing override. */
-const dialogActionButtonClassName =
-  "!h-auto !min-h-8 !rounded-md !px-3 !py-1 !font-normal sm:!min-h-7";
+const dialogActionButtonClassName = "!h-auto !min-h-8 !px-3 !py-1 !font-normal sm:!min-h-7";
 
 export { Button, buttonVariants, dialogActionButtonClassName, headerButtonDarkBorderClassName };

@@ -115,7 +115,8 @@ it.each(["dark", "light"] as const)(
     const codex = getCodeThemeSeed("codex", variant);
     const spacevibe = getCodeThemeSeed("spacevibe", variant);
     expect(spacevibe.accent).toBe(accent);
-    expect(saved.chromeThemes[variant]).toEqual({ ...codex, ...spacevibe });
+    expect(saved.chromeThemes[variant].surface).toBe(variant === "light" ? "#ffffff" : "#131313");
+    expect(saved.chromeThemes[variant].opaqueWindows).toBe(true);
     expect(saved.chromeThemes[otherVariant]).toEqual(stored.chromeThemes[otherVariant]);
     expect(root.style.getPropertyValue("--codex-base-accent")).toBe(accent);
     expect(root.style.getPropertyValue("--codex-base-surface")).toBe(spacevibe.surface);

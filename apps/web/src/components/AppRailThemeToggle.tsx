@@ -3,7 +3,7 @@
 // Layer: App rail control
 // Depends on: useTheme, SidebarIconButton, AppRail button styling
 
-import { useTranslation } from "react-i18next";
+import { useTranslation } from "~/i18n";
 import { useTheme } from "~/hooks/useTheme";
 import { MoonIcon, SunIcon } from "~/lib/icons";
 import { APP_RAIL_GLYPH_CLASS_NAME, appRailButtonClassName } from "./AppRail";

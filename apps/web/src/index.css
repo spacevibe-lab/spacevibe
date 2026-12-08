@@ -3765,7 +3765,6 @@ diffs-container {
 :root {
   --composer-glass-opacity: 100%;
   --composer-glass-stacked-opacity: var(--composer-glass-opacity);
-  --composer-glass-filter: none;
   /* Same base as `.composer-picker-menu-surface`, kept opaque here so the shared
      `--composer-glass-opacity` knob is the only thing thinning it. */
   --composer-glass-surface: var(--popover);
@@ -3776,7 +3775,6 @@ diffs-container {
    dense fills to keep the transcript from reading through without a CSS blur.
    Whole-window glass keeps its shared raised tint and overlay cutouts below. */
 :root[data-window-transparent="true"][data-window-material="translucent"][data-window-translucency="sidebar"] {
-  --composer-glass-filter: none;
   --composer-glass-opacity: 92%;
   --composer-glass-stacked-opacity: 80%;
 }

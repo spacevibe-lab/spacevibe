@@ -130,8 +130,8 @@ export const THEME_SEED_CATALOG: Record<string, Partial<Record<ThemeVariant, Chr
   },
   codex: CODEX_THEME_SEEDS,
   spacevibe: {
-    // Uniswap "Spore" surfaces: pure white / near-black background; the panel and sidebar
-    // tone (#F9F9F9 / #1B1B1B) is derived in theme.logic.ts.
+    // Uniswap "Spore" page surfaces: #FFFFFF light / #131313 dark. The panel and sidebar
+    // tone (#F9F9F9 / #1B1B1B) is derived in theme.logic.ts while the pack keeps this seed surface.
     dark: { ...CODEX_THEME_SEEDS.dark, accent: "#E34998", opaqueWindows: true, surface: "#131313" },
     light: {
       ...CODEX_THEME_SEEDS.light,
