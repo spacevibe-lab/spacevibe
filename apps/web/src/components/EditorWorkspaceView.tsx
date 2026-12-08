@@ -58,6 +58,7 @@ import { useTheme } from "~/hooks/useTheme";
 import { useEditorRailStore, type EditorRailItem } from "~/editorRailStore";
 import { NATIVE_EDITOR_ON } from "~/betaFeatures";
 import { Skeleton } from "./ui/skeleton";
+import { useOptionalSidebar } from "./ui/sidebar";
 import {
   ChatHeaderButton,
   ChatHeaderIconButton,
@@ -422,6 +423,10 @@ export function EditorWorkspaceView(props: EditorWorkspaceViewProps) {
   // global sidebar is collapsed, so it has to clear the macOS traffic lights the
   // same way every other chat-surface header does.
   const trafficLightGutterClassName = useDesktopTopBarTrafficLightGutterClassName();
+  // The native editor's Files/Diff/Search switchers live in the thread sidebar's top row;
+  // while that sidebar is collapsed the editor shows its own activity bar instead.
+  const threadSidebarOpen = useOptionalSidebar()?.open ?? false;
+  const showEditorActivityBar = !NATIVE_EDITOR_ON || !threadSidebarOpen;
   const { resolvedTheme: editorResolvedTheme } = useTheme();
   const [chatPaneWidth, setChatPaneWidth] = useState(readStoredEditorChatPaneWidth);
   const chatPaneResizeStateRef = useRef<EditorChatPaneResizeState | null>(null);
@@ -496,8 +501,9 @@ export function EditorWorkspaceView(props: EditorWorkspaceViewProps) {
     setSearchPaneActive(false);
     onCenterModeChange(item);
   };
-  // Files / Diff / Search live in the fixed rail while this view is mounted
-  // (editorRailStore), so the editor has one icon column. Re-clicking the
+  // Files / Diff / Search live in the sidebar's top nav row while this view is
+  // mounted (editorRailStore), or in the editor's own bar while the sidebar is
+  // collapsed. Re-clicking the
   // active item collapses the sidebar; a center-pane switch goes through the
   // dirty-editor guard first.
   const selectRailItem = useEffectEvent((item: EditorActivityBarItem) => {
@@ -746,7 +752,7 @@ export function EditorWorkspaceView(props: EditorWorkspaceViewProps) {
           NATIVE_EDITOR_ON && "[border-radius:var(--app-rail-block-radii,0)]",
         )}
       >
-        {!NATIVE_EDITOR_ON && (
+        {showEditorActivityBar && (
           <EditorActivityBar
             centerMode={props.centerMode}
             searchActive={searchPaneActive}

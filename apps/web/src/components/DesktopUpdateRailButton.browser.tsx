@@ -23,7 +23,8 @@ import { CircleQuestionIcon } from "~/lib/icons";
 import { serverQueryKeys } from "~/lib/serverReactQuery";
 import { resolveTasksSurfaceSlot } from "~/sidebarNavOrdering";
 import {
-  AppRail,
+  AppRailFooter,
+  AppRailNav,
   appRailButtonClassName,
   railItemGlyphs,
   RAIL_MORE_GLYPHS,
@@ -52,6 +53,9 @@ const initial: DesktopUpdateState = {
   flavor: "production",
   releaseUrl: null,
 };
+
+// The narrowest the thread sidebar resizes to (THREAD_SIDEBAR_MIN_WIDTH in routes/_chat.tsx).
+const SIDEBAR_MIN_WIDTH_PX = 13 * 16;
 
 const previousFont = document.documentElement.style.getPropertyValue("--app-font-size-ui-2xs");
 afterEach(() => {
@@ -108,12 +112,24 @@ function RailFixture({
     inboxAvailable: flavor === "beta",
   });
   // Stable has two fewer fixed destinations. Three Stable shortcuts and one
-  // Beta shortcut exercise the same nearly-full real rail before an update.
+  // Beta shortcut exercise the same nearly-full real nav row before an update.
   const shortcutCount = (flavor === "beta" ? 1 : 3) + extraShortcuts;
   return (
     <QueryClientProvider client={client}>
-      <div style={{ position: "fixed", top: 44, bottom: 0, left: 0, display: "flex" }}>
-        <AppRail
+      <div
+        data-testid="sidebar"
+        style={{
+          position: "fixed",
+          top: 44,
+          bottom: 0,
+          left: 0,
+          width: SIDEBAR_MIN_WIDTH_PX,
+          display: "flex",
+          flexDirection: "column",
+          justifyContent: "space-between",
+        }}
+      >
+        <AppRailNav
           items={ids.map(item)}
           shortcuts={Array.from({ length: shortcutCount }, (_, index) => ({
             ...item("spaces"),
@@ -128,28 +144,25 @@ function RailFixture({
               className={appRailButtonClassName(false)}
             />
           }
-          bottomItems={[item("settings")]}
-          bottomSlot={
-            <>
-              <AppRailUsage onOpenUsageSettings={vi.fn()} />
-              <AppRailThemeToggle />
-              <SidebarIconButton
-                icon={CircleQuestionIcon}
-                label="Help"
-                className={appRailButtonClassName(false)}
-              />
-              {showUpdate ? (
-                <DesktopUpdateRailButton
-                  state={{ ...initial, flavor }}
-                  installing={false}
-                  onClick={vi.fn()}
-                />
-              ) : null}
-            </>
-          }
         />
+        <AppRailFooter items={[item("settings")]}>
+          <AppRailUsage onOpenUsageSettings={vi.fn()} />
+          <AppRailThemeToggle />
+          <SidebarIconButton
+            icon={CircleQuestionIcon}
+            label="Help"
+            className={appRailButtonClassName(false)}
+          />
+          {showUpdate ? (
+            <DesktopUpdateRailButton
+              state={{ ...initial, flavor }}
+              installing={false}
+              onClick={vi.fn()}
+            />
+          ) : null}
+        </AppRailFooter>
       </div>
-      <button onClick={() => setShowUpdate(true)} style={{ position: "fixed", left: 100 }}>
+      <button onClick={() => setShowUpdate(true)} style={{ position: "fixed", left: 300 }}>
         Offer update
       </button>
     </QueryClientProvider>
@@ -158,7 +171,7 @@ function RailFixture({
 
 describe("desktop update rail control", () => {
   it.each(["production", "beta"] as const)(
-    "keeps bottom actions reachable when an update arrives at minimum height (%s)",
+    "keeps every row control visible inside the narrowest sidebar when an update arrives (%s)",
     async (flavor) => {
       await page.viewport(1280, 620);
       document.documentElement.style.setProperty(
@@ -169,40 +182,44 @@ describe("desktop update rail control", () => {
       try {
         await expect.element(page.getByRole("button", { name: /^Codex usage:/ })).toBeVisible();
         await expect.element(page.getByRole("button", { name: /^Claude usage:/ })).toBeVisible();
+        const sidebar = page.getByTestId("sidebar").element().getBoundingClientRect();
         const settingsButton = page
           .getByRole("button", { name: "Settings", exact: true })
           .element();
-        const before = settingsButton.getBoundingClientRect().bottom;
-        expect(before).toBeLessThanOrEqual(620);
+        const before = settingsButton.getBoundingClientRect();
+        expect(before.bottom).toBeLessThanOrEqual(620);
+        expect(before.right).toBeLessThanOrEqual(sidebar.right);
         await page.getByRole("button", { name: "Offer update", exact: true }).click();
-        const after = settingsButton.getBoundingClientRect().bottom;
-        console.info("minimum rail height", { flavor, before, after });
-        expect(after).toBeLessThanOrEqual(620);
-        const rail = page.getByRole("navigation", { name: "Primary" }).element();
-        const bottomFirst = page
-          .getByRole("button", { name: /^Codex usage:/ })
-          .element()
-          .getBoundingClientRect();
-        const more = page.getByRole("button", { name: "More", exact: true }).element();
-        more.focus();
-        expect(document.activeElement).toBe(more);
-        expect(more.getBoundingClientRect().bottom).toBeLessThanOrEqual(bottomFirst.top);
-        expect(rail.getBoundingClientRect().bottom).toBeLessThanOrEqual(620);
-        const help = page
-          .getByRole("button", { name: "Help", exact: true })
-          .element()
-          .getBoundingClientRect();
-        const update = page
-          .getByRole("button", { name: "Preparing update (100%)", exact: true })
-          .element()
-          .getBoundingClientRect();
-        expect(help.bottom).toBeLessThanOrEqual(update.top);
-        expect(update.bottom).toBeLessThanOrEqual(settingsButton.getBoundingClientRect().top);
-        await userEvent.keyboard("{Shift>}{Tab}{/Shift}");
-        const home = page.getByRole("button", { name: "Home", exact: true }).element();
-        home.focus();
-        expect(home.getBoundingClientRect().top).toBeGreaterThanOrEqual(
-          rail.getBoundingClientRect().top,
+        const after = settingsButton.getBoundingClientRect();
+        console.info("minimum sidebar width", { flavor, before, after });
+        // Settings is pinned: the update button joins the wrapping group, not Settings' slot.
+        expect(after.left).toBe(before.left);
+        expect(after.bottom).toBeLessThanOrEqual(620);
+        // Every control is on screen inside the sidebar without scrolling or focus: the rows
+        // wrap instead of hiding what does not fit.
+        const visibleInSidebar = (name: string | RegExp) => {
+          const button = page
+            .getByRole("button", { name, exact: typeof name === "string" })
+            .element();
+          const rect = button.getBoundingClientRect();
+          expect(rect.left).toBeGreaterThanOrEqual(sidebar.left - 0.5);
+          expect(rect.right).toBeLessThanOrEqual(sidebar.right + 0.5);
+          expect(rect.top).toBeGreaterThanOrEqual(0);
+          expect(rect.bottom).toBeLessThanOrEqual(620);
+          return button;
+        };
+        const usage = visibleInSidebar(/^Codex usage:/);
+        visibleInSidebar(/^Claude usage:/);
+        visibleInSidebar("Help");
+        visibleInSidebar("Preparing update (100%)");
+        const more = visibleInSidebar("More");
+        const home = visibleInSidebar("Home");
+        const nav = page.getByRole("navigation", { name: "Primary" }).element();
+        expect(home.getBoundingClientRect().left).toBeGreaterThanOrEqual(
+          nav.getBoundingClientRect().left,
+        );
+        expect(more.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+          usage.getBoundingClientRect().top,
         );
       } finally {
         await screen.unmount();

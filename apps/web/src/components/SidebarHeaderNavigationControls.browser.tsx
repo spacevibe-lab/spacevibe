@@ -36,14 +36,12 @@ function nativeDragRegionAt(container: HTMLElement, x: number, y: number) {
 }
 
 function Shell({ vertical = false }: { vertical?: boolean }) {
-  const [rail, setRail] = useState<HTMLDivElement | null>(null);
   const [route, setRoute] = useState<HTMLElement | null>(null);
   const { open } = useSidebar();
   return (
-    <SidebarLeadingControlsDock railSlot={rail} routeColumn={route}>
-      <div ref={setRail} style={{ width: 48, flexShrink: 0 }} />
+    <SidebarLeadingControlsDock routeColumn={route}>
       {open ? (
-        <header style={{ position: "absolute", left: 60, top: 12 }}>
+        <header style={{ position: "absolute", left: 12, top: 12 }}>
           <SidebarLeadingControlsSlot />
         </header>
       ) : null}
@@ -62,12 +60,10 @@ function Shell({ vertical = false }: { vertical?: boolean }) {
 }
 
 function RailShell({ threadTabs }: { threadTabs?: ReactNode }) {
-  const [rail, setRail] = useState<HTMLDivElement | null>(null);
   const [route, setRoute] = useState<HTMLElement | null>(null);
   const { open, isMobile } = useSidebar();
   return (
-    <SidebarLeadingControlsDock railSlot={rail} routeColumn={route}>
-      <div ref={setRail} style={{ width: 48, flexShrink: 0 }} />
+    <SidebarLeadingControlsDock routeColumn={route}>
       <div
         className="app-rail-panel"
         aria-label="Thread panel"
@@ -80,7 +76,7 @@ function RailShell({ threadTabs }: { threadTabs?: ReactNode }) {
           className="drag-region"
           style={{
             position: "absolute",
-            left: 90,
+            left: 42,
             top: 12,
             width: 200,
             height: 44,
@@ -410,7 +406,7 @@ describe("sidebar leading controls dock", () => {
         await page.getByRole("button", { name: "Toggle thread sidebar" }).click();
         expect(page.getByRole("button", { name: "Toggle thread sidebar" }).element()).toBe(toggle);
         expect(document.activeElement).toBe(toggle);
-        await expect.poll(() => toggle.getBoundingClientRect().left).toBeCloseTo(60, 0);
+        await expect.poll(() => toggle.getBoundingClientRect().left).toBeCloseTo(12, 0);
       }
     } finally {
       await screen.unmount();
@@ -423,7 +419,7 @@ function AsyncGnomeGutterShell() {
   useSyncDesktopTopBarTrafficLightGutterZoom();
   return (
     <SidebarProvider defaultOpen data-sidebar-layout="rail">
-      <SidebarLeadingControlsDock routeColumn={null} railSlot={null}>
+      <SidebarLeadingControlsDock routeColumn={null}>
         <div style={{ width: 350 }}>
           <AppShellTopStrip />
         </div>

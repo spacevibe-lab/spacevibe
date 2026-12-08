@@ -9,7 +9,7 @@ import {
 } from "./desktopUpdate.logic";
 import { SidebarIconButton } from "./SidebarIconButton";
 
-/** Rail presentation; Sidebar retains updater subscription and action ownership. */
+/** Bottom-row presentation; Sidebar retains updater subscription and action ownership. */
 export function DesktopUpdateRailButton({
   state,
   installing,
@@ -27,7 +27,7 @@ export function DesktopUpdateRailButton({
       icon={UpdateDownloadIcon}
       label={label}
       tooltip={label}
-      tooltipSide="right"
+      tooltipSide="top"
       size="lg"
       aria-disabled={disabled || undefined}
       disabled={disabled}

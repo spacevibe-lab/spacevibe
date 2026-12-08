@@ -1,19 +1,13 @@
 // FILE: AppRail.tsx
-// Purpose: The rail layout's fixed icon tab strip (Home, Spaces, route destinations, Settings).
+// Purpose: The thread sidebar's icon navigation: a top row (Home, Spaces, route destinations,
+//          shortcuts, "...") under the sidebar header and a bottom row (usage, theme, Help,
+//          update, Settings) pinned to the sidebar foot.
 // Layer: App shell component
-// Exports: AppRail, AppRailItem, AppRailPortal, AppRailSlotProvider
+// Exports: AppRailNav, AppRailFooter, AppRailItem and the shared button tokens
 // Depends on: SidebarIconButton and the shared sidebar row tokens. ThreadSidebar owns the
-//             items and their handlers and portals the rail into the slot the route shell
-//             places left of the panel, so no handler moves out of ThreadSidebar.
+//             items and their handlers and renders both rows, so no handler moves out of it.
 
-import {
-  type ComponentType,
-  createContext,
-  type MouseEvent,
-  type ReactNode,
-  useContext,
-} from "react";
-import { createPortal } from "react-dom";
+import { type ComponentType, type MouseEvent, type ReactNode, type Ref } from "react";
 
 import { TasksCoachmark } from "./OneTimeCoachmark";
 import type { RailItemId } from "~/appRail.logic";
@@ -31,11 +25,7 @@ import {
 } from "~/lib/icons";
 import { projectAppearanceKey, type ProjectAppearance } from "~/lib/projectAppearance";
 import { cn } from "~/lib/utils";
-import {
-  SIDEBAR_ROW_ACTIVE_CLASS_NAME,
-  SIDEBAR_ROW_HOVER_CLASS_NAME,
-  SIDEBAR_SECTION_LABEL_TONE_CLASS_NAME,
-} from "~/sidebarRowStyles";
+import { SIDEBAR_SECTION_LABEL_TONE_CLASS_NAME } from "~/sidebarRowStyles";
 import { ProjectSidebarIcon } from "./ProjectSidebarIcon";
 import type { SidebarActionBadge } from "./Sidebar.logic";
 import { SidebarIconButton } from "./SidebarIconButton";
@@ -139,30 +129,21 @@ export type AppRailItem = {
   readonly onFocus?: (() => void) | undefined;
 };
 
-type AppRailProps = {
-  items: ReadonlyArray<AppRailItem>;
-  /** Spaces and projects the user added from the "…" menu, below the fixed items. */
-  shortcuts: ReadonlyArray<AppRailItem>;
-  /** The "…" menu trigger, after the shortcuts. */
-  moreSlot?: ReactNode;
-  bottomItems: ReadonlyArray<AppRailItem>;
-  /** Rendered above the bottom items (the usage rings, then the Help menu like Codex's rail). */
-  bottomSlot?: ReactNode;
-  /** Right-click on the rail (offers "Customize"). */
-  onContextMenu?: ((event: MouseEvent) => void) | undefined;
-};
-
-/** Rail glyph size, shared with controls rendered into the rail slot (the Help menu). */
+/** Rail glyph size, shared with controls rendered into the rows (the Help menu). */
 export const APP_RAIL_GLYPH_CLASS_NAME = "size-5";
 
-/** Rail button box and active/idle tone, shared with controls rendered into the rail slot.
- *  Idle glyphs rest on the section-label grey; hover and the active item are full ink. */
+/** Rail button box and active/idle tone, shared with controls rendered into the rows.
+ *  Idle glyphs rest on the section-label grey; hover, keyboard focus and the active item are
+ *  full ink. The active item is a 1px outline with no fill; hover and focus draw it fainter. */
 export function appRailButtonClassName(active: boolean): string {
   return cn(
-    "size-9 rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--color-border-focus)]",
+    "size-9 rounded-xl border border-transparent outline-none focus-visible:ring-0 hover:bg-transparent",
     active
-      ? SIDEBAR_ROW_ACTIVE_CLASS_NAME
-      : cn(SIDEBAR_SECTION_LABEL_TONE_CLASS_NAME, SIDEBAR_ROW_HOVER_CLASS_NAME),
+      ? "border-[var(--color-border-heavy)] text-foreground"
+      : cn(
+          SIDEBAR_SECTION_LABEL_TONE_CLASS_NAME,
+          "hover:border-[var(--color-border)] hover:text-foreground focus-visible:border-[var(--color-border)] focus-visible:text-foreground",
+        ),
   );
 }
 
@@ -182,7 +163,9 @@ export const APP_RAIL_LABEL_KEYS = {
   "editor:search": "workspace:primaryActions_search",
 } as const satisfies Record<RailItemId | `editor:${EditorRailItem["id"]}`, string>;
 
-function AppRailButton({ item }: { item: AppRailItem }) {
+type RailTooltipSide = "top" | "bottom";
+
+function AppRailButton({ item, tooltipSide }: { item: AppRailItem; tooltipSide: RailTooltipSide }) {
   const { t } = useTranslation();
 
   const labelKey = Object.hasOwn(APP_RAIL_LABEL_KEYS, item.id)
@@ -200,7 +183,7 @@ function AppRailButton({ item }: { item: AppRailItem }) {
       label={label}
       size="lg"
       tooltip={item.id === "tasks" ? undefined : label}
-      tooltipSide="right"
+      tooltipSide={tooltipSide}
       aria-current={item.active ? "page" : undefined}
       className={appRailButtonClassName(item.active)}
       onClick={item.onSelect}
@@ -211,7 +194,13 @@ function AppRailButton({ item }: { item: AppRailItem }) {
   return (
     // The app tour finds rail destinations by their item id.
     <div className="relative shrink-0" data-app-tour={item.id}>
-      {item.id === "tasks" ? <TasksCoachmark tooltip={label}>{button}</TasksCoachmark> : button}
+      {item.id === "tasks" ? (
+        <TasksCoachmark tooltip={label} tooltipSide={tooltipSide}>
+          {button}
+        </TasksCoachmark>
+      ) : (
+        button
+      )}
       {/* Same corner dot as the Activity bell's unread marker; the count is in the tooltip. */}
       {item.badge ? (
         <span
@@ -235,80 +224,80 @@ function editorRailItem(item: EditorRailItem): AppRailItem {
   };
 }
 
-export function AppRail({
-  items,
-  shortcuts,
-  moreSlot,
-  bottomItems,
-  bottomSlot,
-  onContextMenu,
-}: AppRailProps) {
+const ROW_SEPARATOR_CLASS_NAME = "mx-0.5 h-5 w-px shrink-0 bg-[var(--app-rail-inset-border)]";
+
+type AppRailNavProps = {
+  items: ReadonlyArray<AppRailItem>;
+  /** Spaces and projects the user added from the "…" menu, after the fixed items. */
+  shortcuts: ReadonlyArray<AppRailItem>;
+  /** The "…" menu trigger, after the shortcuts. */
+  moreSlot?: ReactNode;
+  /** The row's element; anchors the Customize popover. */
+  navRef?: Ref<HTMLElement>;
+  /** Right-click on the row (offers "Customize"). */
+  onContextMenu?: ((event: MouseEvent) => void) | undefined;
+};
+
+/** The top row under the sidebar header. It wraps onto a second line when the items
+ *  outgrow the sidebar's width, so the "…" menu and every shortcut stay visible. */
+export function AppRailNav({ items, shortcuts, moreSlot, navRef, onContextMenu }: AppRailNavProps) {
   const { t } = useTranslation();
 
-  // While an editor view is open its panes take the rail's active slot: the
+  // While an editor view is open its panes take the row's active slot: the
   // fixed items stay reachable but none reads as the current section.
   const editorItems = useEditorRailStore((store) => store.items);
   const fixedItems = editorItems ? items.map((item) => ({ ...item, active: false })) : items;
   return (
     <nav
+      ref={navRef}
       aria-label={t("common:primary")}
       onContextMenu={onContextMenu}
-      className="flex w-(--app-rail-width) shrink-0 flex-col items-center gap-1.5 pt-2.5 pb-2.5 font-system-ui"
+      className="flex shrink-0 flex-wrap items-center gap-1 px-2 pt-0.5 pb-2 font-system-ui"
     >
-      <div className="flex min-h-0 w-full flex-1 flex-col items-center gap-1.5 overflow-y-auto [scrollbar-width:none]">
-        {fixedItems.map((item) => (
-          <AppRailButton key={item.id} item={item} />
-        ))}
-        {editorItems && editorItems.length > 0 ? (
-          <div
-            role="group"
-            aria-label={t("workspace:editorPanes")}
-            className="flex w-full flex-col items-center gap-1.5"
-          >
-            <div
-              aria-hidden
-              className="my-0.5 h-px w-5 shrink-0 bg-[var(--app-rail-inset-border)]"
-            />
-            {editorItems.map((item) => (
-              <AppRailButton key={item.id} item={editorRailItem(item)} />
-            ))}
-          </div>
-        ) : null}
-        {shortcuts.length > 0 ? (
-          <>
-            <div
-              aria-hidden
-              className="my-0.5 h-px w-5 shrink-0 bg-[var(--app-rail-inset-border)]"
-            />
-            {shortcuts.map((item) => (
-              <AppRailButton key={item.id} item={item} />
-            ))}
-          </>
-        ) : null}
-        {moreSlot}
-      </div>
-      <div className="flex shrink-0 flex-col items-center gap-1.5">
-        {bottomSlot}
-        {bottomItems.map((item) => (
-          <AppRailButton key={item.id} item={item} />
-        ))}
-      </div>
+      {fixedItems.map((item) => (
+        <AppRailButton key={item.id} item={item} tooltipSide="bottom" />
+      ))}
+      {editorItems && editorItems.length > 0 ? (
+        <div
+          role="group"
+          aria-label={t("workspace:editorPanes")}
+          className="flex shrink-0 flex-wrap items-center gap-1"
+        >
+          <div aria-hidden className={ROW_SEPARATOR_CLASS_NAME} />
+          {editorItems.map((item) => (
+            <AppRailButton key={item.id} item={editorRailItem(item)} tooltipSide="bottom" />
+          ))}
+        </div>
+      ) : null}
+      {shortcuts.length > 0 ? (
+        <>
+          <div aria-hidden className={ROW_SEPARATOR_CLASS_NAME} />
+          {shortcuts.map((item) => (
+            <AppRailButton key={item.id} item={item} tooltipSide="bottom" />
+          ))}
+        </>
+      ) : null}
+      {moreSlot}
     </nav>
   );
 }
 
-const AppRailSlotContext = createContext<HTMLElement | null>(null);
+type AppRailFooterProps = {
+  /** Controls before the pinned items (update, usage rings, theme toggle, Help). They wrap
+   *  onto a second line when they outgrow the sidebar's width, so none is ever hidden. */
+  children?: ReactNode;
+  /** Items pinned to the row's end (Settings); they never scroll away. */
+  items: ReadonlyArray<AppRailItem>;
+};
 
-/** Provided by the route shell with the element the rail renders into. */
-export const AppRailSlotProvider = AppRailSlotContext.Provider;
-
-/** The element the rail renders into (null until the shell mounts); anchors rail popovers. */
-export function useAppRailSlot(): HTMLElement | null {
-  return useContext(AppRailSlotContext);
-}
-
-/** Renders the rail into the shell's slot; nothing until the slot is mounted. */
-export function AppRailPortal(props: AppRailProps) {
-  const slot = useContext(AppRailSlotContext);
-  return slot ? createPortal(<AppRail {...props} />, slot) : null;
+/** The bottom row pinned to the sidebar foot; tooltips and popovers open upward. */
+export function AppRailFooter({ children, items }: AppRailFooterProps) {
+  return (
+    <div className="flex shrink-0 items-end gap-1 px-2 pt-1 pb-2 font-system-ui">
+      <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1">{children}</div>
+      {items.map((item) => (
+        <AppRailButton key={item.id} item={item} tooltipSide="top" />
+      ))}
+    </div>
+  );
 }

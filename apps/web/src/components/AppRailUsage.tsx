@@ -1,9 +1,9 @@
 import { rateLimitWindowDisplayLabel } from "~/lib/rateLimits";
 // FILE: AppRailUsage.tsx
-// Purpose: Provider usage rings at the bottom of the app rail, above Help: the provider glyph inside a
+// Purpose: Provider usage rings at the start of the sidebar's bottom row: the provider glyph inside a
 //          remaining-quota ring, a hover card with every limit, click opens Settings → Usage.
 // Layer: App shell component
-// Depends on: the shared provider-usage menu model and panel content, so the rail reads the
+// Depends on: the shared provider-usage menu model and panel content, so the row reads the
 //             same numbers as the chat header chip, the Environment panel, and Settings.
 
 import {
@@ -51,7 +51,7 @@ const RING_TONE_CLASS_NAME: Record<RailUsageRingTone, { stroke: string; dot: str
   critical: { stroke: "stroke-red-500", dot: "bg-red-500" },
 };
 
-// Geometry in px inside the rail's 36px button. Two tracks take a larger box, thinner
+// Geometry in px inside the 36px row button. Two tracks take a larger box, thinner
 // strokes and a smaller glyph, so the tracks keep a 2.25px gap and the glyph clears the
 // inner one.
 const SINGLE_RING = { size: 28, stroke: 2.5, svgClassName: "size-7", iconClassName: "size-3.5" };
@@ -174,8 +174,9 @@ function AppRailUsageRing({
       </PreviewCardTrigger>
       <PreviewCardPopup
         {...SIDEBAR_HOVER_CARD_POPUP_PROPS}
-        // The rings sit at the rail's foot, so the card grows upward from them.
-        align="end"
+        // The rings sit in the sidebar's bottom row, so the card grows upward from them.
+        side="top"
+        align="start"
         sideOffset={6}
         className={SIDEBAR_HOVER_CARD_SURFACE_CLASS_NAME}
       >
@@ -213,7 +214,7 @@ function AppRailUsageRing({
   );
 }
 
-/** Sits above Help: a ring per selected account, with the windows chosen in Settings → Usage. */
+/** Starts the bottom row, before the theme toggle: a ring per selected account, with the windows chosen in Settings → Usage. */
 export function AppRailUsage({
   onOpenUsageSettings,
   deferUsage = false,

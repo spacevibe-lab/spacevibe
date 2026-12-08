@@ -1,5 +1,5 @@
 // FILE: AppRailThemeToggle.tsx
-// Purpose: Rail quick toggle that flips the resolved theme between light and dark.
+// Purpose: Bottom-row quick toggle that flips the resolved theme between light and dark.
 // Layer: App rail control
 // Depends on: useTheme, SidebarIconButton, AppRail button styling
 
@@ -20,7 +20,7 @@ export function AppRailThemeToggle() {
       icon={isDark ? SunIcon : MoonIcon}
       label={label}
       tooltip={label}
-      tooltipSide="right"
+      tooltipSide="top"
       iconClassName={APP_RAIL_GLYPH_CLASS_NAME}
       className={appRailButtonClassName(false)}
       onClick={() => setTheme(isDark ? "light" : "dark")}

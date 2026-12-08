@@ -47,6 +47,7 @@ export function OneTimeCoachmark({
   description,
   tooltip,
   tooltipSide = "right",
+  hintSide = "right",
   ready = true,
   children,
 }: {
@@ -55,6 +56,8 @@ export function OneTimeCoachmark({
   description: string;
   tooltip: string;
   tooltipSide?: "top" | "right" | "bottom" | "left";
+  /** Side the one-time hint opens on; only callers whose control moved out of the rail change it. */
+  hintSide?: "top" | "right" | "bottom";
   /** Extra gate for hints that follow another step, such as a launch sheet. */
   ready?: boolean;
   children: ReactElement<ButtonHTMLAttributes<HTMLButtonElement>>;
@@ -100,7 +103,7 @@ export function OneTimeCoachmark({
         })}
       />
       <TooltipPopup
-        side={hintOpen ? "right" : tooltipSide}
+        side={hintOpen ? hintSide : tooltipSide}
         align={hintOpen ? "start" : "center"}
         sideOffset={hintOpen ? 8 : 4}
         className={cn(
@@ -136,9 +139,11 @@ export const TASKS_COACHMARK = {
 export function TasksCoachmark({
   children,
   tooltip,
+  tooltipSide,
 }: {
   children: ReactElement<ButtonHTMLAttributes<HTMLButtonElement>>;
   tooltip: string;
+  tooltipSide?: "top" | "right" | "bottom" | "left";
 }) {
   const { t } = useTranslation();
   return (
@@ -147,6 +152,9 @@ export function TasksCoachmark({
       title={t(TASKS_COACHMARK.titleKey)}
       description={t(TASKS_COACHMARK.descriptionKey)}
       tooltip={tooltip}
+      {...(tooltipSide ? { tooltipSide } : {})}
+      // The Tasks button now sits in the sidebar's top row, so its hint opens below it.
+      hintSide="bottom"
     >
       {children}
     </OneTimeCoachmark>

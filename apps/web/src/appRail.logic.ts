@@ -185,18 +185,6 @@ export function resolveActiveRailShortcutKey(input: {
   return null;
 }
 
-/**
- * Whether the panel column shows next to the rail for the active item. Every section either
- * owns a panel (Home/Spaces: projects and threads; Automations, Studio, Settings: their own
- * lists) or takes the full width: Kanban, Tasks, Pull requests, and Inbox each own
- * their page layout.
- */
-export function railItemShowsPanel(id: RailItemId): boolean {
-  return (
-    id !== "canvas" && id !== "kanban" && id !== "tasks" && id !== "pullRequests" && id !== "inbox"
-  );
-}
-
 function matchesRoute(pathname: string, route: string): boolean {
   return pathname === route || pathname.startsWith(`${route}/`);
 }

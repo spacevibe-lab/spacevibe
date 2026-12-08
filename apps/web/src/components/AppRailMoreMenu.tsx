@@ -1,8 +1,8 @@
 // FILE: AppRailMoreMenu.tsx
-// Purpose: The rail's "…" menu (as in Codex): open Studio, choose which Spaces and single
-//          projects sit in the rail as their own shortcuts, and open the rail's Customize
-//          editor (order and visibility of every rail item).
-// Layer: App shell component (rendered by ThreadSidebar into the rail)
+// Purpose: The nav row's "…" menu: open Studio, choose which Spaces and single projects sit
+//          in the row as their own shortcuts, and open the row's Customize editor (order and
+//          visibility of every item).
+// Layer: App shell component (rendered by ThreadSidebar at the end of the top nav row)
 
 import { ComposerPickerMenuPopup } from "./chat/ComposerPickerMenuPopup";
 import { APP_RAIL_GLYPH_CLASS_NAME, appRailButtonClassName, RAIL_MORE_GLYPHS } from "./AppRail";
@@ -39,9 +39,9 @@ export function AppRailMoreMenu({
   readonly onToggleShortcut: (key: string) => void;
   /** Null when the Studio section is hidden in Settings. */
   readonly onOpenStudio: (() => void) | null;
-  /** Opens the Customize popover beside the rail. */
+  /** Opens the Customize popover under the nav row. */
   readonly onCustomize: () => void;
-  /** Studio has no rail button of its own, so "…" stands for it while it is open. */
+  /** Studio has no nav button of its own, so "…" stands for it while it is open. */
   readonly active: boolean;
 }) {
   const { t } = useTranslation();
@@ -54,13 +54,13 @@ export function AppRailMoreMenu({
         iconClassName={APP_RAIL_GLYPH_CLASS_NAME}
         label={t("common:more")}
         tooltip={t("common:more")}
-        tooltipSide="right"
+        tooltipSide="bottom"
         aria-current={active ? "page" : undefined}
         className={appRailButtonClassName(active)}
       />
       <ComposerPickerMenuPopup
         align="start"
-        side="right"
+        side="bottom"
         className="max-h-[min(36rem,80vh)] w-64 min-w-64 overflow-y-auto"
       >
         {onOpenStudio ? (

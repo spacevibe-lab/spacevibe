@@ -6,7 +6,6 @@ import type { Space } from "./types";
 import {
   buildRailItemOrder,
   buildRailSpacesSections,
-  railItemShowsPanel,
   railProjectShortcutKey,
   railSpaceShortcutKey,
   resolveActiveRailShortcutKey,
@@ -160,18 +159,6 @@ describe("rail shortcuts", () => {
       railProjectShortcutKey(alpha),
     );
     expect(resolveActiveRailShortcutKey({ ...base, activeItem: "kanban" })).toBeNull();
-  });
-});
-
-describe("railItemShowsPanel", () => {
-  it("hides the panel only for the full-width sections", () => {
-    expect(railItemShowsPanel("kanban")).toBe(false);
-    expect(railItemShowsPanel("tasks")).toBe(false);
-    expect(railItemShowsPanel("pullRequests")).toBe(false);
-    expect(railItemShowsPanel("inbox")).toBe(false);
-    for (const id of ["home", "spaces", "automations", "studio", "settings"] as const) {
-      expect(railItemShowsPanel(id)).toBe(true);
-    }
   });
 });
 

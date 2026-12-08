@@ -6,7 +6,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { render } from "vitest-browser-react";
 
 import { TASKS_COACHMARK } from "./OneTimeCoachmark";
-import { AppRail, railItemGlyphs } from "./AppRail";
+import { AppRailNav, railItemGlyphs } from "./AppRail";
 import { SidebarPrimaryAction } from "./SidebarPrimaryAction";
 import { TasksIcon } from "~/lib/icons";
 import { useFeatureTourStore } from "../featureTour/store";
@@ -171,7 +171,7 @@ it("queues the Tasks hint behind Activity and remembers selection across layouts
   screens.splice(screens.indexOf(screen), 1);
   const remounted = await render(
     <TooltipProvider>
-      <AppRail
+      <AppRailNav
         items={[
           {
             id: "tasks",
@@ -183,7 +183,6 @@ it("queues the Tasks hint behind Activity and remembers selection across layouts
           },
         ]}
         shortcuts={[]}
-        bottomItems={[]}
       />
     </TooltipProvider>,
   );

@@ -294,13 +294,13 @@
     --app-rail-inset-border-hover: color-mix(in srgb, white 18%, transparent);
   }
 
-  /* The panel is the block's left end: border on its outer three sides only. */
+  /* The panel is the block's left end, flush with the window's left edge: border on its top
+     and bottom only, square corners. */
   .app-rail-panel {
     margin-bottom: var(--app-rail-inset-gap);
     background: var(--app-rail-panel-background);
     border: var(--app-rail-inset-border-width) solid var(--app-rail-inset-border);
-    border-right-width: 0;
-    border-radius: var(--app-rail-inset-radius) 0 0 var(--app-rail-inset-radius);
+    border-inline-width: 0;
   }
 
   /* No sidebar material sits behind the rail layout's rows, so chips take the panel tone. */
@@ -875,9 +875,6 @@
   --font-chat-code-family: var(--theme-font-code-family, var(--font-mono-family));
   --terminal-font-family: "JetBrainsMono NFM", "JetBrainsMono NF", "JetBrains Mono", monospace;
   --app-shell-background: transparent;
-  /* Width of the rail layout's fixed icon column (see AppRail): 36px buttons with 7.5px
-     either side. */
-  --app-rail-width: calc(3.25rem - 1px);
   /* Short vertical hairline marking a boundary inside a top bar: the rail header divider
      and the dividers between surface tabs share it so they read as the same mark. */
   --app-chrome-divider-height: 1.25rem;
@@ -3434,7 +3431,8 @@ diffs-container {
    inside the card, so the route wrappers that hold a top bar go transparent (below) and the
    rounded ::before shows through. The block has no shadow: its edge is the 1px border. */
 [data-sidebar-layout="rail"] {
-  /* Route body corners: square only where the panel joins it. */
+  /* Route body corners: the left edge is the panel's or, collapsed, the window's, so it
+     stays square. */
   --app-rail-block-radii: 0 var(--app-rail-inset-radius) var(--app-rail-inset-radius) 0;
   /* The card's own corners: its top edge is the band, so only the bottom ones round. */
   --app-rail-card-radii: 0 0 var(--app-rail-inset-radius) 0;
@@ -3446,24 +3444,11 @@ diffs-container {
   background: transparent;
 }
 
-/* Panel collapsed: the route body is the whole block, so its left corners round too. They
-   wait for the panel to slide most of the way out, so no notch opens beside it meanwhile;
-   opening squares them at once. */
-[data-sidebar-layout="rail"]:is(
-  [data-shell-sidebar-state="collapsed"],
-  :has([data-slot="sidebar"][data-side="left"][data-state="collapsed"])
-) {
-  --app-rail-block-radii: var(--app-rail-inset-radius);
-  --app-rail-card-radii: 0 0 var(--app-rail-inset-radius) var(--app-rail-inset-radius);
-  --app-rail-corner-delay: 180ms;
-}
-
 [data-sidebar-layout="rail"] .chat-content-card {
   margin-right: var(--app-rail-inset-gap);
   margin-bottom: var(--app-rail-inset-gap);
   background: transparent;
   border-radius: var(--app-rail-card-radii);
-  transition: border-radius 120ms ease-out var(--app-rail-corner-delay, 0ms);
 }
 
 [data-sidebar-layout="rail"] .chat-content-card.h-dvh {
@@ -3533,7 +3518,6 @@ diffs-container {
   pointer-events: none;
   opacity: 1;
   border-radius: var(--app-rail-block-radii);
-  transition: border-radius 120ms ease-out var(--app-rail-corner-delay, 0ms);
 }
 
 [data-sidebar-layout="rail"] .chat-content-card::before {
@@ -3558,7 +3542,7 @@ diffs-container {
   border-left-color: var(--app-rail-inset-border-hover);
 }
 
-/* Panel collapsed: its zero-width box must not leave a border line next to the rail. The
+/* Panel collapsed: its zero-width box must not leave a border line at the window edge. The
    border stays until the slide ends, so the shrinking panel keeps its edges. */
 [data-sidebar-layout="rail"]:is(
     [data-shell-sidebar-state="collapsed"],
@@ -3622,7 +3606,7 @@ diffs-container {
 
 /* Route top bars sit on the shell band; the block's top border replaces their hairline.
    The shell root already paints the band, so they stay clear: a second coat of the
-   translucent shell tone would read nearly opaque next to the rail. */
+   translucent shell tone would read nearly opaque next to the sidebar. */
 [data-sidebar-layout="rail"] .app-top-bar {
   background-color: transparent;
   background-image: none;
@@ -3664,16 +3648,6 @@ diffs-container {
   [data-slot="sidebar"][data-side="right"][data-collapsible="offcanvas"]
   > [data-slot="sidebar-container"] {
   translate: calc(100% + var(--app-rail-inset-gap)) 0;
-}
-
-/* Headers right of a collapsed panel clear the traffic lights from the rail's edge, not
-   the window's (the strip over rail + panel keeps the full inset). */
-:root[data-runtime="electron"]
-  [data-sidebar-layout="rail"]
-  .desktop-top-bar-traffic-light-gutter:not(.app-shell-top-strip) {
-  padding-left: calc(
-    var(--desktop-top-bar-traffic-light-gutter, 90px) - var(--app-rail-width)
-  ) !important;
 }
 
 /* Continuous ("squircle") corners, opt-in with the `squircle` class (composer, user

@@ -88,16 +88,14 @@ const LeadingControlsDockContext = createContext<RegisterLeadingControlsAnchor |
  * therefore never remounts the buttons, and they do not ride the route column's slide:
  * the dock targets the box's settled position, not the one it has mid-transition.
  *
- * `routeColumn` is the element that slides with the panel, and `railSlot` the fixed rail
- * whose right edge is where that column settles once the panel is collapsed.
+ * `routeColumn` is the element that slides with the panel; once the panel is collapsed it
+ * settles against the left edge of its parent, the shell row.
  */
 export function SidebarLeadingControlsDock({
   routeColumn,
-  railSlot,
   children,
 }: {
   routeColumn: HTMLElement | null;
-  railSlot: HTMLElement | null;
   children: ReactNode;
 }) {
   const { isMobile } = useSidebar();
@@ -133,11 +131,12 @@ export function SidebarLeadingControlsDock({
     }
     const measure = () => {
       const rect = anchor.getBoundingClientRect();
+      const shell = routeColumn?.parentElement;
       const x =
-        routeColumn && railSlot && routeColumn.contains(anchor)
+        routeColumn && shell && routeColumn.contains(anchor)
           ? rect.left -
             routeColumn.getBoundingClientRect().left +
-            railSlot.getBoundingClientRect().right +
+            shell.getBoundingClientRect().left +
             pendingLeadingPaddingShift(anchor, routeColumn)
           : rect.left;
       const y = rect.top;
@@ -175,7 +174,7 @@ export function SidebarLeadingControlsDock({
       gutterObserver?.disconnect();
       window.removeEventListener("resize", measure);
     };
-  }, [anchor, railSlot, routeColumn]);
+  }, [anchor, routeColumn]);
 
   // Phones keep the cluster inside the host header (the drawer floats over content).
   const contextValue = useMemo(
