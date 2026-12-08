@@ -185,7 +185,7 @@ export function ReadyStep(props: {
       stageClassName={cn(
         "overflow-hidden transition-colors motion-reduce:transition-none",
         adder.isDropTarget &&
-          "bg-[#317CFF]/6 outline-2 -outline-offset-8 outline-[#317CFF]/50 outline-dashed",
+          "bg-[color-mix(in_srgb,var(--color-text-accent)_6%,transparent)] outline-2 -outline-offset-8 outline-[color-mix(in_srgb,var(--color-text-accent)_50%,transparent)] outline-dashed",
       )}
     >
       <FitStage width={PROVIDER_RING_SIZE + 80} height={PROVIDER_RING_SIZE + 40}>

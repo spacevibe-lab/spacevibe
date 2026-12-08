@@ -32,8 +32,8 @@ export type RailItemId = RailPanelItemId | RailRouteItemId;
 
 /**
  * Rail items the user orders and hides from Customize. Settings stays pinned at the bottom.
- * Hubs ("studio") is shown by default like the rest; see HUBS_RAIL_DEFAULT_MIGRATION_STORAGE_KEY
- * for settings saved while it started hidden.
+ * Core defaults keep 4 visible items (`home`, `canvas`, `pullRequests`, `automations`);
+ * optional destinations start hidden and can be re-enabled from Customize.
  */
 export const RAIL_ORDERABLE_ITEM_IDS = [
   "home",
@@ -47,7 +47,13 @@ export const RAIL_ORDERABLE_ITEM_IDS = [
   "studio",
 ] as const;
 export type RailOrderableItemId = (typeof RAIL_ORDERABLE_ITEM_IDS)[number];
-export const DEFAULT_HIDDEN_RAIL_ITEMS: readonly RailOrderableItemId[] = [];
+export const DEFAULT_HIDDEN_RAIL_ITEMS: readonly RailOrderableItemId[] = [
+  "inbox",
+  "spaces",
+  "kanban",
+  "tasks",
+  "studio",
+];
 
 const RAIL_ORDERABLE_ITEM_ID_SET: ReadonlySet<string> = new Set(RAIL_ORDERABLE_ITEM_IDS);
 
@@ -80,7 +86,6 @@ export interface RailAvailability {
 /** Whether an item exists on this host at all: the rail and its Customize list agree. */
 export function isRailItemAvailable(id: RailOrderableItemId, availability: RailAvailability) {
   if (id === "studio") return availability.studioAvailable;
-  // Canvas ships in Stable and Beta; without SpaceVibe Pro it stays listed, marked "Pro".
   if (id === "inbox") return availability.inboxAvailable;
   return true;
 }

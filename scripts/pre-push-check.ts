@@ -4,8 +4,8 @@
 // Layer: .githooks/pre-push, installed by scripts/install-git-hooks.ts.
 // Depends on: git, oxfmt, oxlint and tsrs from the root node_modules, and
 //             TYPECHECK_PROJECTS from scripts/typecheck.ts.
-// CI stays authoritative: it formats, lints and type-checks the whole tree and
-// also runs the Effect diagnostics, which are too slow for a hook.
+// GitHub Actions CI currently uses manual workflow_dispatch, so run `bun run check`
+// locally as the authoritative whole-tree gate (including Effect diagnostics).
 
 import { spawn, spawnSync } from "node:child_process";
 import { existsSync, readFileSync, statSync } from "node:fs";

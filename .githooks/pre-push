@@ -1,6 +1,7 @@
 #!/bin/sh
 # Formats, lints and type-checks the files this push changes (oxfmt, oxlint,
-# tsrs). CI still checks the whole tree. Installed by `bun install`
+# tsrs). GitHub Actions CI is manual (`workflow_dispatch`), so run
+# `bun run check` locally for the whole-tree gate. Installed by `bun install`
 # (scripts/install-git-hooks.ts); see CONTRIBUTING.md.
 # Skip once with `git push --no-verify`.
 

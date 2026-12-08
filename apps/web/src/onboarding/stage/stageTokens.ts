@@ -3,7 +3,7 @@
 // Layer: Web UI constants (no React)
 
 /** The "live" accent of the onboarding: active links, waiting states, ready dots. */
-export const ONBOARDING_LIVE_COLOR = "#317CFF";
+export const ONBOARDING_LIVE_COLOR = "#e34998";
 
 /** Hairline used by the onboarding frame guides and stage cards. */
 export const ONBOARDING_HAIRLINE_CLASS_NAME = "border-border";

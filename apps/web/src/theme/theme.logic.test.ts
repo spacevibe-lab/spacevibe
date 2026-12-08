@@ -31,8 +31,8 @@ describe("parseStoredThemeState", () => {
   it.each([null, undefined, ""])("uses SpaceVibe for an absent stored theme (%j)", (raw) => {
     const state = parseStoredThemeState(raw);
     expect(state.codeThemeIds).toEqual({ dark: "spacevibe", light: "spacevibe" });
-    expect(state.chromeThemes.dark.accent).toBe("#f2612d");
-    expect(state.chromeThemes.light.accent).toBe("#c74614");
+    expect(state.chromeThemes.dark.accent).toBe("#e34998");
+    expect(state.chromeThemes.light.accent).toBe("#c42878");
     expect(state.mode).toBe("system");
   });
 
@@ -80,7 +80,7 @@ describe("parseStoredThemeState", () => {
     const saved = parseStoredThemeState("dark");
     const reset = resetThemeVariant(saved, "dark");
     expect(reset.codeThemeIds).toEqual({ dark: "spacevibe", light: "codex" });
-    expect(reset.chromeThemes.dark.accent).toBe("#f2612d");
+    expect(reset.chromeThemes.dark.accent).toBe("#e34998");
     expect(reset.chromeThemes.light).toEqual(saved.chromeThemes.light);
     expect(reset.mode).toBe("dark");
   });

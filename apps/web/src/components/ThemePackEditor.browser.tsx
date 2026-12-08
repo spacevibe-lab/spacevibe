@@ -82,10 +82,10 @@ it("previews an inactive light preset and applies it only when the user chooses 
 });
 
 it.each(["dark", "light"] as const)(
-  "replaces Linear completely with Codex and an orange accent when selecting SpaceVibe (%s)",
+  "replaces Linear completely with Codex and the SpaceVibe accent when selecting SpaceVibe (%s)",
   async (variant) => {
     const title = variant === "dark" ? "Dark" : "Light";
-    const accent = variant === "dark" ? "#f2612d" : "#c74614";
+    const accent = variant === "dark" ? "#e34998" : "#c42878";
     const otherVariant = variant === "dark" ? "light" : "dark";
     const stored = {
       ...DEFAULT_THEME_STATE,

@@ -165,7 +165,7 @@ export function OnboardingStatusChip(props: {
       className={cn(
         "inline-flex h-10 items-center gap-2 rounded-full border px-4 text-ui sm:h-9",
         props.tone === "live"
-          ? "border-[#317CFF]/30 bg-[#317CFF]/8 text-[#317CFF]"
+          ? "border-[color-mix(in_srgb,var(--color-text-accent)_30%,transparent)] bg-[color-mix(in_srgb,var(--color-text-accent)_8%,transparent)] text-[var(--color-text-accent)]"
           : "border-success/30 bg-success/8 text-success",
       )}
     >
@@ -173,7 +173,9 @@ export function OnboardingStatusChip(props: {
         aria-hidden
         className={cn(
           "size-1.5 rounded-full",
-          props.tone === "live" ? "bg-[#317CFF] motion-safe:animate-pulse" : "bg-success",
+          props.tone === "live"
+            ? "bg-[var(--color-text-accent)] motion-safe:animate-pulse"
+            : "bg-success",
         )}
       />
       {props.children}

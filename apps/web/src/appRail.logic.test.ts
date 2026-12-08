@@ -17,6 +17,7 @@ import {
   normalizeHiddenRailItems,
   normalizeRailItemOrder,
   isRailItemAvailable,
+  DEFAULT_HIDDEN_RAIL_ITEMS,
   RAIL_ORDERABLE_ITEM_IDS,
 } from "./appRail.logic";
 
@@ -96,10 +97,23 @@ describe("rail item order", () => {
     );
   });
 
-  it("keeps Canvas on the rail and in Customize everywhere; SpaceVibe Pro only marks it", () => {
+  it("keeps Canvas on the rail and in Customize everywhere", () => {
     for (const studioAvailable of [false, true])
       for (const inboxAvailable of [false, true])
         expect(isRailItemAvailable("canvas", { studioAvailable, inboxAvailable })).toBe(true);
+  });
+
+  it("shows only the 4 core rail items by default", () => {
+    const order = normalizeRailItemOrder([]);
+    expect(
+      buildRailItemOrder({
+        order,
+        hidden: new Set(DEFAULT_HIDDEN_RAIL_ITEMS),
+        activeItem: "home",
+        studioAvailable: true,
+        inboxAvailable: true,
+      }),
+    ).toEqual(["home", "canvas", "pullRequests", "automations"]);
   });
 });
 

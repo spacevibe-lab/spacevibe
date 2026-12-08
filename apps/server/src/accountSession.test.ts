@@ -19,7 +19,6 @@ import {
   writeAccountCredentials,
 } from "./accountAuth.ts";
 import { createAccountSession } from "./accountSession.ts";
-import { registerAccountUsageReporterNudge } from "./accountUsageReporterRegistry.ts";
 import { registerRemoteAccessGrantedWake } from "./hostConnectivitySignals.ts";
 import type { AccountBillingStatus } from "@spacevibe/contracts";
 import { SPACEVIBE_PRODUCTION_BUNDLE_ID } from "@spacevibe/shared/desktopIdentity";
@@ -939,24 +938,6 @@ describe("OTP sign-in", () => {
       expect(detail.returned_ms).toBeLessThan(detail.device_registration_ms!);
     } finally {
       warn.mockRestore();
-    }
-  });
-
-  it("nudges the usage reporter only after the sign-in has answered", async () => {
-    const nudge = vi.fn();
-    registerAccountUsageReporterNudge(nudge);
-    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
-    try {
-      const session = sessionFor(makeBaseDir(), otpClient());
-      expect(await session.authenticateOtp(OTP_INPUT)).toMatchObject({ state: "signed-in" });
-      expect(nudge).not.toHaveBeenCalled();
-      await vi.advanceTimersByTimeAsync(4_999);
-      expect(nudge).not.toHaveBeenCalled();
-      await vi.advanceTimersByTimeAsync(1);
-      expect(nudge).toHaveBeenCalledOnce();
-    } finally {
-      vi.useRealTimers();
-      registerAccountUsageReporterNudge(undefined);
     }
   });
 

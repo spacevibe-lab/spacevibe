@@ -90,9 +90,10 @@ check of every project took about 7 seconds. It checks the working tree, so
 uncommitted edits to those files count too. Very large pushes format-check and
 lint the full tree to stay within platform argument limits. Run `bun run fmt`
 to fix formatting.
-CI still checks the whole tree and also runs the Effect language-service
-diagnostics, which are too slow for a hook. To skip the check once, push with
-`git push --no-verify`. Pushes that only delete branches skip it.
+GitHub Actions CI currently uses manual `workflow_dispatch`, so run
+`bun run check` locally as the authoritative whole-tree gate (including Effect
+language-service diagnostics and UI design-token checks). To skip the hook once,
+push with `git push --no-verify`. Pushes that only delete branches skip it.
 
 The setup preserves existing hooks and skips installation when `core.hooksPath`
 is already configured, in CI, during `--ignore-scripts` installs, and in copies

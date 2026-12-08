@@ -21,8 +21,6 @@ describe("Web Unit pre-bundle entries", () => {
     expect(contractsEntries()).toEqual([
       "@spacevibe/contracts",
       "@spacevibe/contracts/composerSlashCommands",
-      "@spacevibe/contracts/hostUsage",
-      "@spacevibe/contracts/productAnalytics",
       "@spacevibe/contracts/reliability",
       "@spacevibe/contracts/uiLocale",
     ]);

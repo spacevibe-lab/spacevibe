@@ -27,13 +27,13 @@ export function SplashScreen({
 
           {errorMessage ? (
             <div className="flex max-w-sm flex-col items-center gap-3 px-6 text-center">
-              <span className="text-sm text-[var(--color-text-foreground-tertiary)]">
+              <span className="text-ui-sm text-[var(--color-text-foreground-tertiary)]">
                 {errorMessage}
               </span>
               {showRetry ? (
                 <button
                   type="button"
-                  className="rounded-md border border-border px-3 py-1.5 text-sm text-foreground transition-colors hover:bg-[var(--sidebar-accent)]"
+                  className="rounded-md border border-border px-3 py-1.5 text-ui-sm text-foreground transition-colors hover:bg-[var(--sidebar-accent)]"
                   onClick={onRetry ?? undefined}
                 >
                   {t("common:common_retry")}

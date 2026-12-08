@@ -24,7 +24,7 @@ import { ONBOARDING_LIVE_COLOR } from "../stage/stageTokens";
 
 /** Status as a dot + word; the dot carries the colour, the copy stays muted. */
 const STATE_PRESENTATION: Record<ProviderSetupState, { label: string; dotClassName: string }> = {
-  connected: { label: "chat:connected", dotClassName: "bg-[#317CFF]" },
+  connected: { label: "chat:connected", dotClassName: "bg-[var(--color-text-accent)]" },
   "needs-sign-in": { label: "common:needsSignIn", dotClassName: "bg-warning" },
   "not-installed": { label: "onboarding:notInstalled", dotClassName: "bg-muted-foreground/40" },
   unavailable: { label: "common:triageOutcome_needsAttention", dotClassName: "bg-warning" },

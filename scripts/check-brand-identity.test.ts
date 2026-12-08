@@ -77,6 +77,27 @@ describe("brand identity guard", () => {
     }
   });
 
+  it("scans untracked files while respecting gitignore", () => {
+    const cwd = mkdtempSync(join(tmpdir(), "spacevibe-brand-untracked-"));
+    const git = (...args: string[]) => execFileSync("git", args, { cwd, encoding: "utf8" }).trim();
+    try {
+      git("init", "--quiet");
+      writeFileSync(join(cwd, ".gitignore"), "ignored.ts\n");
+      writeFileSync(join(cwd, "untracked.ts"), firstName);
+      writeFileSync(join(cwd, "ignored.ts"), firstName);
+
+      const files = readTrackedFiles(cwd);
+      expect(files.map((file) => file.path).toSorted()).toEqual([".gitignore", "untracked.ts"]);
+      expect(
+        findBrandIdentityViolations(
+          files.map((file) => ({ ...file, contents: Buffer.from(file.contents).toString("utf8") })),
+        ),
+      ).toHaveLength(1);
+    } finally {
+      rmSync(cwd, { recursive: true, force: true });
+    }
+  });
+
   it("detects retired names in paths and text", () => {
     const violations = findBrandIdentityViolations([
       { path: `docs/${firstName}.md`, contents: "SpaceVibe" },

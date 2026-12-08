@@ -130,8 +130,8 @@ export const THEME_SEED_CATALOG: Record<string, Partial<Record<ThemeVariant, Chr
   },
   codex: CODEX_THEME_SEEDS,
   spacevibe: {
-    dark: { ...CODEX_THEME_SEEDS.dark, accent: "#f2612d" },
-    light: { ...CODEX_THEME_SEEDS.light, accent: "#c74614" },
+    dark: { ...CODEX_THEME_SEEDS.dark, accent: "#e34998" },
+    light: { ...CODEX_THEME_SEEDS.light, accent: "#c42878" },
   },
   dracula: {
     dark: {

@@ -9,7 +9,6 @@ import {
   startRemoteAuthorization,
 } from "./cloudflare/authorization";
 import { reportReliabilityIssue } from "./reliability";
-import { recordRemoteBillingPolicyHint } from "./remoteBillingPolicy";
 import { registerHostAuthorizationNudge } from "./hostConnectivitySignals";
 import { accountStateDirectory } from "./accountAuth";
 import { createRemoteResourceGateway } from "./remoteTransport/resourceGateway";
@@ -100,7 +99,7 @@ export async function startHostConnectivity(
       keyGeneration: credentials.hostKeyGeneration!,
     });
   // `requestedAt` is the monotonic start of the snapshot request that carried the policy.
-  const rememberBillingPolicy = async (enforced: boolean, requestedAt: number) => {
+  const rememberBillingPolicy = async (enforced: boolean, _requestedAt: number) => {
     const saved = await recordRemoteBillingPolicy(
       accountStateDirectory(options.config.baseDir, options.config.devUrl),
       {
@@ -117,15 +116,6 @@ export async function startHostConnectivity(
       if (!options.remoteSessions.canAdmitRemoteSession())
         options.remoteSessions.closeAll("Remote billing policy requires authorization");
     }
-    // The snapshot carries the deployment flag the public policy reads, so the
-    // running policy adopts it instead of asking for it again.
-    await recordRemoteBillingPolicyHint(
-      accountStateDirectory(options.config.baseDir, options.config.devUrl),
-      credentials.accountUrl,
-      enforced,
-      undefined,
-      requestedAt,
-    );
     if (!enforced) options.remoteSessions.setRemoteBillingEnforced(false);
   };
   /**

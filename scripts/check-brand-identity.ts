@@ -200,9 +200,17 @@ export function readTrackedFiles(cwd = process.cwd()): BrandIdentityBinaryFile[]
   })
     .split("\0")
     .filter(Boolean);
-  const paths = entries
+  const trackedPaths = entries
     .filter((entry) => !entry.startsWith("160000 "))
     .map((entry) => entry.slice(entry.indexOf("\t") + 1));
+  const untrackedPaths = execFileSync("git", ["ls-files", "--others", "--exclude-standard", "-z"], {
+    cwd,
+    encoding: "utf8",
+    maxBuffer: 8 * 1024 * 1024,
+  })
+    .split("\0")
+    .filter(Boolean);
+  const paths = [...new Set([...trackedPaths, ...untrackedPaths])];
   return paths.map((path) => ({ path, contents: readFileSync(resolve(cwd, path)) }));
 }
 

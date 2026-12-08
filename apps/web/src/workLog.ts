@@ -2291,7 +2291,7 @@ function toDerivedWorkLogEntry(activity: OrchestrationThreadActivity): DerivedWo
       entry.inlineVisual = inlineVisual;
     }
   }
-  // Canvas ships in Stable and Beta; without SpaceVibe Pro the card renders locked (CanvasTurnCard).
+  // Canvas ships in Stable and Beta.
   if (activity.kind === CANVAS_TURN_ACTIVITY_KIND) {
     const workId = asTrimmedString(payload?.workId);
     const pageId = asTrimmedString(payload?.pageId);

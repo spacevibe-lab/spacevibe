@@ -99,8 +99,6 @@ import {
 } from "./accountSsoCallback";
 import { createServerAccountClient } from "./accountHttp";
 import { createSignInTiming, type SignInTiming } from "./accountSignInTiming";
-import { nudgeAccountUsageReporter } from "./accountUsageReporterRegistry";
-import { nudgeProEntitlement } from "./proEntitlementRegistry";
 import { isAccountRefusal } from "./accountRefusal";
 import { exponentialBackoffMs, jitterMs } from "./backoff";
 import { noteRemoteAccessGranted, nudgeHostAuthorization } from "./hostConnectivitySignals";
@@ -156,14 +154,6 @@ const ENROLLMENT_WAIT_MS = 5_000;
  */
 const ENROLLMENT_RETRY_BASE_MS = 30_000;
 const ENROLLMENT_RETRY_MAX_MS = 10 * 60_000;
-
-/**
- * How long after a sign-in answers the usage reporter is nudged. Its first
- * flush runs synchronous SQLite over the whole local history (hundreds of
- * milliseconds on a large database), so it waits until the sign-in result and
- * the app's follow-up reads are out; the reporter's own debounce is the same.
- */
-const SIGN_IN_USAGE_NUDGE_DELAY_MS = 5_000;
 
 /**
  * After the account refuses this shell's device registration (a 403), status
@@ -880,24 +870,15 @@ export function createAccountSession(
     const enrollment = ensureDesktopEnrollment(scoped.userId, timing);
     timing.waitFor(enrollment);
 
-    try {
-      // Not redundant on the common path: scoping's probe `/me` ran against the
-      // org-less token and was refused, so this is the first `/me` the scoped
-      // token answers (and it runs through withSession's renewal). Only the
-      // pre-scoped self-hoster path pays a second call.
-      const [me] = await Promise.all([
-        timing.measure("final_me", () => withSession((accessToken, c) => c.me(accessToken))),
-        settleWithin(enrollment, options.signInEnrollmentWaitMs ?? ENROLLMENT_WAIT_MS),
-      ]);
-      return await signedInStatus(me);
-    } finally {
-      // A fresh session means the machine's EXISTING local history can sync:
-      // the reporter's first flush has no watermark and backfills everything.
-      // Deferred so its synchronous SQLite cannot delay this sign-in's answer.
-      setTimeout(nudgeAccountUsageReporter, SIGN_IN_USAGE_NUDGE_DELAY_MS).unref?.();
-      // And the SpaceVibe Pro decision (the design canvas) re-reads this account's subscription.
-      nudgeProEntitlement();
-    }
+    // Not redundant on the common path: scoping's probe `/me` ran against the
+    // org-less token and was refused, so this is the first `/me` the scoped
+    // token answers (and it runs through withSession's renewal). Only the
+    // pre-scoped self-hoster path pays a second call.
+    const [me] = await Promise.all([
+      timing.measure("final_me", () => withSession((accessToken, c) => c.me(accessToken))),
+      settleWithin(enrollment, options.signInEnrollmentWaitMs ?? ENROLLMENT_WAIT_MS),
+    ]);
+    return await signedInStatus(me);
   }
 
   /** Waits for an enrollment still running in the background, if there is one. */
@@ -1411,7 +1392,6 @@ export function createAccountSession(
         registrationRefusal = undefined;
         hostSecretsCoordinator = undefined;
       });
-      nudgeProEntitlement({ signedOut: true });
     },
 
     async signOut() {
@@ -1424,8 +1404,6 @@ export function createAccountSession(
       deviceRegistrationAttempt = undefined;
       registrationRefusal = undefined;
       hostSecretsCoordinator = undefined;
-      // Signed out always locks Pro features, before the refresh confirms it.
-      nudgeProEntitlement({ signedOut: true });
     },
 
     isVerificationUrlAllowed(url) {

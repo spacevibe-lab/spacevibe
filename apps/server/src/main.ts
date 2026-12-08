@@ -1,16 +1,10 @@
 import { requestLocalRemoteAccess, saveRemoteInvitation } from "./remotePairing/cli";
-import { accountApiIssuer, accountStateDirectory, readAccountFile } from "./accountAuth";
-import { startRemoteBillingPolicy } from "./remoteBillingPolicy";
-import { DEFAULT_ACCOUNT_URL, resolveConfiguredAccountUrl } from "@spacevibe/shared/account";
+import { accountStateDirectory } from "./accountAuth";
 import { HostConnectionRegistryService } from "./hostConnections/registry";
 import { observeControllerAccount } from "./hostConnections/accountObserver";
 import { RemoteDeviceTrustRepository } from "./persistence/Services/RemoteDeviceTrust";
 import { AuthControlPlane } from "./auth/Services/AuthControlPlane";
-import {
-  accountLiveActivityEnabled,
-  accountProfileSyncUnavailableReason,
-  remoteConnectionsUnavailableReason,
-} from "./remoteFeaturePolicy";
+import { remoteConnectionsUnavailableReason } from "./remoteFeaturePolicy";
 /**
  * CliConfig - CLI/runtime bootstrap service definitions.
  *
@@ -32,7 +26,6 @@ import {
   ServiceMap,
   Stream,
 } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
 import { Command, Flag } from "effect/unstable/cli";
 import type { ServerSettings } from "@spacevibe/contracts";
 import { NetService } from "@spacevibe/shared/Net";
@@ -60,12 +53,9 @@ import {
 } from "./config";
 import {
   SPACEVIBE_BETA_BUNDLE_ID,
-  SPACEVIBE_REMOTE_BUNDLE_ID,
   SPACEVIBE_DESKTOP_BUNDLE_ID_ENV,
 } from "@spacevibe/shared/desktopIdentity";
 import { runBetaImportIfRequested } from "./betaImport";
-import { startBetaUsageSnapshotJob } from "./betaUsageSnapshot";
-import { startHostUsageSnapshotJob } from "./hostUsageSnapshot";
 import { LATEST_MIGRATION_ID } from "./persistence/Migrations";
 import { fixPath, resolveBaseDir } from "./os-jank";
 import { Open } from "./open";
@@ -113,19 +103,7 @@ import {
   runAuthLogout,
   runStatus,
 } from "./accountAuth";
-import {
-  createAccountUsageReporter,
-  isAccountUsageRelevantEventType,
-} from "./accountUsageReporter";
-import { registerAccountUsageReporterNudge } from "./accountUsageReporterRegistry";
-import { createAccountLiveActivityReporter } from "./accountLiveActivityReporter";
-import { createAccountInboxReporter } from "./accountInboxReporter";
-import { RecapStatsQuery } from "./recapStats";
 import { canvasTurnEndedThread, endCanvasAgentTurn } from "./agentGateway/canvasLibraryTools";
-import { isServerBetaFeatureEnabled } from "./betaFeatureGate";
-import { ACCOUNT_INBOX_BETA_FEATURE } from "@spacevibe/shared/betaFeatures";
-import { accountProBillingSource, createProEntitlementMonitor } from "./proEntitlement";
-import { registerProEntitlement } from "./proEntitlementRegistry";
 import { fetchSpaceVibeServerStatus, formatSpaceVibeServerStatus } from "./serverStatusCli";
 import {
   embeddedMigrationRuntimeSourceDigest,
@@ -240,9 +218,6 @@ const CliEnvConfig = Config.all({
   ),
   allowInsecureRemote: optionalBooleanEnvironmentConfig("SPACEVIBE_ALLOW_INSECURE_REMOTE"),
   noBrowser: optionalBooleanEnvironmentConfig("SPACEVIBE_NO_BROWSER"),
-  remoteBillingPolicyRequired: optionalBooleanEnvironmentConfig(
-    "SPACEVIBE_REMOTE_BILLING_POLICY_REQUIRED",
-  ),
   authToken: Config.string("SPACEVIBE_AUTH_TOKEN").pipe(
     Config.option,
     Config.map(Option.getOrUndefined),
@@ -439,7 +414,6 @@ const ServerConfigLive = (input: CliInput) =>
         sshForwardPort,
         allowInsecureRemote,
         noBrowser,
-        remoteBillingPolicyRequired: env.remoteBillingPolicyRequired ?? false,
         authToken,
         desktopShutdownToken,
         migrationDivergenceConsent,
@@ -493,9 +467,6 @@ const makeServerProgram = (input: CliInput) =>
     yield* cliConfig.fixPath;
 
     const config = yield* ServerConfig;
-    const accountStateDir = accountStateDirectory(config.baseDir, config.devUrl);
-    const billingAuthority =
-      resolveConfiguredAccountUrl({ env: process.env }) ?? DEFAULT_ACCOUNT_URL;
     const sshCapabilityFile = process.env.SPACEVIBE_SSH_CAPABILITY_FILE?.trim();
     const trustedSshIngress =
       process.env.SPACEVIBE_SSH_TRUSTED_HOST === "1" &&
@@ -503,49 +474,6 @@ const makeServerProgram = (input: CliInput) =>
       config.sshForwardPort !== undefined
         ? { port: config.sshForwardPort, capabilityFile: sshCapabilityFile }
         : undefined;
-    const shouldStartRemoteBillingPolicy =
-      config.remoteBillingPolicyRequired === true ||
-      (!trustedSshIngress && !remoteConnectionsUnavailableReason(config.stateDir));
-    // SpaceVibe Pro (the design canvas): restore the last confirmation for the signed-in account
-    // from disk before serving it, then re-check the subscription in the background.
-    const proEntitlement = createProEntitlementMonitor({
-      stateDir: accountStateDir,
-      ...accountProBillingSource({ baseDir: config.baseDir, devUrl: config.devUrl }),
-    });
-    // Restore billing policy and Pro entitlement concurrently before opening HTTP;
-    // keep the account hint applied before startRemoteBillingPolicy starts polling.
-    const [policy] = yield* Effect.promise(() =>
-      Promise.all([
-        (async () => {
-          const storedAccount = await readAccountFile(accountStateDir);
-          remoteSessions.setRemoteBillingEnforced(
-            storedAccount?.remoteBillingPolicy?.apiIssuer === accountApiIssuer(billingAuthority) &&
-              storedAccount.remoteBillingPolicy.enforced === true,
-          );
-          if (!shouldStartRemoteBillingPolicy) return null;
-          return startRemoteBillingPolicy({
-            stateDir: accountStateDir,
-            accountUrl: billingAuthority,
-            required: config.remoteBillingPolicyRequired === true,
-            remoteSessions,
-            // Without an auth token, a loopback server lets each local request in
-            // only while the policy is off (isLegacyTokenAuthorized), so it keeps polling.
-            pollWhileIdle: !config.authToken && isLoopbackHost(config.host) && !config.publicUrl,
-          });
-        })(),
-        proEntitlement.start(),
-      ]),
-    );
-    if (policy) {
-      yield* Effect.addFinalizer(() => Effect.promise(() => policy.stop()));
-    }
-    registerProEntitlement(proEntitlement);
-    yield* Effect.addFinalizer(() =>
-      Effect.promise(async () => {
-        registerProEntitlement(undefined);
-        await proEntitlement.stop();
-      }),
-    );
     yield* Effect.sync(() => startServerMemoryDiagnostics({ mode: config.mode }));
     // Usage snapshots read local archives, and live usage reads call the provider, in
     // promises that no request owns. Stop them on shutdown, and refuse new ones from then
@@ -667,70 +595,6 @@ const makeServerProgram = (input: CliInput) =>
           : Effect.void;
       }),
     );
-    if (isServerBetaFeatureEnabled(ACCOUNT_INBOX_BETA_FEATURE)) {
-      const inboxReporter = createAccountInboxReporter({
-        sql: yield* SqlClient.SqlClient,
-        recapQuery: yield* RecapStatsQuery,
-        baseDir: config.baseDir,
-        ...(config.devUrl ? { devUrl: config.devUrl } : {}),
-      });
-      yield* Effect.addFinalizer(() => Effect.sync(() => inboxReporter.stop()));
-    }
-    if (accountLiveActivityEnabled(config.stateDir)) {
-      const activityReporter = createAccountLiveActivityReporter({
-        sql: yield* SqlClient.SqlClient,
-        baseDir: config.baseDir,
-        stateDir: config.stateDir,
-        hostIdentityPath: config.hostIdentityPath,
-        completionPreviewTrust: {
-          remoteTrust,
-          tlsIdentityPath: remoteTlsIdentityPath(config.secretsDir),
-        },
-        remoteSessions: {
-          open: () => remoteSessions.size > 0,
-          onOpened: (listener) => remoteSessions.onRemoteConnectionOpened(listener),
-        },
-        ...(config.devUrl ? { devUrl: config.devUrl } : {}),
-      });
-      yield* Effect.addFinalizer(() => Effect.sync(() => activityReporter.stop()));
-    }
-    // Event-driven account usage sync: every committed usage-relevant domain
-    // event nudges the reporter, which debounces, recomputes recent per-minute
-    // buckets from the local projections, and pushes absolute values to the
-    // account. Best-effort and fully inert while signed out — like the host
-    // registration above, it must never delay or fail a boot.
-    if (!accountProfileSyncUnavailableReason()) {
-      const usageReporterSql = yield* SqlClient.SqlClient;
-      const accountUsageReporter = createAccountUsageReporter({
-        sql: usageReporterSql,
-        baseDir: config.baseDir,
-        ...(config.devUrl ? { devUrl: config.devUrl } : {}),
-      });
-      registerAccountUsageReporterNudge(() => void accountUsageReporter.flushNow());
-      yield* Effect.addFinalizer(() =>
-        Effect.sync(() => {
-          registerAccountUsageReporterNudge(undefined);
-          accountUsageReporter.stop();
-        }),
-      );
-      yield* Effect.forkChild(
-        Stream.runForEach(orchestrationEngine.streamDomainEvents, (event) =>
-          isAccountUsageRelevantEventType(event.type)
-            ? Effect.sync(() => accountUsageReporter.notifyActivity())
-            : Effect.void,
-        ),
-      );
-    }
-    yield* startHostUsageSnapshotJob(config.baseDir);
-    // Beta and Remote: anonymous 24h health counts for diagnostics. The desktop
-    // relays them only while sharing is on; failures never break startup.
-    const desktopBundleId = process.env[SPACEVIBE_DESKTOP_BUNDLE_ID_ENV];
-    if (
-      desktopBundleId === SPACEVIBE_BETA_BUNDLE_ID ||
-      desktopBundleId === SPACEVIBE_REMOTE_BUNDLE_ID
-    ) {
-      yield* startBetaUsageSnapshotJob(config.baseDir);
-    }
     // Optional Claude OAuth keepalive. Disabled by default because it touches
     // Claude Code auth data in the background; users can opt in with
     // SPACEVIBE_CLAUDE_KEEPALIVE=1.

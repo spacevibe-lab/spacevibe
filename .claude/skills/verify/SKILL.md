@@ -39,35 +39,13 @@ Then open http://localhost:5899/.
 
 Chrome extension may be unavailable; `playwright` is a devDependency of `apps/web` — import it by absolute path from `apps/web/node_modules/playwright/index.mjs` in a scratch script.
 
-## Real provider feature verification
-
-The Mind- and Kanban-specific bullets below describe the feature branches
-under test (`agent/mind-feature-rebased`, `agent/kanban-v2-clean`), not
-mainline UI — run them while checking out or merging those branches.
+## Real provider verification
 
 - Use an installed, authorized provider/model, selected explicitly in the UI.
   Wait for model discovery to resolve before sending; a new composer can briefly
   display loading placeholders or default to a different model than expected.
 - A real UI-initiated turn exercises the browser WebSocket transport and provider
   gateway. Keep mechanical tool coverage separate from behavioral feature tests.
-- For continual-learning memory, naturally teach a project preference without
-  naming tools. Check its appearance in Mind, then ask a relevant question in a
-  **new thread in the same project**. Expand the worked/tool rows to distinguish
-  retrieval from conversation recollection or a plausible generic answer.
-- If a natural targeted query misses a saved fact, retain that failure before
-  trying a broad question about remembered facts. A successful broad recall does
-  not retroactively prove spontaneous recall on the original task.
-- To verify Mind auto-refresh, mount Mind before the agent saves, then leave it
-  untouched for at least one polling interval. Navigating, refreshing, or editing
-  a memory during the observation window is not independent polling evidence.
-- Project chips require multiple memory-bearing projects. Use distinct facts in
-  two disposable projects and verify each filter and each project profile.
-- Kanban's overview and per-project board are separate views. Click the project
-  heading for the four-column Attention board. For keyboard draft reorder, focus
-  the inner card button before Alt+ArrowUp/Down.
-- An idle-draft move-to-Done refusal requires a draft **without a goal**. Setting
-  a goal can start provider work and invalidate that precondition. Read the card
-  immediately before the probe, and retain the exact runtime error.
 - Do not manufacture aged/stale or high-volume cap evidence by mutating a live
   database. Use authorized fixtures or report those coverage gaps explicitly.
 
@@ -89,8 +67,7 @@ createdAt:new Date().toISOString(), envMode:'local'})`.
   not in `useStore.threads`/`draftThreadsByThreadId` bounces to a fresh chat via
   createFreshChat. Coordinator/agent threads are not in `threads`, so their
   URLs are not deep-linkable after reload — use in-session nav or a draft.
-- Store/logic probes (DevTools console via cmd+alt+j — `read_dom`/
-  `browser_console` tools report "Chrome is not in the foreground"):
+- Store/logic probes (DevTools console via cmd+alt+j):
   `useStore.getState()` from `/src/store.ts` (threads, projects,
   sidebarThreadSummaryById, threadsHydrated); `/src/workspacePathsStore.ts`
   (groupsWorkspaceRoot); `/src/lib/groupProjects.ts` (isGroupContainerProject);
@@ -99,21 +76,8 @@ createdAt:new Date().toISOString(), envMode:'local'})`.
 - Library panel refresh: the library root is
   `<SPACEVIBE_HOME>/dev/project-context/<projectId>/library`; `library.list` uses
   fs.readdir, so files/dirs created on disk appear without UI actions. Refresh
-  is triggered by the window `focus` event — do a real OS-level blur/focus
-  (`open -a TextEdit`, then re-activate the specific Chrome window via the
-  Window menu; `open -a "Google Chrome"` may surface a different Chrome window).
-- Coordinate mapping on the test Mac: real display 1600x1200, tool screenshot
-  space 1024x768 (≈0.64 scale, +~88px browser chrome y). With DevTools docked,
-  innerWidth≈1045 and the page is the left ~669px of the screenshot — get DOM
-  positions via `getBoundingClientRect()` in console, click `(x*0.64,
-(88+y)*0.64)`. In-app toasts can cover the header panel toggles.
+  is triggered by the window `focus` event.
 - GroupSettingsDialog saves without provider credentials (falls back to
   codex/gpt-5-codex) and creates the coordinator thread server-side; the
   coordinator's first turn then errors "Codex CLI is not installed" — expected
   in a no-credential env, not a config failure.
-
-## Devin Secrets Needed
-
-None for an already available no-auth provider/model in an isolated instance.
-Otherwise obtain the chosen provider's required credential through the approved
-secret mechanism; never put secret values in this skill or test artifacts.

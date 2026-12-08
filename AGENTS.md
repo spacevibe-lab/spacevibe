@@ -28,7 +28,7 @@ SpaceVibe ships two desktop apps from the same `main`: **SpaceVibe** (Stable) an
 - Beta and Stable have separate identities, data homes (`~/.spacevibe` vs `~/.spacevibe-beta`), and update feeds. Do not add code that reads, writes, or updates across them, except the one-way Stable → Beta copy in the Beta channel code.
 - Everything you merge ships in both apps. To keep a feature out of Stable, add its key to `BETA_ONLY_FEATURES` in `packages/shared/src/betaFeatures.ts`, refuse it on the server (authoritative), hide its entry points on the web, and make persisted state for it inert on Stable. Hiding UI alone is not a gate.
 - Migrations run in both apps. A migration added for a Beta-only feature must be additive so Stable ignores it safely.
-- Diagnostics are Beta-only. Never send diagnostics from Stable, and route every field through the shared allowlist and `diagnosticsRedaction.ts`. Never collect chat content, prompts, file contents, project names, credentials, or identity.
+- Diagnostics redaction helpers (`packages/shared/src/diagnosticsRedaction.ts`) redact local failure output; keep chat content, prompts, file contents, project names, credentials, and identity out of redacted diagnostic payloads.
 
 ## Transcript and UI safeguards
 
@@ -70,7 +70,7 @@ Migration changes require an independent review of data preservation, replay saf
 
 Keep unrelated formatter changes out of logic commits. If those formatting changes are necessary, place them in a separate format-only commit.
 
-Use the smallest relevant checks while iterating. For code changes, finish with `bun run fmt:check`, `bun run lint`, `bun run typecheck`, and affected Vitest tests. Use `bun run test`, never `bun test`, which selects a different runner. Cross-package or lifecycle changes warrant the broader repository test suite.
+Use the smallest relevant checks while iterating (always `bun run lint`, never raw `oxlint` without `--quiet`). For code changes, finish with `bun run check` (runs `fmt:check`, `lint`, `typecheck`, `brand:check`, and `check:ui`) plus affected Vitest tests — GitHub Actions CI is manual (`workflow_dispatch`), so local `bun run check` is the authoritative gate. Use `bun run test`, never `bun test`, which selects a different runner. Cross-package or lifecycle changes warrant the broader repository test suite.
 
 Run `bun run windows-runtime:check` for platform/process-boundary changes and `bun run migrations:check` for migration changes. Group heavyweight workspace checks into one final pass where practical. Prose-only changes need link, command, and instruction-consistency checks, not an unrelated application rebuild. Respect explicit user restrictions on execution and report any resulting verification gaps.
 

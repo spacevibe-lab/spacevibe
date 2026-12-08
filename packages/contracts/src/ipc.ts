@@ -38,7 +38,6 @@ import type {
   SavedInboxRecapIdInput,
 } from "./inboxRecaps";
 import type { RemoteResourceReference } from "./remoteResources";
-import type { DesktopProductAnalyticsBridge } from "./productAnalytics";
 import type {
   EditorDebugStartInput,
   EditorDebugActionInput,
@@ -1026,39 +1025,7 @@ export const DESKTOP_RENDERER_ERROR_MESSAGE_MAX_LENGTH = 1024;
 export const DESKTOP_RENDERER_ERROR_STACK_MAX_LENGTH = 8 * 1024;
 
 /** Fixed, bounded exception fields accepted by Beta's diagnostics IPC. */
-export interface DesktopRendererError {
-  readonly message: string;
-  readonly stack?: string | undefined;
-}
-
-/** Fixed categories only: never carry RPC arguments, DOM text, paths, or IDs. */
-export const DesktopDiagnosticActivity = Schema.Literals([
-  "chat.send",
-  "chat.stop",
-  "chat.open",
-  "chat.unblock",
-  "workspace.change",
-  "project.create",
-  "project.import",
-  "project.import.preview",
-  "project.import.catalog",
-  "workspace.search",
-  "workspace.read",
-  "browser.open",
-  "browser.navigate",
-  "browser.resize",
-  "window.resize",
-  "transport.reconnect",
-  "renderer.ready",
-]);
-export type DesktopDiagnosticActivity = typeof DesktopDiagnosticActivity.Type;
-export const DesktopDiagnosticBreadcrumb = Schema.Struct({
-  activity: DesktopDiagnosticActivity,
-  phase: Schema.Literals(["started", "succeeded", "failed"]),
-});
-export type DesktopDiagnosticBreadcrumb = typeof DesktopDiagnosticBreadcrumb.Type;
-
-/** Updater failure categories shared by the local queue and diagnostics ingest. */
+/** Updater failure categories shared by the local queue and diagnostics redaction. */
 export const DesktopUpdateFailureReason = Schema.Literals([
   "timeout",
   "network",
@@ -1110,18 +1077,8 @@ export const DesktopDiagnosticIssue = Schema.Struct({
 });
 export type DesktopDiagnosticIssue = typeof DesktopDiagnosticIssue.Type;
 export const DESKTOP_DIAGNOSTIC_ISSUE_PREFIX = "SPACEVIBE_DIAGNOSTIC_ISSUE ";
-export type DesktopDiagnosticReportStatus = "queued" | "sent" | "unavailable";
 
 export interface DesktopBridge {
-  productAnalytics?: DesktopProductAnalyticsBridge;
-  /** Present only when the desktop main process enables baked-in Beta diagnostics. */
-  betaDiagnostics?: {
-    rendererReady: () => void;
-    reportError: (error: DesktopRendererError) => void;
-    recordActivity?: (breadcrumb: DesktopDiagnosticBreadcrumb) => void;
-    reportIssue?: (issue: DesktopDiagnosticIssue) => Promise<string | null>;
-    getReportStatus?: (id: string) => Promise<DesktopDiagnosticReportStatus>;
-  };
   safariAccess?: {
     getInfo: () => Promise<DesktopSafariAccessInfo>;
     openSettings: () => Promise<boolean>;
