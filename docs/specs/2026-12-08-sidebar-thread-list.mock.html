@@ -1,0 +1,1421 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="utf-8" />
+    <title>SpaceVibe sidebar · final mock (F + G2)</title>
+    <style>
+      :root {
+        --bg: #131313;
+        --line: rgba(255, 255, 255, 0.1);
+        --line2: rgba(255, 255, 255, 0.16);
+        --text: #ffffff;
+        --muted: #9b9b9b;
+        --faint: #6e6e6e;
+        --pink: #ff37c7;
+        --brand: #e34998;
+        --page: #0b0b0b;
+        --band: rgba(255, 255, 255, 0.04);
+      }
+      .light {
+        --bg: #ffffff;
+        --line: rgba(0, 0, 0, 0.09);
+        --line2: rgba(0, 0, 0, 0.16);
+        --text: #131313;
+        --muted: #7d7d7d;
+        --faint: #a8a8a8;
+        --pink: #e34998;
+        --page: #e9e9e9;
+        --band: rgba(0, 0, 0, 0.03);
+      }
+      * {
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        background: var(--page);
+        font-family:
+          "Basel",
+          "Inter",
+          -apple-system,
+          system-ui,
+          sans-serif;
+        color: var(--text);
+        -webkit-font-smoothing: antialiased;
+        font-feature-settings: "tnum" 1;
+      }
+      svg {
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 1.6;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+      button {
+        font: inherit;
+        color: inherit;
+      }
+      .stage {
+        position: absolute;
+        left: 50%;
+        top: 50%;
+        width: 1440px;
+        height: 900px;
+        transform: translate(-50%, -50%);
+      }
+      .window {
+        width: 100%;
+        height: 100%;
+        display: flex;
+        border-radius: 14px;
+        overflow: hidden;
+        background: var(--bg);
+        box-shadow:
+          0 0 0 1px var(--line),
+          0 30px 80px rgba(0, 0, 0, 0.35);
+      }
+
+      /* sidebar: same surface as chat, separated by one vertical line */
+      .side {
+        width: 316px;
+        flex: none;
+        display: flex;
+        flex-direction: column;
+        min-height: 0;
+        border-right: 1px solid var(--line);
+      }
+      .tb {
+        height: 52px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 0 14px 0 18px;
+      }
+      .lights {
+        display: flex;
+        gap: 8px;
+      }
+      .lights i {
+        width: 12px;
+        height: 12px;
+        border-radius: 50%;
+        background: #3a3a3a;
+      }
+      .light .lights i {
+        background: #d9d9d9;
+      }
+      .ib {
+        width: 34px;
+        height: 34px;
+        border: 1px solid var(--line);
+        background: none;
+        border-radius: 12px;
+        display: grid;
+        place-items: center;
+        color: var(--text);
+        cursor: pointer;
+        transition: border-color 0.15s;
+      }
+      .ib:hover {
+        border-color: var(--line2);
+      }
+      .ib svg {
+        width: 16px;
+        height: 16px;
+      }
+
+      /* nav: icon buttons, active = 1px outline (no fill) */
+      .nav {
+        display: flex;
+        gap: 6px;
+        padding: 4px 14px 12px;
+        border-bottom: 1px solid var(--line);
+      }
+      .nv {
+        position: relative;
+        width: 40px;
+        height: 36px;
+        border: 1px solid transparent;
+        border-radius: 12px;
+        background: none;
+        color: var(--muted);
+        display: grid;
+        place-items: center;
+        cursor: pointer;
+        transition:
+          color 0.15s,
+          border-color 0.15s;
+      }
+      .nv svg {
+        width: 19px;
+        height: 19px;
+      }
+      .nv:hover {
+        color: var(--text);
+        border-color: var(--line);
+      }
+      .nv.on {
+        color: var(--text);
+        border-color: var(--line2);
+      }
+      .nv .n {
+        position: absolute;
+        top: 3px;
+        right: 3px;
+        min-width: 15px;
+        height: 15px;
+        padding: 0 4px;
+        border-radius: 999px;
+        background: var(--text);
+        color: var(--bg);
+        font-size: 10px;
+        font-weight: 600;
+        line-height: 15px;
+      }
+      .nv::after {
+        content: attr(data-tip);
+        position: absolute;
+        top: calc(100% + 6px);
+        left: 50%;
+        transform: translate(-50%, -2px);
+        white-space: nowrap;
+        padding: 5px 9px;
+        border-radius: 8px;
+        border: 1px solid var(--line2);
+        background: var(--bg);
+        color: var(--text);
+        font-size: 12px;
+        opacity: 0;
+        pointer-events: none;
+        transition:
+          opacity 0.12s,
+          transform 0.12s;
+        z-index: 5;
+      }
+      .nv:hover::after {
+        opacity: 1;
+        transform: translate(-50%, 0);
+      }
+
+      .list {
+        flex: 1;
+        min-height: 0;
+        overflow-y: auto;
+        padding: 4px 10px 16px;
+        scrollbar-width: none;
+      }
+      .gh {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        column-gap: 12px;
+        align-items: end;
+        padding: 18px 10px 8px;
+        font-size: 13px;
+        font-weight: 500;
+        color: var(--muted);
+      }
+      .gh span:first-child {
+        grid-column: 1;
+        min-width: 0;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .gh span:last-child {
+        grid-column: 2;
+      }
+      .gh + .row {
+        margin-top: 0;
+      }
+
+      /* thread row: two clear text levels, outline (not fill) for hover/selected */
+      .row {
+        position: relative;
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        column-gap: 10px;
+        align-items: center;
+        min-height: 44px;
+        padding: 0 10px 0 14px;
+        border: 1px solid transparent;
+        border-radius: 14px;
+        cursor: pointer;
+        transition: border-color 0.15s;
+      }
+      .row:hover {
+        border-color: var(--line);
+      }
+      .row.sel {
+        border-color: var(--line2);
+        box-shadow: inset 0 0 0 1px var(--line2);
+      }
+      .row .t {
+        font-size: 15px;
+        font-weight: 500;
+        color: var(--text);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .row.done:not(.sel) .t {
+        color: var(--muted);
+      }
+      .row .r {
+        white-space: nowrap;
+        font-size: 14px;
+        color: var(--muted);
+        display: flex;
+        gap: 10px;
+        align-items: center;
+        justify-content: flex-end;
+        min-width: 0;
+      }
+      .row {
+        padding-top: 9px;
+        padding-bottom: 9px;
+        row-gap: 3px;
+      }
+      .row .t {
+        grid-column: 1;
+        grid-row: 1;
+      }
+      .row .r {
+        grid-column: 2;
+        grid-row: 1;
+      }
+      .sub {
+        grid-column: 1/-1;
+        grid-row: 2;
+        font-size: 13px;
+        color: var(--muted);
+        line-height: 18px;
+        padding: 0;
+        margin: 0;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        transition: opacity 0.25s;
+      }
+      .sub.fade {
+        opacity: 0;
+      }
+
+      /* status glyphs on one axis */
+      .g {
+        width: 16px;
+        height: 16px;
+        display: grid;
+        place-items: center;
+      }
+      .g:empty {
+        display: none;
+      }
+      .spin {
+        width: 14px;
+        height: 14px;
+        border-radius: 50%;
+        border: 1.6px solid var(--line2);
+        border-top-color: var(--text);
+        animation: sp 1s linear infinite;
+      }
+      @keyframes sp {
+        to {
+          transform: rotate(360deg);
+        }
+      }
+      .need {
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: var(--pink);
+      }
+      .err {
+        width: 16px;
+        height: 16px;
+        border-radius: 50%;
+        border: 1.6px solid #ff5f52;
+        color: #ff5f52;
+        font-size: 10px;
+        font-weight: 700;
+        display: grid;
+        place-items: center;
+        line-height: 1;
+      }
+      .unseen {
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        background: var(--text);
+      }
+
+      /* chat */
+      .chat {
+        flex: 1;
+        min-width: 0;
+        display: flex;
+        flex-direction: column;
+      }
+      .ch {
+        height: 52px;
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 0 28px;
+        border-bottom: 1px solid var(--line);
+      }
+      .ch {
+        min-width: 0;
+      }
+      .ch b {
+        font-size: 16px;
+        font-weight: 500;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        max-width: 60%;
+      }
+      .ch span {
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .ch span {
+        font-size: 14px;
+        color: var(--muted);
+      }
+      .msgs {
+        flex: 1;
+        overflow: auto;
+        padding: 32px 0;
+      }
+      .col {
+        width: 620px;
+        margin: 0 0 0 96px;
+      }
+      .m {
+        overflow-wrap: anywhere;
+        margin: 0 0 22px;
+        font-size: 16px;
+        line-height: 1.6;
+      }
+      .m.u {
+        margin-left: auto;
+        width: max-content;
+        max-width: 75%;
+        border: 1px solid var(--line2);
+        padding: 10px 16px;
+        border-radius: 20px;
+      }
+      .m.a small {
+        display: block;
+        color: var(--muted);
+        font-size: 13px;
+        margin-bottom: 2px;
+      }
+      .comp {
+        margin: 0 0 28px 96px;
+        width: 620px;
+        border: 1px solid var(--line2);
+        border-radius: 24px;
+        padding: 16px 16px 12px 20px;
+      }
+      .comp .ph {
+        color: var(--muted);
+        font-size: 16px;
+        height: 44px;
+      }
+      .crow {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+      }
+      .plus {
+        width: 34px;
+        height: 34px;
+        border-radius: 50%;
+        border: 1px solid var(--line);
+        background: none;
+        color: var(--text);
+        display: grid;
+        place-items: center;
+      }
+      .plus svg {
+        width: 16px;
+        height: 16px;
+      }
+      .send {
+        width: 36px;
+        height: 36px;
+        border-radius: 50%;
+        border: 0;
+        background: var(--brand);
+        color: #fff;
+        display: grid;
+        place-items: center;
+      }
+      .send svg {
+        width: 17px;
+        height: 17px;
+        stroke-width: 2;
+      }
+
+      .lg {
+        display: inline-grid;
+        place-items: center;
+        width: 14px;
+        height: 14px;
+        margin-right: 6px;
+        vertical-align: -2px;
+        color: var(--text);
+      }
+      .lg svg {
+        width: 14px;
+        height: 14px;
+      }
+      .av svg {
+        width: 16px;
+        height: 16px;
+      }
+      .gn {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+      .pl {
+        flex: none;
+        width: 18px;
+        height: 18px;
+        display: grid;
+        place-items: center;
+        color: var(--text);
+      }
+      .pl svg {
+        width: 18px;
+        height: 18px;
+      }
+      .gh {
+        font-size: 14px;
+        color: var(--text);
+      }
+      /* ---- separation variants (toggle in caption) ---- */
+      .v-gap .row {
+        margin-bottom: 6px;
+      }
+      .v-gap .row {
+        row-gap: 1px;
+      }
+      .v-line .row {
+        border-radius: 0;
+        border-width: 0 0 1px 0;
+        border-color: transparent;
+        border-bottom-color: var(--line);
+        padding-top: 12px;
+        padding-bottom: 12px;
+      }
+      .v-line .row:hover {
+        border-bottom-color: var(--line2);
+        border-color: transparent transparent var(--line2) transparent;
+      }
+      .v-line .row.sel {
+        border-radius: 14px;
+        border: 1px solid var(--line2);
+        box-shadow: none;
+      }
+      .v-card .row {
+        border-color: var(--line);
+        margin-bottom: 8px;
+        padding-top: 11px;
+        padding-bottom: 11px;
+      }
+      .v-card .row:hover {
+        border-color: var(--line2);
+      }
+      .v-card .row.sel {
+        border-color: var(--text);
+        box-shadow: none;
+      }
+      .v-contrast .row .t {
+        font-weight: 600;
+      }
+      .v-contrast .sub {
+        font-size: 12px;
+        color: var(--faint);
+      }
+      .v-avatar .row {
+        grid-template-columns: 28px minmax(0, 1fr) auto;
+      }
+      .v-avatar .row .av {
+        display: grid;
+      }
+      .v-avatar .row .t {
+        grid-column: 2;
+      }
+      .v-avatar .row .r {
+        grid-column: 3;
+      }
+      .v-avatar .sub {
+        grid-column: 2/-1;
+      }
+      .av {
+        display: none;
+        grid-column: 1;
+        grid-row: 1/3;
+        width: 28px;
+        height: 28px;
+        border-radius: 50%;
+        border: 1px solid var(--line2);
+        place-items: center;
+        font-size: 11px;
+        font-weight: 600;
+        color: var(--text);
+        align-self: center;
+      }
+      .v-time .gh.tb2 {
+        display: grid;
+      }
+      .vbar {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        margin: 0 0 12px;
+      }
+      .vbar button[aria-pressed="true"] {
+        border-color: #fff;
+        background: rgba(255, 255, 255, 0.08);
+      }
+
+      /* F: A+D, rows have no padding; selection outline is drawn into the gap */
+      .v-flow .list {
+        padding: 4px 20px 16px;
+      }
+      .v-flow .gh {
+        padding: 20px 0 12px;
+      }
+      .v-flow .row {
+        padding: 0;
+        margin: 0 0 16px;
+        border: 0;
+        border-radius: 0;
+        row-gap: 2px;
+        min-height: 0;
+        box-shadow: none;
+      }
+      .v-flow .row::before {
+        content: "";
+        position: absolute;
+        inset: -7px -9px;
+        border: 1px solid transparent;
+        border-radius: 14px;
+        pointer-events: none;
+        transition: border-color 0.15s;
+      }
+      .v-flow .row:hover::before {
+        border-color: var(--line);
+      }
+      .v-flow .row.sel::before {
+        border-color: var(--line2);
+      }
+      .v-flow .row .t {
+        font-weight: 600;
+      }
+      .v-flow .sub {
+        font-size: 12.5px;
+        color: var(--faint);
+      }
+
+      /* ---- G options ---- */
+      /* G1 mono logos: only status carries color */
+      .v-mono .lg,
+      .v-mono .pl,
+      .v-mono .av {
+        color: var(--muted);
+      }
+      .v-mono .lg svg *,
+      .v-mono .pl svg *,
+      .v-mono .av svg * {
+        fill: currentColor !important;
+        stroke: currentColor;
+      }
+      .v-mono .pl svg path[stroke] {
+        stroke: var(--bg) !important;
+        fill: none !important;
+      }
+      .v-mono .row:hover .lg,
+      .v-mono .row.sel .lg {
+        color: var(--text);
+      }
+      /* G2 project header: small caps gray + hairline above */
+      .v-head .gh {
+        font-size: 11.5px;
+        font-weight: 500;
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+        color: var(--muted);
+        border-top: 1px solid var(--line);
+        margin-top: 8px;
+      }
+      .v-head .gh:first-child {
+        border-top: 0;
+        margin-top: 0;
+      }
+      .v-head .pl {
+        width: 14px;
+        height: 14px;
+      }
+      .v-head .pl svg {
+        width: 14px;
+        height: 14px;
+      }
+      /* G3 clarity: contrast, stronger selection, unseen titles stay bright */
+      .v-clear {
+        --faint: #808080;
+      }
+      .light.v-clear,
+      .light .v-clear {
+        --faint: #666666;
+      }
+      html.light body.v-clear {
+        --faint: #666666;
+      }
+      .v-clear .row.done.is-unseen .t {
+        color: var(--text);
+      }
+      .v-clear .row.sel {
+        border-color: rgba(255, 255, 255, 0.36);
+      }
+      .v-clear.v-flow .row.sel::before {
+        border-color: rgba(255, 255, 255, 0.36);
+      }
+      html.light body.v-clear .row.sel,
+      html.light body.v-clear.v-flow .row.sel::before {
+        border-color: rgba(0, 0, 0, 0.32);
+      }
+      .msg {
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .sub {
+        display: flex;
+        align-items: center;
+      }
+      .sub .lg {
+        flex: none;
+      }
+      /* G6 radar gutter on the sidebar edge */
+      .side {
+        position: relative;
+      }
+      .radar {
+        position: absolute;
+        right: -2px;
+        width: 8px;
+        z-index: 4;
+        pointer-events: none;
+      }
+      .radar .tk {
+        position: absolute;
+        right: 2px;
+        height: 2px;
+        margin-top: -1px;
+        border-radius: 1px;
+        pointer-events: auto;
+        cursor: pointer;
+      }
+      .radar .tk.n {
+        width: 7px;
+        background: var(--pink);
+      }
+      .radar .tk.e {
+        width: 7px;
+        background: #ff5f52;
+      }
+      .radar .tk.r {
+        width: 4px;
+        background: rgba(255, 255, 255, 0.35);
+      }
+      html.light .radar .tk.r {
+        background: rgba(0, 0, 0, 0.3);
+      }
+      .radar .vp {
+        position: absolute;
+        right: 0;
+        width: 2px;
+        border-radius: 1px;
+        background: var(--line2);
+      }
+
+      /* explainer */
+      .cap {
+        position: fixed;
+        top: 20px;
+        right: 20px;
+        width: 320px;
+        max-height: calc(100vh - 40px);
+        overflow: auto;
+        background: #131313;
+        color: #fff;
+        border: 1px solid rgba(255, 255, 255, 0.16);
+        border-radius: 20px;
+        padding: 18px;
+        font-size: 13px;
+        line-height: 1.55;
+        z-index: 9;
+      }
+      .cap h2 {
+        margin: 0 0 6px;
+        font-size: 17px;
+        font-weight: 500;
+      }
+      .cap p {
+        margin: 0 0 10px;
+        color: #9b9b9b;
+      }
+      .cap ul {
+        margin: 0 0 10px;
+        padding-left: 16px;
+        color: #9b9b9b;
+      }
+      .cap li {
+        margin-bottom: 4px;
+      }
+      .cap .btns {
+        display: flex;
+        gap: 6px;
+        flex-wrap: wrap;
+      }
+      .cap button {
+        height: 30px;
+        padding: 0 12px;
+        border-radius: 999px;
+        border: 1px solid rgba(255, 255, 255, 0.16);
+        background: none;
+        color: #fff;
+        font-size: 13px;
+        cursor: pointer;
+      }
+      .cap button:hover {
+        border-color: rgba(255, 255, 255, 0.32);
+      }
+      .cap.hide {
+        display: none;
+      }
+      .showcap {
+        position: fixed;
+        top: 20px;
+        right: 20px;
+        display: none;
+        height: 30px;
+        padding: 0 12px;
+        border-radius: 999px;
+        border: 1px solid rgba(255, 255, 255, 0.16);
+        background: #131313;
+        color: #fff;
+        font-size: 13px;
+        cursor: pointer;
+        z-index: 9;
+      }
+    </style>
+  </head>
+  <body class="v-flow v-head">
+    <div class="stage">
+      <div class="window">
+        <aside class="side">
+          <div class="radar" id="radar" aria-hidden="true"></div>
+          <div class="tb">
+            <div class="lights"><i></i><i></i><i></i></div>
+            <div style="display: flex; gap: 2px">
+              <button class="ib" aria-label="Tìm">
+                <svg viewBox="0 0 24 24">
+                  <circle cx="11" cy="11" r="6.5" />
+                  <path d="m20 20-4-4" />
+                </svg>
+              </button>
+              <button class="ib" aria-label="Thread mới">
+                <svg viewBox="0 0 24 24">
+                  <path d="M12 20h9" />
+                  <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z" />
+                </svg>
+              </button>
+            </div>
+          </div>
+          <nav class="nav">
+            <button class="nv on" data-tip="Home" aria-label="Home">
+              <svg viewBox="0 0 24 24">
+                <path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z" />
+              </svg></button
+            ><button class="nv" data-tip="Canvas" aria-label="Canvas">
+              <svg viewBox="0 0 24 24">
+                <rect x="3" y="3" width="7.5" height="7.5" rx="1.5" />
+                <rect x="13.5" y="3" width="7.5" height="7.5" rx="1.5" />
+                <rect x="3" y="13.5" width="7.5" height="7.5" rx="1.5" />
+                <rect x="13.5" y="13.5" width="7.5" height="7.5" rx="1.5" />
+              </svg></button
+            ><button class="nv" data-tip="Pull requests" aria-label="Pull requests">
+              <svg viewBox="0 0 24 24">
+                <circle cx="6" cy="5.5" r="2" />
+                <circle cx="6" cy="18.5" r="2" />
+                <circle cx="18" cy="18.5" r="2" />
+                <path d="M6 7.5v9" />
+                <path d="M18 16.5V10a3 3 0 0 0-3-3h-3" />
+                <path d="m14 4-2.5 3L14 10" /></svg
+              ><span class="n">3</span></button
+            ><button class="nv" data-tip="Automations" aria-label="Automations">
+              <svg viewBox="0 0 24 24"><path d="M13 2 4 14h7l-1 8 9-12h-7z" /></svg>
+            </button>
+          </nav>
+          <div class="list" id="list"></div>
+        </aside>
+        <main class="chat">
+          <div class="ch"><b id="title"></b><span id="meta"></span></div>
+          <div class="msgs"><div class="col" id="msgs"></div></div>
+          <div class="comp">
+            <div class="ph">Ask anything…</div>
+            <div class="crow">
+              <button class="plus" aria-label="Thêm">
+                <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" /></svg>
+              </button>
+              <button class="send" aria-label="Gửi">
+                <svg viewBox="0 0 24 24">
+                  <path d="M12 19V5" />
+                  <path d="m5 12 7-7 7 7" />
+                </svg>
+              </button>
+            </div>
+          </div>
+        </main>
+      </div>
+    </div>
+
+    <section class="cap" id="cap">
+      <h2>Sidebar · bản chốt (F + G2)</h2>
+      <ul>
+        <li>Thread không đệm, cách nhau 16px. Tên đậm, dòng phụ mờ</li>
+        <li>Dòng 2: logo agent + tin nhắn mới nhất. Không tên agent, giờ, diff, nút Duyệt</li>
+        <li>Chấm trạng thái cuối dòng tên. Chỉ trạng thái có màu</li>
+        <li>Viền thread đang mở vẽ lấn vào khe, chữ không xê dịch</li>
+        <li>Tiêu đề project: logo + chữ hoa nhỏ xám + đường kẻ mảnh phía trên</li>
+      </ul>
+      <div class="btns">
+        <button id="theme">Đổi sang Sáng</button>
+        <button id="more">+ 20 thread giả</button>
+        <button id="bad">Dữ liệu xấu</button>
+        <button id="hide">Ẩn chú thích</button>
+      </div>
+    </section>
+    <button class="showcap" id="showcap">Hiện chú thích</button>
+
+    <script>
+      (function () {
+        var AG = { claude: "Claude", codex: "Codex", cursor: "Cursor", gemini: "Antigravity" };
+        var LOGO = {
+          claude:
+            '<svg viewBox="0 0 256 257"><path fill="#D97757" d="m50.23 170.32 50.36-28.26.843-2.46-.843-1.36h-2.46l-8.43-.518-28.77-.778-24.95-1.04-24.18-1.3-6.09-1.3L0 125.8l.583-3.76 5.12-3.43 7.32.648 16.2 1.1 24.3 1.69 17.63 1.04 26.12 2.72h4.15l.583-1.69-1.43-1.04-1.1-1.04-25.15-17.05-27.22-18.02-14.26-10.37-7.71-5.25-3.89-4.92-1.69-10.76 7-7.71 9.4.649 2.4.648 9.53 7.32 20.35 15.75L94.82 91.9l3.89 3.24 1.55-1.1.195-.777-1.75-2.92-14.45-26.12-15.43-26.57-6.87-11.02-1.81-6.61c-.648-2.72-1.1-4.99-1.1-7.78l7.97-10.82L71.42 0 82.05 1.43l4.47 3.89 6.61 15.1 10.69 23.79 16.59 32.34 4.86 9.59 2.59 8.88.973 2.72h1.69v-1.56l1.36-18.21 2.53-22.36 2.46-28.78.843-8.1 4.02-9.72 7.97-5.25 6.22 2.98 5.12 7.32-.713 4.73-3.05 19.77-5.96 30.98-3.89 20.74h2.27l2.59-2.59 10.5-13.93 17.63-22.04 7.78-8.75 9.07-9.66 5.83-4.6h11.02l8.1 12.05-3.63 12.44-11.34 14.39-9.4 12.18-13.48 18.15-8.43 14.52.778 1.17 2.01-.194 30.46-6.48 16.46-2.98 19.64-3.37 8.88 4.15.971 4.21-3.5 8.62-21 5.18-24.63 4.93-36.68 8.69-.454.32.519.65 16.53 1.55 7.07.389h17.3l32.21 2.4 8.43 5.57 5.05 6.8-.843 5.18-12.96 6.61-17.5-4.15-40.83-9.72-14-3.5h-1.94v1.17l11.67 11.41 21.39 19.31 26.77 24.89 1.36 6.16-3.43 4.86-3.63-.518-23.53-17.69-9.07-7.97-20.55-17.3h-1.36v1.81l4.73 6.93 25.02 37.59 1.3 11.54-1.81 3.76-6.48 2.27-7.13-1.3-14.65-20.54-15.1-23.14-12.19-20.74-1.49.84-7.19 77.45-3.37 3.95-7.78 2.98-6.48-4.92-3.44-7.97 3.44-15.75 4.15-20.54 3.37-16.33 3.05-20.29 1.81-6.74-.13-.454-1.49.19-15.29 21-23.27 31.43-18.41 19.7-4.41 1.75-7.65-3.95.713-7.06 4.28-6.29 25.47-32.41 15.36-20.09 9.92-11.6-.065-1.69h-.583L44.07 198.12l-12.05 1.55-5.18-4.86.65-7.97 2.46-2.59 20.35-14-.64.06Z"/></svg>',
+          codex:
+            '<svg viewBox="0 0 24 24"><path fill="currentColor" d="M22.2819 9.8211a5.9847 5.9847 0 0 0-.5157-4.9108 6.0462 6.0462 0 0 0-6.5098-2.9A6.0651 6.0651 0 0 0 4.9807 4.1818a5.9847 5.9847 0 0 0-3.9977 2.9 6.0462 6.0462 0 0 0 .7427 7.0966 5.98 5.98 0 0 0 .511 4.9107 6.051 6.051 0 0 0 6.5146 2.9001A5.9847 5.9847 0 0 0 13.2599 24a6.0557 6.0557 0 0 0 5.7718-4.2058 5.9894 5.9894 0 0 0 3.9977-2.9001 6.0557 6.0557 0 0 0-.7475-7.0729zm-9.022 12.6081a4.4755 4.4755 0 0 1-2.8764-1.0408l.1419-.0804 4.7783-2.7582a.7948.7948 0 0 0 .3927-.6813v-6.7369l2.02 1.1686a.071.071 0 0 1 .038.052v5.5826a4.504 4.504 0 0 1-4.4945 4.4944zm-9.6607-4.1254a4.4708 4.4708 0 0 1-.5346-3.0137l.142.0852 4.783 2.7582a.7712.7712 0 0 0 .7806 0l5.8428-3.3685v2.3324a.0804.0804 0 0 1-.0332.0615L9.74 19.9502a4.4992 4.4992 0 0 1-6.1408-1.6464zM2.3408 7.8956a4.485 4.485 0 0 1 2.3655-1.9728V11.6a.7664.7664 0 0 0 .3879.6765l5.8144 3.3543-2.0201 1.1685a.0757.0757 0 0 1-.071 0l-4.8303-2.7865A4.504 4.504 0 0 1 2.3408 7.872zm16.5963 3.8558L13.1038 8.364 15.1192 7.2a.0757.0757 0 0 1 .071 0l4.8303 2.7913a4.4944 4.4944 0 0 1-.6765 8.1042v-5.6772a.79.79 0 0 0-.407-.667zm2.0107-3.0231l-.142-.0852-4.7735-2.7818a.7759.7759 0 0 0-.7854 0L9.409 9.2297V6.8974a.0662.0662 0 0 1 .0284-.0615l4.8303-2.7866a4.4992 4.4992 0 0 1 6.6802 4.66zM8.3065 12.863l-2.02-1.1638a.0804.0804 0 0 1-.038-.0567V6.0742a4.4992 4.4992 0 0 1 7.3757-3.4537l-.142.0805L8.704 5.459a.7948.7948 0 0 0-.3927.6813zm1.0976-2.3654l2.602-1.4998 2.6069 1.4998v2.9994l-2.5974 1.4997-2.6067-1.4997Z"/></svg>',
+          cursor:
+            '<svg viewBox="0 0 466.73 532.09"><path fill="currentColor" d="M457.43,125.94L244.42,2.96c-6.84-3.95-15.28-3.95-22.12,0L9.3,125.94c-5.75,3.32-9.3,9.46-9.3,16.11v247.99c0,6.65,3.55,12.79,9.3,16.11l213.01,122.98c6.84,3.95,15.28,3.95,22.12,0l213.01-122.98c5.75-3.32,9.3-9.46,9.3-16.11v-247.99c0-6.65-3.55-12.79-9.3-16.11h-.01ZM444.05,151.99l-205.63,356.16c-1.39,2.4-5.06,1.42-5.06-1.36v-233.21c0-4.66-2.49-8.97-6.53-11.31L24.87,145.67c-2.4-1.39-1.42-5.06,1.36-5.06h411.26c5.84,0,9.49,6.33,6.57,11.39h-.01Z"/></svg>',
+          gemini:
+            '<svg viewBox="0 0 16 15"><defs><linearGradient id="ag" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FBBC04"/><stop offset=".45" stop-color="#FC413D"/><stop offset="1" stop-color="#3186FF"/></linearGradient></defs><path fill="url(#ag)" d="M14.08 13.98C14.95 14.63 16.25 14.2 15.05 13.01C11.48 9.54 12.23 0 7.79 0C3.35 0 4.1 9.54 0.53 13.01C-0.77 14.31 0.64 14.63 1.5 13.98C4.86 11.71 4.65 7.7 7.79 7.7C10.93 7.7 10.72 11.71 14.08 13.98Z"/></svg>',
+        };
+        var PLOGO = {
+          "spacevibe-web":
+            '<svg viewBox="0 0 512 512"><path fill="currentColor" d="M 36 146 C 36 126 50 112 70 112 L 132 112 C 146 112 158 120 164 133 L 242 296 L 242 442 C 242 458 223 467 210 456 C 191 440 173 412 158 381 L 40 160 C 37 155 36 150 36 146 Z"/><path fill="currentColor" d="M 476 146 C 476 126 462 112 442 112 L 380 112 C 366 112 354 120 348 133 L 270 296 L 270 442 C 270 458 289 467 302 456 C 321 440 339 412 354 381 L 472 160 C 475 155 476 150 476 146 Z"/><path fill="currentColor" d="M 256 54 C 262 96 280 114 322 120 C 280 126 262 144 256 186 C 250 144 232 126 190 120 C 232 114 250 96 256 54 Z"/></svg>',
+          "landing-site":
+            '<svg viewBox="0 0 24 24"><rect width="24" height="24" rx="6" fill="#3B82F6"/><path d="M7 6v12h10" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+        };
+        var BOT =
+          '<svg viewBox="0 0 24 24" style="fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round"><rect x="4" y="8" width="16" height="11" rx="3"/><path d="M12 4v4M9 13h.01M15 13h.01"/></svg>';
+        var FOLDER =
+          '<svg viewBox="0 0 24 24" style="fill:none;stroke:currentColor;stroke-width:1.6"><path d="M3 7.5A1.5 1.5 0 0 1 4.5 6h4.2l2 2.2h8.8A1.5 1.5 0 0 1 21 9.7v8.8A1.5 1.5 0 0 1 19.5 20h-15A1.5 1.5 0 0 1 3 18.5z"/></svg>';
+        var GROUPS = ["spacevibe-web", "api-gateway", "landing-site"];
+        var T = [
+          {
+            id: "spore",
+            p: "spacevibe-web",
+            t: "Spore restyle sidebar",
+            a: "claude",
+            s: "running",
+            add: 212,
+            del: 48,
+            time: "2m",
+            lines: [
+              "Đang sửa Sidebar.logic.ts",
+              "Đang đọc props của Sidebar.tsx",
+              "Đang chạy bun run lint",
+            ],
+          },
+          {
+            id: "focus",
+            p: "spacevibe-web",
+            t: "Fix composer focus bug",
+            a: "codex",
+            s: "needs",
+            time: "9m",
+            lines: ["Chờ anh duyệt: git push fix/composer-focus"],
+          },
+          {
+            id: "dark",
+            p: "spacevibe-web",
+            t: "Dark mode toggle",
+            a: "cursor",
+            s: "done",
+            add: 34,
+            del: 2,
+            time: "3h",
+            unseen: true,
+            lines: ["Xong. 3 commit chờ review"],
+          },
+          {
+            id: "rate",
+            p: "api-gateway",
+            t: "Rate limiter for /v1/chat",
+            a: "codex",
+            s: "running",
+            add: 88,
+            del: 10,
+            time: "1m",
+            lines: ["Đang chạy test, 41/60", "Đang chạy test, 47/60", "Đang chạy test, 52/60"],
+          },
+          {
+            id: "effect",
+            p: "api-gateway",
+            t: "Migrate to Effect 4",
+            a: "gemini",
+            s: "error",
+            time: "25m",
+            lines: ["7 test hỏng trong src/effect"],
+          },
+          {
+            id: "hero",
+            p: "landing-site",
+            t: "Hero animation",
+            a: "claude",
+            s: "done",
+            add: 120,
+            del: 30,
+            time: "5h",
+            lines: ["Xong. Thêm bản giảm chuyển động"],
+          },
+          {
+            id: "price",
+            p: "landing-site",
+            t: "Pricing page copy",
+            a: "gemini",
+            s: "needs",
+            time: "14m",
+            lines: ["Hỏi anh: giữ $9 hay đổi $12 cho gói Pro?"],
+          },
+        ];
+        var sel = "spore",
+          tick = 0;
+        function esc(x) {
+          return String(x == null ? "" : x).replace(/[&<>"]/g, function (c) {
+            return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c];
+          });
+        }
+        function ag(a) {
+          return AG[a] || a || "Agent";
+        }
+        function fmtN(n) {
+          return n >= 1000 ? (n / 1000).toFixed(n >= 10000 ? 0 : 1) + "k" : String(n);
+        }
+        var list = document.getElementById("list");
+
+        function glyph(r) {
+          if (r.s === "running") return '<span class="spin"></span>';
+          if (r.s === "needs") return '<span class="need"></span>';
+          if (r.s === "error") return '<span class="err">!</span>';
+          if (r.unseen) return '<span class="unseen"></span>';
+          return "";
+        }
+        function on(c) {
+          return document.body.classList.contains(c);
+        }
+        function cleanMsg(m) {
+          m = m.replace(/^(Chờ anh duyệt|Hỏi anh)\s*:\s*/i, "").replace(/^Xong\.\s*/i, "");
+          return m.replace(/(?:[\w.-]+\/){2,}([\w.-]+)/g, "…/$1");
+        }
+        function subInner(r, i) {
+          var m = (r.lines[i % r.lines.length] || "").replace(/\s+/g, " ");
+          if (on("v-clean")) m = cleanMsg(m);
+          return (
+            '<span class="lg" role="img" aria-label="' +
+            esc(ag(r.a)) +
+            '">' +
+            (LOGO[r.a] || BOT) +
+            "</span>" +
+            '<span class="msg"' +
+            (on("v-clean") ? ' dir="auto"' : "") +
+            ">" +
+            (esc(m) || "Chưa có tin nhắn") +
+            "</span>"
+          );
+        }
+        function rowHTML(r) {
+          var sub =
+            '<div class="sub"' +
+            (on("v-clean") ? "" : ' dir="auto"') +
+            ' data-sub="' +
+            r.id +
+            '">' +
+            subInner(r, tick) +
+            "</div>";
+          return (
+            '<div class="row ' +
+            r.s +
+            (r.unseen ? " is-unseen" : "") +
+            (r.id === sel ? " sel" : "") +
+            '" data-id="' +
+            r.id +
+            '">' +
+            '<span class="av">' +
+            (LOGO[r.a] || esc((ag(r.a)[0] || "?").toUpperCase())) +
+            '</span><span class="t" dir="auto">' +
+            (esc(r.t) || '<i style="color:var(--muted)">Chưa có tên</i>') +
+            "</span>" +
+            '<span class="r"><span class="g">' +
+            glyph(r) +
+            "</span></span>" +
+            sub +
+            "</div>"
+          );
+        }
+        function radar() {
+          var el = document.getElementById("radar");
+          if (!el) return;
+          if (!on("v-radar") || list.scrollHeight <= list.clientHeight + 1) {
+            el.innerHTML = "";
+            return;
+          }
+          var lb = list.getBoundingClientRect(),
+            sb = document.querySelector(".side").getBoundingClientRect();
+          el.style.top = lb.top - sb.top + "px";
+          el.style.height = lb.height + "px";
+          var H = list.scrollHeight,
+            h = "";
+          list.querySelectorAll(".row").forEach(function (row) {
+            var k = row.classList.contains("needs")
+              ? "n"
+              : row.classList.contains("error")
+                ? "e"
+                : row.classList.contains("running")
+                  ? "r"
+                  : "";
+            if (!k) return;
+            h +=
+              '<i class="tk ' +
+              k +
+              '" data-go="' +
+              row.dataset.id +
+              '" style="top:' +
+              ((row.offsetTop + row.offsetHeight / 2) / H) * 100 +
+              '%"></i>';
+          });
+          h +=
+            '<b class="vp" style="top:' +
+            (list.scrollTop / H) * 100 +
+            "%;height:" +
+            (list.clientHeight / H) * 100 +
+            '%"></b>';
+          el.innerHTML = h;
+        }
+        function order() {
+          var o = [];
+          GROUPS.forEach(function (g) {
+            T.forEach(function (r) {
+              if (r.p === g) o.push(r);
+            });
+          });
+          return o;
+        }
+        function render() {
+          var h = "";
+          GROUPS.forEach(function (g) {
+            var items = T.filter(function (r) {
+              return r.p === g;
+            });
+            h +=
+              '<div class="gh"><span class="gn"><span class="pl">' +
+              (PLOGO[g] || FOLDER) +
+              "</span>" +
+              esc(g) +
+              "</span><span>" +
+              items.length +
+              "</span></div>";
+            items.forEach(function (r) {
+              h += rowHTML(r);
+            });
+          });
+          list.innerHTML = h;
+          requestAnimationFrame(radar);
+          var cur = T.find(function (r) {
+            return r.id === sel;
+          });
+          document.getElementById("title").textContent = cur.t;
+          document.getElementById("meta").textContent = cur.p + " · " + ag(cur.a);
+          document.getElementById("msgs").innerHTML =
+            '<div class="m u">' +
+            esc(cur.t) +
+            ". Làm gọn, đừng thêm gì thừa.</div>" +
+            '<div class="m a"><small>' +
+            esc(ag(cur.a)) +
+            "</small>Đã đọc code liên quan. Tôi sửa từng phần và chạy test sau mỗi bước.</div>" +
+            '<div class="m a"><small>' +
+            esc(ag(cur.a)) +
+            "</small>" +
+            esc(cur.lines[0]) +
+            ".</div>";
+        }
+        list.addEventListener("scroll", function () {
+          requestAnimationFrame(radar);
+        });
+        document.getElementById("radar").addEventListener("click", function (e) {
+          var t = e.target.closest("[data-go]");
+          if (!t) return;
+          sel = t.dataset.go;
+          render();
+          var row = list.querySelector('.row[data-id="' + sel + '"]');
+          if (row) row.scrollIntoView({ block: "center", behavior: "smooth" });
+        });
+        list.addEventListener("click", function (e) {
+          var ok = e.target.closest("[data-ok]");
+          if (ok) {
+            var r = T.find(function (x) {
+              return x.id === ok.dataset.ok;
+            });
+            r.s = "running";
+            r.lines = ["Đã duyệt. Đang tiếp tục"];
+            render();
+            return;
+          }
+          var row = e.target.closest(".row");
+          if (row) {
+            sel = row.dataset.id;
+            tick = 0;
+            render();
+          }
+        });
+        document.querySelectorAll(".nv").forEach(function (n) {
+          n.onclick = function () {
+            document.querySelectorAll(".nv").forEach(function (x) {
+              x.classList.toggle("on", x === n);
+            });
+          };
+        });
+        addEventListener("keydown", function (e) {
+          if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+          var o = order(),
+            i = o.findIndex(function (r) {
+              return r.id === sel;
+            });
+          i = Math.max(0, Math.min(o.length - 1, i + (e.key === "ArrowDown" ? 1 : -1)));
+          sel = o[i].id;
+          tick = 0;
+          render();
+          e.preventDefault();
+        });
+        setInterval(function () {
+          var next = tick + 1;
+          T.forEach(function (r) {
+            if (r.s !== "running" || r.lines.length < 2) return;
+            var sub = list.querySelector('[data-sub="' + r.id + '"]');
+            if (!sub) return;
+            if (on("v-clean")) {
+              sub.innerHTML = subInner(r, next);
+              return;
+            }
+            sub.classList.add("fade");
+            setTimeout(function () {
+              sub.innerHTML = subInner(r, next);
+              sub.classList.remove("fade");
+            }, 250);
+          });
+          tick = next;
+        }, 2200);
+        document.getElementById("theme").onclick = function () {
+          var l = document.documentElement.classList.toggle("light");
+          this.textContent = l ? "Đổi sang Tối" : "Đổi sang Sáng";
+        };
+        document.getElementById("more").onclick = function () {
+          var N = [
+            "Refactor auth middleware",
+            "Add i18n for settings",
+            "Bump Vite to 8.2",
+            "Fix flaky e2e login",
+            "Docs: release guide",
+            "Cache PR diff stats",
+            "Dark mode for charts",
+            "Retry on 429",
+            "Split ChatView.tsx",
+            "Telemetry audit",
+            "Optimize bundle size",
+            "Keyboard nav in palette",
+            "Upload progress bar",
+            "Fix Windows path quoting",
+            "Migrate store",
+            "Toast for copy",
+            "Lint unused exports",
+            "Pricing FAQ copy",
+            "Hero video poster",
+            "Sitemap generator",
+          ];
+          var S = ["done", "done", "running", "done", "needs", "done", "done", "error"],
+            A = ["claude", "codex", "cursor", "gemini"];
+          N.forEach(function (n, i) {
+            T.push({
+              id: "f" + i,
+              p: GROUPS[i % 3],
+              t: n,
+              a: A[i % 4],
+              s: S[i % S.length],
+              add: 5 + i * 9,
+              del: i * 2,
+              time: i + 1 + "h",
+              unseen: i % 5 === 0,
+              lines:
+                S[i % S.length] === "done"
+                  ? ["Xong. " + (2 + (i % 5)) + " file đã đổi"]
+                  : S[i % S.length] === "needs"
+                    ? ["Chờ anh duyệt lệnh chạy test"]
+                    : S[i % S.length] === "error"
+                      ? ["3 test hỏng, cần xem lại"]
+                      : ["Đang sửa " + n.toLowerCase(), "Đang chạy test"],
+            });
+          });
+          this.disabled = true;
+          this.textContent = "Đã thêm 20";
+          render();
+        };
+        document.getElementById("bad").onclick = function () {
+          var B = [
+            {
+              p: "spacevibe-web",
+              t: "Refactor the entire orchestration layer so that provider adapters own cancellation and reconnect semantics end to end",
+              a: "claude",
+              s: "running",
+              add: 18342,
+              del: 9921,
+              time: "2m",
+              lines: [
+                "Đang đọc apps/server/src/orchestration/providers/codex/sessionLifecycleCoordinator.ts và 41 file khác",
+              ],
+            },
+            {
+              p: "spacevibe-web",
+              t: "fix/https://github.com/spacevibe-lab/spacevibe/pull/123456789/files#diff-aaaaaaaaaaaaaaaaaaaa",
+              a: "codex",
+              s: "needs",
+              time: "59m",
+              lines: [
+                "Chờ anh duyệt: rm -rf node_modules && bun install --frozen-lockfile && bun run check && bun run test",
+              ],
+            },
+            {
+              p: "spacevibe-web",
+              t: "",
+              a: "cursor",
+              s: "running",
+              add: 0,
+              del: 0,
+              time: "now",
+              lines: [""],
+            },
+            {
+              p: "spacevibe-web",
+              t: "<script>alert(1)<\/script> <img src=x onerror=alert(2)> <b>đậm</b>",
+              a: "gemini",
+              s: "error",
+              time: "3d",
+              lines: ["Error: ENOENT\n    at Object.openSync (node:fs:601:3)\n    at readFileSync"],
+            },
+            {
+              p: "spacevibe-web",
+              t: "Sửa lỗi hiển thị tiếng Việt có dấu đầy đủ: Nguyễn Thị Hường, Phường Đông Hưng Thuận, Quận Mười Hai",
+              a: "claude",
+              s: "done",
+              add: 3,
+              del: 1,
+              time: "11mo",
+              unseen: true,
+              lines: ["Xong. Đã kiểm tra ỹ ữ ẵ ặ ẩ ộ ợ"],
+            },
+            {
+              p: "spacevibe-web",
+              t: "中文标题测试：重构侧边栏线程列表的渲染逻辑以及状态显示",
+              a: "codex",
+              s: "done",
+              add: 120,
+              del: 7,
+              time: "4w",
+              lines: ["完成。已更新三个文件"],
+            },
+            {
+              p: "spacevibe-web",
+              t: "تحديث واجهة المستخدم للشريط الجانبي",
+              a: "gemini",
+              s: "needs",
+              time: "2h",
+              lines: ["بانتظار موافقتك"],
+            },
+            {
+              p: "spacevibe-web",
+              t: "🚀🔥 Ship it!!! 🎉🎉🎉 emoji in title from user",
+              a: "cursor",
+              s: "done",
+              add: 1,
+              del: 0,
+              time: "1y",
+              lines: ["Done ✅"],
+            },
+            {
+              p: "spacevibe-web",
+              t: "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+              a: "very-long-custom-agent-name-from-plugin",
+              s: "running",
+              add: 999999,
+              del: 999999,
+              time: "12345d",
+              lines: ["x"],
+            },
+            {
+              p: "a-project-with-an-extremely-long-repository-name-that-never-ends-monorepo",
+              t: "Short",
+              a: "claude",
+              s: "needs",
+              time: "1m",
+              lines: ["?"],
+            },
+          ];
+          B.forEach(function (r, i) {
+            r.id = "bad" + i;
+            T.unshift(r);
+          });
+          if (
+            GROUPS.indexOf(
+              "a-project-with-an-extremely-long-repository-name-that-never-ends-monorepo",
+            ) < 0
+          )
+            GROUPS.push(
+              "a-project-with-an-extremely-long-repository-name-that-never-ends-monorepo",
+            );
+          sel = "bad0";
+          this.disabled = true;
+          this.textContent = "Đã thêm dữ liệu xấu";
+          render();
+        };
+        document.getElementById("hide").onclick = function () {
+          document.getElementById("cap").classList.add("hide");
+          document.getElementById("showcap").style.display = "block";
+        };
+        document.getElementById("showcap").onclick = function () {
+          document.getElementById("cap").classList.remove("hide");
+          this.style.display = "none";
+        };
+        render();
+      })();
+    </script>
+  </body>
+</html>
