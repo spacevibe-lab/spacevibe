@@ -49,8 +49,10 @@ __screenshots__/
 # Claude Code worktrees are local scratch checkouts, not part of the repo.
 .claude/worktrees/
 
-# Local implementation plans.
+# Local implementation plans and specs.
 /plans/
+/specs/
+/docs/specs/
 
 # Local Cloudflare deployment bundles and source maps.
 .wrangler/

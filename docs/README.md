@@ -12,5 +12,3 @@ folder keeps a small set of focused guides that stay in sync with the repository
 - [Release process](./release.md) — release and signing setup checklist.
 - [Beta channel](../BETA.md) — the packaged SpaceVibe Beta flavor, its isolated update feed, and how beta releases are cut.
 - [Canary workflow](./canary.md) — install, update, operate, and roll back an isolated Canary build.
-- [Master roadmap spec](./specs/00-spacevibe-master-spec.md) — 4-step verified roadmap from `v0.1.0` to telemetry/cloud cleanup, shell, visual identity, and OSS readiness.
-- [Agent workflow & guardrails spec](./specs/01-agent-workflow-spec.md) — quiet lint, whole-repo `check` / `check:ui` gates, untracked brand check, and per-file UI font ratchets.
