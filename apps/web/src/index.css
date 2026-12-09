@@ -846,6 +846,21 @@
 :root {
   color-scheme: light;
   --radius: 0.625rem;
+  /* SpaceVibe Preset A tuned radius roles. `--radius` (10px) drives the Tailwind scale:
+     rounded-md 8px (compact buttons, menu items), rounded-lg 10px (buttons, icon buttons,
+     toggles), rounded-xl 14px, rounded-3xl 22px. The named roles below keep nested surfaces
+     concentric: a 14px menu around 8px items, 12px fields, 16px cards, 22px dialogs. */
+  --radius-cta: 9999px;
+  --radius-input: 0.75rem;
+  --radius-menu: 0.875rem;
+  --radius-menu-item: 0.5rem;
+  --radius-card: 1rem;
+  --radius-dialog: 1.375rem;
+  /* Soft ambient lift for floating surfaces (menus, popovers) and dialogs. */
+  --shadow-elevated: 0 12px 32px -12px rgb(0 0 0 / 0.16), 0 2px 6px -2px rgb(0 0 0 / 0.06);
+  --shadow-dialog: 0 20px 44px -12px rgb(0 0 0 / 0.18), 0 2px 8px -2px rgb(0 0 0 / 0.06);
+  /* Brand focus ring for text fields: the theme's focus color, softened. */
+  --focus-ring-soft: color-mix(in srgb, var(--color-border-focus, var(--ring)) 32%, transparent);
   /* Depth of the fade where scrolling content meets an edge (transcript, sidebar
      panel, ScrollArea `scrollFade`). */
   --scroll-edge-fade-size: 1.5rem;
@@ -963,6 +978,9 @@
 
   @variant dark {
     color-scheme: dark;
+    --shadow-elevated: 0 16px 40px -12px rgb(0 0 0 / 0.6), 0 2px 8px -2px rgb(0 0 0 / 0.32);
+    --shadow-dialog: 0 20px 50px -12px rgb(0 0 0 / 0.75), 0 2px 8px -2px rgb(0 0 0 / 0.36);
+    --focus-ring-soft: color-mix(in srgb, var(--color-border-focus, var(--ring)) 40%, transparent);
     --background: #0e0e0e;
     --foreground: var(--color-neutral-100);
     --card: color-mix(in srgb, var(--background) 99%, var(--color-white));

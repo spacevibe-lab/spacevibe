@@ -47,13 +47,29 @@ function setSliderValue(label: string, value: number) {
   input.dispatchEvent(new Event("input", { bubbles: true }));
 }
 
+// The SpaceVibe default ships a solid window; these cases start from a theme that has opted
+// into glass.
+function glassThemeState() {
+  return {
+    ...DEFAULT_THEME_STATE,
+    mode: "dark" as const,
+    chromeThemes: {
+      ...DEFAULT_THEME_STATE.chromeThemes,
+      dark: { ...DEFAULT_THEME_STATE.chromeThemes.dark, opaqueWindows: false },
+    },
+  };
+}
+
 function bodyAlpha() {
   return Number(getComputedStyle(document.body).backgroundColor.match(/[\d.]+(?=\)$)/)?.[0]);
 }
 
-it("tunes opacity, desktop blur, and scope, then switches to a solid window", async () => {
+it("opts into glass, tunes opacity, desktop blur, and scope, then switches to a solid window", async () => {
   localStorage.setItem("spacevibe:theme", JSON.stringify({ ...DEFAULT_THEME_STATE, mode: "dark" }));
   await render(<ThemePackEditor variant="dark" />);
+  // SpaceVibe ships a solid window; glass is opt-in.
+  await expect.poll(() => root.getAttribute("data-window-material")).toBe("opaque");
+  await page.getByRole("radio", { name: "Translucent" }).click();
   await expect.poll(() => root.getAttribute("data-window-material")).toBe("translucent");
   await expect.poll(() => root.getAttribute("data-window-translucency")).toBe("window");
 
@@ -114,9 +130,11 @@ it("tunes opacity, desktop blur, and scope, then switches to a solid window", as
 
 it("leaves the blur to Hyprland on a compositor-blurred window", async () => {
   windowTranslucency.current = "compositor";
-  localStorage.setItem("spacevibe:theme", JSON.stringify({ ...DEFAULT_THEME_STATE, mode: "dark" }));
-  window.dispatchEvent(new StorageEvent("storage", { key: "spacevibe:theme" }));
+  localStorage.setItem("spacevibe:theme", JSON.stringify(glassThemeState()));
   await render(<ThemePackEditor variant="dark" />);
+  // Announce the stored state once the editor subscribes, so the theme store re-reads it rather
+  // than keeping the previous test's cached snapshot.
+  window.dispatchEvent(new StorageEvent("storage", { key: "spacevibe:theme" }));
   await expect.poll(() => root.getAttribute("data-window-material")).toBe("translucent");
   await expect.poll(() => root.getAttribute("data-window-translucency")).toBe("window");
   await expect.element(page.getByText("Set by your compositor")).toBeInTheDocument();

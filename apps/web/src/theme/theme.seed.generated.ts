@@ -129,9 +129,18 @@ export const THEME_SEED_CATALOG: Record<string, Partial<Record<ThemeVariant, Chr
     },
   },
   codex: CODEX_THEME_SEEDS,
+  // SpaceVibe "Preset A Tuned": Codex fonts and semantics on solid surfaces (#131313 dark,
+  // #ffffff light) with the pink accent. The panel, sidebar, control and hairline tones are
+  // derived in theme.logic.ts while the pack keeps this seed surface. Windows ship opaque;
+  // translucency stays opt-in through the opaqueWindows switch.
   spacevibe: {
-    dark: { ...CODEX_THEME_SEEDS.dark, accent: "#e34998" },
-    light: { ...CODEX_THEME_SEEDS.light, accent: "#c42878" },
+    dark: { ...CODEX_THEME_SEEDS.dark, accent: "#e34998", opaqueWindows: true, surface: "#131313" },
+    light: {
+      ...CODEX_THEME_SEEDS.light,
+      accent: "#c42878",
+      opaqueWindows: true,
+      surface: "#ffffff",
+    },
   },
   dracula: {
     dark: {

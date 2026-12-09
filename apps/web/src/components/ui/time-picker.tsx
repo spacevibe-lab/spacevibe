@@ -101,7 +101,9 @@ function TimeColumn({
               variant={isSelected ? "default" : "ghost"}
               role="option"
               aria-selected={isSelected}
-              className="shrink-0 justify-center tabular-nums"
+              // A list option, not a CTA: keep the 8px menu-row corner and regular weight even when
+              // the selected row takes the primary fill.
+              className="shrink-0 justify-center rounded-[var(--radius-menu-item)] font-medium tabular-nums"
               onClick={() => onSelect(entry)}
             >
               {pad(entry)}

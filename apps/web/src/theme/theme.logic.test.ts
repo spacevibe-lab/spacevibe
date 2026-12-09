@@ -287,6 +287,9 @@ describe("code theme seeds", () => {
     const nextState = setThemeCodeThemeId(
       {
         ...DEFAULT_THEME_STATE,
+        // Start from a preset that does not own its window material, so the user's
+        // opaqueWindows choice is theirs to keep.
+        codeThemeIds: { ...DEFAULT_THEME_STATE.codeThemeIds, dark: "codex" },
         chromeThemes: {
           ...DEFAULT_THEME_STATE.chromeThemes,
           dark: {
@@ -405,7 +408,65 @@ describe("buildThemeCssVariables", () => {
   });
 });
 
+describe("SpaceVibe preset", () => {
+  it.each([
+    { variant: "light" as const, panel: "#f9f9f9", control: "#f2f2f5", accent: "#c42878" },
+    { variant: "dark" as const, panel: "#1b1b1b", control: "#242426", accent: "#e34998" },
+  ])("derives panel, sidebar, control and primary tones ($variant)", (c) => {
+    const pack = resolveThemePack(DEFAULT_THEME_STATE, c.variant);
+    expect(pack.theme.opaqueWindows).toBe(true);
+    const { material, variables } = buildThemeCssVariables(pack, c.variant, {
+      windowTranslucency: "native",
+    });
+    expect(material).toBe("opaque");
+    expect(variables["--sidebar"]).toBe(c.panel);
+    expect(variables["--app-sidebar-surface"]).toBe(c.panel);
+    expect(variables["--background"]).toBe(c.panel);
+    expect(variables["--card"]).toBe(c.panel);
+    expect(variables["--input"]).toBe(c.control);
+    expect(variables["--primary"]).toBe(c.accent);
+    expect(variables["--primary-foreground"]).toBe("#ffffff");
+    expect(variables["--border"]).toMatch(/, 0\.1\)$/);
+  });
+
+  it("falls back to the normal derivation once the surface is edited", () => {
+    const pack = {
+      codeThemeId: "spacevibe",
+      theme: { ...getCodeThemeSeed("spacevibe", "light"), surface: "#ffeedd" },
+    };
+    const { variables } = buildThemeCssVariables(pack, "light");
+    expect(variables["--sidebar"]).toBe("#ffeedd");
+    expect(variables["--primary"]).not.toBe("#c42878");
+  });
+
+  it("leaves Codex output untouched", () => {
+    const pack = { codeThemeId: "codex", theme: getCodeThemeSeed("codex", "light") };
+    const { variables } = buildThemeCssVariables(pack, "light");
+    expect(variables["--sidebar"]).toBe("#ffffff");
+    expect(variables["--primary"]).toBe("#0d0d0d");
+  });
+
+  it("restores the next preset's window material when leaving SpaceVibe", () => {
+    const spacevibe = setThemeCodeThemeId(DEFAULT_THEME_STATE, "light", "spacevibe");
+    expect(spacevibe.chromeThemes.light.opaqueWindows).toBe(true);
+    const codex = setThemeCodeThemeId(spacevibe, "light", "codex");
+    expect(codex.chromeThemes.light.opaqueWindows).toBe(false);
+  });
+
+  it("keeps the user's window material between other presets", () => {
+    const codex = setThemeCodeThemeId(DEFAULT_THEME_STATE, "dark", "codex");
+    const opaqueCodex = updateChromeTheme(codex, "dark", { opaqueWindows: true });
+    const lobster = setThemeCodeThemeId(opaqueCodex, "dark", "lobster");
+    expect(lobster.chromeThemes.dark.opaqueWindows).toBe(true);
+  });
+});
+
 describe("window translucency", () => {
+  // SpaceVibe ships opaque windows; glass is opt-in, so these cases open the glass switch.
+  const glassPack = (variant: "dark" | "light") => {
+    const pack = resolveThemePack(DEFAULT_THEME_STATE, variant);
+    return { ...pack, theme: { ...pack.theme, opaqueWindows: false } };
+  };
   const macDesktop = { windowTranslucency: "native" as const };
 
   const sidebarOnly = (opacity: number) => ({
@@ -422,7 +483,7 @@ describe("window translucency", () => {
   });
 
   it("makes the whole window one translucent coat when not limited to the sidebar", () => {
-    const dark = buildThemeCssVariables(resolveThemePack(DEFAULT_THEME_STATE, "dark"), "dark", {
+    const dark = buildThemeCssVariables(glassPack("dark"), "dark", {
       ...macDesktop,
       translucency: { opacity: 72, blur: null, sidebarOnly: false },
     });
@@ -447,7 +508,7 @@ describe("window translucency", () => {
       dark.variables["--app-glass-raised-surface"],
     );
     expect(dark.variables["--app-overlay-backing"]).toBe("");
-    const light = buildThemeCssVariables(resolveThemePack(DEFAULT_THEME_STATE, "light"), "light", {
+    const light = buildThemeCssVariables(glassPack("light"), "light", {
       ...macDesktop,
       translucency: { opacity: 38, blur: null, sidebarOnly: false },
     });
@@ -457,7 +518,7 @@ describe("window translucency", () => {
   });
 
   it("keeps the content opaque and the shell clear for opaque windows", () => {
-    const opaque = buildThemeCssVariables(resolveThemePack(DEFAULT_THEME_STATE, "dark"), "dark", {
+    const opaque = buildThemeCssVariables(glassPack("dark"), "dark", {
       windowTranslucency: null,
     });
     expect(opaque.material).toBe("opaque");
@@ -471,7 +532,7 @@ describe("window translucency", () => {
   });
 
   it("projects the same glass on a compositor-blurred window as on macOS vibrancy", () => {
-    const pack = resolveThemePack(DEFAULT_THEME_STATE, "dark");
+    const pack = glassPack("dark");
     const translucency = { opacity: 72, blur: null, sidebarOnly: false };
     const compositor = buildThemeCssVariables(pack, "dark", {
       windowTranslucency: "compositor",
@@ -491,16 +552,8 @@ describe("window translucency", () => {
   });
 
   it("keeps the long-standing sidebar fills when limited to the sidebar", () => {
-    const dark = buildThemeCssVariables(
-      resolveThemePack(DEFAULT_THEME_STATE, "dark"),
-      "dark",
-      sidebarOnly(72),
-    );
-    const light = buildThemeCssVariables(
-      resolveThemePack(DEFAULT_THEME_STATE, "light"),
-      "light",
-      sidebarOnly(38),
-    );
+    const dark = buildThemeCssVariables(glassPack("dark"), "dark", sidebarOnly(72));
+    const light = buildThemeCssVariables(glassPack("light"), "light", sidebarOnly(38));
     expect(dark.material).toBe("translucent");
     expect(dark.translucencyScope).toBe("sidebar");
     expect(dark.variables["--app-window-background"]).toBe("transparent");
@@ -523,7 +576,7 @@ describe("window translucency", () => {
   });
 
   it("scales the sidebar and rail fills with the chosen opacity", () => {
-    const pack = resolveThemePack(DEFAULT_THEME_STATE, "light");
+    const pack = glassPack("light");
     const clear = buildThemeCssVariables(pack, "light", sidebarOnly(0));
     const dense = buildThemeCssVariables(pack, "light", sidebarOnly(90));
     expect(clear.variables["--app-sidebar-surface"]).toMatch(/ 0%, transparent\)$/);

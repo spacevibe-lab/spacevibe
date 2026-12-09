@@ -1,5 +1,5 @@
 // FILE: button-group.tsx
-// Purpose: A joined capsule of related icon actions: one soft pill surface, round segments, and
+// Purpose: A joined strip of related icon actions: one soft squircle surface, squircle segments, and
 //          optional hairline dividers between clusters.
 // Layer: Shared UI primitive
 // Exports: ButtonGroup, ButtonGroupSeparator, BUTTON_GROUP_ACTIVE_CLASS_NAME,
@@ -17,10 +17,11 @@ import { cn } from "~/lib/utils";
 export const BUTTON_GROUP_ACTIVE_CLASS_NAME =
   "bg-[color-mix(in_srgb,var(--color-text-accent)_16%,transparent)] text-[var(--color-text-accent)] [:hover,[data-pressed]]:bg-[color-mix(in_srgb,var(--color-text-accent)_22%,transparent)] [:hover,[data-pressed]]:text-[var(--color-text-accent)]";
 
-/** The capsule's own surface: a soft fill and hairline border on a full pill. Shared by the group
- *  and by any lone pill (a picker trigger) that has to read as the same element beside it. */
+/** The group's own surface: a soft fill and hairline border, its corner one hairline wider than the
+ *  10px segments so they nest concentrically. Shared by the group and by any lone trigger (a
+ *  picker) that has to read as the same element beside it. */
 export const BUTTON_GROUP_SURFACE_CLASS_NAME =
-  "rounded-full border border-[color:var(--color-border)] bg-[var(--color-background-button-secondary)]";
+  "rounded-[calc(var(--radius-lg)+1px)] border border-[color:var(--color-border)] bg-[var(--color-background-button-secondary)]";
 
 /** Resting tone of a group's icon segments: a muted glyph that comes up to full foreground on
  *  hover. */
@@ -37,7 +38,7 @@ export function ButtonGroup({
       aria-label={label}
       data-slot="button-group"
       className={cn(
-        "inline-flex shrink-0 items-center gap-px p-px [-webkit-app-region:no-drag] [&_button]:!size-7 [&_button]:rounded-full",
+        "inline-flex shrink-0 items-center gap-px p-px [-webkit-app-region:no-drag] [&_button]:!size-7 [&_button]:rounded-lg",
         BUTTON_GROUP_SURFACE_CLASS_NAME,
         className,
       )}

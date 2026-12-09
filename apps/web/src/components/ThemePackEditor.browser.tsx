@@ -82,7 +82,7 @@ it("previews an inactive light preset and applies it only when the user chooses 
 });
 
 it.each(["dark", "light"] as const)(
-  "replaces Linear completely with Codex and the SpaceVibe accent when selecting SpaceVibe (%s)",
+  "replaces Linear completely with the Codex-based SpaceVibe preset when selecting SpaceVibe (%s)",
   async (variant) => {
     const title = variant === "dark" ? "Dark" : "Light";
     const accent = variant === "dark" ? "#e34998" : "#c42878";
@@ -112,10 +112,19 @@ it.each(["dark", "light"] as const)(
 
     const saved = parseStoredThemeState(localStorage.getItem("spacevibe:theme"));
     const codex = getCodeThemeSeed("codex", variant);
-    expect(saved.chromeThemes[variant]).toEqual({ ...codex, accent });
+    const spacevibe = getCodeThemeSeed("spacevibe", variant);
+    // SpaceVibe is Codex's fonts, ink, contrast and semantics with its own accent, solid
+    // surface and opaque window.
+    expect(spacevibe).toEqual({
+      ...codex,
+      accent,
+      opaqueWindows: true,
+      surface: variant === "dark" ? "#131313" : "#ffffff",
+    });
+    expect(saved.chromeThemes[variant]).toEqual(spacevibe);
     expect(saved.chromeThemes[otherVariant]).toEqual(stored.chromeThemes[otherVariant]);
     expect(root.style.getPropertyValue("--codex-base-accent")).toBe(accent);
-    expect(root.style.getPropertyValue("--codex-base-surface")).toBe(codex.surface);
+    expect(root.style.getPropertyValue("--codex-base-surface")).toBe(spacevibe.surface);
     expect(root.style.getPropertyValue("--codex-base-ink")).toBe(codex.ink);
     expect(root.style.getPropertyValue("--color-accent-purple")).toBe(codex.semanticColors.skill);
     expect(root.style.getPropertyValue("--theme-font-ui-family")).toBe("");

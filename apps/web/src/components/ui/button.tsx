@@ -36,6 +36,12 @@ const headerButtonDarkBorderClassName =
 // The `shape` axis is orthogonal to variant × size: `capsule` turns any
 // variant into a fully rounded pill (dialog footers detect the `rounded-full`
 // class and skip their radius/sizing override for capsules).
+//
+// Radius scale (SpaceVibe Preset A tuned): every square or secondary button is a 10px
+// squircle (`rounded-lg`), compact `xs`/`sm`/chip sizes drop to 8px (`rounded-md`), and only
+// the primary text CTA (`variant="default"` at a text size) is a pill with a semibold label.
+// The CTA pill uses `--radius-cta` rather than `rounded-full`, so dialog footers still give it
+// their compact override; only an explicit `shape="capsule"` opts out of that.
 const buttonVariants = cva(
   extendButtonIconChildSelectors(
     "[&_svg]:-mx-0.5 relative inline-flex shrink-0 cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-lg border font-medium text-ui outline-none pointer-coarse:after:absolute pointer-coarse:after:size-full pointer-coarse:after:min-h-11 pointer-coarse:after:min-w-11 focus-visible:ring-2 focus-visible:ring-[color:var(--color-border-focus)] focus-visible:ring-offset-1 focus-visible:ring-offset-background disabled:pointer-events-none disabled:opacity-64 sm:text-ui [&_svg:not([class*='opacity-'])]:opacity-80 [&_svg:not([class*='size-'])]:size-4.5 sm:[&_svg:not([class*='size-'])]:size-4 [&_svg]:pointer-events-none [&_svg]:shrink-0",
@@ -53,28 +59,28 @@ const buttonVariants = cva(
       },
       size: {
         chip: extendButtonIconChildSelectors(
-          "h-auto gap-1 px-2 py-0.5 text-ui-sm sm:h-auto sm:text-ui-sm [&_svg:not([class*='size-'])]:size-3 sm:[&_svg:not([class*='size-'])]:size-3",
+          "h-auto gap-1 rounded-md px-2 py-0.5 text-ui-sm sm:h-auto sm:text-ui-sm [&_svg:not([class*='size-'])]:size-3 sm:[&_svg:not([class*='size-'])]:size-3",
         ),
         default: "h-9 px-[calc(--spacing(3)-1px)] sm:h-8",
         icon: "size-9 sm:size-8",
         "icon-chip": extendButtonIconChildSelectors(
-          "size-6 sm:size-6 [&_svg:not([class*='size-'])]:size-3 sm:[&_svg:not([class*='size-'])]:size-3",
+          "size-6 rounded-md sm:size-6 [&_svg:not([class*='size-'])]:size-3 sm:[&_svg:not([class*='size-'])]:size-3",
         ),
         "icon-lg": "size-10 sm:size-9",
-        "icon-sm": "size-8 sm:size-7",
+        "icon-sm": "size-8 rounded-md sm:size-7",
         "icon-xl": extendButtonIconChildSelectors(
           "size-11 sm:size-10 [&_svg:not([class*='size-'])]:size-5 sm:[&_svg:not([class*='size-'])]:size-4.5",
         ),
         "icon-xs": extendButtonIconChildSelectors(
-          "size-7 rounded-sm sm:size-6 not-in-data-[slot=input-group]:[&_svg:not([class*='size-'])]:size-4 sm:not-in-data-[slot=input-group]:[&_svg:not([class*='size-'])]:size-3.5",
+          "size-7 rounded-md sm:size-6 not-in-data-[slot=input-group]:[&_svg:not([class*='size-'])]:size-4 sm:not-in-data-[slot=input-group]:[&_svg:not([class*='size-'])]:size-3.5",
         ),
         lg: "h-10 px-[calc(--spacing(3.5)-1px)] sm:h-9",
-        sm: "h-8 gap-1.5 px-[calc(--spacing(2.5)-1px)] sm:h-7",
+        sm: "h-8 gap-1.5 rounded-md px-[calc(--spacing(2.5)-1px)] sm:h-7",
         xl: extendButtonIconChildSelectors(
           "h-11 px-[calc(--spacing(4)-1px)] text-ui-lg sm:h-10 sm:text-ui-lg [&_svg:not([class*='size-'])]:size-5 sm:[&_svg:not([class*='size-'])]:size-4.5",
         ),
         xs: extendButtonIconChildSelectors(
-          "h-7 gap-1 rounded-sm px-[calc(--spacing(2)-1px)] text-ui-sm sm:h-6 sm:text-ui-xs [&_svg:not([class*='size-'])]:size-4 sm:[&_svg:not([class*='size-'])]:size-3.5",
+          "h-7 gap-1 rounded-md px-[calc(--spacing(2)-1px)] text-ui-sm sm:h-6 sm:text-ui-xs [&_svg:not([class*='size-'])]:size-4 sm:[&_svg:not([class*='size-'])]:size-3.5",
         ),
       },
       variant: {
@@ -121,6 +127,14 @@ const buttonVariants = cva(
         class: "!size-8 rounded-lg sm:!size-7",
         size: "icon-xs",
         variant: "chrome-outline",
+      },
+      // Primary CTA: a pill with a semibold label at every text size. Icon sizes keep the
+      // squircle, and an explicit capsule keeps its own regular weight.
+      {
+        class: "rounded-[var(--radius-cta)] font-semibold",
+        shape: "default",
+        size: ["chip", "default", "lg", "sm", "xl", "xs"],
+        variant: "default",
       },
       // Last, so a size's own radius (xs, icon-xs) never squares a capsule off.
       { class: "rounded-full", shape: "capsule" },

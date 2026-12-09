@@ -199,6 +199,16 @@ const PANEL_CONTRAST_STEP: Record<ThemeVariant, number> = {
   dark: 0.03,
   light: 0.008,
 };
+// SpaceVibe "Preset A Tuned" chrome: solid panel and control tones, hairline borders and a
+// filled accent primary. It applies only while the SpaceVibe pack keeps its seed surface, so
+// an edited or imported surface falls back to the normal Codex derivation.
+const SPACEVIBE_CODE_THEME_ID = "spacevibe";
+const SPACEVIBE_PRESET_TONES: Record<ThemeVariant, { control: string; panel: string }> = {
+  dark: { control: "#242426", panel: "#1b1b1b" },
+  light: { control: "#f2f2f5", panel: "#f9f9f9" },
+};
+const SPACEVIBE_PRESET_BORDER_ALPHA = 0.1;
+
 const CODE_THEME_SEED_PATCH_METADATA: Partial<
   Record<string, Partial<Record<ThemeVariant, CodeThemeSeedPatchMetadata>>>
 > = {
@@ -232,7 +242,7 @@ const CODE_THEME_SEED_PATCH_METADATA: Partial<
   },
   spacevibe: {
     // Selecting SpaceVibe explicitly applies the complete Codex-based preset, including
-    // its native fonts and translucent material, rather than retaining Linear's style.
+    // its native fonts and opaque window material, rather than retaining Linear's style.
     dark: { contrast: true, fonts: { code: true, ui: true }, opaqueWindows: true },
     light: { contrast: true, fonts: { code: true, ui: true }, opaqueWindows: true },
   },
@@ -647,9 +657,12 @@ export function setThemeCodeThemeId(
   codeThemeId: string,
 ): ThemeState {
   const normalized = normalizeCodeThemeId(codeThemeId, variant);
-  const previousTheme = resolveThemePack(state, variant).theme;
+  const previousPack = resolveThemePack(state, variant);
   const nextTheme = normalizeChromeTheme(
-    mergeThemeSeedPatch(previousTheme, getCodeThemeSeedPatch(normalized, variant)),
+    mergeThemeSeedPatch(
+      previousPack.theme,
+      getCodeThemeSeedPatch(normalized, variant, previousPack.codeThemeId),
+    ),
     variant,
   );
   return {
@@ -671,7 +684,11 @@ export function getCodeThemeSeed(codeThemeId: string, variant: ThemeVariant): Ch
   return themeSeed ? normalizeChromeTheme(themeSeed, variant) : fallback;
 }
 
-function getCodeThemeSeedPatch(codeThemeId: string, variant: ThemeVariant): ChromeThemeSeedPatch {
+function getCodeThemeSeedPatch(
+  codeThemeId: string,
+  variant: ThemeVariant,
+  previousCodeThemeId?: string,
+): ChromeThemeSeedPatch {
   const themeSeed = THEME_SEED_CATALOG[codeThemeId]?.[variant];
   if (!themeSeed) {
     return {};
@@ -690,7 +707,13 @@ function getCodeThemeSeedPatch(codeThemeId: string, variant: ThemeVariant): Chro
     patch.contrast = normalizedSeed.contrast;
   }
 
-  if (metadata?.opaqueWindows) {
+  // Leaving the opaque SpaceVibe default for a preset that does not own its window material
+  // (Codex and most others) restores that preset's own material instead of carrying
+  // SpaceVibe's opaque window over. Every other switch keeps the user's choice as before.
+  if (
+    metadata?.opaqueWindows ||
+    (previousCodeThemeId === SPACEVIBE_CODE_THEME_ID && codeThemeId !== SPACEVIBE_CODE_THEME_ID)
+  ) {
     patch.opaqueWindows = normalizedSeed.opaqueWindows;
   }
 
@@ -858,7 +881,10 @@ export function buildThemeCssVariables(
   // The under-surface is reserved for the window body behind the content (see
   // --app-shell-background / --background). Sourcing the sidebar from the primary
   // surface keeps its pure color matching Codex in both light and dark.
-  const sidebarSurface = readCodexVariable("--color-background-surface");
+  // SpaceVibe preset: the sidebar shares the panel tone (#f9f9f9 / #1b1b1b) instead.
+  const sidebarSurface = isSpaceVibePresetPack(pack, variant)
+    ? readCodexVariable("--color-background-panel")
+    : readCodexVariable("--color-background-surface");
   const settingsSurface = readCodexVariable("--color-background-surface");
   const contentSurface = readCodexVariable("--color-background-surface");
   // The glass fill at the chosen opacity. Dark themes deepen it toward black so it reads
@@ -974,7 +1000,7 @@ export function buildThemeCssVariables(
     "--ring": readCodexVariable("--color-border-focus"),
     "--secondary": readCodexVariable("--color-background-button-secondary"),
     "--secondary-foreground": readCodexVariable("--color-text-button-secondary"),
-    "--sidebar": readCodexVariable("--color-background-surface"),
+    "--sidebar": sidebarSurface,
     "--sidebar-accent": readCodexVariable("--color-background-button-secondary-hover"),
     "--sidebar-accent-active": readCodexVariable("--color-background-button-secondary-hover"),
     // Selected sidebar row shares the user-message bubble gray so it pairs with the theme.
@@ -1009,12 +1035,18 @@ export function buildResolvedThemeTokens(
   pack: ThemePack,
   variant: ThemeVariant,
 ): ResolvedThemeTokens {
-  const computedTheme = buildComputedTheme(pack.theme, variant);
-  const derived =
+  const spaceVibePreset = isSpaceVibePresetPack(pack, variant);
+  const computedTheme = buildComputedTheme(pack.theme, variant, spaceVibePreset);
+  const baseDerived =
     variant === "light"
       ? buildLightDerivedTokens(computedTheme)
       : buildDarkDerivedTokens(computedTheme);
-  const panel = buildPanelBackground(computedTheme);
+  const derived = spaceVibePreset
+    ? applySpaceVibePresetTokens(baseDerived, computedTheme)
+    : baseDerived;
+  const panel = spaceVibePreset
+    ? SPACEVIBE_PRESET_TONES[variant].panel
+    : buildPanelBackground(computedTheme);
   const codexVariables = buildCodexCssVariables(computedTheme, derived, panel);
 
   return {
@@ -1030,7 +1062,41 @@ export function buildResolvedThemeTokens(
   };
 }
 
-function buildComputedTheme(theme: ChromeTheme, variant: ThemeVariant) {
+function isSpaceVibePresetPack(pack: ThemePack, variant: ThemeVariant): boolean {
+  if (pack.codeThemeId.trim().toLowerCase() !== SPACEVIBE_CODE_THEME_ID) {
+    return false;
+  }
+  const seedSurface = getCodeThemeSeed(SPACEVIBE_CODE_THEME_ID, variant).surface;
+  return pack.theme.surface.trim().toLowerCase() === seedSurface.toLowerCase();
+}
+
+function applySpaceVibePresetTokens<T extends ReturnType<typeof buildLightDerivedTokens>>(
+  derived: T,
+  theme: ReturnType<typeof buildComputedTheme>,
+): T {
+  const accent = theme.theme.accent;
+  const control = SPACEVIBE_PRESET_TONES[theme.variant].control;
+  return {
+    ...derived,
+    border: formatRgba(theme.ink, SPACEVIBE_PRESET_BORDER_ALPHA),
+    borderHeavy: formatRgba(theme.ink, 0.18),
+    borderLight: formatRgba(theme.ink, 0.07),
+    borderOpaque: formatOpaqueRgb(mixRgb(theme.surface, theme.ink, SPACEVIBE_PRESET_BORDER_ALPHA)),
+    buttonPrimaryBackground: accent,
+    buttonPrimaryBackgroundActive: mixHex(accent, "#000000", 0.14),
+    buttonPrimaryBackgroundHover: mixHex(
+      accent,
+      theme.variant === "dark" ? "#ffffff" : "#000000",
+      0.1,
+    ),
+    buttonPrimaryBackgroundInactive: formatRgba(theme.accent, 0.4),
+    controlBackground: control,
+    controlBackgroundOpaque: control,
+    textButtonPrimary: "#ffffff",
+  };
+}
+
+function buildComputedTheme(theme: ChromeTheme, variant: ThemeVariant, spaceVibePreset = false) {
   const contrast = normalizeContrastStrength(theme.contrast, variant);
   const surface = parseHexColor(theme.surface);
   const ink = parseHexColor(theme.ink);
@@ -1042,7 +1108,10 @@ function buildComputedTheme(theme: ChromeTheme, variant: ThemeVariant) {
       variant === "light" ? mixRgb(surface, WHITE, 0.12) : mixRgb(surface, ink, 0.07),
     ink,
     surface,
-    surfaceUnder: buildSurfaceUnder(theme, surface, ink, variant),
+    // The SpaceVibe preset's window body (canvas) shares the panel tone.
+    surfaceUnder: spaceVibePreset
+      ? SPACEVIBE_PRESET_TONES[variant].panel
+      : buildSurfaceUnder(theme, surface, ink, variant),
     theme,
     variant,
   };
