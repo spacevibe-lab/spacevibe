@@ -13,10 +13,8 @@ import {
   APP_TRANSLUCENT_POPUP_SURFACE_BASE_CLASS_NAME,
   COMPOSER_PICKER_MENU_POPUP_BODY_CLASS_NAME,
   COMPOSER_PICKER_MENU_POPUP_VIEWPORT_CLASS_NAME,
-  COMPOSER_PICKER_MENU_SURFACE_CLASS_NAME,
   COMPOSER_PICKER_OPTION_RADIUS_CLASS_NAME,
   COMPOSER_PICKER_SELECT_OPTION_CLASS_NAME,
-  COMPOSER_SURFACE_SHADOW_CLASS_NAME,
 } from "../chat/composerPickerStyles";
 
 const Select = SelectPrimitive.Root;
@@ -161,13 +159,8 @@ function SelectPopup({
   const alignItemWithTrigger = alignItemWithTriggerProp ?? true;
   const viewportClassName = cn(
     COMPOSER_PICKER_MENU_POPUP_VIEWPORT_CLASS_NAME,
-    surface === "settings"
-      ? cn(
-          APP_TRANSLUCENT_POPUP_SURFACE_BASE_CLASS_NAME,
-          "rounded-[var(--radius-menu)]",
-          COMPOSER_SURFACE_SHADOW_CLASS_NAME,
-        )
-      : COMPOSER_PICKER_MENU_SURFACE_CLASS_NAME,
+    APP_TRANSLUCENT_POPUP_SURFACE_BASE_CLASS_NAME,
+    "rounded-[var(--radius-menu)] shadow-[shadow:var(--shadow-elevated)]",
     shellClassName,
   );
 

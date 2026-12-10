@@ -3,7 +3,7 @@
 import { Popover as PopoverPrimitive } from "@base-ui/react/popover";
 
 import { cn } from "~/lib/utils";
-import { APP_TRANSLUCENT_POPUP_SURFACE_CLASS_NAME } from "../chat/composerPickerStyles";
+import { APP_TRANSLUCENT_POPUP_SURFACE_BASE_CLASS_NAME } from "../chat/composerPickerStyles";
 
 const PopoverCreateHandle = PopoverPrimitive.createHandle;
 
@@ -53,12 +53,11 @@ function PopoverPopup({
       >
         <PopoverPrimitive.Popup
           className={cn(
-            APP_TRANSLUCENT_POPUP_SURFACE_CLASS_NAME,
-            // Preset A tuned: the 14px menu radius and a soft ambient lift.
-            "rounded-[var(--radius-menu)] shadow-[var(--shadow-elevated)]",
+            APP_TRANSLUCENT_POPUP_SURFACE_BASE_CLASS_NAME,
             "relative flex h-(--popup-height,auto) w-(--popup-width,auto) origin-(--transform-origin) outline-none transition-[width,height,scale,opacity] has-data-[slot=calendar]:rounded-xl data-starting-style:scale-98 data-starting-style:opacity-0",
-            tooltipStyle &&
-              "w-fit text-balance rounded-md text-ui leading-snug shadow-md/5 before:rounded-[calc(var(--radius-md)-1px)]",
+            tooltipStyle
+              ? "w-fit text-balance rounded-md text-ui leading-snug shadow-md/5 before:rounded-[calc(var(--radius-md)-1px)]"
+              : "rounded-[var(--radius-menu)] shadow-[shadow:var(--shadow-elevated)]",
             className,
           )}
           data-slot="popover-popup"

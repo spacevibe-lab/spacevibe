@@ -410,23 +410,49 @@ describe("buildThemeCssVariables", () => {
 
 describe("SpaceVibe preset", () => {
   it.each([
-    { variant: "light" as const, panel: "#f9f9f9", control: "#f2f2f5", accent: "#c42878" },
-    { variant: "dark" as const, panel: "#1b1b1b", control: "#242426", accent: "#e34998" },
-  ])("derives panel, sidebar, control and primary tones ($variant)", (c) => {
+    {
+      variant: "light" as const,
+      canvas: "#f9f9f9",
+      card: "#ffffff",
+      sidebar: "#f9f9f9",
+      control: "#f2f2f5",
+      accent: "#c42878",
+      primaryForeground: "#ffffff",
+    },
+    {
+      variant: "dark" as const,
+      canvas: "#131313",
+      card: "#1b1b1b",
+      sidebar: "#1b1b1b",
+      control: "#242426",
+      accent: "#e34998",
+      primaryForeground: "#131313",
+    },
+  ])("derives canvas, card, sidebar, control, primary and readable foreground ($variant)", (c) => {
     const pack = resolveThemePack(DEFAULT_THEME_STATE, c.variant);
     expect(pack.theme.opaqueWindows).toBe(true);
     const { material, variables } = buildThemeCssVariables(pack, c.variant, {
       windowTranslucency: "native",
     });
     expect(material).toBe("opaque");
-    expect(variables["--sidebar"]).toBe(c.panel);
-    expect(variables["--app-sidebar-surface"]).toBe(c.panel);
-    expect(variables["--background"]).toBe(c.panel);
-    expect(variables["--card"]).toBe(c.panel);
+    expect(variables["--background"]).toBe(c.canvas);
+    expect(variables["--card"]).toBe(c.card);
+    expect(variables["--sidebar"]).toBe(c.sidebar);
+    expect(variables["--app-sidebar-surface"]).toBe(c.sidebar);
     expect(variables["--input"]).toBe(c.control);
     expect(variables["--primary"]).toBe(c.accent);
-    expect(variables["--primary-foreground"]).toBe("#ffffff");
+    expect(variables["--primary-foreground"]).toBe(c.primaryForeground);
     expect(variables["--border"]).toMatch(/, 0\.1\)$/);
+  });
+
+  it("picks dark primary foreground when a custom SpaceVibe accent is very light", () => {
+    const pack = {
+      codeThemeId: "spacevibe",
+      theme: { ...getCodeThemeSeed("spacevibe", "dark"), accent: "#ffffff" },
+    };
+    const { variables } = buildThemeCssVariables(pack, "dark");
+    expect(variables["--primary"]).toBe("#ffffff");
+    expect(variables["--primary-foreground"]).toBe("#131313");
   });
 
   it("falls back to the normal derivation once the surface is edited", () => {
@@ -446,11 +472,61 @@ describe("SpaceVibe preset", () => {
     expect(variables["--primary"]).toBe("#0d0d0d");
   });
 
-  it("restores the next preset's window material when leaving SpaceVibe", () => {
-    const spacevibe = setThemeCodeThemeId(DEFAULT_THEME_STATE, "light", "spacevibe");
-    expect(spacevibe.chromeThemes.light.opaqueWindows).toBe(true);
-    const codex = setThemeCodeThemeId(spacevibe, "light", "codex");
-    expect(codex.chromeThemes.light.opaqueWindows).toBe(false);
+  it("preserves user solid window choice when switching from SpaceVibe to Codex", () => {
+    const spacevibeTranslucent = updateChromeTheme(DEFAULT_THEME_STATE, "dark", {
+      opaqueWindows: false,
+    });
+    const spacevibeSolid = updateChromeTheme(spacevibeTranslucent, "dark", {
+      opaqueWindows: true,
+    });
+    const codex = setThemeCodeThemeId(spacevibeSolid, "dark", "codex");
+    expect(codex.chromeThemes.dark.opaqueWindows).toBe(true);
+
+    const editedSurface = updateChromeTheme(spacevibeSolid, "dark", { surface: "#101215" });
+    const codexFromEdited = setThemeCodeThemeId(editedSurface, "dark", "codex");
+    expect(codexFromEdited.chromeThemes.dark.opaqueWindows).toBe(true);
+  });
+
+  it("applies opaqueWindows when switching from translucent Codex to SpaceVibe", () => {
+    const translucentCodex = updateChromeTheme(
+      setThemeCodeThemeId(DEFAULT_THEME_STATE, "dark", "codex"),
+      "dark",
+      { opaqueWindows: false },
+    );
+    const backToSpacevibe = setThemeCodeThemeId(translucentCodex, "dark", "spacevibe");
+    expect(backToSpacevibe.chromeThemes.dark.opaqueWindows).toBe(true);
+  });
+
+  it("keeps legacy #111111 dark state untouched and updates #ffffff light state while keeping window material", () => {
+    const legacyDark = {
+      codeThemeId: "spacevibe",
+      theme: {
+        ...getCodeThemeSeed("spacevibe", "dark"),
+        opaqueWindows: false,
+        surface: "#111111",
+      },
+    };
+    const darkBuild = buildThemeCssVariables(legacyDark, "dark", {
+      windowTranslucency: "native",
+    });
+    expect(darkBuild.material).toBe("translucent");
+    expect(darkBuild.variables["--primary"]).not.toBe("#e34998");
+
+    const legacyLight = {
+      codeThemeId: "spacevibe",
+      theme: {
+        ...getCodeThemeSeed("spacevibe", "light"),
+        opaqueWindows: false,
+        surface: "#ffffff",
+      },
+    };
+    const lightBuild = buildThemeCssVariables(legacyLight, "light", {
+      windowTranslucency: "native",
+    });
+    expect(lightBuild.material).toBe("translucent");
+    expect(lightBuild.variables["--background"]).toBe("#f9f9f9");
+    expect(lightBuild.variables["--card"]).toBe("#ffffff");
+    expect(lightBuild.variables["--primary"]).toBe("#c42878");
   });
 
   it("keeps the user's window material between other presets", () => {

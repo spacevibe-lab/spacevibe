@@ -20,7 +20,7 @@ function Textarea({ className, size: sizeProp, unstyled: unstyledProp, ...props 
       className={
         cn(
           !unstyled &&
-            `${GLASS_RAISED_SURFACE_CLASS_NAME} relative inline-flex w-full rounded-[var(--radius-input)] border border-input bg-background text-ui text-foreground has-aria-invalid:border-destructive/36 has-focus-visible:has-aria-invalid:border-destructive/64 has-focus-visible:border-[color:var(--color-border-focus)] has-focus-visible:ring-2 has-focus-visible:ring-[color:var(--focus-ring-soft)] has-disabled:opacity-64 sm:text-ui dark:bg-input/32`,
+            `${GLASS_RAISED_SURFACE_CLASS_NAME} relative inline-flex w-full rounded-[var(--radius-input)] border border-input bg-input text-ui text-foreground has-aria-invalid:border-destructive/36 has-focus-visible:has-aria-invalid:border-destructive/64 has-focus-visible:border-[color:var(--color-border-focus)] has-focus-visible:ring-2 has-focus-visible:ring-[color:var(--focus-ring-soft)] has-disabled:opacity-64 sm:text-ui`,
           className,
         ) || undefined
       }

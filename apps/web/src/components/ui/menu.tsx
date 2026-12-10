@@ -7,10 +7,9 @@ import * as React from "react";
 import { cn } from "~/lib/utils";
 import { observeNativeSurfaceOverlay } from "~/lib/nativeSurfaceOcclusion";
 import {
-  APP_TRANSLUCENT_POPUP_SURFACE_CLASS_NAME,
+  APP_TRANSLUCENT_POPUP_SURFACE_BASE_CLASS_NAME,
   COMPOSER_PICKER_MENU_OPTION_CLASS_NAME,
   COMPOSER_PICKER_MENU_POPUP_BODY_CLASS_NAME,
-  COMPOSER_PICKER_MENU_SURFACE_CLASS_NAME,
 } from "../chat/composerPickerStyles";
 import {
   CHECKBOX_BOX_CLASS_NAME,
@@ -24,7 +23,8 @@ const MenuCreateHandle = MenuPrimitive.createHandle;
 
 /** Preset A tuned: a 14px menu shell around 8px rows, so the corners nest concentrically. The
  *  shared picker tokens still carry fill, border and blur; these only retune radius and lift. */
-const MENU_POPUP_CHROME_CLASS_NAME = "rounded-[var(--radius-menu)] shadow-[var(--shadow-elevated)]";
+const MENU_POPUP_CHROME_CLASS_NAME =
+  "rounded-[var(--radius-menu)] shadow-[shadow:var(--shadow-elevated)]";
 const MENU_ITEM_RADIUS_CLASS_NAME = "rounded-[var(--radius-menu-item)]";
 
 type MenuProps = MenuPrimitive.Root.Props & {
@@ -98,11 +98,6 @@ function MenuPopupBase({
   const sideOffset = sideOffsetProp ?? 4;
   const align = alignProp ?? "center";
   const side = sideProp ?? "bottom";
-  const popupSurfaceClassName =
-    surface === "composer"
-      ? COMPOSER_PICKER_MENU_SURFACE_CLASS_NAME
-      : APP_TRANSLUCENT_POPUP_SURFACE_CLASS_NAME;
-
   const isComposerSurface = surface === "composer";
 
   return (
@@ -122,7 +117,7 @@ function MenuPopupBase({
           className={cn(
             "relative flex origin-(--transform-origin) text-[var(--color-text-foreground)] outline-none focus:outline-none",
             isComposerSurface ? "min-w-0 max-w-[92vw]" : "w-full min-w-full",
-            popupSurfaceClassName,
+            APP_TRANSLUCENT_POPUP_SURFACE_BASE_CLASS_NAME,
             MENU_POPUP_CHROME_CLASS_NAME,
             // Last so a caller's className can override surface tokens (e.g. a rounder radius).
             isComposerSurface ? className : null,

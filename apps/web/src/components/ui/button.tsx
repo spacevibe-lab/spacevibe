@@ -159,6 +159,7 @@ function Button({ className, variant, size, shape, render, ...props }: ButtonPro
 
   const defaultProps = {
     className: cn(buttonVariants({ className, shape, size, variant })),
+    "data-shape": shape === "capsule" ? "capsule" : undefined,
     "data-slot": "button",
     type: typeValue,
   };

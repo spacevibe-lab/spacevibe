@@ -38,7 +38,7 @@ export function ButtonGroup({
       aria-label={label}
       data-slot="button-group"
       className={cn(
-        "inline-flex shrink-0 items-center gap-px p-px [-webkit-app-region:no-drag] [&_button]:!size-7 [&_button]:rounded-lg",
+        "inline-flex shrink-0 items-center gap-px p-px [-webkit-app-region:no-drag] [&_button]:!size-7 [&_button:not([data-shape=capsule])]:rounded-lg",
         BUTTON_GROUP_SURFACE_CLASS_NAME,
         className,
       )}
