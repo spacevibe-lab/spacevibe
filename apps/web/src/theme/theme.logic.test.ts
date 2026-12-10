@@ -484,6 +484,18 @@ describe("SpaceVibe preset", () => {
   it.each([
     {
       variant: "light" as const,
+      accent: "#7a7a7a",
+      expectedForeground: "#000000",
+      expectedHover: "#878787",
+    },
+    {
+      variant: "dark" as const,
+      accent: "#7a7a7a",
+      expectedForeground: "#000000",
+      expectedHover: "#878787",
+    },
+    {
+      variant: "light" as const,
       accent: "#808080",
       expectedForeground: "#131313",
       expectedHover: "#8d8d8d",
@@ -518,6 +530,25 @@ describe("SpaceVibe preset", () => {
       expect(measureContrastRatio(primaryHover!, primaryForeground!)).toBeGreaterThanOrEqual(4.5);
     },
   );
+
+  it("maintains WCAG AA contrast across every grayscale step 0..255 on SpaceVibe", () => {
+    for (const variant of ["light", "dark"] as const) {
+      const seed = getCodeThemeSeed("spacevibe", variant);
+      for (let level = 0; level <= 255; level += 1) {
+        const channel = level.toString(16).padStart(2, "0");
+        const accent = `#${channel}${channel}${channel}`;
+        const { variables } = buildThemeCssVariables(
+          { codeThemeId: "spacevibe", theme: { ...seed, accent } },
+          variant,
+        );
+        const primary = variables["--primary"]!;
+        const primaryHover = variables["--primary-hover"]!;
+        const primaryForeground = variables["--primary-foreground"]!;
+        expect(measureContrastRatio(primary, primaryForeground)).toBeGreaterThanOrEqual(4.5);
+        expect(measureContrastRatio(primaryHover, primaryForeground)).toBeGreaterThanOrEqual(4.5);
+      }
+    }
+  });
 
   it("falls back to the normal derivation once the surface is edited", () => {
     const pack = {

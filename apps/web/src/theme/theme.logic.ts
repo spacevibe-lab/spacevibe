@@ -1710,6 +1710,7 @@ function contrastRatio(first: RgbColor, second: RgbColor): number {
 }
 
 const DARK_PRIMARY_FOREGROUND_HEX = "#131313";
+const FALLBACK_DARK_PRIMARY_FOREGROUND_HEX = "#000000";
 const LIGHT_PRIMARY_FOREGROUND_HEX = "#ffffff";
 
 function pickReadablePrimaryForeground(accentHex: string): string {
@@ -1723,7 +1724,8 @@ function pickReadablePrimaryForeground(accentHex: string): string {
   if (darkContrast >= 4.5) {
     return DARK_PRIMARY_FOREGROUND_HEX;
   }
-  return whiteContrast >= darkContrast ? LIGHT_PRIMARY_FOREGROUND_HEX : DARK_PRIMARY_FOREGROUND_HEX;
+  // When white falls below 4.5:1 (luminance > ~0.1833), pure black clears >= 4.66:1 across sRGB.
+  return FALLBACK_DARK_PRIMARY_FOREGROUND_HEX;
 }
 
 // Shift hover/active away from the chosen foreground ink so state feedback never erodes contrast.
@@ -1734,7 +1736,7 @@ function buildReadablePrimaryShift(
 ): string {
   const accentLuminance = relativeLuminance(parseHexColor(accentHex));
   const shiftTarget =
-    foregroundHex === DARK_PRIMARY_FOREGROUND_HEX
+    foregroundHex !== LIGHT_PRIMARY_FOREGROUND_HEX
       ? accentLuminance > 0.85
         ? "#000000"
         : "#ffffff"

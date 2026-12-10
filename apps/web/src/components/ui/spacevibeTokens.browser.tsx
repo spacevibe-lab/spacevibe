@@ -142,6 +142,22 @@ describe("SpaceVibe live token rendering", () => {
       expectedFg: "rgb(255, 255, 255)",
     },
     {
+      label: "light custom #7a7a7a",
+      variant: "light" as const,
+      accent: "#7a7a7a",
+      expectedRestBg: "rgb(122, 122, 122)",
+      expectedHoverBg: "rgb(135, 135, 135)",
+      expectedFg: "rgb(0, 0, 0)",
+    },
+    {
+      label: "dark custom #7a7a7a",
+      variant: "dark" as const,
+      accent: "#7a7a7a",
+      expectedRestBg: "rgb(122, 122, 122)",
+      expectedHoverBg: "rgb(135, 135, 135)",
+      expectedFg: "rgb(0, 0, 0)",
+    },
+    {
       label: "light custom #808080",
       variant: "light" as const,
       accent: "#808080",
