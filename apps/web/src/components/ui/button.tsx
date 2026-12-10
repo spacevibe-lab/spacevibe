@@ -90,7 +90,7 @@ const buttonVariants = cva(
           `border-[color:var(--color-border)] bg-transparent text-[var(--color-text-foreground)] focus-visible:ring-[color:var(--color-border-focus)] [:hover,[data-pressed]]:bg-secondary ${headerButtonDarkBorderClassName} dark:[:hover,[data-pressed]]:bg-secondary [&_svg]:mx-0`,
         ),
         default:
-          "border-transparent bg-primary text-primary-foreground [:hover,[data-pressed]]:bg-primary/90",
+          "border-transparent bg-primary text-primary-foreground [:hover,[data-pressed]]:bg-primary-hover",
         destructive:
           "border-destructive bg-destructive text-white [:hover,[data-pressed]]:bg-destructive/90",
         "destructive-outline":

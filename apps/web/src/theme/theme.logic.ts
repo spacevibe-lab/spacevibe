@@ -866,13 +866,14 @@ export function buildThemeCssVariables(
   const translucencyScope: WindowTranslucencyScope =
     material === "opaque" ? "none" : translucency.sidebarOnly ? "sidebar" : "window";
   const wholeWindowGlass = translucencyScope === "window";
+  const spaceVibePreset = isSpaceVibePresetPack(pack, variant);
   // Codex paints the app sidebar with the PRIMARY surface (--color-background-surface,
   // mapped through --color-token-side-bar-background), not the darker "under" surface.
   // The under-surface is reserved for the window body behind the content (see
   // --app-shell-background / --background). Sourcing the sidebar from the primary
   // surface keeps its pure color matching Codex in both light and dark.
   // SpaceVibe preset: the sidebar sits on its own rail tone (#f9f9f9 / #1b1b1b).
-  const sidebarSurface = isSpaceVibePresetPack(pack, variant)
+  const sidebarSurface = spaceVibePreset
     ? SPACEVIBE_PRESET_TONES[variant].sidebar
     : readCodexVariable("--color-background-surface");
   const settingsSurface = readCodexVariable("--color-background-surface");
@@ -924,6 +925,9 @@ export function buildThemeCssVariables(
     // Route content surfaces (chat column, route wrappers, dock body); see
     // `.app-content-surface` in index.css.
     "--app-content-surface": wholeWindowGlass ? "transparent" : contentSurface,
+    // Rail layout panel override for SpaceVibe's distinct sidebar surface; removed on
+    // other presets so index.css falls back to the surface derivation.
+    "--app-rail-panel-tone": spaceVibePreset ? sidebarSurface : "",
     // Rail layout shell (top strip + rail): a solid tone on opaque windows, a sheer tint
     // over the desktop blur so the glass still shows through (see index.css rail rules).
     // Light keeps a denser tint so the shell stays a light grey over bright wallpapers.
@@ -987,6 +991,9 @@ export function buildThemeCssVariables(
     "--popover-foreground": readCodexVariable("--color-text-foreground"),
     "--primary": readCodexVariable("--color-background-button-primary"),
     "--primary-foreground": readCodexVariable("--color-text-button-primary"),
+    "--primary-hover": spaceVibePreset
+      ? readCodexVariable("--color-background-button-primary-hover")
+      : "color-mix(in oklab, var(--primary) 90%, transparent)",
     "--ring": readCodexVariable("--color-border-focus"),
     "--secondary": readCodexVariable("--color-background-button-secondary"),
     "--secondary-foreground": readCodexVariable("--color-text-button-secondary"),
@@ -1066,11 +1073,9 @@ function applySpaceVibePresetTokens<T extends ReturnType<typeof buildLightDerive
 ): T {
   const accent = theme.theme.accent;
   const control = SPACEVIBE_PRESET_TONES[theme.variant].control;
-  const buttonPrimaryBackgroundHover = mixHex(
-    accent,
-    theme.variant === "dark" ? "#ffffff" : "#000000",
-    0.1,
-  );
+  const textButtonPrimary = pickReadablePrimaryForeground(accent);
+  const buttonPrimaryBackgroundHover = buildReadablePrimaryShift(accent, textButtonPrimary, 0.1);
+  const buttonPrimaryBackgroundActive = buildReadablePrimaryShift(accent, textButtonPrimary, 0.16);
   return {
     ...derived,
     border: formatRgba(theme.ink, SPACEVIBE_PRESET_BORDER_ALPHA),
@@ -1078,12 +1083,12 @@ function applySpaceVibePresetTokens<T extends ReturnType<typeof buildLightDerive
     borderLight: formatRgba(theme.ink, 0.07),
     borderOpaque: formatOpaqueRgb(mixRgb(theme.surface, theme.ink, SPACEVIBE_PRESET_BORDER_ALPHA)),
     buttonPrimaryBackground: accent,
-    buttonPrimaryBackgroundActive: mixHex(accent, "#000000", 0.14),
+    buttonPrimaryBackgroundActive,
     buttonPrimaryBackgroundHover,
     buttonPrimaryBackgroundInactive: formatRgba(theme.accent, 0.4),
     controlBackground: control,
     controlBackgroundOpaque: control,
-    textButtonPrimary: pickReadablePrimaryForeground(accent, buttonPrimaryBackgroundHover),
+    textButtonPrimary,
   };
 }
 
@@ -1704,21 +1709,37 @@ function contrastRatio(first: RgbColor, second: RgbColor): number {
   return (lighter + 0.05) / (darker + 0.05);
 }
 
-function pickReadablePrimaryForeground(restingHex: string, hoverHex: string): string {
-  const resting = parseHexColor(restingHex);
-  const hover = parseHexColor(hoverHex);
-  const darkForegroundHex = "#131313";
-  const darkForeground = parseHexColor(darkForegroundHex);
-  const whiteMin = Math.min(contrastRatio(WHITE, resting), contrastRatio(WHITE, hover));
-  const darkMin = Math.min(
-    contrastRatio(darkForeground, resting),
-    contrastRatio(darkForeground, hover),
-  );
-  if (whiteMin >= 4.5) {
-    return "#ffffff";
+const DARK_PRIMARY_FOREGROUND_HEX = "#131313";
+const LIGHT_PRIMARY_FOREGROUND_HEX = "#ffffff";
+
+function pickReadablePrimaryForeground(accentHex: string): string {
+  const accent = parseHexColor(accentHex);
+  const darkForeground = parseHexColor(DARK_PRIMARY_FOREGROUND_HEX);
+  const whiteContrast = contrastRatio(WHITE, accent);
+  const darkContrast = contrastRatio(darkForeground, accent);
+  if (whiteContrast >= 4.5) {
+    return LIGHT_PRIMARY_FOREGROUND_HEX;
   }
-  if (darkMin >= 4.5) {
-    return darkForegroundHex;
+  if (darkContrast >= 4.5) {
+    return DARK_PRIMARY_FOREGROUND_HEX;
   }
-  return whiteMin >= darkMin ? "#ffffff" : darkForegroundHex;
+  return whiteContrast >= darkContrast ? LIGHT_PRIMARY_FOREGROUND_HEX : DARK_PRIMARY_FOREGROUND_HEX;
+}
+
+// Shift hover/active away from the chosen foreground ink so state feedback never erodes contrast.
+function buildReadablePrimaryShift(
+  accentHex: string,
+  foregroundHex: string,
+  amount: number,
+): string {
+  const accentLuminance = relativeLuminance(parseHexColor(accentHex));
+  const shiftTarget =
+    foregroundHex === DARK_PRIMARY_FOREGROUND_HEX
+      ? accentLuminance > 0.85
+        ? "#000000"
+        : "#ffffff"
+      : accentLuminance < 0.03
+        ? "#ffffff"
+        : "#000000";
+  return mixHex(accentHex, shiftTarget, amount);
 }

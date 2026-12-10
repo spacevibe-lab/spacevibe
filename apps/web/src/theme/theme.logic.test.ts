@@ -408,6 +408,36 @@ describe("buildThemeCssVariables", () => {
   });
 });
 
+function parseHexRgb(hex: string) {
+  const digits = hex.slice(1);
+  return {
+    red: Number.parseInt(digits.slice(0, 2), 16),
+    green: Number.parseInt(digits.slice(2, 4), 16),
+    blue: Number.parseInt(digits.slice(4, 6), 16),
+  };
+}
+
+function linearizeChannel(channel: number): number {
+  const normalized = channel / 255;
+  return normalized <= 0.04045 ? normalized / 12.92 : ((normalized + 0.055) / 1.055) ** 2.4;
+}
+
+function measureContrastRatio(firstHex: string, secondHex: string): number {
+  const first = parseHexRgb(firstHex);
+  const second = parseHexRgb(secondHex);
+  const firstLuminance =
+    0.2126 * linearizeChannel(first.red) +
+    0.7152 * linearizeChannel(first.green) +
+    0.0722 * linearizeChannel(first.blue);
+  const secondLuminance =
+    0.2126 * linearizeChannel(second.red) +
+    0.7152 * linearizeChannel(second.green) +
+    0.0722 * linearizeChannel(second.blue);
+  const lighter = Math.max(firstLuminance, secondLuminance);
+  const darker = Math.min(firstLuminance, secondLuminance);
+  return (lighter + 0.05) / (darker + 0.05);
+}
+
 describe("SpaceVibe preset", () => {
   it.each([
     {
@@ -417,6 +447,7 @@ describe("SpaceVibe preset", () => {
       sidebar: "#f9f9f9",
       control: "#f2f2f5",
       accent: "#c42878",
+      primaryHover: "#b0246c",
       primaryForeground: "#ffffff",
     },
     {
@@ -426,6 +457,7 @@ describe("SpaceVibe preset", () => {
       sidebar: "#1b1b1b",
       control: "#242426",
       accent: "#e34998",
+      primaryHover: "#e65ba2",
       primaryForeground: "#131313",
     },
   ])("derives canvas, card, sidebar, control, primary and readable foreground ($variant)", (c) => {
@@ -439,21 +471,53 @@ describe("SpaceVibe preset", () => {
     expect(variables["--card"]).toBe(c.card);
     expect(variables["--sidebar"]).toBe(c.sidebar);
     expect(variables["--app-sidebar-surface"]).toBe(c.sidebar);
+    expect(variables["--app-rail-panel-tone"]).toBe(c.sidebar);
     expect(variables["--input"]).toBe(c.control);
     expect(variables["--primary"]).toBe(c.accent);
+    expect(variables["--primary-hover"]).toBe(c.primaryHover);
     expect(variables["--primary-foreground"]).toBe(c.primaryForeground);
+    expect(measureContrastRatio(c.accent, c.primaryForeground)).toBeGreaterThanOrEqual(4.5);
+    expect(measureContrastRatio(c.primaryHover, c.primaryForeground)).toBeGreaterThanOrEqual(4.5);
     expect(variables["--border"]).toMatch(/, 0\.1\)$/);
   });
 
-  it("picks dark primary foreground when a custom SpaceVibe accent is very light", () => {
-    const pack = {
-      codeThemeId: "spacevibe",
-      theme: { ...getCodeThemeSeed("spacevibe", "dark"), accent: "#ffffff" },
-    };
-    const { variables } = buildThemeCssVariables(pack, "dark");
-    expect(variables["--primary"]).toBe("#ffffff");
-    expect(variables["--primary-foreground"]).toBe("#131313");
-  });
+  it.each([
+    {
+      variant: "light" as const,
+      accent: "#808080",
+      expectedForeground: "#131313",
+      expectedHover: "#8d8d8d",
+    },
+    {
+      variant: "dark" as const,
+      accent: "#ffffff",
+      expectedForeground: "#131313",
+      expectedHover: "#e6e6e6",
+    },
+    {
+      variant: "light" as const,
+      accent: "#000000",
+      expectedForeground: "#ffffff",
+      expectedHover: "#1a1a1a",
+    },
+  ])(
+    "keeps WCAG AA contrast on both resting and hover primary fills for custom accent $accent ($variant)",
+    ({ variant, accent, expectedForeground, expectedHover }) => {
+      const pack = {
+        codeThemeId: "spacevibe",
+        theme: { ...getCodeThemeSeed("spacevibe", variant), accent },
+      };
+      const { variables } = buildThemeCssVariables(pack, variant);
+      const primary = variables["--primary"];
+      const primaryHover = variables["--primary-hover"];
+      const primaryForeground = variables["--primary-foreground"];
+      expect(primary).toBe(accent);
+      expect(primaryHover).toBe(expectedHover);
+      expect(primaryForeground).toBe(expectedForeground);
+      expect(measureContrastRatio(primary!, primaryForeground!)).toBeGreaterThanOrEqual(4.5);
+      expect(measureContrastRatio(primaryHover!, primaryForeground!)).toBeGreaterThanOrEqual(4.5);
+    },
+  );
 
   it("falls back to the normal derivation once the surface is edited", () => {
     const pack = {
@@ -463,6 +527,10 @@ describe("SpaceVibe preset", () => {
     const { variables } = buildThemeCssVariables(pack, "light");
     expect(variables["--sidebar"]).toBe("#ffeedd");
     expect(variables["--primary"]).not.toBe("#c42878");
+    expect(variables["--app-rail-panel-tone"]).toBe("");
+    expect(variables["--primary-hover"]).toBe(
+      "color-mix(in oklab, var(--primary) 90%, transparent)",
+    );
   });
 
   it("leaves Codex output untouched", () => {
@@ -470,6 +538,10 @@ describe("SpaceVibe preset", () => {
     const { variables } = buildThemeCssVariables(pack, "light");
     expect(variables["--sidebar"]).toBe("#ffffff");
     expect(variables["--primary"]).toBe("#0d0d0d");
+    expect(variables["--app-rail-panel-tone"]).toBe("");
+    expect(variables["--primary-hover"]).toBe(
+      "color-mix(in oklab, var(--primary) 90%, transparent)",
+    );
   });
 
   it("preserves user solid window choice when switching from SpaceVibe to Codex", () => {
