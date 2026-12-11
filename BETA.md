@@ -31,7 +31,7 @@ updates, never replaces Stable/Beta, never becomes GitHub Latest and does not
 publish the CLI. From Remote .14, distribution targets macOS Apple Silicon,
 Windows x64 and Linux x64. Windows has its own NSIS registration, and Linux
 uses `spacevibe-remote` for its executable and window class. It uses
-the existing SpaceVibe artwork; Beta's blue artwork remains specific to Beta.
+the existing SpaceVibe artwork; Beta's pink artwork remains specific to Beta.
 Remote enables the existing non-Stable feature gates and runs diagnostics with
 `flavor: "remote"`, without raw crash dumps. It starts with its own local data:
 no Stable/Beta import or Try Beta installation/removal action runs from Remote.
@@ -123,7 +123,7 @@ The rest of this file is the detailed reference.
 **Settings → Appearance → App icon** offers Default, Icon, Dark, and Beta on
 macOS. Windows and Linux offer Default, Icon, and Beta; Dark is macOS-only.
 Default is the white SpaceVibe artwork, Dark is black, Icon is the landscape artwork,
-and Beta is the blue Beta artwork. A fresh Beta profile and Reset to defaults use
+and Beta is the pink Beta artwork. A fresh Beta profile and Reset to defaults use
 Beta; a saved choice is preserved.
 
 On macOS 26, Beta uses the app's appearance-aware bundle icon. Earlier macOS
