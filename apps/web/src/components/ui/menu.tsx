@@ -26,6 +26,8 @@ const MenuCreateHandle = MenuPrimitive.createHandle;
 const MENU_POPUP_CHROME_CLASS_NAME =
   "rounded-[var(--radius-menu)] shadow-[shadow:var(--shadow-elevated)]";
 const MENU_ITEM_RADIUS_CLASS_NAME = "rounded-[var(--radius-menu-item)]";
+// List rows are 28px high (SpaceVibe base kit); `py` only adds room beyond that.
+const MENU_ITEM_HEIGHT_CLASS_NAME = "min-h-7";
 
 type MenuProps = MenuPrimitive.Root.Props & {
   /** Keep a controlled menu open while one of its portalled submenus is being entered. */
@@ -164,6 +166,7 @@ function MenuItem({
       className={cn(
         COMPOSER_PICKER_MENU_OPTION_CLASS_NAME,
         MENU_ITEM_RADIUS_CLASS_NAME,
+        MENU_ITEM_HEIGHT_CLASS_NAME,
         // text-destructive (not -foreground): these items sit on the popup surface, so they
         // need the red accent itself — the foreground token is for text on a destructive fill.
         "data-inset:ps-8 data-[variant=destructive]:text-destructive",
@@ -199,13 +202,14 @@ function MenuCheckboxItem({
         cn(
           COMPOSER_PICKER_MENU_OPTION_CLASS_NAME,
           MENU_ITEM_RADIUS_CLASS_NAME,
+          MENU_ITEM_HEIGHT_CLASS_NAME,
           "grid in-data-[side=none]:min-w-[calc(var(--anchor-width)+1.25rem)] py-1 ps-2",
         ),
         variant === "switch"
-          ? "grid-cols-[1fr_auto] gap-4 pe-1.5"
+          ? "grid-cols-[1fr_auto] gap-4 pe-2"
           : variant === "checkbox"
             ? "flex gap-2 pe-2"
-            : "grid-cols-[1fr_auto] gap-3 px-2.5",
+            : "grid-cols-[1fr_auto] gap-3 px-3",
         className,
       )}
       {...props}
@@ -285,9 +289,10 @@ function MenuRadioItem({
         cn(
           COMPOSER_PICKER_MENU_OPTION_CLASS_NAME,
           MENU_ITEM_RADIUS_CLASS_NAME,
+          MENU_ITEM_HEIGHT_CLASS_NAME,
           preserveChildLayout
-            ? "grid in-data-[side=none]:min-w-[calc(var(--anchor-width)+1.25rem)] grid-cols-[minmax(0,1fr)_2.5rem] gap-x-1.5 gap-y-0 px-2"
-            : "w-full min-w-0 px-2.5",
+            ? "grid in-data-[side=none]:min-w-[calc(var(--anchor-width)+1.25rem)] grid-cols-[minmax(0,1fr)_2.5rem] gap-x-2 gap-y-0 px-2"
+            : "w-full min-w-0 px-3",
         ),
         className,
       )}
@@ -297,7 +302,7 @@ function MenuRadioItem({
       {preserveChildLayout ? (
         <>
           <span className="col-start-1 min-w-0">{children}</span>
-          <div className="col-start-2 flex shrink-0 items-center justify-end gap-0.5">
+          <div className="col-start-2 flex shrink-0 items-center justify-end gap-1">
             <MenuPrimitive.RadioItemIndicator className="shrink-0 data-unchecked:hidden">
               <svg
                 className="size-3"
@@ -355,7 +360,7 @@ function MenuGroupLabel({
       // headers (e.g. "Effort"). Picker menus may still override padding-block
       // via the `--picker-section-py` token on `[data-slot="menu-label"]`.
       className={cn(
-        "px-2 py-1.5 font-normal text-ui leading-snug text-muted-foreground data-inset:ps-9 sm:data-inset:ps-8",
+        "px-2 py-1 font-normal text-ui leading-snug text-muted-foreground data-inset:ps-9 sm:data-inset:ps-8",
         className,
       )}
       data-inset={inset}
@@ -463,6 +468,7 @@ function MenuSubTrigger({
         cn(
           COMPOSER_PICKER_MENU_OPTION_CLASS_NAME,
           MENU_ITEM_RADIUS_CLASS_NAME,
+          MENU_ITEM_HEIGHT_CLASS_NAME,
           "data-popup-open:bg-[var(--color-background-button-secondary-hover)] data-popup-open:text-[var(--color-text-foreground)] data-inset:ps-8",
         ),
         className,

@@ -10,7 +10,7 @@ export function ProposalActions(props: {
   const { t } = useTranslation();
 
   return (
-    <div className="flex shrink-0 items-center gap-1.5">
+    <div className="flex shrink-0 items-center gap-2">
       <Button
         type="button"
         variant="outline"

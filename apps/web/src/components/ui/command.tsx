@@ -100,7 +100,7 @@ function CommandInput({
   ...props
 }: React.ComponentProps<typeof AutocompleteInput>) {
   return (
-    <div className="px-2.5 py-1.5">
+    <div className="px-3 py-2">
       <AutocompleteInput
         autoFocus
         className={cn(
@@ -180,9 +180,7 @@ function CommandCollection({ ...props }: React.ComponentProps<typeof Autocomplet
 }
 
 function CommandItem({ className, ...props }: React.ComponentProps<typeof AutocompleteItem>) {
-  return (
-    <AutocompleteItem className={cn("py-1.5", className)} data-slot="command-item" {...props} />
-  );
+  return <AutocompleteItem className={cn("py-1", className)} data-slot="command-item" {...props} />;
 }
 
 function CommandSeparator({

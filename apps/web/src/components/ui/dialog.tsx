@@ -70,7 +70,7 @@ const dialogFooterButtonClassName = dialogActionButtonClassName
 const dialogFieldLabelClassName = "text-ui-sm font-medium text-muted-foreground";
 
 const dialogPanelFieldClassName =
-  "[&_[data-slot=textarea-control]]:min-h-24 [&_[data-slot=textarea-control]_[data-slot=textarea]]:px-2.5 [&_[data-slot=textarea-control]_[data-slot=textarea]]:py-2";
+  "[&_[data-slot=textarea-control]]:min-h-24 [&_[data-slot=textarea-control]_[data-slot=textarea]]:px-3 [&_[data-slot=textarea-control]_[data-slot=textarea]]:py-2";
 
 /** Edge-to-edge surface for full-window flows (the first-run onboarding). */
 const dialogFullScreenPopupClassName =
@@ -133,7 +133,7 @@ function DialogHeader({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
       className={cn(
-        "flex flex-col gap-1.5 px-4 pt-4 pb-2 in-[[data-slot=dialog-popup]:has([data-slot=dialog-panel])]:pb-1",
+        "flex flex-col gap-2 px-4 pt-4 pb-2 in-[[data-slot=dialog-popup]:has([data-slot=dialog-panel])]:pb-1",
         className,
       )}
       data-slot="dialog-header"

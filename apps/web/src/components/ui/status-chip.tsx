@@ -33,7 +33,7 @@ export function StatusDot({
   );
 }
 
-const statusChipVariants = cva("flex items-center gap-1.5", {
+const statusChipVariants = cva("flex items-center gap-2", {
   variants: {
     variant: {
       /** Tinted capsule that names what an agent is doing. */

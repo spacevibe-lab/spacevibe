@@ -31,7 +31,7 @@ export function Keycap({
         className={cn(
           "relative inline-flex h-12 min-w-12 items-center justify-center rounded-[9px] border border-black/10 bg-linear-to-b from-popover to-[color-mix(in_srgb,var(--color-foreground)_5%,var(--color-popover))] font-medium text-foreground text-ui-lg leading-none transition-transform duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] motion-reduce:transition-none dark:border-white/10 dark:from-[color-mix(in_srgb,var(--color-foreground)_27%,var(--color-popover))] dark:to-[color-mix(in_srgb,var(--color-foreground)_19%,var(--color-popover))]",
           // Words (Ctrl, Space, 1–9) need side padding.
-          [...label].length > 1 && "px-3.5",
+          [...label].length > 1 && "px-4",
           pressed && "translate-y-[3px] duration-75 ease-in motion-reduce:translate-y-0",
         )}
       >

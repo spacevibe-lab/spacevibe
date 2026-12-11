@@ -90,7 +90,7 @@ function TimeColumn({
       aria-label={ariaLabel}
       className="relative min-w-0 flex-1 overflow-y-auto overscroll-contain [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
     >
-      <div className="flex flex-col gap-0.5 px-1 py-1">
+      <div className="flex flex-col gap-1 px-1 py-1">
         {values.map((entry) => {
           const isSelected = entry === selected;
           return (

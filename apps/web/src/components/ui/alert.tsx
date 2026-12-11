@@ -4,7 +4,7 @@ import type * as React from "react";
 import { cn } from "~/lib/utils";
 
 const alertVariants = cva(
-  "relative grid w-full items-start gap-x-2 gap-y-0.5 rounded-[var(--radius-input)] border text-card-foreground has-[>svg]:has-data-[slot=alert-action]:grid-cols-[calc(var(--spacing)*4)_1fr_auto] has-[>svg]:grid-cols-[calc(var(--spacing)*4)_1fr] has-data-[slot=alert-action]:grid-cols-[1fr_auto] has-[>svg]:gap-x-2 [&>svg]:h-lh [&>svg]:w-4",
+  "relative grid w-full items-start gap-x-2 gap-y-1 rounded-[var(--radius-input)] border text-card-foreground has-[>svg]:has-data-[slot=alert-action]:grid-cols-[calc(var(--spacing)*4)_1fr_auto] has-[>svg]:grid-cols-[calc(var(--spacing)*4)_1fr] has-data-[slot=alert-action]:grid-cols-[1fr_auto] has-[>svg]:gap-x-2 [&>svg]:h-lh [&>svg]:w-4",
   {
     defaultVariants: {
       variant: "default",
@@ -19,9 +19,9 @@ const alertVariants = cva(
         warning: "border-warning/32 bg-warning/4 [&>svg]:text-warning",
       },
       size: {
-        default: "px-3.5 py-3 text-ui leading-snug",
+        default: "px-4 py-3 text-ui leading-snug",
         // Dense inline callout for panel chrome (source control / diff errors).
-        sm: "rounded-md px-2.5 py-1.5 text-ui leading-snug",
+        sm: "rounded-md px-3 py-2 text-ui leading-snug",
       },
     },
   },
@@ -56,7 +56,7 @@ function AlertTitle({ className, ...props }: React.ComponentProps<"div">) {
 function AlertDescription({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
-      className={cn("flex flex-col gap-2.5 text-muted-foreground [svg~&]:col-start-2", className)}
+      className={cn("flex flex-col gap-3 text-muted-foreground [svg~&]:col-start-2", className)}
       data-slot="alert-description"
       {...props}
     />

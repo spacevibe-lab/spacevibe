@@ -308,7 +308,7 @@ function ToastActions({
   if (!actionProps && !copyText && !secondaryActionProps && !copyItems?.length) return null;
 
   return (
-    <div className="-ms-2 mt-1.5 flex flex-wrap items-center gap-0.5">
+    <div className="-ms-2 mt-2 flex flex-wrap items-center gap-1">
       {copyText && (
         <Button
           aria-label={isCopied ? t("common:toast_copiedError") : t("common:toast_copyError")}
@@ -452,7 +452,7 @@ function ArchiveUndoToastSurface({
       />
       <Toast.Content
         className={cn(
-          "pointer-events-auto relative flex items-center gap-2 overflow-hidden px-3.5 py-2 text-ui-sm leading-normal transition-opacity duration-250 data-expanded:opacity-100",
+          "pointer-events-auto relative flex items-center gap-2 overflow-hidden px-4 py-2 text-ui-sm leading-normal transition-opacity duration-250 data-expanded:opacity-100",
           hideCollapsedContent &&
             "not-data-expanded:pointer-events-none not-data-expanded:opacity-0",
         )}
@@ -512,10 +512,10 @@ function ToastSurface({
         "pointer-events-auto relative flex overflow-hidden transition-opacity duration-250 data-expanded:opacity-100",
         compact
           ? cn(
-              "gap-2 px-3 py-1.5 pr-1.5 text-ui-sm leading-normal",
+              "gap-2 px-3 py-2 pr-2 text-ui-sm leading-normal",
               compactContextual ? "items-start py-2" : "items-center",
             )
-          : "items-start gap-2 px-3.5 py-3 pr-10 text-ui leading-normal",
+          : "items-start gap-2 px-4 py-3 pr-10 text-ui leading-normal",
         hideCollapsedContent && "not-data-expanded:pointer-events-none not-data-expanded:opacity-0",
       )}
     >
@@ -536,7 +536,7 @@ function ToastSurface({
       <div
         className={cn(
           "min-w-0 flex-1",
-          compact && !compactContextual ? "flex items-center" : "flex flex-col gap-0.5",
+          compact && !compactContextual ? "flex items-center" : "flex flex-col gap-1",
         )}
       >
         <Toast.Title
@@ -572,7 +572,7 @@ function ToastSurface({
       {compactContextual && toast.actionProps ? (
         <Toast.Action
           className={cn(
-            "mt-0.5 shrink-0 rounded-md px-1.5 py-0.5 font-medium text-[var(--notification-fg)]/76 transition-colors hover:bg-[var(--notification-fg)]/10 hover:text-[var(--notification-fg)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--notification-fg)]/35",
+            "mt-1 shrink-0 rounded-md px-2 py-1 font-medium text-[var(--notification-fg)]/76 transition-colors hover:bg-[var(--notification-fg)]/10 hover:text-[var(--notification-fg)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--notification-fg)]/35",
             toast.actionProps.className,
           )}
           data-slot="toast-action"

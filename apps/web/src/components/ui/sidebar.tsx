@@ -964,7 +964,7 @@ const sidebarMenuButtonVariants = cva(
     },
     variants: {
       size: {
-        default: "h-8 text-ui-lg leading-snug",
+        default: "h-8 text-ui-lg leading-snug sm:h-7",
         lg: "h-12 text-ui-lg leading-snug group-data-[collapsible=icon]:p-0!",
         sm: "h-7 text-ui leading-snug",
       },
@@ -1069,7 +1069,7 @@ function SidebarMenuSkeleton({
 
   return (
     <div
-      className={cn("flex h-8 items-center gap-2 rounded-lg px-2", className)}
+      className={cn("flex h-8 items-center gap-2 rounded-lg px-2 sm:h-7", className)}
       data-sidebar="menu-skeleton"
       data-slot="sidebar-menu-skeleton"
       {...props}
@@ -1092,7 +1092,7 @@ function SidebarMenuSub({ className, ...props }: React.ComponentProps<"ul">) {
   return (
     <ul
       className={cn(
-        "mx-3.5 flex min-w-0 translate-x-px flex-col gap-1 border-sidebar-border border-l px-2.5 py-0.5",
+        "mx-4 flex min-w-0 translate-x-px flex-col gap-1 border-sidebar-border border-l px-3 py-1",
         "group-data-[collapsible=icon]:hidden",
         className,
       )}

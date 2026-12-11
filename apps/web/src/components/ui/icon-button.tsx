@@ -19,6 +19,8 @@ type IconButtonProps = Omit<ComponentProps<typeof Button>, "aria-label" | "child
 };
 
 // Keeps the accessible label, optional browser title, and tooltip wiring identical everywhere.
+// Default size is `icon-sm`: a 28x28 hit box (8px radius) around a 16px glyph on desktop.
+// `icon-xs` (24px) stays available for dense chrome that opts in with `size="icon-xs"`.
 const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(function IconButton(
   {
     label,
@@ -34,7 +36,7 @@ const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(function IconB
   ref,
 ) {
   const tooltipSide = tooltipSideProp ?? "top";
-  const size = sizeProp === undefined ? "icon-xs" : sizeProp;
+  const size = sizeProp === undefined ? "icon-sm" : sizeProp;
   const variant = variantProp === undefined ? "ghost" : variantProp;
   if (tooltip === undefined || tooltip === null) {
     return (

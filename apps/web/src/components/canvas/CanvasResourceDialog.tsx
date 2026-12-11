@@ -117,8 +117,8 @@ export function CanvasResourceDialog({
                       key={folder.id}
                       value={folder.id}
                       data-folder-depth={depth}
-                      // A select row's own start padding is `px-2.5`.
-                      style={canvasFolderRowIndent(depth, "calc(var(--spacing) * 2.5)")}
+                      // A select row's own start padding is `px-3`.
+                      style={canvasFolderRowIndent(depth, "calc(var(--spacing) * 3)")}
                     >
                       <span className="flex min-w-0 items-center gap-2">
                         <FolderIcon className="size-3.5 shrink-0 opacity-70" />

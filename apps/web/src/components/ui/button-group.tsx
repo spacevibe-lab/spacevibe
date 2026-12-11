@@ -53,7 +53,7 @@ export function ButtonGroupSeparator({ className, ...props }: ComponentProps<"di
       role="separator"
       aria-orientation="vertical"
       data-slot="button-group-separator"
-      className={cn("mx-0.5 h-4 w-px shrink-0 bg-border", className)}
+      className={cn("mx-1 h-4 w-px shrink-0 bg-border", className)}
       {...props}
     />
   );

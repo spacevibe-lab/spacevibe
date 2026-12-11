@@ -14,6 +14,7 @@ import {
 } from "~/theme/theme.logic";
 import { Badge } from "./badge";
 import { Button } from "./button";
+import { IconButton } from "./icon-button";
 import { TimePicker } from "./time-picker";
 
 const THEME_ATTRIBUTES = [
@@ -100,6 +101,58 @@ function measureCssContrast(firstColor: string, secondColor: string): number {
   const lighter = Math.max(firstLuminance, secondLuminance);
   const darker = Math.min(firstLuminance, secondLuminance);
   return (lighter + 0.05) / (darker + 0.05);
+}
+
+function luminanceOf(color: { red: number; green: number; blue: number }): number {
+  return (
+    0.2126 * linearizeChannel(color.red) +
+    0.7152 * linearizeChannel(color.green) +
+    0.0722 * linearizeChannel(color.blue)
+  );
+}
+
+// Computed `oklch(...)` values (relative colours) stay unresolved in getComputedStyle; paint one
+// pixel on a canvas to read back the sRGB colour the browser actually shows.
+function resolveOpaqueRgb(cssColor: string): string {
+  if (/^(rgba?|color)\(/i.test(cssColor)) {
+    return cssColor;
+  }
+  const canvas = document.createElement("canvas");
+  canvas.width = 1;
+  canvas.height = 1;
+  const context = canvas.getContext("2d", { colorSpace: "srgb" });
+  if (!context) {
+    throw new Error("2d canvas context unavailable");
+  }
+  // An unparseable colour leaves fillStyle untouched; a sentinel makes that a failure instead of
+  // a silent read-back of the default black.
+  const sentinel = "#010203";
+  context.fillStyle = sentinel;
+  context.fillStyle = cssColor;
+  if (context.fillStyle === sentinel) {
+    throw new Error(`canvas could not parse colour: ${cssColor}`);
+  }
+  context.fillRect(0, 0, 1, 1);
+  const [red, green, blue] = context.getImageData(0, 0, 1, 1).data;
+  return `rgb(${red}, ${green}, ${blue})`;
+}
+
+// Contrast of translucent text-on-fill: composites the fill over the opaque surface first, the
+// way the browser paints it, then applies the same WCAG formula as `measureCssContrast`.
+function measureCompositedContrast(surface: string, fill: string, text: string): number {
+  const base = parseRgbColor(surface);
+  const overlay = parseRgbColor(fill);
+  const ink = parseRgbColor(resolveOpaqueRgb(text));
+  expect(base.alpha).toBe(1);
+  expect(ink.alpha).toBe(1);
+  const blended = {
+    red: overlay.red * overlay.alpha + base.red * (1 - overlay.alpha),
+    green: overlay.green * overlay.alpha + base.green * (1 - overlay.alpha),
+    blue: overlay.blue * overlay.alpha + base.blue * (1 - overlay.alpha),
+  };
+  const first = luminanceOf(blended);
+  const second = luminanceOf(ink);
+  return (Math.max(first, second) + 0.05) / (Math.min(first, second) + 0.05);
 }
 
 beforeEach(() => {
@@ -270,5 +323,113 @@ describe("SpaceVibe live token rendering", () => {
     });
 
     await screen.unmount();
+  });
+});
+
+describe("SpaceVibe base kit sizes and tint tier", () => {
+  it("exposes the control-height and icon-size tokens on :root", () => {
+    const rootStyle = getComputedStyle(document.documentElement);
+    expect(rootStyle.getPropertyValue("--control-height-sm").trim()).toBe("28px");
+    expect(rootStyle.getPropertyValue("--control-height").trim()).toBe("32px");
+    expect(rootStyle.getPropertyValue("--icon-size-control").trim()).toBe("16px");
+    expect(rootStyle.getPropertyValue("--icon-size-inline").trim()).toBe("14px");
+    expect(rootStyle.getPropertyValue("--icon-size-logo").trim()).toBe("20px");
+  });
+
+  it.each([
+    { label: "dark default", variant: "dark" as const, accent: "#e34998" },
+    { label: "light default", variant: "light" as const, accent: "#c42878" },
+    { label: "dark custom #7a7a7a", variant: "dark" as const, accent: "#7a7a7a" },
+    { label: "light custom #808080", variant: "light" as const, accent: "#808080" },
+    { label: "light custom #ffd60a", variant: "light" as const, accent: "#ffd60a" },
+    { label: "dark custom #1d4ed8", variant: "dark" as const, accent: "#1d4ed8" },
+    // Greens and cyans carry the most luminance per unit of oklch lightness, so they are the
+    // accents most likely to wash out against the tint fill.
+    { label: "light custom #00af00", variant: "light" as const, accent: "#00af00" },
+    { label: "dark custom #00af00", variant: "dark" as const, accent: "#00af00" },
+    { label: "light custom #00b8d4", variant: "light" as const, accent: "#00b8d4" },
+    { label: "dark custom #00b8d4", variant: "dark" as const, accent: "#00b8d4" },
+  ])(
+    "derives the tint fill from the accent and keeps text AA on window, card and popover ($label)",
+    async ({ variant, accent }) => {
+      const pack: ThemePack = {
+        codeThemeId: "spacevibe",
+        theme: { ...getCodeThemeSeed("spacevibe", variant), accent },
+      };
+      applyThemeToRoot(pack, variant, { windowTranslucency: "native" });
+
+      const screen = await render(
+        <div className="flex flex-col gap-3 p-4">
+          {(["window", "card", "popover"] as const).map((surface) => (
+            <div
+              key={surface}
+              data-testid={`surface-${surface}`}
+              className={`flex gap-3 p-3 ${
+                surface === "window"
+                  ? "bg-background"
+                  : surface === "card"
+                    ? "bg-card"
+                    : "bg-popover"
+              }`}
+            >
+              <Button variant="tint">{`Rest ${surface}`}</Button>
+              <Button variant="tint" data-pressed="">
+                {`Pressed ${surface}`}
+              </Button>
+            </div>
+          ))}
+        </div>,
+      );
+
+      for (const surface of ["window", "card", "popover"] as const) {
+        const surfaceBg = getComputedStyle(
+          await page.getByTestId(`surface-${surface}`).element(),
+        ).backgroundColor;
+        const rest = await page
+          .getByRole("button", { name: `Rest ${surface}`, exact: true })
+          .element();
+        const pressed = await page
+          .getByRole("button", { name: `Pressed ${surface}`, exact: true })
+          .element();
+        const restStyle = getComputedStyle(rest);
+        const pressedStyle = getComputedStyle(pressed);
+
+        expect(parseRgbColor(restStyle.backgroundColor).alpha).toBeCloseTo(0.12, 2);
+        expect(parseRgbColor(pressedStyle.backgroundColor).alpha).toBeCloseTo(0.18, 2);
+        expect(
+          measureCompositedContrast(surfaceBg, restStyle.backgroundColor, restStyle.color),
+        ).toBeGreaterThanOrEqual(4.5);
+        expect(
+          measureCompositedContrast(surfaceBg, pressedStyle.backgroundColor, pressedStyle.color),
+        ).toBeGreaterThanOrEqual(4.5);
+      }
+
+      await screen.unmount();
+    },
+  );
+
+  it("renders an IconButton with no size prop as a 28x28 box around a 16px glyph", async () => {
+    const previousViewport = { width: window.innerWidth, height: window.innerHeight };
+    await page.viewport(1280, 900);
+    const screen = await render(
+      <IconButton label="Search">
+        <svg data-testid="plain-glyph" viewBox="0 0 16 16" aria-hidden>
+          <circle cx="8" cy="8" r="6" />
+        </svg>
+      </IconButton>,
+    );
+
+    const button = await page.getByRole("button", { name: "Search", exact: true }).element();
+    const glyph = await page.getByTestId("plain-glyph").element();
+    const buttonRect = button.getBoundingClientRect();
+    const glyphRect = glyph.getBoundingClientRect();
+    expect(buttonRect.width).toBe(28);
+    expect(buttonRect.height).toBe(28);
+    expect(glyphRect.width).toBe(16);
+    expect(glyphRect.height).toBe(16);
+    expect(getComputedStyle(button).borderTopLeftRadius).toBe("8px");
+
+    await screen.unmount();
+    await page.viewport(previousViewport.width, previousViewport.height);
   });
 });

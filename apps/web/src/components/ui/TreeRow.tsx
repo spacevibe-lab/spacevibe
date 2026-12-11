@@ -209,7 +209,7 @@ export function TreeRow({
         <span
           data-tree-row-label=""
           className={cn(
-            "ms-1.5 min-w-0 flex-1 truncate",
+            "ms-2 min-w-0 flex-1 truncate",
             // The actions lane sits over the label's end: the label gives it room while the
             // actions show (hover, focus), and keeps it while one is pinned on.
             actions
@@ -270,7 +270,7 @@ export function TreeRowRenameInput({
       defaultValue={defaultValue}
       aria-label={label}
       maxLength={maxLength}
-      className="ms-0.5 min-w-0 flex-1"
+      className="ms-1 min-w-0 flex-1"
       onFocus={(event) => event.currentTarget.select()}
       onClick={(event) => event.stopPropagation()}
       onDoubleClick={(event) => event.stopPropagation()}
@@ -355,7 +355,7 @@ export function setTreeRowDragImage(event: DragEvent<HTMLElement>) {
   const row = event.currentTarget;
   const ghost = document.createElement("div");
   ghost.className =
-    "pointer-events-none fixed -top-96 left-0 flex h-6 items-center gap-1.5 rounded-md border border-border bg-popover ps-1.5 pe-2 text-ui-sm text-popover-foreground shadow-md";
+    "pointer-events-none fixed -top-96 left-0 flex h-6 items-center gap-2 rounded-md border border-border bg-popover ps-2 pe-2 text-ui-sm text-popover-foreground shadow-md";
   const icon = row.querySelector("[data-tree-row-icon]")?.cloneNode(true);
   if (icon instanceof HTMLElement) {
     icon.style.color = "var(--muted-foreground)";

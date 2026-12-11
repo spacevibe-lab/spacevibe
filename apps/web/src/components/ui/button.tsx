@@ -14,7 +14,7 @@ const headerButtonDarkBorderClassName =
 
 // Variant taxonomy (visual treatment) × size axis × content (icon / text / icon+text).
 //
-//   filled      → default (primary) | secondary | destructive | prominent | circle
+//   filled      → default (primary) | tint | secondary | destructive | prominent | circle
 //   outlined    → outline | primary-outline | secondary-outline | destructive-outline | chrome-outline
 //   ghostly     → ghost | chrome | subtle | link
 //
@@ -36,6 +36,13 @@ const headerButtonDarkBorderClassName =
 // The `shape` axis is orthogonal to variant × size: `capsule` turns any
 // variant into a fully rounded pill (dialog footers detect the `rounded-full`
 // class and skip their radius/sizing override for capsules).
+//
+// Control heights: two only. `default` (32px) is for main text buttons and `sm` (28px) for small
+// ones; `icon-sm` is the 28px square (16px glyph) used by `IconButton`. A glyph beside a label is
+// 14px in `sm` and 16px in `default`; the other sizes are opt-in for dense chrome or hero actions.
+//
+// Tiers: solid (`default`) for the one primary action of a region, `tint` (accent text on a low
+// accent fill) for the second most important one, neutral (`outline`, `secondary`, `ghost`) for the rest.
 //
 // Radius scale (SpaceVibe Preset A tuned): every square or secondary button is a 10px
 // squircle (`rounded-lg`), compact `xs`/`sm`/chip sizes drop to 8px (`rounded-md`), and only
@@ -59,7 +66,7 @@ const buttonVariants = cva(
       },
       size: {
         chip: extendButtonIconChildSelectors(
-          "h-auto gap-1 rounded-md px-2 py-0.5 text-ui-sm sm:h-auto sm:text-ui-sm [&_svg:not([class*='size-'])]:size-3 sm:[&_svg:not([class*='size-'])]:size-3",
+          "h-auto gap-1 rounded-md px-2 py-1 text-ui-sm sm:h-auto sm:text-ui-sm [&_svg:not([class*='size-'])]:size-3 sm:[&_svg:not([class*='size-'])]:size-3",
         ),
         default: "h-9 px-[calc(--spacing(3)-1px)] sm:h-8",
         icon: "size-9 sm:size-8",
@@ -74,8 +81,10 @@ const buttonVariants = cva(
         "icon-xs": extendButtonIconChildSelectors(
           "size-7 rounded-md sm:size-6 not-in-data-[slot=input-group]:[&_svg:not([class*='size-'])]:size-4 sm:not-in-data-[slot=input-group]:[&_svg:not([class*='size-'])]:size-3.5",
         ),
-        lg: "h-10 px-[calc(--spacing(3.5)-1px)] sm:h-9",
-        sm: "h-8 gap-1.5 rounded-md px-[calc(--spacing(2.5)-1px)] sm:h-7",
+        lg: "h-10 px-[calc(--spacing(4)-1px)] sm:h-9",
+        sm: extendButtonIconChildSelectors(
+          "h-8 gap-2 rounded-md px-[calc(--spacing(3)-1px)] sm:h-7 [&_svg:not([class*='size-'])]:size-4 sm:[&_svg:not([class*='size-'])]:size-3.5",
+        ),
         xl: extendButtonIconChildSelectors(
           "h-11 px-[calc(--spacing(4)-1px)] text-ui-lg sm:h-10 sm:text-ui-lg [&_svg:not([class*='size-'])]:size-5 sm:[&_svg:not([class*='size-'])]:size-4.5",
         ),
@@ -108,6 +117,9 @@ const buttonVariants = cva(
         // SpaceVibe iOS's circle badges, so every composer action reads as one set.
         circle:
           "rounded-full border-transparent bg-[var(--color-background-button-secondary)] text-[var(--color-text-foreground)] transition-colors focus-visible:ring-[color:var(--color-border-focus)] focus-visible:ring-offset-0 [:hover,[data-pressed]]:bg-[var(--color-background-button-secondary-hover)]",
+        // Second tier: accent text on a low-opacity accent fill. Colours come from the
+        // `--primary-tint*` tokens in index.css, which follow the user's accent.
+        tint: "border-transparent bg-primary-tint text-primary-tint-foreground [:hover,[data-pressed]]:bg-primary-tint-hover",
         secondary:
           "border-transparent bg-secondary text-secondary-foreground [:active,[data-pressed]]:bg-secondary/80 [:hover,[data-pressed]]:bg-secondary/90",
         "secondary-outline":
@@ -119,7 +131,7 @@ const buttonVariants = cva(
     compoundVariants: [
       {
         class:
-          "!box-border !h-auto !min-h-7 gap-1.5 rounded-lg px-[calc(--spacing(2.5)-1px)] !py-0.5 text-ui sm:!h-auto sm:px-[calc(--spacing(2.5)-1px)] sm:text-ui-sm",
+          "!box-border !h-auto !min-h-7 gap-2 rounded-lg px-[calc(--spacing(3)-1px)] !py-1 text-ui sm:!h-auto sm:px-[calc(--spacing(3)-1px)] sm:text-ui-sm",
         size: "xs",
         variant: "chrome-outline",
       },

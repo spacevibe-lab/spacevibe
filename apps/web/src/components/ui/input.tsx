@@ -76,14 +76,14 @@ const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
   const unstyled = unstyledProp ?? false;
   const nativeInput = nativeInputProp ?? false;
   const inputClassName = cn(
-    "font-system-ui h-full w-full min-w-0 rounded-[inherit] border-0 bg-transparent px-3 py-1.5 text-ui leading-normal outline-none placeholder:text-[var(--color-text-foreground-tertiary)] [transition:background-color_5000000s_ease-in-out_0s] sm:text-ui",
+    "font-system-ui h-full w-full min-w-0 rounded-[inherit] border-0 bg-transparent px-3 py-2 text-ui leading-normal outline-none placeholder:text-[var(--color-text-foreground-tertiary)] [transition:background-color_5000000s_ease-in-out_0s] sm:text-ui",
     // Focus: the wrapper's border takes the full focus color (3:1 against the surface) and the
     // field adds a soft brand halo inside it.
     !unstyled &&
       "focus-visible:ring-2 focus-visible:ring-[color:var(--focus-ring-soft)] focus-visible:ring-inset",
-    size === "xs" && "px-2 py-0.5 text-ui-sm sm:text-ui-sm",
-    size === "sm" && "px-2.5 py-1 text-ui-sm sm:text-ui-sm",
-    size === "lg" && "px-3.5 py-2",
+    size === "xs" && "px-2 py-1 text-ui-sm sm:text-ui-sm",
+    size === "sm" && "px-3 py-1 text-ui-sm sm:text-ui-sm",
+    size === "lg" && "px-4 py-2",
     shape === "capsule" && "px-4",
     props.type === "search" &&
       "[&::-webkit-search-cancel-button]:appearance-none [&::-webkit-search-decoration]:appearance-none [&::-webkit-search-results-button]:appearance-none [&::-webkit-search-results-decoration]:appearance-none",

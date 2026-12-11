@@ -63,6 +63,9 @@
   --color-primary-foreground: var(--primary-foreground);
   --color-primary: var(--primary);
   --color-primary-hover: var(--primary-hover);
+  --color-primary-tint: var(--primary-tint);
+  --color-primary-tint-hover: var(--primary-tint-hover);
+  --color-primary-tint-foreground: var(--primary-tint-foreground);
   --color-popover-foreground: var(--popover-foreground);
   --color-popover: var(--popover);
   --color-card-foreground: var(--card-foreground);
@@ -860,6 +863,14 @@
   --radius-menu-item: 0.5rem;
   --radius-card: 1rem;
   --radius-dialog: 1.375rem;
+  /* Base-kit sizes (wave 2). Two control heights: 28px for list rows and small controls, 32px
+     for main text buttons. Icons: 16px when clickable on its own, 14px beside text, 20px for
+     provider logos and empty-state illustrations. */
+  --control-height-sm: 28px;
+  --control-height: 32px;
+  --icon-size-control: 16px;
+  --icon-size-inline: 14px;
+  --icon-size-logo: 20px;
   /* Soft ambient lift for floating surfaces (menus, popovers) and dialogs. */
   --shadow-elevated: 0 12px 32px -12px rgb(0 0 0 / 0.16), 0 2px 6px -2px rgb(0 0 0 / 0.06);
   --shadow-dialog: 0 20px 44px -12px rgb(0 0 0 / 0.18), 0 2px 8px -2px rgb(0 0 0 / 0.06);
@@ -911,6 +922,16 @@
   --primary: var(--color-neutral-900);
   --primary-hover: color-mix(in oklab, var(--primary) 90%, transparent);
   --primary-foreground: var(--color-white);
+  /* Tint tier (`Button variant="tint"`): accent text on a low-opacity accent fill. Derived from
+     --primary and --foreground, so it follows the user's accent in both themes. Plain accent
+     text on the 12% fill measured 3.0-4.1:1; mixing 30% foreground into the text clears 4.5:1
+     for mid-luminance accents, and the lightness clamp (dark text in light, light text in dark)
+     keeps it above 4.5:1 for extreme accents such as pure yellow or deep blue. */
+  --primary-tint: color-mix(in srgb, var(--primary) 12%, transparent);
+  --primary-tint-hover: color-mix(in srgb, var(--primary) 18%, transparent);
+  --primary-tint-foreground: oklch(
+    from color-mix(in srgb, var(--primary) 70%, var(--foreground)) clamp(0.2, l, 0.45) c h
+  );
   --secondary: --alpha(var(--color-black) / 3%);
   --secondary-foreground: var(--color-neutral-800);
   --muted: --alpha(var(--color-black) / 4%);
@@ -994,6 +1015,9 @@
     --popover-foreground: var(--color-neutral-100);
     --primary: var(--color-neutral-100);
     --primary-foreground: var(--color-neutral-900);
+    --primary-tint-foreground: oklch(
+      from color-mix(in srgb, var(--primary) 70%, var(--foreground)) clamp(0.74, l, 0.96) c h
+    );
     --secondary: --alpha(var(--color-white) / 4%);
     --secondary-foreground: var(--color-neutral-100);
     --muted: --alpha(var(--color-white) / 4%);
@@ -2502,6 +2526,31 @@ label:has(> select#reasoning-effort) select {
     to {
       --scroll-fade-e: 0px;
     }
+  }
+}
+
+/* Empty Home welcome band: a faint 16px dot grid from the top of the container that fades out by
+   about 60% of its height. No fill, no animation, ignores pointer events; dots follow the
+   foreground colour so it works in light and dark. Not applied anywhere yet. */
+@utility welcome-dot-band {
+  position: relative;
+  isolation: isolate;
+
+  &::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    inset: 0 0 auto 0;
+    height: 60%;
+    pointer-events: none;
+    background: radial-gradient(
+        circle,
+        color-mix(in srgb, var(--foreground) 22%, transparent) 1px,
+        transparent 1.5px
+      )
+      0 0 / 16px 16px;
+    -webkit-mask-image: linear-gradient(to bottom, #000, transparent);
+    mask-image: linear-gradient(to bottom, #000, transparent);
   }
 }
 
