@@ -56,3 +56,6 @@ __screenshots__/
 
 # Local Cloudflare deployment bundles and source maps.
 .wrangler/
+
+# Impeccable design-tool artifacts (DESIGN.md at the root stays tracked)
+.impeccable/
