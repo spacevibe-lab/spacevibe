@@ -169,18 +169,18 @@ Every UI size derives from the base the user picks in Settings (default 13px) th
 
 ### Named Rules
 
-**The Settings-Size Rule.** UI text uses `text-ui*` or `text-chat*` tokens, never fixed Tailwind sizes (`text-sm`, `text-xs`, `text-[11px]`). `apps/web/src/uiFontSize.test.ts` fails when one is added.
+**The Settings-Size Rule.** UI text follows the size the user chose in Settings: `text-ui` for body copy, `text-ui-sm`/`text-ui-xs` for secondary text, `text-ui-lg` for emphasized lines and small panel titles, `text-chat*` for transcript content, all from the `@theme` block of `apps/web/src/index.css` driven by `apps/web/src/hooks/useAppTypography.ts`. Inherit the UI font family. Never use fixed Tailwind sizes (`text-sm`, `text-xs`, `text-[11px]`) or the long `text-[length:var(--app-font-size-…)]` form; only dialog titles and large headings may use a fixed size. `apps/web/src/uiFontSize.test.ts` fails when one is added.
 
 ## Layout
 
 - **Shell:** two floating cards, the sidebar (default 230px) and the right dock (default 284px), with an 8px gap to the window edge and to the main column. Widths are defaults only; resizing, min/max limits and persisted widths are kept. Below 720px the sidebar becomes a drawer.
 - **Spacing scale:** padding, margin and gap use only 4, 8, 12, 16 and 24px. Default inner padding is 12px; icon-to-label gap is 8px. A border-compensated `calc(--spacing(n)-1px)` counts as step n; 1–2px optical nudges that align a glyph are exempt.
-- **Density:** controls are 28px (list rows, small controls; `--control-height-sm`) or 32px (main text buttons; `--control-height`). Larger sizes are opt-in for hero actions only.
+- **Density:** controls are 28px (list rows, small controls; `--control-height-sm`) or 32px (main text buttons; `--control-height`). Smaller sizes (`xs`, `icon-xs`, chips) are opt-in for dense chrome only; larger sizes for hero actions only.
 - **Scroll edges:** scrolling content fades at its edges over `--scroll-edge-fade-size` (24px) instead of drawing a line.
 
 ### Named Rules
 
-**The No-Divider Rule.** Do not draw a line between stacked regions of a surface: under a pane or chat header, above a terminal strip, under a file list, above an action bar, between settings rows. Separate them with spacing and fill.
+**The No-Divider Rule.** Do not draw a line between stacked regions of a surface: under a pane or chat header, above a terminal strip, under a file list, above an action bar, between settings rows. Separate them with spacing and fill. The 1px ring around cards, inputs, menus, popovers and toasts stays.
 
 ## Elevation & Depth
 
@@ -198,6 +198,10 @@ The system is flat with tonal layering. Panels sit one tone above the canvas; fl
 ## Shapes
 
 Radii are concentric so nested surfaces line up: 8px menu items and compact buttons inside 14px menus, 10px default buttons and icon buttons (the `--radius` base), 12px text fields, 16px cards, 22px dialogs, and a full pill (`--radius-cta`) for the primary text CTA only. Small icon rows and chips never use a full pill. Borders are a 1px ring in the border colour, used only around cards, inputs, menus, popovers and toasts.
+
+### Named Rules
+
+**The Radius-Scale Rule.** Every corner radius comes from the scale: Tailwind's `rounded-sm` to `rounded-4xl` (driven by `--radius`), the named roles (`--radius-input`, `--radius-menu`, `--radius-menu-item`, `--radius-card`, `--radius-dialog`, `--radius-cta`), or a `calc()` offset of one of them for a concentric inset (`calc(var(--radius-menu)-1px)`). Never hand-type a px or rem radius (`rounded-[14px]`). `apps/web/src/uiRadius.test.ts` fails when one is added; legacy files are ratcheted there and may only go down.
 
 ## Components
 
@@ -217,7 +221,7 @@ A 28×28px hit box with a centred 16px icon and an 8px radius (`components/ui/ic
 
 ### List rows and menus
 
-List rows (`TreeRow`, sidebar rows, menu and command items) are 28px high with an 8px radius. Menus are 14px-radius panels with `--shadow-elevated`. Variants of one action share a parent row with a submenu (`MenuSub` in `components/ui/menu.tsx`, `contextMenuGroup.ts` for native menus). The selected thread row keeps an accent bar on its leading edge.
+List rows (`TreeRow`, sidebar rows, menu and command items) are 28px high with an 8px radius. Menus are 14px-radius panels with `--shadow-elevated`. Menus stay compact: variants of one action (handoff targets, copy variants, fork targets, hub moves) share one parent row that opens a submenu instead of each taking a top-level line. Imperative context menus get this from `children` on `ContextMenuItem` via `apps/web/src/lib/contextMenuGroup.ts` (a native submenu on desktop, a flyout in the browser); React menus use `MenuSub` from `apps/web/src/components/ui/menu.tsx`. A group with a single entry stays a plain row. The selected thread row keeps an accent bar on its leading edge.
 
 ### Inputs
 
@@ -260,6 +264,7 @@ The sidebar and right dock are the only two cards in the frame: 16px radius, 1px
 - **Don't** put a bordered card inside another bordered card.
 - **Don't** fill a large area with the accent; it is for the primary action, selection and focus.
 - **Don't** use fixed text sizes (`text-sm`, `text-xs`, `text-[11px]`) outside dialog titles and large headings.
+- **Don't** hand-type a corner radius (`rounded-[14px]`); use the radius scale.
 - **Don't** add shadows to buttons or cards, or a full-pill radius to icon rows and chips.
 - **Don't** use Tailwind `group-has-*`, `peer-has-*` or `has-*` stacked with `*:`/`**:`.
 - **Don't** hard-code hex colours in components; read the theme's colour roles.

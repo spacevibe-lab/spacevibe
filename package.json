@@ -42,7 +42,7 @@
     "typecheck:legacy": "turbo run typecheck:legacy",
     "lint": "oxlint --quiet --report-unused-disable-directives && bun run server-sync-fs:check",
     "lint:warnings": "oxlint --report-unused-disable-directives",
-    "check:ui": "bun run --cwd apps/web test src/uiFontSize.test.ts src/hasSelectorVariants.test.ts src/settingsSearchRows.test.ts && bun run i18n:check",
+    "check:ui": "bun run --cwd apps/web test src/uiFontSize.test.ts src/uiRadius.test.ts src/hasSelectorVariants.test.ts src/settingsSearchRows.test.ts && bun run i18n:check",
     "check": "bun run fmt:check && bun run lint && bun run typecheck && bun run brand:check && bun run check:ui",
     "server-sync-fs:check": "node scripts/check-server-sync-fs.ts",
     "test": "turbo run test",

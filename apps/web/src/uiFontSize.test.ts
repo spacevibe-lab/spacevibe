@@ -3,7 +3,7 @@ import { join, relative } from "node:path";
 import { describe, expect, it } from "vitest";
 
 // UI text follows the size chosen in Settings: use the `text-ui*` / `text-chat*`
-// tokens from index.css, never fixed Tailwind sizes (see AGENTS.md). Legacy files
+// tokens from index.css, never fixed Tailwind sizes (see DESIGN.md). Legacy files
 // below are ratcheted per file: counts may shrink and must be lowered here, never grow.
 const ALLOWED_LEGACY_FIXED_TEXT_SIZES: Readonly<Record<string, number>> = {
   "components/BrowserPanel.tsx": 2,
