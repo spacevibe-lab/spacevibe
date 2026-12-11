@@ -39,6 +39,25 @@ Then open http://localhost:5899/.
 
 Chrome extension may be unavailable; `playwright` is a devDependency of `apps/web` — import it by absolute path from `apps/web/node_modules/playwright/index.mjs` in a scratch script.
 
+## Mock kit (UI mocks)
+
+`mock-kit/` gives a mock the real app's tokens, icons and Before screenshots instead of hand copies. Run every script from the repo root.
+
+```bash
+K=.claude/skills/verify/mock-kit
+$K/start-instance.sh mymock [--provider-home <demo HOME>]   # prints url=http://localhost:59xx/
+node $K/extract-tokens.mjs --url <url> --out <mock>/tokens.generated.css   # computed tokens, dark + light
+node $K/extract-icons.mjs --url <url> --out <mock>/icons.json [--ui CheckIcon,FolderIcon]
+node $K/capture.mjs --url <url> --steps <mock>/before-steps.mjs --out <mock>/before \
+  [--themes dark,light] [--sizes compact,regular,wide] [--redact <demo HOME>]
+$K/stop-instance.sh mymock
+```
+
+- `start-instance.sh` picks the first free port pair in 3900-3999 / 5900-5999, uses a scratch `SPACEVIBE_HOME`, drops `SPACEVIBE_AUTH_TOKEN`, and refuses a name that is already running. `stop-instance.sh` kills only the ports recorded for that name.
+- A steps file holds the surface-specific clicks; see `mock-kit/examples/onboarding-steps.mjs`. Follow what is on screen rather than a fixed list: the onboarding import step only appears when a scan finds projects.
+- `capture.mjs` hides toasts and rewrites `/Users/<name>` and `/home/<name>` to `~`. Screens that list real projects still show real names unless `--provider-home` points at demo data; keep Before shots out of git.
+- `--provider-home` makes agent detection run the installed CLIs with a demo HOME. A CLI that is signed in only in the real HOME may open its own sign-in window (seen with Antigravity); close it, do not sign in.
+
 ## Real provider verification
 
 - Use an installed, authorized provider/model, selected explicitly in the UI.
