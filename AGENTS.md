@@ -16,6 +16,7 @@ This project is open source, so take extra care with the code and configuration 
 Read only what the task needs:
 
 - Product and ownership semantics: [core concepts](docs/core-concepts.md) and [providers](docs/providers.md).
+- Visual design system (colors, type, spacing, radii, button tiers, do's and don'ts): [DESIGN.md](DESIGN.md). Read it before any UI change; update it in the same commit when a token or base component changes.
 - Contribution and verification conventions: [CONTRIBUTING.md](CONTRIBUTING.md) and the affected package's scripts.
 - Release/signing work: [release guide](docs/release.md). Beta channel and flavor work: [Beta guide](BETA.md). Local Canary operations: [Canary guide](docs/canary.md).
 - Current commands, toolchain requirements, and patched dependencies: [package.json](package.json), `bun.lock`, and `.mise.toml`. Resolve current paths from the checkout rather than relying on an old repository map.

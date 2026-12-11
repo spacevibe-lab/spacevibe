@@ -1,0 +1,268 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-11T13:59:26+00:00",
+  "title": "Design System: SpaceVibe",
+  "extensions": {
+    "colorMeta": {
+      "spacevibe-pink": {
+        "role": "primary",
+        "displayName": "SpaceVibe Pink",
+        "canonical": "#e34998",
+        "tonalRamp": [
+          "oklch(25% 0.06 355)",
+          "oklch(35% 0.10 355)",
+          "oklch(45% 0.15 355)",
+          "oklch(55% 0.19 355)",
+          "oklch(63% 0.20 355)",
+          "oklch(72% 0.15 355)",
+          "oklch(83% 0.09 355)",
+          "oklch(94% 0.03 355)"
+        ]
+      },
+      "spacevibe-pink-deep": {
+        "role": "primary",
+        "displayName": "SpaceVibe Pink Deep (light theme)",
+        "canonical": "#c42878"
+      },
+      "canvas-dark": {
+        "role": "neutral",
+        "displayName": "Canvas (dark)",
+        "canonical": "#131313",
+        "tonalRamp": [
+          "#131313",
+          "#1b1b1b",
+          "#242426",
+          "#3a3a3c",
+          "#5c5c5e",
+          "#8a8a8c",
+          "#c4c4c6",
+          "#f2f2f5"
+        ]
+      },
+      "panel-dark": {
+        "role": "neutral",
+        "displayName": "Panel (dark)",
+        "canonical": "#1b1b1b"
+      },
+      "control-dark": {
+        "role": "neutral",
+        "displayName": "Control (dark)",
+        "canonical": "#242426"
+      },
+      "ink-dark": {
+        "role": "neutral",
+        "displayName": "Ink (dark)",
+        "canonical": "#fcfcfc"
+      },
+      "canvas-light": {
+        "role": "neutral",
+        "displayName": "Canvas (light)",
+        "canonical": "#f9f9f9"
+      },
+      "surface-light": {
+        "role": "neutral",
+        "displayName": "Panel (light)",
+        "canonical": "#ffffff"
+      },
+      "control-light": {
+        "role": "neutral",
+        "displayName": "Control (light)",
+        "canonical": "#f2f2f5"
+      },
+      "ink-light": {
+        "role": "neutral",
+        "displayName": "Ink (light)",
+        "canonical": "#0d0d0d"
+      },
+      "diff-added": {
+        "role": "semantic",
+        "displayName": "Diff Added",
+        "canonical": "#00a240"
+      },
+      "diff-removed": {
+        "role": "semantic",
+        "displayName": "Diff Removed",
+        "canonical": "#e02e2a"
+      },
+      "beta-blue": {
+        "role": "brand",
+        "displayName": "Beta Blue",
+        "canonical": "#2e7ff2"
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "Dialog titles and large headings; the only fixed size."
+      },
+      "ui": {
+        "displayName": "UI body",
+        "purpose": "Body copy, button labels, list rows. Follows the Settings base (default 13px)."
+      },
+      "ui-lg": {
+        "displayName": "UI large",
+        "purpose": "Emphasized lines and small panel titles (base x 1.08)."
+      },
+      "ui-sm": {
+        "displayName": "UI small",
+        "purpose": "Secondary text (base x 0.92)."
+      },
+      "ui-xs": {
+        "displayName": "UI extra small",
+        "purpose": "Metadata (base x 0.84)."
+      },
+      "mono": {
+        "displayName": "Mono",
+        "purpose": "Code, paths, diffs."
+      }
+    },
+    "shadows": [
+      {
+        "name": "shadow-elevated",
+        "value": "0 12px 32px -12px rgb(0 0 0 / 0.16), 0 2px 6px -2px rgb(0 0 0 / 0.06)",
+        "purpose": "Menus and popovers (light; dark uses 0 16px 40px -12px rgb(0 0 0 / 0.6), 0 2px 8px -2px rgb(0 0 0 / 0.32))."
+      },
+      {
+        "name": "shadow-dialog",
+        "value": "0 20px 44px -12px rgb(0 0 0 / 0.18), 0 2px 8px -2px rgb(0 0 0 / 0.06)",
+        "purpose": "Dialogs and sheets (light; dark uses 0 20px 50px -12px rgb(0 0 0 / 0.75), 0 2px 8px -2px rgb(0 0 0 / 0.36))."
+      }
+    ],
+    "motion": [
+      {
+        "name": "disclosure",
+        "value": "apps/web/src/lib/disclosureMotion.ts",
+        "purpose": "All open/close transitions, with reduced-motion handling."
+      },
+      {
+        "name": "spin-stepped",
+        "value": "1.3s steps(26, end) infinite",
+        "purpose": "Status spinners, frame-aligned with shimmer labels."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "sm",
+        "value": "640px"
+      },
+      {
+        "name": "sidebar-drawer",
+        "value": "720px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "The one primary action of a region: accent pill, 32px.",
+      "html": "<button class=\"ds-btn-primary\">Open project</button>",
+      "css": ".ds-btn-primary{height:32px;padding:0 12px;border:none;border-radius:9999px;background:#e34998;color:#fcfcfc;font:600 13px -apple-system,system-ui,sans-serif;cursor:pointer}.ds-btn-primary:hover{background:color-mix(in oklab,#e34998 90%,transparent)}.ds-btn-primary:focus-visible{outline:2px solid #e34998;outline-offset:1px}.ds-btn-primary:active{opacity:.9}"
+    },
+    {
+      "name": "Tint Button",
+      "kind": "button",
+      "refersTo": "button-tint",
+      "description": "Second most important action: accent text on a 12% accent fill.",
+      "html": "<button class=\"ds-btn-tint\">Import</button>",
+      "css": ".ds-btn-tint{height:32px;padding:0 12px;border:none;border-radius:10px;background:color-mix(in srgb,#e34998 12%,transparent);color:#f08cbf;font:500 13px -apple-system,system-ui,sans-serif;cursor:pointer}.ds-btn-tint:hover{background:color-mix(in srgb,#e34998 18%,transparent)}.ds-btn-tint:focus-visible{outline:2px solid #e34998;outline-offset:1px}.ds-btn-tint:active{opacity:.9}"
+    },
+    {
+      "name": "Neutral Button",
+      "kind": "button",
+      "refersTo": "button-neutral",
+      "description": "Every other action: neutral outline or fill.",
+      "html": "<button class=\"ds-btn-neutral\">Back</button>",
+      "css": ".ds-btn-neutral{height:32px;padding:0 12px;border:1px solid rgba(255,255,255,.1);border-radius:10px;background:transparent;color:#fcfcfc;font:500 13px -apple-system,system-ui,sans-serif;cursor:pointer}.ds-btn-neutral:hover{background:rgba(255,255,255,.04)}.ds-btn-neutral:focus-visible{outline:2px solid #e34998;outline-offset:1px}.ds-btn-neutral:active{background:rgba(255,255,255,.06)}"
+    },
+    {
+      "name": "Icon Button",
+      "kind": "button",
+      "refersTo": "icon-button",
+      "description": "28px hit box, 16px icon, 8px radius.",
+      "html": "<button class=\"ds-icon-btn\" aria-label=\"Search\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 16 16\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\"><circle cx=\"7\" cy=\"7\" r=\"4.5\"/><path d=\"M10.5 10.5 14 14\"/></svg></button>",
+      "css": ".ds-icon-btn{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border:none;border-radius:8px;background:transparent;color:#a3a3a3;cursor:pointer}.ds-icon-btn:hover{background:rgba(255,255,255,.04);color:#fcfcfc}.ds-icon-btn:focus-visible{background:rgba(255,255,255,.04);outline:none}.ds-icon-btn:active{background:rgba(255,255,255,.06)}"
+    },
+    {
+      "name": "List Row",
+      "kind": "nav",
+      "refersTo": "list-row",
+      "description": "28px row for sidebar, menus and trees; selected row has an accent leading bar.",
+      "html": "<div class=\"ds-row\" data-selected=\"true\">Fix onboarding copy</div>",
+      "css": ".ds-row{position:relative;height:28px;display:flex;align-items:center;padding:0 8px;border-radius:8px;color:#fcfcfc;font:400 13px -apple-system,system-ui,sans-serif;cursor:pointer}.ds-row:hover{background:rgba(255,255,255,.04)}.ds-row[data-selected=true]{background:rgba(255,255,255,.04)}.ds-row[data-selected=true]::before{content:\"\";position:absolute;left:0;top:6px;bottom:6px;width:2px;border-radius:2px;background:#e34998}"
+    },
+    {
+      "name": "Text Input",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "32px field, 12px radius, soft brand focus ring.",
+      "html": "<input class=\"ds-input\" placeholder=\"Search threads\">",
+      "css": ".ds-input{height:32px;padding:0 12px;border:1px solid rgba(255,255,255,.06);border-radius:12px;background:#242426;color:#fcfcfc;font:400 13px -apple-system,system-ui,sans-serif}.ds-input:hover{border-color:rgba(255,255,255,.1)}.ds-input:focus-visible{outline:none;box-shadow:0 0 0 3px color-mix(in srgb,#e34998 40%,transparent)}"
+    },
+    {
+      "name": "Floating Card",
+      "kind": "card",
+      "refersTo": "card",
+      "description": "Sidebar and right dock: 16px radius, 1px ring, panel fill.",
+      "html": "<div class=\"ds-card\">Changes</div>",
+      "css": ".ds-card{padding:12px;border-radius:16px;background:#1b1b1b;box-shadow:0 0 0 1px rgba(255,255,255,.1);color:#fcfcfc;font:400 13px -apple-system,system-ui,sans-serif}"
+    }
+  ],
+  "narrative": {
+    "northStar": "Spore Floating",
+    "overview": "SpaceVibe is a tool people keep open all day while several agents work at once. The chrome stays quiet so the agents' output, diffs and status lead. The window is a neutral field; the sidebar and the right dock float on it as two cards, and the main column sits directly on the window background. Nothing else is boxed.\n\nThe mood is calm, precise and lightly decorated. Most of every screen (about 88% in the reference measurements) is neutral surface. The accent appears on well under 1% of a page: the one primary action of a region, the selected item, and focus. Regions separate by spacing and fill, not by lines. Type is small and dense (13px base) and always follows the size the user chose in Settings.\n\nUsers can change theme, accent and fonts in Settings; every rule here is written against tokens so it holds for any theme, with SpaceVibe's own preset as the reference values.",
+    "keyCharacteristics": [
+      "Neutral surfaces first; accent is a signal, never a fill for large areas.",
+      "Two floating cards (sidebar, right dock) on a flat window; the main column is not a card.",
+      "No divider lines between stacked regions; 1px rings stay only around cards, inputs, menus, popovers and toasts.",
+      "Two control heights (28px, 32px), three icon sizes (16, 14, 20px), one spacing scale (4/8/12/16/24px).",
+      "Concentric radii: 8px items inside 14px menus, 12px fields, 16px cards, 22px dialogs; only the primary text CTA is a pill."
+    ],
+    "rules": [
+      {
+        "name": "The Signal-Only Accent Rule",
+        "body": "Accent marks one primary action per region, the current selection and focus. It never fills a panel, header, banner or large background.",
+        "section": "colors"
+      },
+      {
+        "name": "The Token-Not-Hex Rule",
+        "body": "Components read colour roles (`bg-primary`, `text-muted-foreground`, `--status-*`), never a hex value, because the user's theme and accent replace the reference palette at runtime.",
+        "section": "colors"
+      },
+      {
+        "name": "The Settings-Size Rule",
+        "body": "UI text uses `text-ui*` or `text-chat*` tokens, never fixed Tailwind sizes (`text-sm`, `text-xs`, `text-[11px]`). `apps/web/src/uiFontSize.test.ts` fails when one is added.",
+        "section": "typography"
+      },
+      {
+        "name": "The No-Divider Rule",
+        "body": "Do not draw a line between stacked regions of a surface: under a pane or chat header, above a terminal strip, under a file list, above an action bar, between settings rows. Separate them with spacing and fill.",
+        "section": "layout"
+      },
+      {
+        "name": "The No-Button-Shadow Rule",
+        "body": "Depth for a control comes from a new variant, not from a shadow (`components/ui/button.tsx`).",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "**Do** use `text-ui`, `text-ui-sm`, `text-ui-xs`, `text-ui-lg` and `text-chat*` for every UI text size.",
+      "**Do** keep controls at 28px or 32px and icons at 16px (clickable alone), 14px (beside text) or 20px (logos).",
+      "**Do** use only 4, 8, 12, 16 and 24px for padding, margin and gap.",
+      "**Do** pick a button tier by importance: one solid per region, tint for the second action, neutral for the rest.",
+      "**Do** separate regions with spacing and fill, and lift inner surfaces with the panel background.",
+      "**Do** reuse the primitives in `apps/web/src/components/ui/` and extend them with a variant before writing a new one.",
+      "**Do** scale a borrowed emphasis pattern to the region it lands in; diff figures stay at the neighbouring text size, set apart by colour."
+    ],
+    "donts": [
+      "**Don't** draw a divider between stacked regions of a surface.",
+      "**Don't** put a bordered card inside another bordered card.",
+      "**Don't** fill a large area with the accent; it is for the primary action, selection and focus.",
+      "**Don't** use fixed text sizes (`text-sm`, `text-xs`, `text-[11px]`) outside dialog titles and large headings.",
+      "**Don't** add shadows to buttons or cards, or a full-pill radius to icon rows and chips.",
+      "**Don't** use Tailwind `group-has-*`, `peer-has-*` or `has-*` stacked with `*:`/`**:`.",
+      "**Don't** hard-code hex colours in components; read the theme's colour roles."
+    ]
+  }
+}
