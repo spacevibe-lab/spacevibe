@@ -55,12 +55,7 @@ export function BrowserTabStrip(props: BrowserTabStripProps) {
   }, [activeTabId]);
 
   return (
-    <div
-      className={cn(
-        "flex items-center gap-1.5 border-b border-border px-2 py-1",
-        props.dragRegion && "drag-region",
-      )}
-    >
+    <div className={cn("flex items-center gap-1.5 px-2 py-1", props.dragRegion && "drag-region")}>
       <div
         ref={stripRef}
         data-testid="browser-tab-strip"

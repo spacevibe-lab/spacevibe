@@ -327,6 +327,7 @@ import {
 import { SidebarLeadingIcon } from "./SidebarLeadingIcon";
 import { SidebarPrimaryAction } from "./SidebarPrimaryAction";
 import { SIDEBAR_PANEL_TITLE_CLASS_NAME, SidebarPanelTitle } from "./SidebarPanelTitle";
+import { SpaceVibeLogo } from "./SpaceVibeLogo";
 import { SidebarMetaChipStack } from "./SidebarMetaChip";
 import { SidebarRowHoverActions } from "./SidebarRowHoverActions";
 import { SidebarSectionToolbar } from "./SidebarSectionToolbar";
@@ -1266,9 +1267,10 @@ const SIDEBAR_SURFACE_PICKER_COPY: Record<SidebarView, { title: string; descript
 };
 
 /**
- * App-switcher style surface picker: a compact pill with the active surface
- * name that opens a menu of surfaces, each with a one-line description and a
- * check on the active entry.
+ * App-switcher style surface picker: the SpaceVibe logo that opens a menu of surfaces, each with
+ * a one-line description and a check on the active entry. The default surface shows the logo
+ * alone (no "SpaceVibe" wordmark); any other surface keeps its name beside the logo, so the
+ * reader can tell which surface is open.
  */
 export function SidebarSurfacePicker({
   views,
@@ -1282,27 +1284,36 @@ export function SidebarSurfacePicker({
   onPrewarmView?: (view: SidebarView) => void;
 }) {
   const { t } = useTranslation();
-
-  const activeCopy = SIDEBAR_SURFACE_PICKER_COPY[activeView];
+  const activeTitle =
+    activeView === "threads" ? null : t(SIDEBAR_SURFACE_PICKER_COPY[activeView].title);
 
   return (
     <Menu>
-      <MenuTrigger
-        render={
-          <button
-            type="button"
-            aria-label={t("workspace:switchSidebarSurface")}
-            className={cn(
-              "flex h-8 min-w-0 cursor-pointer items-center gap-1.5 rounded-lg px-2.5",
-              SIDEBAR_ROW_FOCUS_CLASS_NAME,
-              SIDEBAR_ROW_HOVER_CLASS_NAME,
-            )}
-          />
-        }
-      >
-        <span className={SIDEBAR_PANEL_TITLE_CLASS_NAME}>{t(activeCopy.title)}</span>
-        <DisclosureChevron open className="text-[var(--color-text-foreground-tertiary)]" />
-      </MenuTrigger>
+      <Tooltip>
+        <TooltipTrigger
+          render={
+            <MenuTrigger
+              render={
+                <button
+                  type="button"
+                  aria-label={t("workspace:switchSidebarSurface")}
+                  className={cn(
+                    "flex h-8 min-w-0 cursor-pointer items-center gap-2 rounded-lg px-2.5",
+                    SIDEBAR_ROW_FOCUS_CLASS_NAME,
+                    SIDEBAR_ROW_HOVER_CLASS_NAME,
+                  )}
+                />
+              }
+            />
+          }
+        >
+          <SpaceVibeLogo className="size-(--icon-size-logo)" />
+          {activeTitle ? (
+            <span className={SIDEBAR_PANEL_TITLE_CLASS_NAME}>{activeTitle}</span>
+          ) : null}
+        </TooltipTrigger>
+        <TooltipPopup side="bottom">{t("workspace:switchSidebarSurface")}</TooltipPopup>
+      </Tooltip>
       <ComposerPickerMenuPopup
         align="start"
         side="bottom"

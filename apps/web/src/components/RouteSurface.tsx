@@ -14,7 +14,6 @@ import {
 } from "~/hooks/useDesktopTopBarGutter";
 import { cn } from "~/lib/utils";
 import {
-  CHAT_SURFACE_HEADER_DIVIDER_CLASS_NAME,
   CHAT_SURFACE_HEADER_HEIGHT_CLASS,
   CHAT_SURFACE_HEADER_PADDING_X_CLASS,
 } from "./chat/chatHeaderControls";
@@ -36,14 +35,11 @@ export function RouteSurface({ children }: { children: ReactNode }) {
 
 /** Shared route top bar; each surface owns the layout of its controls. */
 export function RouteSurfaceHeader({
-  divider = true,
   windowControlsGutter = true,
   className,
   rowClassName,
   children,
 }: {
-  /** The hairline under the bar; a page that opens onto cards leaves it off. */
-  divider?: boolean;
   /** Off for a left column whose right neighbor already clears the window controls. */
   windowControlsGutter?: boolean;
   className?: string | undefined;
@@ -55,7 +51,6 @@ export function RouteSurfaceHeader({
   return (
     <header
       className={cn(
-        divider && CHAT_SURFACE_HEADER_DIVIDER_CLASS_NAME,
         CHAT_SURFACE_HEADER_PADDING_X_CLASS,
         "drag-region",
         trafficLightGutterClassName,

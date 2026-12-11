@@ -116,17 +116,12 @@
     background: var(--app-window-background, var(--app-shell-background, transparent));
   }
   :root {
-    /* One token for the INTERNAL chat-surface dividers: the horizontal chrome-bar
-       hairlines (chat/dock/diff headers) AND the right-side pane splits
-       (diff/browser/dock). All resolve through here so those divider directions read
-       as the same line. The straight sidebar↔route seam is intentionally NOT one of
-       these — it stays at full --color-border (see --seam-line) so the outer content
-       edge remains distinct.
-       (Chat headers previously used the lighter --color-border-light and looked off.)
-       Held at a fraction of --color-border so these internal dividers sit slightly MORE
-       transparent than card/input borders — color-mix toward transparent scales the
-       border's alpha (same proven form as the seam-hover tint below) and stays
-       theme-aware because --color-border already differs per theme. */
+    /* One token for the vertical pane splits inside the route (diff/browser/dock). Chrome bars
+       (chat, dock and pane headers) draw no hairline under them. The straight
+       sidebar-to-route seam of the non-rail layout stays at full --color-border (see
+       --seam-line). Held at a fraction of --color-border so these splits sit slightly MORE
+       transparent than card/input borders; color-mix toward transparent scales the border's
+       alpha and stays theme-aware because --color-border already differs per theme. */
     --app-surface-divider: color-mix(in srgb, var(--color-border) 60%, transparent);
   }
 }
@@ -268,46 +263,43 @@
     opacity: 0;
   }
 
-  /* Rail layout, modeled on Codex. Three tones: the shell (top band + rail) is the lightest
-     in dark and a soft grey in light, the thread panel sits a step toward the surface, and
-     the route body is the surface itself. Panel, route body, and right dock form one inset
-     block under the top band: a hairline border, rounded corners, and a
-     small shell gap to the window's right and bottom edges. Route headers keep rendering
-     their titles and actions, now on the shell band above the block. */
+  /* Rail layout, "Spore Floating" frame. Two cards, not three: the thread panel (left) and the
+     right dock are cards (card fill, 1px ring, `--radius-card`, content clipped to the radius);
+     the route body is not a card and sits directly on the window background. The vertical rail
+     stays on the shell band left of the panel. Cards sit one gap (8px) from the window edge and
+     from the route body. Regions inside a card separate by spacing and fill, never by a
+     hairline. */
   [data-sidebar-layout="rail"] {
-    --app-rail-shell-tone: color-mix(in srgb, var(--color-background-surface) 97%, black);
-    --app-rail-panel-background: var(--app-rail-panel-tone, var(--color-background-surface));
+    /* The window's own background (the body's coat), so the route body shows through. */
+    --app-rail-shell-tone: var(--app-window-background, var(--color-background-surface));
+    --app-rail-panel-background: var(--app-shell-card-background);
     --app-rail-shell-background: color-mix(
       in srgb,
       var(--app-rail-shell-tone) var(--app-rail-shell-opacity, 100%),
       transparent
     );
-    /* Real CSS borders at 0.5px (one device pixel on Retina): per-side inset shadows would
-       overlap on the rounded corners and draw them thicker than the straight edges. */
-    --app-rail-inset-border-width: 0.5px;
-    --app-rail-inset-border: color-mix(in srgb, black 10%, transparent);
-    --app-rail-inset-border-hover: color-mix(in srgb, black 20%, transparent);
-    --app-rail-inset-radius: calc(var(--radius) * 1.3);
-    --app-rail-inset-gap: 3px;
+    --app-shell-card-background: var(--card);
+    --app-rail-inset-border-width: 1px;
+    --app-rail-inset-border: var(--border);
+    /* The panel's right edge while its resize seam is hovered. */
+    --app-rail-inset-border-hover: color-mix(in srgb, var(--foreground) 20%, transparent);
+    --app-rail-inset-radius: var(--radius-card);
+    --app-rail-inset-gap: calc(var(--spacing) * 2);
   }
 
-  .dark [data-sidebar-layout="rail"] {
-    --app-rail-shell-tone: color-mix(in srgb, var(--color-background-surface) 95%, white);
-    --app-rail-panel-background: var(
-      --app-rail-panel-tone,
-      color-mix(in srgb, var(--color-background-surface) 98.3%, white)
-    );
-    --app-rail-inset-border: color-mix(in srgb, white 9%, transparent);
-    --app-rail-inset-border-hover: color-mix(in srgb, white 18%, transparent);
+  /* Whole-window glass: the cards share the body's coat and keep only their ring and radius. */
+  :root[data-window-translucency="window"] [data-sidebar-layout="rail"] {
+    --app-shell-card-background: transparent;
   }
 
-  /* The panel is the block's left end: border on its outer three sides only. */
+  /* The thread panel card: ring and radius on all sides, one gap to the route body and to the
+     bottom edge. */
   .app-rail-panel {
+    margin-right: var(--app-rail-inset-gap);
     margin-bottom: var(--app-rail-inset-gap);
     background: var(--app-rail-panel-background);
     border: var(--app-rail-inset-border-width) solid var(--app-rail-inset-border);
-    border-right-width: 0;
-    border-radius: var(--app-rail-inset-radius) 0 0 var(--app-rail-inset-radius);
+    border-radius: var(--app-rail-inset-radius);
   }
 
   /* No sidebar material sits behind the rail layout's rows, so chips take the panel tone. */
@@ -315,12 +307,10 @@
     background: var(--app-rail-panel-background);
   }
 
-  /* Whole-window glass: the rail layout's panel and chips share the body's coat instead of
-     painting their own tones over it. */
+  /* Whole-window glass: chips share the body's coat instead of painting their own tones. */
   :root[data-window-translucency="window"] [data-sidebar-layout="rail"] {
-    --app-rail-panel-background: transparent;
-    /* The card the active tab normally matches is clear, so the tab takes the raised tint
-       the composer and the docked panels use, and reads lighter than the coat. */
+    /* The active tab takes the raised tint the composer and the docked panels use, so it
+       reads lighter than the coat. */
     --app-rail-tab-active-surface: var(--app-glass-raised-surface);
   }
 
@@ -331,20 +321,6 @@
 
   :root[data-window-translucency="window"] [data-sidebar-layout="rail"] .sidebar-icon-chip {
     background: var(--app-sidebar-chip-surface);
-  }
-
-  /* ─── Chat-surface header hairline (horizontal counterpart of the seam) ───────────
-     Bottom divider for every chat-surface chrome bar (chat/dock/diff headers),
-     same color as the vertical seam via --app-surface-divider. Painted as a 1px
-     background gradient, NOT a CSS border or a positioned pseudo-element: a border would
-     paint across the seam edge, and an absolutely-positioned line would force the header
-     to become a containing block (header toolbars rely on their own stacking/portals).
-     A gradient is layout-neutral and does not affect the header's layout. */
-  .chat-surface-divider {
-    background-image: linear-gradient(var(--app-surface-divider), var(--app-surface-divider));
-    background-repeat: no-repeat;
-    background-position: left bottom;
-    background-size: 100% 1px;
   }
 
   /* Settings uses a route-level surface so the frosted window material is not
@@ -3502,18 +3478,12 @@ diffs-container {
 }
 
 /* Rail layout route body (unlayered: it overrides the card's background and height
-   utilities and the seam rules). The card element still spans the header band, so it turns
-   transparent and draws the body from pseudo-elements: ::before is the surface behind the
-   route's content, ::after the hairline above it. Margins leave the right and bottom shell
-   gaps, and the card's own bottom radius with its overflow clip rounds whatever the route
-   paints there (fixed overlays are unaffected). The block's top corners sit under the band,
-   inside the card, so the route wrappers that hold a top bar go transparent (below) and the
-   rounded ::before shows through. The block has no shadow: its edge is the 1px border. */
+   utilities and the seam rules). The route body is not a card: it paints nothing of its own,
+   so the window background shows through, and it has no ring or radius. Margins keep the
+   right and bottom gaps the right dock's card sits in. */
 [data-sidebar-layout="rail"] {
-  /* Route body corners: square only where the panel joins it. */
-  --app-rail-block-radii: 0 var(--app-rail-inset-radius) var(--app-rail-inset-radius) 0;
-  /* The card's own corners: its top edge is the band, so only the bottom ones round. */
-  --app-rail-card-radii: 0 0 var(--app-rail-inset-radius) 0;
+  /* The route body is square: only the two cards round their corners. */
+  --app-rail-block-radii: 0;
 }
 
 /* Embedded content shares the controller's single window coat. */
@@ -3522,33 +3492,19 @@ diffs-container {
   background: transparent;
 }
 
-/* Panel collapsed: the route body is the whole block, so its left corners round too. They
-   wait for the panel to slide most of the way out, so no notch opens beside it meanwhile;
-   opening squares them at once. */
-[data-sidebar-layout="rail"]:is(
-  [data-shell-sidebar-state="collapsed"],
-  :has([data-slot="sidebar"][data-side="left"][data-state="collapsed"])
-) {
-  --app-rail-block-radii: var(--app-rail-inset-radius);
-  --app-rail-card-radii: 0 0 var(--app-rail-inset-radius) var(--app-rail-inset-radius);
-  --app-rail-corner-delay: 180ms;
-}
-
 [data-sidebar-layout="rail"] .chat-content-card {
   margin-right: var(--app-rail-inset-gap);
   margin-bottom: var(--app-rail-inset-gap);
   background: transparent;
-  border-radius: var(--app-rail-card-radii);
-  transition: border-radius 120ms ease-out var(--app-rail-corner-delay, 0ms);
+  border-radius: 0;
 }
 
 [data-sidebar-layout="rail"] .chat-content-card.h-dvh {
   height: calc(100dvh - var(--app-rail-inset-gap));
 }
 
-/* Full-route wrappers (the ones holding the route's top bar, including the dock's surface)
-   repaint the surface as a plain rectangle over the block's rounded top corners; the card
-   body already paints that surface, so they go transparent. */
+/* Full-route wrappers (the ones holding the route's top bar) go transparent so the window
+   background shows through the route body. */
 [data-sidebar-layout="rail"]
   .chat-content-card
   :is(.app-content-surface, .app-settings-surface):has(.app-top-bar) {
@@ -3556,8 +3512,7 @@ diffs-container {
 }
 
 /* A maximized right dock covers the chat column, so it keeps an opaque body even when the
-   whole window is glass; otherwise the transcript would show through it. Unlayered and
-   placed after the rail rule above so it also wins over that transparent override. */
+   whole window is glass; otherwise the transcript would show through it. */
 :root[data-window-translucency="window"]
   [data-dock-maximized]
   [data-slot="sidebar-inner"].app-content-surface {
@@ -3595,68 +3550,72 @@ diffs-container {
   background-color: transparent;
 }
 
-/* The dock's bottom-right corner is the block's corner. */
+/* The right dock card: card fill, ring and radius on all sides, content clipped to the radius. */
 [data-sidebar-layout="rail"] [data-slot="sidebar"][data-side="right"] [data-slot="sidebar-inner"] {
   overflow: hidden;
-  border-bottom-right-radius: var(--app-rail-inset-radius);
+  background: var(--app-shell-card-background);
+  border: var(--app-rail-inset-border-width) solid var(--app-rail-inset-border);
+  border-radius: var(--app-rail-inset-radius);
 }
 
+/* The route body draws no fill and no ring: the window background shows through. */
 [data-sidebar-layout="rail"] .chat-content-card::before,
 [data-sidebar-layout="rail"] .chat-content-card::after {
+  content: none;
+}
+
+/* Panes that paint the content surface (chat, diff, terminal, previews) follow the frame: the
+   window background in the route body, the card fill inside the right dock. Otherwise a pane
+   would show as a block of another tone on the flat body or inside the card. Sidebar-only
+   glass keeps the opaque content surface (below). */
+:root:not([data-window-translucency="sidebar"]) [data-sidebar-layout="rail"] {
+  --app-content-surface: var(--app-window-background, var(--color-background-surface));
+}
+
+[data-sidebar-layout="rail"] [data-slot="sidebar"][data-side="right"] {
+  --app-content-surface: var(--app-shell-card-background);
+}
+
+/* Sidebar-only glass: the native window behind is translucent, so the route body keeps an opaque
+   flat fill (no ring, no radius) below the top strip, and the shell band keeps a tone for its
+   sheer tint. Only the band and the rail show the window material. */
+:root[data-window-translucency="sidebar"] [data-sidebar-layout="rail"] {
+  --app-rail-shell-tone: var(--color-background-surface);
+}
+
+:root[data-window-translucency="sidebar"] [data-sidebar-layout="rail"] .chat-content-card::before {
   content: "";
   position: absolute;
   inset: var(--app-top-strip-height) 0 0 0;
+  z-index: -1;
   pointer-events: none;
   opacity: 1;
-  border-radius: var(--app-rail-block-radii);
-  transition: border-radius 120ms ease-out var(--app-rail-corner-delay, 0ms);
-}
-
-[data-sidebar-layout="rail"] .chat-content-card::before {
-  z-index: -1;
-  background: var(--app-content-surface, var(--color-background-surface));
+  border-radius: 0;
   box-shadow: none;
+  background: var(--app-content-surface, var(--color-background-surface));
 }
 
-/* The block's hairline border; with the panel open its left edge is the seam with the panel,
-   which draws no right border of its own. */
-[data-sidebar-layout="rail"] .chat-content-card::after {
-  z-index: 30;
-  border: var(--app-rail-inset-border-width) solid var(--app-rail-inset-border);
-}
-
-/* Hovering the content-seam resize rail strengthens the seam slightly. Only while the panel is
-   open: collapsed, that rail is a toggle, not a resize handle. */
+/* Hovering the content-seam resize rail strengthens the panel's right edge slightly. Only while
+   the panel is open: collapsed, that rail is a toggle, not a resize handle. */
 [data-sidebar-layout="rail"]:has([data-placement="content-seam"]:hover):not(
     :has([data-slot="sidebar"][data-side="left"][data-state="collapsed"])
   )
-  .chat-content-card::after {
-  border-left-color: var(--app-rail-inset-border-hover);
+  .app-rail-panel {
+  border-right-color: var(--app-rail-inset-border-hover);
 }
 
-/* Panel collapsed: its zero-width box must not leave a border line next to the rail. The
-   border stays until the slide ends, so the shrinking panel keeps its edges. */
+/* Panel collapsed: its zero-width box must not leave a border line or a gap next to the rail.
+   Both stay until the slide ends, so the shrinking panel keeps its edges. */
 [data-sidebar-layout="rail"]:is(
     [data-shell-sidebar-state="collapsed"],
     :has([data-slot="sidebar"][data-side="left"][data-state="collapsed"])
   )
   .app-rail-panel {
   border-width: 0;
-  transition: border-width 0s linear 300ms;
-}
-
-/* Short divider on the shell band above the seam, detached from the band's edges, marking
-   where the route header starts next to the panel. Hidden with the panel. */
-[data-sidebar-layout="rail"] .app-rail-header-divider {
-  position: absolute;
-  top: calc((var(--app-top-strip-height) - var(--app-chrome-divider-height)) / 2);
-  left: 0;
-  z-index: 30;
-  width: 1px;
-  height: var(--app-chrome-divider-height);
-  pointer-events: none;
-  background: var(--app-chrome-divider-color);
-  transition: opacity 300ms cubic-bezier(0.32, 0.72, 0, 1);
+  margin-right: 0;
+  transition:
+    border-width 0s linear 300ms,
+    margin-right 0s linear 300ms;
 }
 
 /* The same hairline between adjacent tabs of a SurfaceTabStrip with `dividers`, centered in
@@ -3682,23 +3641,15 @@ diffs-container {
   opacity: 0;
 }
 
-[data-sidebar-layout="rail"]:is(
-    [data-shell-sidebar-state="collapsed"],
-    :has([data-slot="sidebar"][data-side="left"][data-state="collapsed"])
-  )
-  .app-rail-header-divider {
-  opacity: 0;
-}
-
 /* Settings floats its top bar over the scrolling page; on the opaque band the page must
    start below it instead. */
 [data-sidebar-layout="rail"] [data-slot="sidebar-inset-surface"].app-settings-surface {
   padding-top: var(--app-top-strip-height);
 }
 
-/* Route top bars sit on the shell band; the block's top border replaces their hairline.
-   The shell root already paints the band, so they stay clear: a second coat of the
-   translucent shell tone would read nearly opaque next to the rail. */
+/* Route top bars sit on the shell band with no hairline under them. The shell root already
+   paints the band, so they stay clear: a second coat of the translucent shell tone would read
+   nearly opaque next to the rail. */
 [data-sidebar-layout="rail"] .app-top-bar {
   background-color: transparent;
   background-image: none;
@@ -3707,13 +3658,10 @@ diffs-container {
   transition: padding-left 300ms cubic-bezier(0.32, 0.72, 0, 1);
 }
 
-/* Reduced motion keeps the header, reserved controls, and block edges on the same
+/* Reduced motion keeps the header, reserved controls, and card edges on the same
    immediate toggle; a delayed gutter would leave the snapped dock off its anchor. */
 @media (prefers-reduced-motion: reduce) {
   [data-sidebar-layout="rail"] .app-top-bar,
-  [data-sidebar-layout="rail"] .chat-content-card,
-  [data-sidebar-layout="rail"] .chat-content-card::before,
-  [data-sidebar-layout="rail"] .chat-content-card::after,
   [data-sidebar-layout="rail"] .app-rail-panel,
   [data-sidebar-layout="rail"]:is(
       [data-shell-sidebar-state="collapsed"],
@@ -3724,14 +3672,21 @@ diffs-container {
   }
 }
 
-/* Right dock: its fixed container keeps the block's gap, and its surface is the card body
-   drawn above, so the dock header sits on the shell band like the route header. */
+/* Right dock: its fixed container keeps one gap to the window edges, and its header sits inside
+   the card. Open, the layout gap also reserves one gap between the route body and the card. */
 [data-sidebar-layout="rail"]
   [data-slot="sidebar"][data-side="right"]
   > [data-slot="sidebar-container"] {
+  top: var(--app-rail-inset-gap);
   right: var(--app-rail-inset-gap);
   bottom: var(--app-rail-inset-gap);
   height: auto;
+}
+
+[data-sidebar-layout="rail"]
+  [data-slot="sidebar"][data-side="right"][data-state="expanded"]
+  > [data-slot="sidebar-gap"] {
+  width: calc(var(--sidebar-width) + var(--app-rail-inset-gap));
 }
 
 /* Collapsed, the dock slides its own width off-screen; the gap above would leave its
@@ -3827,14 +3782,12 @@ diffs-container {
    `overflow-visible`). Painted behind the element's own translucent fill, the layer
    frosts the transcript scrolling underneath (see composerOverlay.ts).
 
-   Fill comes from the SAME token the floating menus use (`--popover`, via
-   `--app-composer-picker-surface`), not from `--composer-surface`. In dark mode
+   Fill comes from the card token (`--card`), not from `--composer-surface`. In dark mode
    `--composer-surface` resolves to `--color-background-control-opaque`, which sits
    within a couple of RGB steps of the chat background — thinning a color to 72% of
    the color already behind it is a no-op, so the composer read as a flat slab even
-   with the blur running. `--popover` is the elevated token the handoff menu and the
-   pickers are built from, so the composer now lifts off the transcript exactly the
-   way they do.
+   with the blur running. `--card` is the same fill the sidebar and dock cards use, so the
+   composer lifts off the window the flat route body sits on the way those cards do.
 
    `--composer-glass-opacity` keeps every composer-family surface on one knob. A
    whole-window glass shell replaces this material entirely; see `.app-glass-raised`. */
@@ -3842,9 +3795,10 @@ diffs-container {
   --composer-glass-opacity: 55%;
   --composer-glass-stacked-opacity: calc(var(--composer-glass-opacity) / 2);
   --composer-glass-filter: blur(40px) saturate(150%);
-  /* Same base as `.composer-picker-menu-surface`, kept opaque here so the shared
-     `--composer-glass-opacity` knob is the only thing thinning it. */
-  --composer-glass-surface: var(--popover);
+  /* The card fill, so the composer and its stacked summary cards lift off the window the main
+     column now sits on; kept opaque here so the shared `--composer-glass-opacity` knob is the
+     only thing thinning it. */
+  --composer-glass-surface: var(--card);
 }
 
 /* Sidebar-only glass still uses a translucent native macOS window behind the opaque

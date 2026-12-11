@@ -689,7 +689,7 @@ export default function InboxView() {
           SETTINGS_PAGE_BACKGROUND_CLASS_NAME,
         )}
       >
-        <RouteSurfaceHeader divider={false} className="shrink-0" rowClassName="sm:gap-2">
+        <RouteSurfaceHeader className="shrink-0" rowClassName="sm:gap-2">
           <WorkspaceSurfaceComputerPicker path="/inbox" />
         </RouteSurfaceHeader>
         <TaskCardSurface

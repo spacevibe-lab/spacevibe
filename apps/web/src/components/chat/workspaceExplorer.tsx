@@ -518,7 +518,7 @@ function WorkspaceSearchInputHeader(props: {
   };
 
   return (
-    <div className="shrink-0 border-b border-border p-2">
+    <div className="shrink-0 p-2">
       <SearchInput
         value={query}
         autoFocus={props.autoFocus}

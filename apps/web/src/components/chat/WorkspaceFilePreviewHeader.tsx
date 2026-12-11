@@ -31,7 +31,7 @@ import {
 import { StatusDot } from "~/components/ui/status-chip";
 import { cn } from "~/lib/utils";
 import { Menu, MenuItem, MenuTrigger } from "../ui/menu";
-import { CHAT_SURFACE_HEADER_DIVIDER_CLASS_NAME, ChatHeaderIconButton } from "./chatHeaderControls";
+import { ChatHeaderIconButton } from "./chatHeaderControls";
 import { ComposerPickerMenuPopup } from "./ComposerPickerMenuPopup";
 import { OpenInPicker } from "./OpenInPicker";
 import {
@@ -292,12 +292,7 @@ export const WorkspaceFilePreviewHeader = function WorkspaceFilePreviewHeader(
       : joinWorkspaceRelativePath(workspaceRoot, filePath);
 
   return (
-    <div
-      className={cn(
-        "@container/header-actions flex h-10 w-full shrink-0 items-center gap-2 px-3",
-        CHAT_SURFACE_HEADER_DIVIDER_CLASS_NAME,
-      )}
-    >
+    <div className="@container/header-actions flex h-10 w-full shrink-0 items-center gap-2 px-3">
       <CollapsingPathBreadcrumb
         prefixSegments={prefixSegments}
         fileSegment={fileSegment}

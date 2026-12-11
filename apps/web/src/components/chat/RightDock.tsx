@@ -351,10 +351,7 @@ export function RightDock(props: RightDockProps) {
       <Sidebar
         side="right"
         collapsible="offcanvas"
-        className={cn(
-          "border-l border-[var(--app-surface-divider)] text-foreground",
-          chromeMotionClass,
-        )}
+        className={cn("text-foreground", chromeMotionClass)}
         style={maximized ? { width: expandedWidth || undefined, zIndex: 30 } : undefined}
         data-dock-maximized={maximized ? "true" : undefined}
         innerClassName={CHAT_BACKGROUND_CLASS_NAME}

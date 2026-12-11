@@ -44,7 +44,6 @@ import {
 import { AutomationProposalActions } from "~/components/automation/AutomationProposalActions";
 import { AutomationRiskConfirmPopover } from "~/components/automation/AutomationRiskConfirmPopover";
 import {
-  CHAT_SURFACE_HEADER_DIVIDER_CLASS_NAME,
   CHAT_SURFACE_HEADER_HEIGHT_CLASS,
   CHAT_SURFACE_HEADER_PADDING_X_CLASS,
 } from "~/components/chat/chatHeaderControls";
@@ -502,7 +501,6 @@ function AutomationDetailView() {
           <header
             className={cn(
               CHAT_SURFACE_HEADER_PADDING_X_CLASS,
-              CHAT_SURFACE_HEADER_DIVIDER_CLASS_NAME,
               "drag-region",
               desktopTopBarWindowControlsGutterClassName,
             )}

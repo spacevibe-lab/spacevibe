@@ -273,7 +273,7 @@ describe("SpaceVibe live token rendering", () => {
     },
   );
 
-  it("renders SpaceVibe rail sidebar tone when solid, clears on whole-window glass, and leaves Codex untouched", async () => {
+  it("renders the rail panel card fill when solid and clears it on whole-window glass, for every preset", async () => {
     const screen = await render(
       <div data-sidebar-layout="rail" className="h-32 w-64">
         <div className="app-rail-panel h-full w-full p-2" data-testid="rail-panel">
@@ -297,8 +297,8 @@ describe("SpaceVibe live token rendering", () => {
     applyThemeToRoot(resolveThemePack(DEFAULT_THEME_STATE, "light"), "light", {
       windowTranslucency: "native",
     });
-    expect(getComputedStyle(railPanel).backgroundColor).toBe("rgb(249, 249, 249)");
-    expect(getComputedStyle(railChip).backgroundColor).toBe("rgb(249, 249, 249)");
+    expect(getComputedStyle(railPanel).backgroundColor).toBe("rgb(255, 255, 255)");
+    expect(getComputedStyle(railChip).backgroundColor).toBe("rgb(255, 255, 255)");
 
     const darkGlassPack = resolveThemePack(DEFAULT_THEME_STATE, "dark");
     applyThemeToRoot(
@@ -316,9 +316,9 @@ describe("SpaceVibe live token rendering", () => {
 
     applyThemeToRoot({ codeThemeId: "codex", theme: getCodeThemeSeed("codex", "dark") }, "dark");
     expect(parseRgbColor(getComputedStyle(railPanel).backgroundColor)).toEqual({
-      red: 21,
-      green: 21,
-      blue: 21,
+      red: 19,
+      green: 19,
+      blue: 19,
       alpha: 1,
     });
 

@@ -61,7 +61,6 @@ import { Skeleton } from "./ui/skeleton";
 import {
   ChatHeaderButton,
   ChatHeaderIconButton,
-  CHAT_SURFACE_HEADER_DIVIDER_CLASS_NAME,
   CHAT_SURFACE_HEADER_HEIGHT_CLASS,
 } from "./chat/chatHeaderControls";
 import { EXPLORER_ROW_PROPS, useExplorerListNavigation } from "./chat/explorerListNavigation";
@@ -671,7 +670,6 @@ export function EditorWorkspaceView(props: EditorWorkspaceViewProps) {
         className={cn(
           "flex shrink-0 items-center gap-2 px-2 sm:px-3",
           CHAT_SURFACE_HEADER_HEIGHT_CLASS,
-          CHAT_SURFACE_HEADER_DIVIDER_CLASS_NAME,
           desktopTopBarWindowControlsGutterClassName,
         )}
       >

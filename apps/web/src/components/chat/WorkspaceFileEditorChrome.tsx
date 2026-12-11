@@ -21,7 +21,7 @@ import {
   AlertDialogTitle,
 } from "../ui/alert-dialog";
 import { Button } from "../ui/button";
-import { CHAT_SURFACE_HEADER_DIVIDER_CLASS_NAME, ChatHeaderIconButton } from "./chatHeaderControls";
+import { ChatHeaderIconButton } from "./chatHeaderControls";
 import { useTranslation } from "~/i18n";
 
 export function workspaceFileEditorBreadcrumbSegments(
@@ -111,12 +111,7 @@ export function WorkspaceFileEditorHeader(props: WorkspaceFileEditorHeaderProps)
   );
 
   return (
-    <div
-      className={cn(
-        "@container/header-actions flex h-10 w-full shrink-0 items-center gap-2 px-3",
-        CHAT_SURFACE_HEADER_DIVIDER_CLASS_NAME,
-      )}
-    >
+    <div className="@container/header-actions flex h-10 w-full shrink-0 items-center gap-2 px-3">
       <nav
         aria-label={t("workspace:workspaceFilePreviewHeader_filePath")}
         className="flex min-w-0 flex-1 items-center text-ui leading-none"

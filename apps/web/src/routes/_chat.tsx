@@ -660,15 +660,14 @@ function ChatRouteLayout() {
     </Sidebar>
   );
 
-  // Chat column shell. The content-seam rail is the resize hit-area for the seam —
-  // the visible straight divider + depth shadow live on the route surface (see
+  // Chat column shell. The content-seam rail is the resize hit-area for the gap between the
+  // sidebar card and the route body (the route body draws no edge of its own, see
   // `.chat-content-card` in index.css). It sits OUTSIDE <Sidebar> so it stacks above
   // the card, so SidebarInstanceProvider re-supplies the same resize config/side it
   // would have gotten inside <Sidebar> (otherwise dragging to resize stops working).
   // `data-sidebar-side` on the provider selects the seam geometry.
   const mainContentShell = (
     <div ref={setRouteColumn} className="relative flex h-svh min-h-0 min-w-0 flex-1">
-      <div aria-hidden className="app-rail-header-divider" />
       {isEditorView ? null : (
         <SidebarInstanceProvider side="left" resizable={THREAD_SIDEBAR_RESIZABLE}>
           <SidebarRail placement="content-seam" />
@@ -691,8 +690,9 @@ function ChatRouteLayout() {
     );
   }
 
-  // The shell (Codex-style): the left column holds the window-chrome strip over the fixed
-  // rail and the off-canvas panel; the route column keeps its own header on the shell band.
+  // The shell (floating cards): the left column holds the window-chrome strip over the fixed
+  // rail and the off-canvas panel card; the route column keeps its own header on the window
+  // background.
   // The panel's wrapper is its fixed container's containing block (paint containment), so
   // the existing <Sidebar> offcanvas slide and resize run unchanged below the strip and are
   // clipped at the rail. The strip height reaches CSS as a variable (see index.css).

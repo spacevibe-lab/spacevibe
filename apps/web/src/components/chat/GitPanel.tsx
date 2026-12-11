@@ -372,7 +372,7 @@ export function GitPanel(props: {
         ) : null}
       </div>
 
-      <div className="diff-panel-viewport min-h-0 min-w-0 flex-1 overflow-hidden border-t border-border">
+      <div className="diff-panel-viewport min-h-0 min-w-0 flex-1 overflow-hidden">
         {selectedFileDiff ? (
           <SelectedFileDiff
             key={`${buildFileDiffRenderKey(selectedFileDiff)}:${theme}`}

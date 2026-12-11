@@ -18,11 +18,7 @@ import {
 import { formatZoomPercent, PDF_ZOOM_PRESETS, type PdfZoomMode } from "~/lib/pdf/pdfZoom";
 import { cn } from "~/lib/utils";
 import { ComposerPickerMenuPopup } from "../chat/ComposerPickerMenuPopup";
-import {
-  CHAT_SURFACE_HEADER_DIVIDER_CLASS_NAME,
-  ChatHeaderButton,
-  ChatHeaderIconButton,
-} from "../chat/chatHeaderControls";
+import { ChatHeaderButton, ChatHeaderIconButton } from "../chat/chatHeaderControls";
 import { OpenInPicker } from "../chat/OpenInPicker";
 import { Badge } from "../ui/badge";
 import { Menu, MenuRadioGroup, MenuRadioItem, MenuSeparator, MenuTrigger } from "../ui/menu";
@@ -65,7 +61,6 @@ export const PdfViewerToolbar = function PdfViewerToolbar(props: PdfViewerToolba
         // Match the breadcrumb file-preview header height (h-10) so swapping
         // between a PDF and a text file in the same pane doesn't jump the chrome.
         "flex h-10 shrink-0 items-center gap-2 px-3",
-        CHAT_SURFACE_HEADER_DIVIDER_CLASS_NAME,
       )}
     >
       <div className="flex min-w-0 flex-1 items-center gap-2">

@@ -215,7 +215,7 @@ export const ReviewFileTreePanel = function ReviewFileTreePanel(props: {
       )}
       aria-label={t("common:reviewFiles")}
     >
-      <div className="flex shrink-0 items-center gap-1.5 border-b border-border p-2">
+      <div className="flex shrink-0 items-center gap-1.5 p-2">
         <SearchInput
           value={query}
           spellCheck={false}

@@ -3,10 +3,7 @@ import type { ReactNode } from "react";
 import { isDesktopPresentation } from "~/lib/hosts/workspacePresentation";
 import { cn } from "~/lib/utils";
 
-import {
-  CHAT_SURFACE_HEADER_DIVIDER_CLASS_NAME,
-  CHAT_SURFACE_HEADER_HEIGHT_CLASS,
-} from "./chat/chatHeaderControls";
+import { CHAT_SURFACE_HEADER_HEIGHT_CLASS } from "./chat/chatHeaderControls";
 import { CHAT_BACKGROUND_CLASS_NAME } from "./chat/composerPickerStyles";
 import { Skeleton } from "./ui/skeleton";
 
@@ -18,7 +15,7 @@ function getDiffPanelHeaderRowClassName(mode: DiffPanelMode) {
   return cn(
     "flex w-full min-w-0 items-center gap-1.5 px-1.5",
     CHAT_SURFACE_HEADER_HEIGHT_CLASS,
-    shouldUseDragRegion && cn("drag-region", CHAT_SURFACE_HEADER_DIVIDER_CLASS_NAME),
+    shouldUseDragRegion && "drag-region",
   );
 }
 
@@ -45,9 +42,7 @@ export function DiffPanelShell(props: {
         shouldUseDragRegion ? (
           <div className={getDiffPanelHeaderRowClassName(props.mode)}>{props.header}</div>
         ) : (
-          <div className={CHAT_SURFACE_HEADER_DIVIDER_CLASS_NAME}>
-            <div className={getDiffPanelHeaderRowClassName(props.mode)}>{props.header}</div>
-          </div>
+          <div className={getDiffPanelHeaderRowClassName(props.mode)}>{props.header}</div>
         )
       ) : null}
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">{props.children}</div>

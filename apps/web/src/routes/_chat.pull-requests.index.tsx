@@ -53,7 +53,6 @@ function GitHubInboxRouteView() {
         >
           {/* Review filters and project IDs stay inside their owning computer's workspace. */}
           <RouteSurfaceHeader
-            divider={false}
             className="app-top-bar shrink-0"
             rowClassName="h-[var(--app-top-strip-height)]"
           >
