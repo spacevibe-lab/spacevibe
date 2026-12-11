@@ -13,7 +13,6 @@ const retiredCompanyName = `${retiredShortName}${characters(116, 111, 111, 108, 
 const retiredSecondName = characters(100, 112, 99, 111, 100, 101);
 const retiredPredecessorName = characters(99, 111, 100, 101, 116, 104, 105, 110, 103);
 const retiredThirdName = characters(115, 121, 110, 97, 114, 97);
-const retiredThirdDisplayName = characters(83, 121, 110, 97, 114, 97);
 const retiredThirdDomain = `try${retiredThirdName}`;
 const retiredThirdOwnerSlug = characters(
   101,
@@ -33,8 +32,6 @@ const retiredThirdOwnerSlug = characters(
   114,
   111,
 );
-const retiredThirdGithubOwner = `${characters(69, 109, 97, 110, 117, 101, 108, 101)}-web04`;
-const retiredFirstDisplayName = characters(84, 51, 67, 111, 100, 101);
 const retiredCompanyDisplayName = `${characters(84, 51)} ${characters(84, 111, 111, 108, 115)}`;
 
 const escapeRegExp = (value: string): string => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -84,11 +81,6 @@ const approvedIdentityLines: readonly ApprovedIdentityLine[] = [
   {
     path: "LICENSE",
     line: `Copyright (c) 2026 ${retiredCompanyDisplayName} Inc.`,
-  },
-  {
-    path: "README.md",
-    markdownSection: "## Origins",
-    line: `SpaceVibe builds on the MIT-licensed [${retiredThirdDisplayName}](https://github.com/${retiredThirdGithubOwner}/${retiredThirdName}) and [${retiredFirstDisplayName}](https://github.com/pingdotgg/${retiredFirstName}) open-source codebases, developed independently with its own branding, infrastructure, packaging, and product direction.`,
   },
   // Cubic Bezier time coefficient in the reviewed native Cua patch.
   ...[0, 1].map((axis) => ({

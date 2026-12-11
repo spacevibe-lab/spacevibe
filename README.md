@@ -146,10 +146,6 @@ Bug fixes, reliability improvements, performance work, documentation, and mainte
 
 Read [CONTRIBUTING.md](./CONTRIBUTING.md) before opening a pull request. For a reproducible problem, [open an issue](https://github.com/spacevibe-lab/spacevibe/issues/new/choose) with the SpaceVibe version, operating system, runtime, and relevant logs.
 
-## Origins
-
-SpaceVibe builds on the MIT-licensed [Synara](https://github.com/Emanuele-web04/synara) and [T3Code](https://github.com/pingdotgg/t3code) open-source codebases, developed independently with its own branding, infrastructure, packaging, and product direction.
-
 ## License
 
 SpaceVibe is licensed under the [MIT License](./LICENSE).

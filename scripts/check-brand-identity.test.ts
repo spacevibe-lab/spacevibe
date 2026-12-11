@@ -127,24 +127,14 @@ describe("brand identity guard", () => {
     ).toHaveLength(1);
   });
 
-  it("allows the exact predecessor attribution only in the README Origins section", () => {
+  it("rejects upstream attribution outside LICENSE, including a README Origins section", () => {
     expect(
       findBrandIdentityViolations([
         { path: "README.md", contents: `## Origins\n\n${originsAttribution}` },
       ]),
-    ).toEqual([]);
-    expect(
-      findBrandIdentityViolations([
-        { path: "README.md", contents: `## About\n\n${originsAttribution}` },
-      ]),
     ).toHaveLength(1);
     expect(
-      findBrandIdentityViolations([
-        {
-          path: "README.md",
-          contents: `## Origins\n\n${originsAttribution}\nLegacy ${thirdName}`,
-        },
-      ]),
+      findBrandIdentityViolations([{ path: "docs/about.md", contents: originsAttribution }]),
     ).toHaveLength(1);
   });
 
