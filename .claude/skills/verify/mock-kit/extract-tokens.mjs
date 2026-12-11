@@ -51,7 +51,7 @@ for (const scheme of ["dark", "light"]) {
     for (const name of document.documentElement.style) if (name.startsWith("--")) names.add(name);
     const computed = getComputedStyle(document.documentElement);
     const tokens = {};
-    for (const name of [...names].filter((n) => re.test(n)).sort()) {
+    for (const name of [...names].filter((n) => re.test(n)).toSorted()) {
       const value = computed.getPropertyValue(name).trim();
       if (value) tokens[name] = value;
     }

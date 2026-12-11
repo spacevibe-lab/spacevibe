@@ -31,6 +31,8 @@ const out = await page.evaluate(async (names) => {
   const reactUrl = find(/\/react\.js$/);
   const clientUrl = find(/\/react-dom_client\.js$/);
   if (!reactUrl || !clientUrl) return { err: "React deps not found in the dev server" };
+  // Defined inside evaluate: it runs in the page, so it cannot be hoisted.
+  // oxlint-disable-next-line unicorn/consistent-function-scoping
   const unwrap = (m) =>
     m.default && !m.createElement && !m.createRoot && !m.flushSync ? m.default : m;
   const React = unwrap(await import(reactUrl));
@@ -52,7 +54,7 @@ const out = await page.evaluate(async (names) => {
     else missing.push(name);
   }
   for (const name of Object.keys(glyphs))
-    if (/Icon$/.test(name)) prov[name] = render(glyphs[name], { width: 20, height: 20 });
+    if (name.endsWith("Icon")) prov[name] = render(glyphs[name], { width: 20, height: 20 });
   return { ui, prov, missing };
 }, uiNames);
 await browser.close();
