@@ -154,13 +154,13 @@ A near-monochrome palette with a single pink accent that follows the user's chos
 
 ## Typography
 
-**UI font:** the theme's UI family, falling back to the platform system stack (-apple-system, Segoe UI, system-ui). **Display font:** Cal Sans, a single semibold-looking cut, always set at normal weight. **Mono:** the theme's code family, falling back to JetBrains Mono.
+**UI font:** the theme's UI family, falling back to the platform system stack (-apple-system, Segoe UI, system-ui). **Display font:** `--font-display` names Cal Sans (a single semibold-looking cut, set at normal weight), but the app does not bundle it: unless the user has it installed, display text renders in the UI font. **Mono:** the theme's code family, falling back to JetBrains Mono.
 
 Every UI size derives from the base the user picks in Settings (default 13px) through `getAppTypographyScale` (`apps/web/src/lib/appTypography.ts`) and is applied with the `text-ui*` and `text-chat*` utilities. Line heights are Tailwind defaults. No new text size or line-height rule is added without a decision.
 
 ### Hierarchy
 
-- **Display** (Cal Sans, normal weight, fixed size): dialog titles and large headings only; the one place a fixed size is allowed.
+- **Display** (`font-display`, fixed size): dialog titles and large headings only; the one place a fixed size is allowed.
 - **UI large** (`text-ui-lg`, base × 1.08, medium): emphasized lines and small panel titles.
 - **UI body** (`text-ui`, base): body copy, button labels, list rows.
 - **UI small** (`text-ui-sm`, base × 0.92) and **UI extra small** (`text-ui-xs`, base × 0.84): secondary text, metadata.
