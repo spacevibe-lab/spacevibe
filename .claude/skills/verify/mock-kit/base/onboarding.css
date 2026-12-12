@@ -117,7 +117,7 @@
   padding: 0 var(--s4);
   background: var(--acc);
   color: var(--acc-fg);
-  font-weight: 600;
+  font-weight: 500;
 }
 .ob .btn.solid:hover {
   background: var(--acc-hover);

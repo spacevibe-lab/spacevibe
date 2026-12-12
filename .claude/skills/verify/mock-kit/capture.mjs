@@ -5,7 +5,8 @@
 //        [--themes dark,light] [--sizes compact,regular,wide] [--redact /tmp/demo,/private/tmp/demo]
 //        [--scale 2]
 // Steps file: `export default async ({ page, shot, click }) => { await shot("first"); await click(/^Next/); … }`
-//   shot(name, waitMs = 2000) writes <out>/<name>-<theme>-<size>.png
+//   shot(name, waitMs = 2000, { hover: true }) writes <out>/<name>-<theme>-<size>.png; `hover` keeps the pointer
+//   where the step left it (a tooltip shot), otherwise it is parked in the corner first
 //   click(regex) clicks the last button whose accessible name matches
 //   An optional `export const ready = "Text"` waits for that text before the first step.
 import { mkdirSync } from "node:fs";
@@ -71,10 +72,11 @@ for (const theme of themes) {
           for (const el of document.querySelectorAll(`[${attr}]`))
             el.setAttribute(attr, fix(el.getAttribute(attr) ?? ""));
       }, redactPrefixes);
-    const shot = async (name, wait = 2000) => {
+    const shot = async (name, wait = 2000, { hover = false } = {}) => {
       // The last click leaves the pointer over whatever lands there next; a hovered button would be
-      // captured as its hover look. Park the pointer in the corner and let hover transitions end.
-      await page.mouse.move(0, 0);
+      // captured as its hover look. Park the pointer in the corner and let hover transitions end,
+      // unless the shot is of a hover state.
+      if (!hover) await page.mouse.move(0, 0);
       await page.waitForTimeout(Math.max(wait, 300));
       await redact();
       await page.screenshot({ path: `${outDir}/${name}-${theme}-${size}.png` });
