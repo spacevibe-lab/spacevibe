@@ -136,6 +136,7 @@ export function useSettingsRestoreDefaults({
     ...(settings.collapseFinishedTurns !== defaults.collapseFinishedTurns
       ? ["settings:foldFinishedTurns"]
       : []),
+    ...(settings.chatWorkDensity !== defaults.chatWorkDensity ? ["settings:chatWorkDensity"] : []),
     ...(settings.composerEffortSlider !== defaults.composerEffortSlider
       ? ["settings:effortSlider"]
       : []),

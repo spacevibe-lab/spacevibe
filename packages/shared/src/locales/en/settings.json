@@ -1401,5 +1401,10 @@
   "signInFlow_tryAgain": "Try again",
   "signInFlow_closesItself": "This window closes by itself in a moment.",
   "signInFlow_unableToClose": "Unable to stop sign-in. Retry closing this window.",
-  "signInFlow_unableToSend": "Unable to send that to the sign-in. Try again."
+  "signInFlow_unableToSend": "Unable to send that to the sign-in. Try again.",
+  "chatWorkDensity": "Work detail",
+  "chatWorkDensityDescription": "How much of each agent turn's work the chat shows. Compact folds it into one line, Thinking adds the agent's reasoning, Full lists every step.",
+  "chatWorkDensity_compact": "Compact",
+  "chatWorkDensity_thinking": "Thinking",
+  "chatWorkDensity_full": "Full"
 }

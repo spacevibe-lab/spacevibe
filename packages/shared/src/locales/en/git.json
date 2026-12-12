@@ -329,5 +329,6 @@
   "checkpointDiffUnavailable": "Checkpoint diff is unavailable.",
   "diffRefreshDelayed": "Diff refresh delayed.",
   "diffRefreshing": "Refreshing diff...",
-  "closeSourceControl": "Close source control"
+  "closeSourceControl": "Close source control",
+  "waitForAgentToFinish": "Wait for the agent to finish"
 }

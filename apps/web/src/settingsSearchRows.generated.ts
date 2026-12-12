@@ -271,6 +271,12 @@ export const GENERATED_SETTINGS_SEARCH_ROWS: readonly GeneratedSettingsSearchRow
     description: "settings:hideAFinishedTurnSToolCallsAndIntermediate2",
   },
   {
+    target: "setting-chat-work-density",
+    section: "behavior",
+    title: "settings:chatWorkDensity",
+    description: "settings:chatWorkDensityDescription",
+  },
+  {
     target: "setting-move-sent-messages-to-top",
     section: "behavior",
     title: "settings:moveSentMessagesToTop",

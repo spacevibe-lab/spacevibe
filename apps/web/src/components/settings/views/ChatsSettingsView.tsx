@@ -10,6 +10,7 @@ import {
 } from "@spacevibe/contracts";
 import {
   type AppSettingsBinding,
+  type ChatWorkDensity,
   type FollowUpBehavior,
   type GitHubLinkOpenTarget,
   type VoiceEnterBehavior,
@@ -28,6 +29,7 @@ import {
   type DiffRenderMode,
   DiffRenderModeSchema,
 } from "~/diffRenderMode";
+import { useChatOutcomeFirstEnabled } from "~/featureFlags";
 import { useLocalStorage } from "~/hooks/useLocalStorage";
 import { useTranslation } from "~/i18n";
 
@@ -48,6 +50,12 @@ const GITHUB_LINK_OPEN_TARGET_LABELS = {
   external: "settings:externalBrowser",
 } as const satisfies Record<GitHubLinkOpenTarget, string>;
 
+const CHAT_WORK_DENSITY_OPTIONS = [
+  { value: "compact", label: "settings:chatWorkDensity_compact" },
+  { value: "thinking", label: "settings:chatWorkDensity_thinking" },
+  { value: "full", label: "settings:chatWorkDensity_full" },
+] as const satisfies ReadonlyArray<{ value: ChatWorkDensity; label: string }>;
+
 const VOICE_ENTER_BEHAVIOR_OPTIONS = [
   { value: "stop", label: "chat:stop" },
   { value: "send", label: "settings:stopAndSend" },
@@ -60,6 +68,7 @@ const VOICE_ENTER_BEHAVIOR_OPTIONS = [
 export function ChatsSettingsView(binding: AppSettingsBinding) {
   const { settings, defaults, updateSettings } = binding;
   const { t } = useTranslation();
+  const chatOutcomeFirstEnabled = useChatOutcomeFirstEnabled();
   const [defaultDiffRenderMode, setDefaultDiffRenderMode] = useLocalStorage(
     DIFF_RENDER_MODE_STORAGE_KEY,
     DEFAULT_DIFF_RENDER_MODE,
@@ -204,6 +213,30 @@ export function ChatsSettingsView(binding: AppSettingsBinding) {
           resetLabel="settings:foldFinishedTurns2"
           ariaLabel="settings:foldFinishedTurns"
         />
+
+        {chatOutcomeFirstEnabled ? (
+          <SettingsRow
+            id="setting-chat-work-density"
+            title="settings:chatWorkDensity"
+            description="settings:chatWorkDensityDescription"
+            resetAction={
+              settings.chatWorkDensity !== defaults.chatWorkDensity ? (
+                <SettingResetButton
+                  label={t("settings:chatWorkDensity")}
+                  onClick={() => updateSettings({ chatWorkDensity: defaults.chatWorkDensity })}
+                />
+              ) : null
+            }
+            control={
+              <SettingsSegmentedControl
+                value={settings.chatWorkDensity}
+                onValueChange={(value) => updateSettings({ chatWorkDensity: value })}
+                ariaLabel={t("settings:chatWorkDensity")}
+                options={CHAT_WORK_DENSITY_OPTIONS}
+              />
+            }
+          />
+        ) : null}
 
         <BooleanSettingRow
           {...binding}

@@ -409,3 +409,29 @@ describe("summarizeToolCallGroup", () => {
     expect(summary?.entryCount).toBe(2);
   });
 });
+
+describe("summarizeToolCallGroup noun style", () => {
+  it("names what changed first, in nouns, and counts repeated edits by file", () => {
+    const summary = summarizeToolCallGroup(
+      [
+        edit("e1", ["src/a.ts"]),
+        edit("e2", ["src/b.ts"]),
+        edit("e3", ["src/a.ts"]),
+        command("c1", "bun run test"),
+        claudeRead("r1", "/repo/src/a.ts"),
+      ],
+      undefined,
+      { style: "noun" },
+    );
+    expect(summary?.label).toBe("3 edits in 2 files · 1 command · 1 file read");
+  });
+
+  it("reads one edit per file as files changed", () => {
+    const summary = summarizeToolCallGroup(
+      [edit("e1", ["src/a.ts", "src/b.ts"]), command("c1", "ls")],
+      undefined,
+      { style: "noun" },
+    );
+    expect(summary?.label).toBe("2 files changed · 1 command");
+  });
+});

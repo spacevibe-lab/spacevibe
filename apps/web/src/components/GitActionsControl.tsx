@@ -125,6 +125,13 @@ interface GitActionsControlProps {
   // keyboard shortcut can trigger it without duplicating the action logic. Called with
   // `null` on unmount/dependency change so a stale trigger never lingers.
   onRegisterCommitAndPushTrigger?: ((trigger: (() => void) | null) => void) | undefined;
+  // Outcome-first header (dev switch): the labelled quick action keeps one 112px width
+  // whatever its label, so the controls beside it never move.
+  fixedQuickActionWidth?: boolean;
+  // A turn is running: Commit and Push wait for it. The button stays in place, disabled,
+  // and a press explains why with a Stop action.
+  agentWorking?: boolean;
+  onStopAgent?: () => void;
 }
 
 interface PendingDefaultBranchAction {
@@ -255,6 +262,9 @@ export default function GitActionsControl({
   variant: variantProp,
   visibleWhen: visibleWhenProp,
   onRegisterCommitAndPushTrigger,
+  fixedQuickActionWidth: fixedQuickActionWidthProp,
+  agentWorking: agentWorkingProp,
+  onStopAgent,
 }: GitActionsControlProps) {
   const { t } = useTranslation();
 
@@ -445,9 +455,15 @@ export default function GitActionsControl({
       ),
     [defaultBranchName, gitStatusForActions, hasOriginRemote, isDefaultBranch, isGitActionRunning],
   );
-  const quickActionDisabledReason = quickAction.disabled
-    ? (quickAction.hint ?? "This action is currently unavailable.")
-    : null;
+  // Commit and Push change the working tree the agent is still writing to.
+  const quickActionWaitsForAgent = (agentWorkingProp ?? false) && quickAction.kind === "run_action";
+  const quickActionDisabledReason = quickActionWaitsForAgent
+    ? t("git:waitForAgentToFinish")
+    : quickAction.disabled
+      ? (quickAction.hint ?? "This action is currently unavailable.")
+      : null;
+  const fixedQuickActionWidthClassName =
+    fixedQuickActionWidthProp && !hideQuickActionLabelProp ? "w-28 justify-center" : undefined;
   const pendingDefaultBranchActionCopy = pendingDefaultBranchAction
     ? resolveDefaultBranchActionDialogCopy({
         action: pendingDefaultBranchAction.action,
@@ -1795,6 +1811,7 @@ export default function GitActionsControl({
                 hideQuickActionLabel ? undefined : CHAT_HEADER_CONTROL_CLASS_NAME,
                 CHAT_HEADER_ICON_STRENGTH_CLASS_NAME,
                 splitLeadingClass,
+                fixedQuickActionWidthClassName,
               )}
               disabled={isGitActionRunning}
               aria-label={promotedPull.label}
@@ -1818,11 +1835,28 @@ export default function GitActionsControl({
                       hideQuickActionLabel ? undefined : CHAT_HEADER_CONTROL_CLASS_NAME,
                       CHAT_HEADER_ICON_STRENGTH_CLASS_NAME,
                       splitLeadingClass,
+                      fixedQuickActionWidthClassName,
                       "cursor-not-allowed opacity-64",
                     )}
                     size={hideQuickActionLabel ? "icon-xs" : "xs"}
                     variant={splitVariant}
                     title={quickAction.label}
+                    {...(quickActionWaitsForAgent
+                      ? {
+                          onClick: () => {
+                            toastManager.add({
+                              type: "info",
+                              title: t("chat:agentStillWorking"),
+                              ...(onStopAgent
+                                ? {
+                                    actionProps: { children: t("chat:stop"), onClick: onStopAgent },
+                                  }
+                                : {}),
+                              data: threadToastData,
+                            });
+                          },
+                        }
+                      : {})}
                   />
                 }
               >
@@ -1843,6 +1877,7 @@ export default function GitActionsControl({
                 hideQuickActionLabel ? undefined : CHAT_HEADER_CONTROL_CLASS_NAME,
                 CHAT_HEADER_ICON_STRENGTH_CLASS_NAME,
                 splitLeadingClass,
+                fixedQuickActionWidthClassName,
               )}
               disabled={isGitActionRunning || quickAction.disabled}
               aria-label={quickAction.label}

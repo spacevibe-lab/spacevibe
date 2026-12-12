@@ -50,6 +50,7 @@ import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { SidebarHeaderNavigationControls } from "../SidebarHeaderNavigationControls";
 import ProjectScriptsControl, { type NewProjectScriptInput } from "../ProjectScriptsControl";
 import { Toggle } from "../ui/toggle";
+import { useChatOutcomeFirstEnabled } from "../../featureFlags";
 import { useAppSettings } from "../../appSettings";
 import { useStore } from "../../store";
 import { createSidebarDisplayThreadsSelector } from "../../storeSelectors";
@@ -129,6 +130,10 @@ interface ChatHeaderProps {
   gitCwd: string | null;
   diffTotals: RepoDiffTotals;
   showGitActions?: boolean;
+  /** A turn is running: Commit and Push wait for it (outcome-first dev switch). */
+  agentWorking?: boolean;
+  /** Stops the running turn; offered by the "still working" toast. */
+  onStopAgent?: () => void;
   showDiffToggle?: boolean;
   diffOpen: boolean;
   diffDisabledReason?: string | null;
@@ -476,6 +481,8 @@ export function ChatHeader({
   gitCwd,
   diffTotals,
   showGitActions: showGitActionsProp,
+  agentWorking: agentWorkingProp,
+  onStopAgent,
   showDiffToggle: showDiffToggleProp,
   diffOpen,
   diffDisabledReason: diffDisabledReasonProp,
@@ -507,6 +514,16 @@ export function ChatHeader({
   const showHeaderActions = showHeaderActionsProp ?? true;
   const minimalChrome = minimalChromeProp ?? false;
   const showGitActions = showGitActionsProp ?? true;
+  // Outcome-first (dev switch): fixed-width diff badge and git button, and Commit/Push
+  // wait for a running turn.
+  const outcomeFirst = useChatOutcomeFirstEnabled();
+  const gitAgentGate = outcomeFirst
+    ? {
+        fixedQuickActionWidth: true,
+        agentWorking: agentWorkingProp ?? false,
+        ...(onStopAgent ? { onStopAgent } : {}),
+      }
+    : {};
   const showDiffToggle = showDiffToggleProp ?? true;
   const diffDisabledReason = diffDisabledReasonProp ?? null;
   const rightDockOpen = rightDockOpenProp ?? false;
@@ -574,9 +591,13 @@ export function ChatHeader({
           >
             {!togglesRightDock && showDiffTotals ? (
               <DiffStat
-                className="font-system-ui text-ui-sm sm:text-ui-xs font-normal tracking-normal"
+                className={cn(
+                  "font-system-ui text-ui-sm sm:text-ui-xs font-normal tracking-normal",
+                  outcomeFirst ? "w-28 justify-center" : null,
+                )}
                 insertions={diffAdditions}
                 deletions={diffDeletions}
+                short={outcomeFirst}
               />
             ) : null}
             <SurfaceChipIcon
@@ -854,6 +875,7 @@ export function ChatHeader({
             activeThreadId={activeThreadId}
             hideQuickActionLabel
             visibleWhen="pull-available"
+            {...gitAgentGate}
           />
         ) : null}
 
@@ -913,6 +935,7 @@ export function ChatHeader({
                 activeThreadId={activeThreadId}
                 hideQuickActionLabel={compact}
                 onRegisterCommitAndPushTrigger={onRegisterCommitAndPushTrigger}
+                {...gitAgentGate}
               />
             ) : null}
             {rightPanelToggleControl}

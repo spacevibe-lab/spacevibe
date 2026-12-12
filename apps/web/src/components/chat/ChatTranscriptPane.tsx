@@ -21,7 +21,12 @@ import {
   type TouchEventHandler,
   type WheelEventHandler,
 } from "react";
-import { type MessageTrailAudioSource, type TimestampFormat } from "../../appSettings";
+import {
+  type ChatWorkDensity,
+  type MessageTrailAudioSource,
+  type TimestampFormat,
+} from "../../appSettings";
+import { useChatOutcomeFirstEnabled } from "../../featureFlags";
 import { type TurnDiffSummary, type WorktreeSetupSnapshot } from "../../types";
 import { ArrowDownIcon } from "~/lib/icons";
 import { cn } from "~/lib/utils";
@@ -63,6 +68,8 @@ interface ChatTranscriptPaneProps {
   runningSubagentRun?: { entryId: string; runningCount: number } | null;
   subagentThread?: ComponentProps<typeof MessagesTimeline>["subagentThread"];
   collapseFinishedTurns?: boolean;
+  /** Outcome-first transcript (dev switch) only: how much of each turn's work shows. */
+  workDensity?: ChatWorkDensity;
   activeTurnStartedAt: string | null;
   agentActivityDetail?: AgentActivityDetail | null;
   contentInsetRightPx?: ComponentProps<typeof MessagesTimeline>["contentInsetRightPx"];
@@ -172,6 +179,7 @@ export const ChatTranscriptPane = memo(function ChatTranscriptPane({
   runningSubagentRun,
   subagentThread,
   collapseFinishedTurns,
+  workDensity,
   activeTurnStartedAt,
   agentActivityDetail,
   contentInsetRightPx,
@@ -262,6 +270,7 @@ export const ChatTranscriptPane = memo(function ChatTranscriptPane({
   findHighlightStore: findHighlightStoreProp,
 }: ChatTranscriptPaneProps) {
   const { t } = useTranslation();
+  const outcomeFirst = useChatOutcomeFirstEnabled();
 
   // The composer floats over the transcript's bottom edge, so the scroll-to-bottom
   // affordance rides above it on the same inset the transcript content uses.
@@ -419,6 +428,8 @@ export const ChatTranscriptPane = memo(function ChatTranscriptPane({
               activeTurnInProgress={activeTurnInProgress}
               {...(liveSubagentRunEntryIds ? { liveSubagentRunEntryIds } : {})}
               collapseFinishedTurns={collapseFinishedTurns !== false}
+              outcomeFirst={outcomeFirst}
+              {...(workDensity ? { workDensity } : {})}
               activeTurnStartedAt={activeTurnStartedAt}
               listRef={listRef}
               {...(timelineControllerRef ? { controllerRef: timelineControllerRef } : {})}

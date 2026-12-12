@@ -4230,6 +4230,41 @@ describe("deriveWorkLogEntries", () => {
     });
   });
 
+  it("keeps the exit code a command reported", () => {
+    const activities: OrchestrationThreadActivity[] = [
+      makeActivity({
+        id: "lint-failed",
+        kind: "tool.completed",
+        summary: "bash",
+        payload: {
+          itemType: "command_execution",
+          title: "bash",
+          status: "completed",
+          detail: "src/a.ts: unused import <exited with exit code 1>",
+          data: { item: { command: ["bun", "run", "lint"] } },
+        },
+      }),
+      makeActivity({
+        id: "test-passed",
+        kind: "tool.completed",
+        summary: "bash",
+        payload: {
+          itemType: "command_execution",
+          title: "bash",
+          status: "completed",
+          data: { item: { command: ["bun", "run", "test"], result: { exitCode: 0 } } },
+        },
+      }),
+    ];
+
+    const entries = deriveWorkLogEntries(activities, undefined);
+    expect(entries.find((entry) => entry.id === "lint-failed")).toMatchObject({
+      detail: "src/a.ts: unused import",
+      exitCode: 1,
+    });
+    expect(entries.find((entry) => entry.id === "test-passed")?.exitCode).toBe(0);
+  });
+
   it("extracts changed file paths for file-change tool activities", () => {
     const activities: OrchestrationThreadActivity[] = [
       makeActivity({

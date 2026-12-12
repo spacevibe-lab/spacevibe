@@ -314,13 +314,52 @@ function joinSummaryParts(
   return capitalizeFirst(phrases.join(", "));
 }
 
+// Noun summary for the outcome-first transcript: what changed first, then counts
+// ("3 edits in 2 files · 1 command · 3 files read · 1 search"). Repeated edits
+// count by distinct files.
+function nounSummaryPartPhrase(
+  part: ToolCallGroupSummaryPart,
+  editCallCount: number,
+  translate: typeof t,
+): string {
+  const count = part.count;
+  switch (part.category) {
+    case "edit":
+      return editCallCount > count
+        ? translate("chat:outcome_editsInFiles", {
+            edits: editCallCount,
+            files: translate("chat:outcome_fileCount", { count }),
+          })
+        : translate("chat:outcome_filesChanged", { count });
+    case "read":
+      return translate("chat:outcome_filesRead", { count });
+    case "search":
+      return translate("chat:outcome_searches", { count });
+    case "web-search":
+      return translate("chat:outcome_webSearches", { count });
+    case "command":
+      return translate("chat:outcome_commands", { count });
+    case "fetch":
+      return translate("chat:outcome_pagesFetched", { count });
+    case "agent":
+      return translate("chat:outcome_subagents", { count });
+    case "background":
+      return translate("chat:outcome_backgroundTasks", { count });
+    case "tool":
+      return translate("chat:outcome_toolCalls", { count });
+    case "other":
+      return translate("chat:outcome_otherActions", { count });
+  }
+}
+
 export function summarizeToolCallGroup(
   entries: ReadonlyArray<WorkLogEntry>,
   translate: typeof t = t,
+  options?: { style?: "verb" | "noun"; minEntries?: number },
 ): ToolCallGroupSummary | null {
   const summarizable = entries.filter(isSummarizableToolCallEntry);
   const rowCount = summarizable.reduce((total, entry) => total + workEntryRowCount(entry), 0);
-  if (rowCount < MIN_COLLAPSIBLE_TOOL_GROUP_SIZE) {
+  if (rowCount < (options?.minEntries ?? MIN_COLLAPSIBLE_TOOL_GROUP_SIZE) || rowCount === 0) {
     return null;
   }
 
@@ -330,6 +369,7 @@ export function summarizeToolCallGroup(
   const distinctFilesByCategory = new Map<ToolCallSummaryCategory, Set<string>>();
   let runningCount = 0;
   let failedCount = 0;
+  let editCallCount = 0;
 
   for (const entry of summarizable) {
     if (entry.toolStatus === "running") {
@@ -339,6 +379,7 @@ export function summarizeToolCallGroup(
       failedCount += 1;
     }
     const category = classifyToolCallSummaryCategory(entry);
+    if (category === "edit") editCallCount += Math.max(1, entry.changedFiles?.length ?? 0);
     const count = countByCategory.get(category) ?? 0;
     if (category === "edit" || category === "read") {
       const fileKeys = entryFileKeys(entry);
@@ -369,7 +410,10 @@ export function summarizeToolCallGroup(
     .map(([category, count]) => ({ category, count }));
 
   return {
-    label: joinSummaryParts(parts, translate),
+    label:
+      options?.style === "noun"
+        ? parts.map((part) => nounSummaryPartPhrase(part, editCallCount, translate)).join(" · ")
+        : joinSummaryParts(parts, translate),
     parts,
     failedCount,
     failedLabel:

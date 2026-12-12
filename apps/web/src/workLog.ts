@@ -156,6 +156,8 @@ export interface WorkLogEntry {
   detail?: string;
   command?: string;
   rawCommand?: string;
+  /** Exit code a command reported, from its trailing marker or structured output. */
+  exitCode?: number;
   preview?: string;
   changedFiles?: ReadonlyArray<string>;
   tone: "thinking" | "tool" | "info" | "error";
@@ -2138,9 +2140,14 @@ function toDerivedWorkLogEntry(activity: OrchestrationThreadActivity): DerivedWo
   const itemType = extractWorkLogItemType(payload);
   const requestKind = extractWorkLogRequestKind(payload);
   if (payload && typeof payload.detail === "string" && payload.detail.length > 0) {
-    const detail = stripTrailingExitCode(stripTerminalControlSequences(payload.detail)).output;
+    const { output: detail, exitCode } = stripTrailingExitCode(
+      stripTerminalControlSequences(payload.detail),
+    );
     if (detail) {
       entry.detail = detail;
+    }
+    if (exitCode !== undefined) {
+      entry.exitCode = exitCode;
     }
   }
   const outputDetail =
@@ -2411,6 +2418,9 @@ function toDerivedWorkLogEntry(activity: OrchestrationThreadActivity): DerivedWo
   });
   if (toolDetails) {
     entry.toolDetails = toolDetails;
+  }
+  if (entry.exitCode === undefined && toolDetails?.output?.exitCode !== undefined) {
+    entry.exitCode = toolDetails.output.exitCode;
   }
   const collapseKey =
     deriveProviderRuntimeReconciliationCollapseKey(activity, payload) ??
@@ -2924,6 +2934,7 @@ function mergeDerivedWorkLogEntries(
     : (next.toolStatus ?? previous.toolStatus);
   const liveActivity = mergeWorkLogLiveActivity(previous.liveActivity, next.liveActivity);
   const toolDetails = mergeWorkLogToolDetails(previous.toolDetails, next.toolDetails);
+  const exitCode = next.exitCode ?? previous.exitCode;
   // Keep the visual anchor below, but let the latest known turn own lifecycle
   // settlement and live composer state when a background tool spans turns.
   const turnId = next.turnId ?? previous.turnId;
@@ -2959,6 +2970,7 @@ function mergeDerivedWorkLogEntries(
     ...(toolStatus ? { toolStatus } : {}),
     ...(liveActivity ? { liveActivity } : {}),
     ...(toolDetails ? { toolDetails } : {}),
+    ...(exitCode !== undefined ? { exitCode } : {}),
   };
 }
 

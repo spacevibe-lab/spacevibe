@@ -247,6 +247,20 @@ The prompt input of the chat column. It sits on the panel background so it lifts
 - **Long names truncate.** A long model or project name ends in "…" inside a bounded chip; it never widens the action row.
 - **Overflow by priority.** When the composer is narrow, the least important tools go first (context meter, account name, "1M"), then `+` and the permission button move below the card; send never does. Measure the composer's own width, not the window.
 
+### Chat transcript
+
+Outcome first: each agent turn says whether it worked and what changed before the story of how. Built behind the dev-only `chat-outcome-first` switch (`apps/web/src/featureFlags.ts`); the current transcript stays the default until cut-over.
+
+- **Outcome card.** A turn that changed files or ran checks opens with one card (`TurnOutcomeCard.tsx`): 16px radius, 1px ring, panel fill, 28px rows inside, no dividers between rows. Head: state icon, title in `text-ui-lg` medium, then total +/− (only with two or more files) and the turn's time in a fixed end slot. Then up to five file rows (`EditedFileRow` `plain`) and "N more files", then the check chips with Undo and Review at the row's end.
+- **State colour lives in the icon.** Green check: every check passed. Red octagon and "Checks failed": any check failed. Orange triangle with a "Not checked" chip: files changed and no check ran. Red octagon "Stopped: <reason>": the provider ended the turn, kept apart from a failed command. Orange triangle "Stopped by you". Never a grey state icon.
+- **A check is named, not guessed.** A command counts as a check only when the classifier in `turnOutcome.logic.ts` recognises a test, lint, typecheck, check or build run (repo scripts included); its exit code decides pass or fail.
+- **Answer-only turns get no card.** The answer stands alone, with the steps fold under it.
+- **Steps fold at the turn's end.** "How it got there · N steps" closes a settled turn; a running turn shows "Steps so far · N steps". Tool runs inside read as nouns: "3 edits in 2 files · 1 command · 3 files read". Open and close with `DisclosureRegion`.
+- **Running row.** One card row of fixed height (40px): what the agent is doing now ("Running `bun run lint`", "Editing", "Reading", or "Thinking") and the turn timer in a fixed right slot, so nothing below it moves while it counts.
+- **Density.** Settings › Chats › Work detail: Compact (default; steps behind the fold), Thinking (reasoning shown, tool runs grouped), Full (every step on its own row). It is never changed from the chat screen.
+- **Prompt.** The user's prompt sits on the column's left edge in `--muted-foreground`, no bubble, clamped at 6 lines with Show more whenever the clamp cuts. Chat text keeps its sizes, line heights and weights.
+- **Header slots.** The diff badge and the labelled git button keep one 112px width each (`w-28`); counts of 1,000 or more shorten to "1.2k" (`lib/formatShortCount.ts`). Commit and Push stay in place, disabled, while a turn runs: tooltip "Wait for the agent to finish", a press shows "The agent is still working" with Stop.
+
 ### Signature: the floating shell
 
 The sidebar and right dock are the only two cards in the frame: 16px radius, 1px ring, panel background, content clipped to the radius, 8px from the window edge. The sidebar header shows the logo only.

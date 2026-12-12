@@ -7061,6 +7061,8 @@ export default function ChatView({
           showHeaderActions={settings.showHeaderActions}
           gitCwd={threadWorkspaceCwd}
           diffTotals={repoDiffTotals}
+          agentWorking={isWorking}
+          onStopAgent={onInterruptFromStopControl}
           showGitActions={showGitActions && !isEditorRail}
           showDiffToggle={!isEditorRail}
           diffOpen={resolvedDiffOpen}
@@ -7238,6 +7240,7 @@ export default function ChatView({
                     runningSubagentRun={runningAgents.count > 0 ? null : runningSubagentRun}
                     subagentThread={subagentThread}
                     collapseFinishedTurns={settings.collapseFinishedTurns}
+                    workDensity={settings.chatWorkDensity}
                     activeTurnStartedAt={activeWorkStartedAt}
                     listRef={legendListRef}
                     timelineControllerRef={timelineControllerRef}
