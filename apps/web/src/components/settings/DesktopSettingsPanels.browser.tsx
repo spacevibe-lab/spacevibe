@@ -163,7 +163,7 @@ describe("AppSnapSettingsPanel", () => {
 
     const mounted = await render(<AppSnapActivityHarness />);
     await expect
-      .element(mounted.getByText("Listening — press ⌥ left + ⌥ right to snap"))
+      .element(mounted.getByText("Listening: press ⌥ left + ⌥ right to snap"))
       .toBeVisible();
     expect(onState).toHaveBeenCalledOnce();
     expect(onPermissionGuideState).toHaveBeenCalledOnce();
@@ -174,7 +174,7 @@ describe("AppSnapSettingsPanel", () => {
 
     await mounted.getByRole("button", { name: "Leave AppSnap" }).click();
     await expect
-      .element(mounted.getByText("Listening — press ⌥ left + ⌥ right to snap"))
+      .element(mounted.getByText("Listening: press ⌥ left + ⌥ right to snap"))
       .not.toBeInTheDocument();
     // Passive-effect cleanup lags the commit by a task; the focus below must
     // land after the window-return listener has actually detached.
@@ -184,7 +184,7 @@ describe("AppSnapSettingsPanel", () => {
     expect(getState).toHaveBeenCalledTimes(2);
     await mounted.getByRole("button", { name: "Return to AppSnap" }).click();
     await expect
-      .element(mounted.getByText("Listening — press ⌥ left + ⌥ right to snap"))
+      .element(mounted.getByText("Listening: press ⌥ left + ⌥ right to snap"))
       .toBeVisible();
     expect(onState).toHaveBeenCalledOnce();
     expect(unsubscribe).not.toHaveBeenCalled();
