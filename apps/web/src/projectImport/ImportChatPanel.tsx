@@ -16,7 +16,6 @@ import { isWorkspaceRootWithin } from "@spacevibe/shared/threadWorkspace";
 import { useDebouncedValue } from "@tanstack/react-pacer";
 import { useQuery } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
-import { LuArrowLeft } from "react-icons/lu";
 
 import { ComposerPickerMenuPopup } from "~/components/chat/ComposerPickerMenuPopup";
 import { ProviderIcon } from "~/components/ProviderIcon";
@@ -41,7 +40,7 @@ import { Input } from "~/components/ui/input";
 import { Menu, MenuRadioGroup, MenuRadioItem, MenuTrigger } from "~/components/ui/menu";
 import { isElectron } from "~/env";
 import { useTranslation } from "~/i18n";
-import { ChevronRightIcon, LoaderCircleIcon } from "~/lib/icons";
+import { ArrowLeftIcon, ChevronRightIcon, LoaderCircleIcon } from "~/lib/icons";
 import { formatRelativeTimeAgo } from "~/lib/relativeTime";
 import { cn } from "~/lib/utils";
 import { ensureNativeApi } from "~/nativeApi";
@@ -229,7 +228,7 @@ export function ImportChatPanel(props: {
             else props.onBack();
           }}
         >
-          <LuArrowLeft className="size-3.5" />
+          <ArrowLeftIcon className="size-3.5" />
         </Button>
         <AutocompletePrimitive.Input
           autoFocus

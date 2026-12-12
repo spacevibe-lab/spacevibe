@@ -3,10 +3,10 @@
 // Layer: Shared web shell chrome
 // Depends on: appNavigation history helpers, header Button/Tooltip primitives
 
+import { ArrowLeftIcon, ArrowRightIcon } from "~/lib/icons";
 import { goBackInAppHistory, goForwardInAppHistory, useAppNavigationState } from "~/appNavigation";
 import { isDesktopPresentation } from "~/lib/hosts/workspacePresentation";
 import { cn, isMacNavigatorPlatform } from "~/lib/utils";
-import { IoIosArrowRoundBack, IoIosArrowRoundForward } from "react-icons/io";
 import { Button } from "./ui/button";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "./ui/tooltip";
 import { useTranslation } from "~/i18n";
@@ -44,7 +44,7 @@ export function AppNavigationButtons({ className }: { className?: string }) {
             />
           }
         >
-          <IoIosArrowRoundBack className="size-6" />
+          <ArrowLeftIcon className="size-4" />
         </TooltipTrigger>
         <TooltipPopup side="bottom">
           {t("common:back")}
@@ -65,7 +65,7 @@ export function AppNavigationButtons({ className }: { className?: string }) {
             />
           }
         >
-          <IoIosArrowRoundForward className="size-6" />
+          <ArrowRightIcon className="size-4" />
         </TooltipTrigger>
         <TooltipPopup side="bottom">
           {t("common:forward")}

@@ -8,8 +8,7 @@ import type {
   ThreadId,
   RuntimeMode,
 } from "@spacevibe/contracts";
-import { WorktreeIcon } from "~/lib/icons";
-import { HiOutlineHandRaised } from "react-icons/hi2";
+import { HandIcon, WorktreeIcon } from "~/lib/icons";
 import { NamedIcon } from "~/lib/namedIcons";
 import { useCallback, useMemo, useState, type ReactNode } from "react";
 import { useAppSettings } from "~/appSettings";
@@ -207,7 +206,7 @@ export function RuntimeUsageControls({
               ) : runtimeMode === "auto" ? (
                 <NamedIcon name="shield-code" className="size-3.5 shrink-0 text-muted-foreground" />
               ) : (
-                <HiOutlineHandRaised className="size-3.5 shrink-0 text-muted-foreground" />
+                <HandIcon className="size-3.5 shrink-0 text-muted-foreground" />
               )}
               <span className={cn("truncate", hideLabel ? "sr-only" : "@max-[480px]:sr-only")}>
                 {runtimePresentation.label}
@@ -238,7 +237,7 @@ export function RuntimeUsageControls({
               <RuntimeModeMenuItem
                 mode="approval-required"
                 provider={provider}
-                icon={<HiOutlineHandRaised className="size-4 shrink-0" />}
+                icon={<HandIcon className="size-4 shrink-0" />}
               />
               {autoModeAvailable ? (
                 <RuntimeModeMenuItem

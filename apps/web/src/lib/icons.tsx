@@ -60,6 +60,7 @@ import {
   LucideCopy,
   LucideCornerDownLeft,
   LucideCornerDownRight,
+  LucideCornerLeftUp,
   LucideCornerUpLeft,
   LucideDiff,
   LucideDownload,
@@ -526,6 +527,7 @@ export const HomeIcon: LucideIcon = LucideHouse;
 export const InboxIcon: LucideIcon = LucideInbox;
 export const Camera01Icon: LucideIcon = LucideCamera;
 export const SteerIcon: LucideIcon = LucideCornerDownRight;
+export const CornerLeftUpIcon: LucideIcon = LucideCornerLeftUp;
 // Agent-created child threads nested under their creator.
 export const ChildThreadsIcon: LucideIcon = LucideCornerDownRight;
 export const Key01Icon: LucideIcon = LucideKeyRound;

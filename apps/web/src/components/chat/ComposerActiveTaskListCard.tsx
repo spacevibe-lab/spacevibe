@@ -5,8 +5,7 @@ import { useTranslation } from "~/i18n";
 // Layer: Chat composer UI
 // Exports: ComposerActiveTaskListCard
 
-import { PiSlidersHorizontal } from "react-icons/pi";
-
+import { CustomizeIcon } from "~/lib/icons";
 import type { ActiveTaskListState } from "../../session-logic";
 import { LiveStatusSpinner } from "../ui/spinner";
 import { ActiveTaskListCard } from "./ActiveTaskListCard";
@@ -35,7 +34,7 @@ export function ComposerActiveTaskListCard({
         hasInProgressTask ? (
           <LiveStatusSpinner className={COMPOSER_STACKED_PANEL_ICON_CLASS_NAME} />
         ) : (
-          <PiSlidersHorizontal className={COMPOSER_STACKED_PANEL_ICON_CLASS_NAME} />
+          <CustomizeIcon className={COMPOSER_STACKED_PANEL_ICON_CLASS_NAME} />
         )
       }
       label={

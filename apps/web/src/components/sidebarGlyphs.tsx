@@ -3,8 +3,7 @@
 // Layer: Sidebar UI primitive
 // Exports: SIDEBAR_GLYPH, SidebarGlyph, sidebarGlyphClass, type SidebarGlyphVariant
 // Why: The sidebar mixed size-3, size-3.5, size-[15px], and raw react-icons without a
-//      single optical scale. Lucide vs react-icons/lu need different Tailwind sizes at
-//      the same semantic slot — this module is the one place to tune that.
+//      single optical scale; this module is the one place to tune the size of each slot.
 
 import type { ComponentType } from "react";
 import { cn } from "~/lib/utils";
@@ -15,8 +14,6 @@ export const SIDEBAR_GLYPH = {
   leading: "size-[15px] shrink-0",
   /** Square header/row icon buttons and thread identity glyphs (Lucide). */
   chrome: "size-3.5 shrink-0",
-  /** Same 20px buttons when the glyph is react-icons/lu (denser viewBox). */
-  chromeLu: "size-3 shrink-0",
   /** Thread row meta badges (handoff, fork, temporary, worktree). */
   meta: "size-3 shrink-0",
   /** Subagent expand control chevrons. */

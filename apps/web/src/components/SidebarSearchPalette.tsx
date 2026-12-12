@@ -5,11 +5,14 @@
  * keyboard navigation and shortcut labels behave like the rest of the app.
  */
 import {
+  ArrowLeftIcon,
   CheckIcon,
   ChevronRightIcon,
+  CornerLeftUpIcon,
   DeviceLaptopIcon,
   DownloadIcon,
   FolderAddIcon,
+  FolderIcon,
   ImportThreadIcon,
   MoonIcon,
   NewThreadIcon,
@@ -17,7 +20,6 @@ import {
   SidechatIcon,
   SunIcon,
   UsageGaugeIcon,
-  FolderIcon,
 } from "~/lib/icons";
 import {
   type FilesystemBrowseResult,
@@ -30,7 +32,6 @@ import {
 } from "@spacevibe/contracts";
 import { isGenericChatThreadTitle } from "@spacevibe/shared/chatThreads";
 import { Autocomplete as AutocompletePrimitive } from "@base-ui/react/autocomplete";
-import { LuArrowLeft, LuCornerLeftUp } from "react-icons/lu";
 import { type ComponentType, useEffect, useMemo, useState, type KeyboardEvent } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useDebouncedValue } from "@tanstack/react-pacer";
@@ -795,7 +796,7 @@ export function SidebarSearchPalette(props: SidebarSearchPaletteProps) {
                     setImportOtherAgents(false);
                   }}
                 >
-                  <LuArrowLeft className="size-4" />
+                  <ArrowLeftIcon className="size-4" />
                 </Button>
                 <div>
                   <p className="text-ui-lg leading-snug font-medium text-foreground">
@@ -916,7 +917,7 @@ export function SidebarSearchPalette(props: SidebarSearchPaletteProps) {
                   props.onModeChange("search");
                 }}
               >
-                <LuArrowLeft className="size-3.5" />
+                <ArrowLeftIcon className="size-3.5" />
               </Button>
               <AutocompletePrimitive.Input
                 autoFocus
@@ -1048,7 +1049,7 @@ export function SidebarSearchPalette(props: SidebarSearchPaletteProps) {
                           if (browseParentPath) setQuery(browseParentPath);
                         }}
                       >
-                        <LuCornerLeftUp className={PALETTE_ICON_CLASS} />
+                        <CornerLeftUpIcon className={PALETTE_ICON_CLASS} />
                         <span className={PALETTE_TEXT_CLASS}>..</span>
                       </CommandItem>
                     ) : null}

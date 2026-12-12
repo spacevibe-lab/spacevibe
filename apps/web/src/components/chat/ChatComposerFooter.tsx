@@ -1,13 +1,13 @@
 import { useTranslation } from "~/i18n";
 import { ProviderInteractionMode } from "@spacevibe/contracts";
 import { type ReactNode, useEffect, useRef } from "react";
-import { GoTasklist } from "react-icons/go";
 import {
   BugIcon,
   ChevronDownIcon,
   ChevronRightIcon,
   ComposerSendArrowIcon,
   LayoutSidebarIcon,
+  ListTodoIcon,
   PlayIcon,
 } from "~/lib/icons";
 import { cn } from "~/lib/utils";
@@ -187,7 +187,7 @@ export function ChatComposerFooter({
                 })}
               >
                 {interactionMode === "plan" ? (
-                  <GoTasklist className="size-3.5" />
+                  <ListTodoIcon className="size-3.5" />
                 ) : (
                   <BugIcon className="size-3.5" />
                 )}

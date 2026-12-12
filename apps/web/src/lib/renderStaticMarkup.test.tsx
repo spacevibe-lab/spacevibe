@@ -40,7 +40,7 @@ describe("renderStaticMarkup", () => {
       ["FolderOpenIcon", () => <FolderOpenIcon />],
       ["ClockIcon", () => <ClockIcon />],
       ["TerminalIcon", () => <TerminalIcon />],
-      ["THREAD_ARCHIVE_ICON", () => <THREAD_ARCHIVE_ICON size={24} />],
+      ["THREAD_ARCHIVE_ICON", () => <THREAD_ARCHIVE_ICON />],
       ["Trash2", () => <Trash2 />],
       ["FolderIcon", () => <FolderIcon aria-hidden="true" className="size-3.5" />],
       ["CheckIcon", () => <CheckIcon />],

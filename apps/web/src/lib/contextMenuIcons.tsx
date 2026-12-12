@@ -42,7 +42,7 @@ const getForkWorktreeIcon = lazyIconMarkup(() => <WorktreeIcon />);
 const getGroupIcon = lazyIconMarkup(() => <FolderOpenIcon />);
 const getSnoozeIcon = lazyIconMarkup(() => <ClockIcon />);
 const getOpenInTerminalIcon = lazyIconMarkup(() => <TerminalIcon />);
-const getArchiveIcon = lazyIconMarkup(() => <THREAD_ARCHIVE_ICON size={24} />);
+const getArchiveIcon = lazyIconMarkup(() => <THREAD_ARCHIVE_ICON />);
 const getDeleteIcon = lazyIconMarkup(() => <Trash2 />);
 
 export const THREAD_CONTEXT_MENU_ICONS = {

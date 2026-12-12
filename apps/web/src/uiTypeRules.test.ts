@@ -87,17 +87,7 @@ const ICON_REGISTRY_FILES = new Set([
   "lib/icons.tsx",
   "lib/namedIcons.tsx",
 ]);
-const ALLOWED_LEGACY_RAW_ICON_IMPORTS: Readonly<Record<string, number>> = {
-  "components/AppNavigationButtons.tsx": 1,
-  "components/BranchToolbar.tsx": 1,
-  "components/DiffPanelToolbar.tsx": 1,
-  "components/SidebarSearchPalette.tsx": 1,
-  "components/ThreadArchiveActionButton.tsx": 1,
-  "components/chat/ActiveTaskListCard.tsx": 1,
-  "components/chat/ChatComposerFooter.tsx": 1,
-  "components/chat/ComposerActiveTaskListCard.tsx": 1,
-  "projectImport/ImportChatPanel.tsx": 1,
-};
+const ALLOWED_LEGACY_RAW_ICON_IMPORTS: Readonly<Record<string, number>> = {};
 
 // The registry draws only Lucide (`lucide-react`); the legacy sets may not come back.
 const ALLOWED_LEGACY_REGISTRY_ICONS: Readonly<Record<string, number>> = {};

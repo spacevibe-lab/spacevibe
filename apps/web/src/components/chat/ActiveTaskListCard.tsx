@@ -5,11 +5,10 @@
 // Exports: ActiveTaskListCard
 
 import { pluralize } from "@spacevibe/shared/text";
-import { PiSidebarSimple, PiSlidersHorizontal } from "react-icons/pi";
 
 import type { ActiveTaskListState } from "../../session-logic";
 import { TaskProgressSteps } from "./TaskProgressSteps";
-import { BotIcon } from "~/lib/icons";
+import { BotIcon, CustomizeIcon, PanelLeftIcon } from "~/lib/icons";
 import { cn } from "~/lib/utils";
 import { Button } from "../ui/button";
 import {
@@ -49,7 +48,7 @@ export function ActiveTaskListCard({
     <>
       <ComposerStackedPanelHeaderRow>
         <ComposerStackedPanelRowMain>
-          <PiSlidersHorizontal className={COMPOSER_STACKED_PANEL_ICON_CLASS_NAME} />
+          <CustomizeIcon className={COMPOSER_STACKED_PANEL_ICON_CLASS_NAME} />
           <ComposerStackedPanelRowLabel tone="meta">
             {completedCount} {t("chat:outOf")} {totalCount} {t("chat:tasksCompleted")}
           </ComposerStackedPanelRowLabel>
@@ -64,7 +63,7 @@ export function ActiveTaskListCard({
             aria-label={t("chat:activeTaskList_openTasksSidebar")}
             title={t("chat:activeTaskList_openTasksSidebar")}
           >
-            <PiSidebarSimple className="size-3" />
+            <PanelLeftIcon className="size-3" />
           </Button>
         </div>
       </ComposerStackedPanelHeaderRow>

@@ -4,8 +4,7 @@
 // Layer: Sidebar UI primitive
 // Exports: ThreadArchiveActionButton, THREAD_ARCHIVE_ICON
 
-import { HiOutlineArchiveBox } from "react-icons/hi2";
-
+import { ArchiveIcon } from "~/lib/icons";
 import type { ThreadId } from "@spacevibe/contracts";
 
 import { cn } from "~/lib/utils";
@@ -13,7 +12,7 @@ import { SIDEBAR_TRAILING_ICON_CLASS } from "./sidebarGlyphs";
 import { SidebarIconButton } from "./SidebarIconButton";
 import { useTranslation } from "~/i18n";
 
-export const THREAD_ARCHIVE_ICON = HiOutlineArchiveBox;
+export const THREAD_ARCHIVE_ICON = ArchiveIcon;
 
 export function ThreadArchiveActionButton({
   threadId,
