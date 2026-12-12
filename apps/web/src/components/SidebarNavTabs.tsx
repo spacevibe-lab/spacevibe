@@ -21,10 +21,11 @@ function SidebarNavTab({ item }: { item: AppRailItem }) {
   const label = item.badge
     ? t("common:symbol9", { value0: itemLabel, value1: item.badge.accessibleLabel })
     : itemLabel;
-  const glyphs = item.glyphs;
   const button = (
     <SidebarIconButton
-      icon={item.active ? glyphs.active : glyphs.idle}
+      // Outline glyph in every state: the active tab shows through its fill and ring, since
+      // not every tab icon has a filled twin.
+      icon={item.glyphs.idle}
       iconClassName="size-4"
       label={label}
       size="lg"
