@@ -18,7 +18,8 @@ export type FeatureFlag =
 export type ToggleFeatureFlagId =
   | "persist-action-failed-debug-toasts"
   | "pin-git-progress-toast-preview"
-  | "show-debug-task-banner";
+  | "show-debug-task-banner"
+  | "chat-outcome-first";
 
 type FeatureFlagState = Record<ToggleFeatureFlagId, boolean>;
 
@@ -28,6 +29,7 @@ const DEFAULT_FEATURE_FLAG_STATE: FeatureFlagState = {
   "persist-action-failed-debug-toasts": false,
   "pin-git-progress-toast-preview": false,
   "show-debug-task-banner": false,
+  "chat-outcome-first": false,
 };
 
 export const FEATURE_FLAGS: readonly FeatureFlag[] = [
@@ -57,6 +59,13 @@ export const FEATURE_FLAGS: readonly FeatureFlag[] = [
     label: "Show debug task banner",
     description: "Render a local sample active task banner for UI testing.",
     defaultEnabled: DEFAULT_FEATURE_FLAG_STATE["show-debug-task-banner"],
+  },
+  {
+    id: "chat-outcome-first",
+    kind: "toggle",
+    label: "Outcome-first chat",
+    description: "Lead each turn with what changed and whether checks passed. Dev builds only.",
+    defaultEnabled: DEFAULT_FEATURE_FLAG_STATE["chat-outcome-first"],
   },
 ];
 
@@ -88,6 +97,10 @@ function normalizeFeatureFlagState(value: unknown): FeatureFlagState {
       typeof record["show-debug-task-banner"] === "boolean"
         ? record["show-debug-task-banner"]
         : DEFAULT_FEATURE_FLAG_STATE["show-debug-task-banner"],
+    "chat-outcome-first":
+      typeof record["chat-outcome-first"] === "boolean"
+        ? record["chat-outcome-first"]
+        : DEFAULT_FEATURE_FLAG_STATE["chat-outcome-first"],
   };
 }
 
@@ -169,4 +182,25 @@ export function useFeatureFlags(): FeatureFlagState {
     readFeatureFlagState,
     () => DEFAULT_FEATURE_FLAG_STATE,
   );
+}
+
+/**
+ * The outcome-first chat transcript is built behind this switch. It is off
+ * outside dev builds whatever the stored flag says, so Stable and Beta keep
+ * the current transcript until the cut-over removes the switch.
+ */
+export function isChatOutcomeFirstEnabled(
+  values: Pick<FeatureFlagState, "chat-outcome-first">,
+  isDev: boolean = import.meta.env.DEV,
+): boolean {
+  return isDev && values["chat-outcome-first"];
+}
+
+export function useChatOutcomeFirstEnabled(): boolean {
+  return isChatOutcomeFirstEnabled(useFeatureFlags());
+}
+
+/** Non-hook read for places outside React render (settings search filters). */
+export function readChatOutcomeFirstEnabled(): boolean {
+  return isChatOutcomeFirstEnabled(readFeatureFlagState());
 }

@@ -197,6 +197,12 @@ export type FollowUpBehavior = typeof FollowUpBehavior.Type;
 export const MessageTrailAudioSource = Schema.Literals(["off", "system", "microphone", "both"]);
 export type MessageTrailAudioSource = typeof MessageTrailAudioSource.Type;
 export const DEFAULT_FOLLOW_UP_BEHAVIOR: FollowUpBehavior = "queue";
+/** How much of an agent turn's work the outcome-first transcript shows: one folded
+ *  summary (compact), the agent's reasoning with tools still grouped (thinking), or
+ *  every tool call on its own row (full). Changed only in Settings. */
+export const ChatWorkDensity = Schema.Literals(["compact", "thinking", "full"]);
+export type ChatWorkDensity = typeof ChatWorkDensity.Type;
+export const DEFAULT_CHAT_WORK_DENSITY: ChatWorkDensity = "compact";
 /** Which account windows each app-rail usage ring draws: both, or only one of them. */
 export const RailUsageWindow = Schema.Literals(["both", "fiveHour", "weekly"]);
 export type RailUsageWindow = typeof RailUsageWindow.Type;
@@ -500,6 +506,8 @@ export const AppSettingsSchema = Schema.Struct({
   // Fold each finished turn's tool calls and intermediate messages behind one
   // "Worked for…" line. Off keeps every step of finished turns visible.
   collapseFinishedTurns: Schema.Boolean.pipe(withDefaults(() => true)),
+  // Outcome-first transcript only (dev switch): how much of each turn's work shows.
+  chatWorkDensity: ChatWorkDensity.pipe(withDefaults(() => DEFAULT_CHAT_WORK_DENSITY)),
   // Started threads: show reasoning effort as a stepped slider card in the composer's
   // model menu instead of radio rows. New chats keep the split model/effort pickers.
   composerEffortSlider: Schema.Boolean.pipe(withDefaults(() => true)),

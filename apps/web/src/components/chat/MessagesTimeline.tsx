@@ -149,6 +149,7 @@ import {
   resolveWorkEntryJumpTarget,
   resolveLiveTailClaim,
   standaloneWorkGroupListEntries,
+  type WorkEntryRenderPlanChunk,
   spacevibeThreadCreationsOf,
   type StableMessagesTimelineRowsState,
   type TurnTiming,
@@ -158,6 +159,18 @@ import { rewriteThreadIdsAsMarkdownLinks } from "./project/projectPanel.logic";
 import { summarizeToolCallGroup } from "./toolCallGroup.logic";
 import { LiveToolCallLine, ToolCallGroupSummaryRow } from "./ToolCallGroupSummaryRow";
 import { TurnHeaderLine } from "./TurnHeaderLine";
+import {
+  RunningToolLine,
+  RunningTurnCard,
+  TurnOutcomeCard,
+  TurnStepsFold,
+} from "./TurnOutcomeCard";
+import {
+  changedFilesOfEntries,
+  countTurnSteps,
+  deriveOutcomeFirstRows,
+  deriveTurnOutcome,
+} from "./turnOutcome.logic";
 import { useTailAnchorScroll } from "./useTailAnchorScroll";
 import { useTimelineRowOverlapGuard } from "./useTimelineRowOverlapGuard";
 import { useTimelineRowHeightHints } from "./useTimelineRowHeightHints";
@@ -168,6 +181,7 @@ import {
 import { cn } from "~/lib/utils";
 import { MUTED_LABEL_TEXT_CLASS_NAME, MUTED_LABEL_TEXT_COLOR } from "~/surfaceStyles";
 import {
+  type ChatWorkDensity,
   DEFAULT_CHAT_FONT_SIZE_PX,
   normalizeChatFontSizePx,
   type TimestampFormat,
@@ -228,6 +242,9 @@ const EMPTY_AVAILABLE_EDITORS: ReadonlyArray<EditorId> = [];
 // Changed-files list in the per-turn card is capped so large turns stay compact;
 // the rest are revealed via an inline "Show more" row.
 const MAX_VISIBLE_CHANGED_FILES = 5;
+const EMPTY_WORK_ENTRIES: WorkLogEntry[] = [];
+// Outcome-first prompts clamp at 6 lines with Show more whenever the clamp cuts.
+const OUTCOME_FIRST_PROMPT_MAX_LINES = 6;
 // The composer overlaps the transcript by design, so the list needs extra tail
 // space beyond the overlap to keep final cards from sitting flush against it.
 const BOTTOM_CONTENT_INSET_PX = 64;
@@ -455,6 +472,13 @@ interface MessagesTimelineProps {
   liveSubagentRunEntryIds?: ReadonlySet<string>;
   /** User setting: false keeps every finished turn expanded instead of folding it. */
   collapseFinishedTurns?: boolean;
+  /**
+   * Dev switch: render the outcome-first transcript (outcome card per turn, the running
+   * card, steps folded at the turn's end). Off keeps the current transcript.
+   */
+  outcomeFirst?: boolean;
+  /** Outcome-first only: how much of each turn's work shows (Settings). */
+  workDensity?: ChatWorkDensity;
   activeTurnStartedAt: string | null;
   /** Transient "New worktree" setup progress; rendered as an ephemeral step card at the tail. */
   worktreeSetup?: WorktreeSetupSnapshot | null;
@@ -602,6 +626,8 @@ export const MessagesTimeline = memo(function MessagesTimeline({
   activeTurnInProgress,
   liveSubagentRunEntryIds: liveSubagentRunEntryIdsProp,
   collapseFinishedTurns,
+  outcomeFirst: outcomeFirstProp,
+  workDensity: workDensityProp,
   activeTurnStartedAt,
   worktreeSetup: worktreeSetupProp,
   worktreeSetupPendingAction: worktreeSetupPendingActionProp,
@@ -686,6 +712,8 @@ export const MessagesTimeline = memo(function MessagesTimeline({
   // entire component (silently, since `panicThreshold` is unset), which would drop
   // memoization for the whole transcript. See MessagesTimeline.compiler.test.ts.
   const workingLabel = workingLabelProp ?? t("chat:timeline_thinking");
+  const outcomeFirst = outcomeFirstProp === true;
+  const workDensity: ChatWorkDensity = workDensityProp ?? "compact";
   // "Thinking" reads as plain shimmering text, and gives way to the call of the
   // moment; loading, delivery checks and provider startup keep their icon. A
   // turn waiting on the user is stopped: its label neither shimmers nor wears
@@ -776,6 +804,11 @@ export const MessagesTimeline = memo(function MessagesTimeline({
   const userMessageTypographyStyle = useMemo(
     () => getChatTranscriptUserMessageTextStyle(normalizedChatFontSizePx),
     [normalizedChatFontSizePx],
+  );
+  // Outcome-first: the prompt reads quieter than the answer it asked for.
+  const outcomeFirstPromptTypographyStyle = useMemo(
+    () => ({ ...userMessageTypographyStyle, color: "var(--muted-foreground)" }),
+    [userMessageTypographyStyle],
   );
   const chatMessageFooterStyle = useMemo(
     () => getChatMessageFooterTextStyle(normalizedChatFontSizePx),
@@ -906,7 +939,8 @@ export const MessagesTimeline = memo(function MessagesTimeline({
         worktreeSetup: presentedWorktreeSetup?.snapshot ?? null,
         worktreeSetupOpen: presentedWorktreeSetup?.open ?? false,
         activeTurnInProgress,
-        collapseFinishedTurns: collapseFinishedTurns !== false,
+        // Outcome-first always folds a settled turn: its steps live in "How it got there".
+        collapseFinishedTurns: outcomeFirst || collapseFinishedTurns !== false,
         activeTurnId,
         activeTurnStartedAt,
         turnDiffSummaryByAssistantMessageId,
@@ -920,6 +954,7 @@ export const MessagesTimeline = memo(function MessagesTimeline({
       presentedWorktreeSetup,
       activeTurnInProgress,
       collapseFinishedTurns,
+      outcomeFirst,
       activeTurnId,
       activeTurnStartedAt,
       turnDiffSummaryByAssistantMessageId,
@@ -928,7 +963,13 @@ export const MessagesTimeline = memo(function MessagesTimeline({
       conversationOnly,
     ],
   );
-  const rows = useStableRows(rawRows);
+  const stableRows = useStableRows(rawRows);
+  const outcomeFirstRows = useMemo(
+    () => (outcomeFirst ? deriveOutcomeFirstRows(stableRows, workDensity) : null),
+    [outcomeFirst, stableRows, workDensity],
+  );
+  const rows = outcomeFirstRows?.rows ?? stableRows;
+  const liveTurnSteps = outcomeFirstRows?.liveSteps ?? EMPTY_WORK_ENTRIES;
   const canRenderForkSourceDivider = forkSource !== null && onOpenThread !== undefined;
   const forkSourceDivider = useMemo(
     () =>
@@ -1563,8 +1604,291 @@ export const MessagesTimeline = memo(function MessagesTimeline({
   // The settled turn header ("Worked for" and its disclosure). It opens the response: the terminal message renders
   // it, unless the turn kept visuals, whose first row renders it instead so
   // the visuals and the answer read as one block below it.
-  const renderSettledTurnHeader = (row: Extract<MessagesTimelineRow, { kind: "message" }>) => {
+  // Outcome-first tool runs read as nouns ("2 files changed · 1 command"); the summary
+  // stays null exactly when the plan left the run open.
+  const outcomeSummary = (chunk: WorkEntryRenderPlanChunk) =>
+    chunk.summary && outcomeFirst
+      ? (summarizeToolCallGroup(chunk.entries, t, { style: "noun" }) ?? chunk.summary)
+      : chunk.summary;
+
+  // Outcome-first: the work a settled turn folded, minus the cards that stay visible.
+  const foldedTurnItems = (row: Extract<MessagesTimelineRow, { kind: "message" }>) =>
+    row.collapsedTurnItems?.filter(
+      (item) =>
+        item.kind !== "work" ||
+        !(
+          item.entry.spacevibeThreadCreation ||
+          item.entry.canvasTurn ||
+          item.entry.computerSetupRequired ||
+          item.entry.computerControlDenied ||
+          isPinnedSubagentRunEntry(item.entry, liveSubagentRunEntryIds)
+        ),
+    ) ?? [];
+
+  // Outcome-first: the card a settled turn leads with, or null for an answer-only turn.
+  const renderTurnOutcomeCard = (row: Extract<MessagesTimelineRow, { kind: "message" }>) => {
+    const turnSummary = row.assistantTurnDiffSummary;
+    const files = turnSummary?.files ?? [];
+    const entries = [
+      ...(row.leadingWorkEntries ?? []),
+      ...(row.inlineWorkEntries ?? []),
+      ...(row.collapsedTurnItems ?? []).flatMap((item) =>
+        item.kind === "work" ? [item.entry] : [],
+      ),
+    ];
+    const outcome = deriveTurnOutcome({ files, entries, ending: row.turnHeader?.outcome });
+    if (!outcome) return null;
+    const turnId = turnSummary?.turnId;
+    const checkpointTurnCounts = turnSummary ? undoableCheckpointTurnCounts(turnSummary) : [];
+    const fileListExpanded = turnId ? (expandedFileListByTurnId[turnId] ?? false) : false;
+    const visibleFileCount =
+      collapsibleHiddenRowCount(files.length, MAX_VISIBLE_CHANGED_FILES) > 0 && !fileListExpanded
+        ? MAX_VISIBLE_CHANGED_FILES
+        : files.length;
+    const hiddenFileCount = files.length - visibleFileCount;
+    const fileRows = (
+      <>
+        {files.slice(0, visibleFileCount).map((file) => {
+          // Hoisted out of JSX for React Compiler (see the end-of-turn card).
+          const additions = file.additions ?? 0;
+          const deletions = file.deletions ?? 0;
+          const fileKind = file.kind ?? "modified";
+          return (
+            <EditedFileRow
+              key={file.path}
+              plain
+              filePath={file.path}
+              fileKind={fileKind}
+              additions={additions}
+              deletions={deletions}
+              workspaceRoot={workspaceRoot}
+              keybindings={editorKeybindings}
+              availableEditors={installedEditors}
+              resolvedTheme={resolvedTheme}
+              fontSize={chatTypographyStyle.fontSize}
+              withFirstReset={false}
+              onReview={() => {
+                if (turnId) onOpenTurnDiff(turnId, file.path);
+              }}
+            />
+          );
+        })}
+        {turnId && (hiddenFileCount > 0 || fileListExpanded) ? (
+          <button
+            type="button"
+            className={cn(
+              "flex h-7 w-full items-center gap-2 rounded-[var(--radius-menu-item)] px-2 text-left transition-colors hover:bg-[var(--color-background-button-secondary-hover)] hover:text-foreground",
+              MUTED_LABEL_TEXT_CLASS_NAME,
+            )}
+            aria-expanded={fileListExpanded}
+            onClick={() => toggleFileListExpanded(turnId)}
+          >
+            <DisclosureChevron open={fileListExpanded} className="size-3.5 shrink-0" />
+            <span>
+              {fileListExpanded
+                ? t("workspace:timeline_showLess")
+                : t("chat:outcome_moreFiles", { count: hiddenFileCount })}
+            </span>
+          </button>
+        ) : null}
+      </>
+    );
+    return (
+      <TurnOutcomeCard
+        outcome={outcome}
+        elapsed={row.turnHeader?.elapsed ?? null}
+        failureReason={row.turnHeader?.reason ?? null}
+        fontSize={chatTypographyStyle.fontSize}
+        fileRows={fileRows}
+        onUndo={
+          checkpointTurnCounts.length > 0 && onUndoTurnFiles
+            ? () => onUndoTurnFiles(checkpointTurnCounts)
+            : undefined
+        }
+        onReview={turnId && files.length > 0 ? () => onOpenTurnDiff(turnId) : undefined}
+      />
+    );
+  };
+
+  // Outcome-first: how a settled turn got there, at the end of the turn. Compact folds
+  // the steps behind one line; Thinking shows the reasoning with tool runs grouped; Full
+  // lists every step on its own row.
+  const renderTurnSteps = (row: Extract<MessagesTimelineRow, { kind: "message" }>) => {
+    const items = foldedTurnItems(row);
+    if (items.length === 0) return null;
+    const entries = items.flatMap((item) => (item.kind === "work" ? [item.entry] : []));
+    const stepList =
+      workDensity === "full" ? (
+        <div className={WORK_ROW_STACK_CLASS_NAME}>
+          {items.map((item) => renderCollapsedTurnItem(row, item, "outcome-steps"))}
+        </div>
+      ) : (
+        <div className={WORK_ROW_STACK_CLASS_NAME}>
+          {chunkCollapsedTurnItems(items).map((chunk) =>
+            renderCollapsedTurnChunk(row, chunk, "outcome-steps"),
+          )}
+        </div>
+      );
+    if (workDensity !== "compact") {
+      return (
+        <div className="mt-3.5" data-turn-steps-fold="open">
+          {stepList}
+        </div>
+      );
+    }
+    return (
+      <div className="mt-3">
+        <TurnStepsFold
+          live={false}
+          stepCount={countTurnSteps(entries, items.length)}
+          open={expandedCollapsedWork[row.message.id] ?? false}
+          onToggle={(open) => setCollapsedWorkExpanded(row.message.id, open)}
+          fontSize={chatTypographyStyle.fontSize}
+        >
+          {stepList}
+        </TurnStepsFold>
+      </div>
+    );
+  };
+
+  // Outcome-first: a settled turn that ended before any answer (provider error, Stop)
+  // is one work row; it leads with the outcome card, keeps the error line with its
+  // Retry, and folds the steps that ran. Null when the turn changed and checked nothing.
+  const endedWorkTurnOutcome = (row: Extract<MessagesTimelineRow, { kind: "work" }>) => {
+    if (!outcomeFirst || conversationOnly || row.turnEndMarker === undefined) return null;
+    const entries = standaloneWorkGroupListEntries(row.groupedEntries);
+    const outcome = deriveTurnOutcome({
+      files: changedFilesOfEntries(entries),
+      entries,
+      ending: row.turnEndMarker.outcome,
+    });
+    return outcome ? { outcome, entries } : null;
+  };
+  const renderEndedWorkTurnCard = (row: Extract<MessagesTimelineRow, { kind: "work" }>) => {
+    const ended = endedWorkTurnOutcome(row);
+    if (!ended) return null;
+    return (
+      <div className="mb-3">
+        <TurnOutcomeCard
+          outcome={ended.outcome}
+          elapsed={row.turnEndMarker?.elapsed ?? null}
+          failureReason={row.turnEndMarker?.reason ?? null}
+          fontSize={chatTypographyStyle.fontSize}
+          fileRows={ended.outcome.files.map((file) => (
+            <EditedFileRow
+              key={file.path}
+              plain
+              filePath={file.path}
+              fileKind="modified"
+              additions={0}
+              deletions={0}
+              workspaceRoot={workspaceRoot}
+              keybindings={editorKeybindings}
+              availableEditors={installedEditors}
+              resolvedTheme={resolvedTheme}
+              fontSize={chatTypographyStyle.fontSize}
+              withFirstReset={false}
+              onReview={() => {
+                if (row.groupedEntries[0]?.turnId) {
+                  onOpenTurnDiff(row.groupedEntries[0].turnId, file.path);
+                }
+              }}
+            />
+          ))}
+        />
+      </div>
+    );
+  };
+
+  const renderCollapsedTurnItem = (
+    row: Extract<MessagesTimelineRow, { kind: "message" }>,
+    item: CollapsedTurnItem,
+    keyPrefix: string,
+  ) => {
     const knownAbsoluteFilePaths = knownAbsoluteFilePathsForRow(row);
+    if (item.kind === "work") {
+      const workRowKey = `${keyPrefix}:work:${row.message.id}:${item.id}`;
+      return (
+        <TimelineWorkEntryRow
+          key={workRowKey}
+          workEntry={item.entry}
+          chatMetaFontSizePx={appTypographyScale.chatMetaPx}
+          textFontSizePx={normalizedChatFontSizePx}
+          density="compact"
+          mutedProse
+          markdownCwd={markdownCwd}
+          threadId={threadId}
+          onImageExpand={onImageExpand}
+          timestampFormat={timestampFormat}
+          {...(onOpenAgentActivity ? { onOpenAgentActivity } : {})}
+          {...(onOpenAutomation ? { onOpenAutomation } : {})}
+          {...(computerControlEnabled !== undefined ? { computerControlEnabled } : {})}
+          {...(onEnableComputerControl ? { onEnableComputerControl } : {})}
+        />
+      );
+    }
+    return (
+      <div
+        key={`${keyPrefix}:narration:${row.message.id}:${item.id}`}
+        // The stack's 14px gap is the same step a live turn gives text.
+        className={cn("first:pt-0.5", MUTED_LABEL_TEXT_CLASS_NAME)}
+        data-chat-find-narration-id={item.message.id}
+        data-chat-find-document-id={item.message.id}
+      >
+        <ChatMarkdown
+          text={item.message.text}
+          cwd={markdownCwd}
+          threadId={threadId}
+          imageAttachments={item.message.attachments}
+          directionMode="auto-blocks"
+          isStreaming={false}
+          style={{ ...chatTypographyStyle, color: MUTED_LABEL_TEXT_COLOR }}
+          shareParse
+          onImageExpand={onImageExpand}
+          knownAbsoluteFilePaths={knownAbsoluteFilePaths}
+          {...threadFindMarkdownProps(findHighlight, item.message.id)}
+        />
+      </div>
+    );
+  };
+  const renderCollapsedTurnChunk = (
+    row: Extract<MessagesTimelineRow, { kind: "message" }>,
+    chunk: CollapsedTurnChunk,
+    keyPrefix: string,
+  ) => {
+    if (chunk.kind === "item") {
+      return renderCollapsedTurnItem(row, chunk.item, keyPrefix);
+    }
+    const summary = summarizeToolCallGroup(
+      chunk.entries,
+      t,
+      outcomeFirst ? { style: "noun" } : undefined,
+    );
+    if (!summary) {
+      return chunk.entries.map((entry) =>
+        renderCollapsedTurnItem(row, { kind: "work", id: entry.id, entry }, keyPrefix),
+      );
+    }
+    const summaryOverrideKey = `turn:${row.message.id}:${chunk.id}`;
+    return (
+      <ToolCallGroupSummaryRow
+        key={`${keyPrefix}:tool-group:${row.message.id}:${chunk.id}`}
+        summary={summary}
+        open={toolGroupSummaryOverrides[summaryOverrideKey] ?? false}
+        onToggle={(open) => setToolGroupSummaryOpen(summaryOverrideKey, open)}
+        fontSizePx={normalizedChatFontSizePx}
+        renderChildren={() => (
+          <div className={WORK_ROW_DISCLOSED_CLASS_NAME}>
+            {chunk.entries.map((entry) =>
+              renderCollapsedTurnItem(row, { kind: "work", id: entry.id, entry }, keyPrefix),
+            )}
+          </div>
+        )}
+      />
+    );
+  };
+
+  const renderSettledTurnHeader = (row: Extract<MessagesTimelineRow, { kind: "message" }>) => {
     const collapsedTurnItems = row.collapsedTurnItems?.filter(
       (item) =>
         item.kind !== "work" ||
@@ -1582,86 +1906,26 @@ export const MessagesTimeline = memo(function MessagesTimeline({
     const showsHeaderWithoutWork =
       row.turnHeader !== undefined &&
       (row.turnHeader.outcome !== "completed" || (row.turnHeader.resumedBy?.length ?? 0) > 0);
+    if (outcomeFirst && !conversationOnly && row.turnHeader) {
+      const outcomeCard = renderTurnOutcomeCard(row);
+      if (outcomeCard) return <div className="mb-3">{outcomeCard}</div>;
+      // No card (an answer-only turn): a stopped or resumed turn keeps its quiet line.
+      return showsHeaderWithoutWork ? (
+        <div className="mb-3">
+          <TurnHeaderLine
+            kind="settled"
+            header={row.turnHeader}
+            fontSize={chatTypographyStyle.fontSize}
+          />
+        </div>
+      ) : null;
+    }
     const isCollapsedWorkExpanded = hasCollapsedWork
       ? (expandedCollapsedWork[row.message.id] ?? false)
       : false;
     const settledCollapseTransition = isCollapsedWorkExpanded
       ? undefined
       : settledTurnCollapseTransitions[row.message.id];
-    const renderCollapsedTurnItem = (item: CollapsedTurnItem, keyPrefix: string) => {
-      if (item.kind === "work") {
-        const workRowKey = `${keyPrefix}:work:${row.message.id}:${item.id}`;
-        return (
-          <TimelineWorkEntryRow
-            key={workRowKey}
-            workEntry={item.entry}
-            chatMetaFontSizePx={appTypographyScale.chatMetaPx}
-            textFontSizePx={normalizedChatFontSizePx}
-            density="compact"
-            mutedProse
-            markdownCwd={markdownCwd}
-            threadId={threadId}
-            onImageExpand={onImageExpand}
-            timestampFormat={timestampFormat}
-            {...(onOpenAgentActivity ? { onOpenAgentActivity } : {})}
-            {...(onOpenAutomation ? { onOpenAutomation } : {})}
-            {...(computerControlEnabled !== undefined ? { computerControlEnabled } : {})}
-            {...(onEnableComputerControl ? { onEnableComputerControl } : {})}
-          />
-        );
-      }
-      return (
-        <div
-          key={`${keyPrefix}:narration:${row.message.id}:${item.id}`}
-          // The stack's 14px gap is the same step a live turn gives text.
-          className={cn("first:pt-0.5", MUTED_LABEL_TEXT_CLASS_NAME)}
-          data-chat-find-narration-id={item.message.id}
-          data-chat-find-document-id={item.message.id}
-        >
-          <ChatMarkdown
-            text={item.message.text}
-            cwd={markdownCwd}
-            threadId={threadId}
-            imageAttachments={item.message.attachments}
-            directionMode="auto-blocks"
-            isStreaming={false}
-            style={{ ...chatTypographyStyle, color: MUTED_LABEL_TEXT_COLOR }}
-            shareParse
-            onImageExpand={onImageExpand}
-            knownAbsoluteFilePaths={knownAbsoluteFilePaths}
-            {...threadFindMarkdownProps(findHighlight, item.message.id)}
-          />
-        </div>
-      );
-    };
-    const renderCollapsedTurnChunk = (chunk: CollapsedTurnChunk, keyPrefix: string) => {
-      if (chunk.kind === "item") {
-        return renderCollapsedTurnItem(chunk.item, keyPrefix);
-      }
-      const summary = summarizeToolCallGroup(chunk.entries, t);
-      if (!summary) {
-        return chunk.entries.map((entry) =>
-          renderCollapsedTurnItem({ kind: "work", id: entry.id, entry }, keyPrefix),
-        );
-      }
-      const summaryOverrideKey = `turn:${row.message.id}:${chunk.id}`;
-      return (
-        <ToolCallGroupSummaryRow
-          key={`${keyPrefix}:tool-group:${row.message.id}:${chunk.id}`}
-          summary={summary}
-          open={toolGroupSummaryOverrides[summaryOverrideKey] ?? false}
-          onToggle={(open) => setToolGroupSummaryOpen(summaryOverrideKey, open)}
-          fontSizePx={normalizedChatFontSizePx}
-          renderChildren={() => (
-            <div className={WORK_ROW_DISCLOSED_CLASS_NAME}>
-              {chunk.entries.map((entry) =>
-                renderCollapsedTurnItem({ kind: "work", id: entry.id, entry }, keyPrefix),
-              )}
-            </div>
-          )}
-        />
-      );
-    };
     return (
       <>
         {settledCollapseTransition && (
@@ -1678,7 +1942,7 @@ export const MessagesTimeline = memo(function MessagesTimeline({
               contentClassName={cn(WORK_ROW_STACK_CLASS_NAME, "pb-2.5")}
             >
               {chunkCollapsedTurnItems(settledCollapseTransition.items).map((chunk) =>
-                renderCollapsedTurnChunk(chunk, "settling-turn-close"),
+                renderCollapsedTurnChunk(row, chunk, "settling-turn-close"),
               )}
             </DisclosureRegion>
           </div>
@@ -1718,7 +1982,7 @@ export const MessagesTimeline = memo(function MessagesTimeline({
                     )}
                   >
                     {chunkCollapsedTurnItems(collapsedTurnItems!).map((chunk) =>
-                      renderCollapsedTurnChunk(chunk, "collapsed-panel"),
+                      renderCollapsedTurnChunk(row, chunk, "collapsed-panel"),
                     )}
                   </div>
                 </CollapsiblePanel>
@@ -1811,6 +2075,7 @@ export const MessagesTimeline = memo(function MessagesTimeline({
       }
     >
       {forkDividerBeforeRowId === row.id ? forkSourceDivider : null}
+      {row.kind === "work" ? renderEndedWorkTurnCard(row) : null}
       {row.kind === "work" &&
         row.groupedEntries.map((entry) =>
           entry.turnFailure?.usageLimit ? (
@@ -1874,6 +2139,44 @@ export const MessagesTimeline = memo(function MessagesTimeline({
           if (groupedEntries.length === 0) {
             return null;
           }
+          const endedTurn = endedWorkTurnOutcome(row);
+          if (endedTurn) {
+            const stepsKey = `ended-steps:${row.id}`;
+            const stepRows = groupedEntries.filter((entry) => !entry.turnFailure);
+            if (stepRows.length === 0) return null;
+            const stepList = (
+              <div className={WORK_ROW_STACK_CLASS_NAME}>
+                {stepRows.map((workEntry) => (
+                  <TimelineWorkEntryRow
+                    key={`ended-step:${workEntry.id}`}
+                    workEntry={workEntry}
+                    chatMetaFontSizePx={appTypographyScale.chatMetaPx}
+                    textFontSizePx={normalizedChatFontSizePx}
+                    density="compact"
+                    markdownCwd={markdownCwd}
+                    threadId={threadId}
+                    onImageExpand={onImageExpand}
+                    timestampFormat={timestampFormat}
+                  />
+                ))}
+              </div>
+            );
+            return workDensity === "compact" ? (
+              <div className="mt-3">
+                <TurnStepsFold
+                  live={false}
+                  stepCount={countTurnSteps(stepRows, stepRows.length)}
+                  open={toolGroupSummaryOverrides[stepsKey] ?? false}
+                  onToggle={(open) => setToolGroupSummaryOpen(stepsKey, open)}
+                  fontSize={chatTypographyStyle.fontSize}
+                >
+                  {stepList}
+                </TurnStepsFold>
+              </div>
+            ) : (
+              <div className="mt-3.5">{stepList}</div>
+            );
+          }
           const renderEntryRow = (workEntry: WorkLogEntry) => (
             <TimelineWorkEntryRow
               key={`work-row:${workEntry.id}`}
@@ -1915,7 +2218,7 @@ export const MessagesTimeline = memo(function MessagesTimeline({
               <div className={WORK_ROW_STACK_CLASS_NAME}>
                 <div className={WORK_ROW_STACK_CLASS_NAME}>
                   {renderChunks.map((chunk) => {
-                    const summary = chunk.summary;
+                    const summary = outcomeSummary(chunk);
                     if (!summary) return chunk.entries.map(renderEntryRow);
                     const summaryKey = `${groupId}:${chunk.id}`;
                     return (
@@ -2146,11 +2449,15 @@ export const MessagesTimeline = memo(function MessagesTimeline({
                   {...(onOpenThread ? { onOpenSourceThread: onOpenThread } : {})}
                 />
               ) : null}
-              <div className="flex w-full justify-end">
+              <div
+                className={outcomeFirst ? "flex w-full justify-start" : "flex w-full justify-end"}
+              >
                 <div
                   className={cn(
-                    "group flex flex-col items-end gap-px",
-                    isEditingThisMessage ? "w-full max-w-full" : "max-w-[80%]",
+                    outcomeFirst
+                      ? "group flex flex-col items-start gap-px"
+                      : "group flex flex-col items-end gap-px",
+                    isEditingThisMessage || outcomeFirst ? "w-full max-w-full" : "max-w-[80%]",
                   )}
                 >
                   {/* Keep user-message chrome outside the bubble so the message reads as one simple block. */}
@@ -2164,25 +2471,49 @@ export const MessagesTimeline = memo(function MessagesTimeline({
                     />
                   )}
                   {renderedAssistantSelections.length > 0 && (
-                    <div className="mb-1 flex max-w-[240px] flex-wrap justify-end gap-1.5 self-end">
+                    <div
+                      className={
+                        outcomeFirst
+                          ? "mb-1 flex max-w-[240px] flex-wrap justify-start gap-1.5 self-start"
+                          : "mb-1 flex max-w-[240px] flex-wrap justify-end gap-1.5 self-end"
+                      }
+                    >
                       <AssistantSelectionsSummaryChip selections={renderedAssistantSelections} />
                     </div>
                   )}
                   {renderedBrowserAnnotations.length > 0 && (
-                    <div className="mb-1 flex w-full max-w-[28rem] justify-end self-end">
+                    <div
+                      className={
+                        outcomeFirst
+                          ? "mb-1 flex w-full max-w-[28rem] justify-start self-start"
+                          : "mb-1 flex w-full max-w-[28rem] justify-end self-end"
+                      }
+                    >
                       <BrowserAnnotationStrip
                         annotations={renderedBrowserAnnotations}
-                        className="justify-end"
+                        className={outcomeFirst ? "justify-start" : "justify-end"}
                       />
                     </div>
                   )}
                   {renderedFileComments.length > 0 && (
-                    <div className="mb-1 flex max-w-[240px] flex-wrap justify-end gap-1.5 self-end">
+                    <div
+                      className={
+                        outcomeFirst
+                          ? "mb-1 flex max-w-[240px] flex-wrap justify-start gap-1.5 self-start"
+                          : "mb-1 flex max-w-[240px] flex-wrap justify-end gap-1.5 self-end"
+                      }
+                    >
                       <FileCommentsSummaryChip comments={renderedFileComments} />
                     </div>
                   )}
                   {renderedPastedTexts.length > 0 && (
-                    <div className="mb-1 flex max-w-full flex-col items-end gap-1.5 self-end">
+                    <div
+                      className={
+                        outcomeFirst
+                          ? "mb-1 flex max-w-full flex-col items-start gap-1.5 self-start"
+                          : "mb-1 flex max-w-full flex-col items-end gap-1.5 self-end"
+                      }
+                    >
                       {renderedPastedTexts.map((pasted) => (
                         <UserMessagePastedTextCard
                           key={pasted.index}
@@ -2193,7 +2524,13 @@ export const MessagesTimeline = memo(function MessagesTimeline({
                     </div>
                   )}
                   {renderedPullRequestContexts.length > 0 && (
-                    <div className="mb-1 flex max-w-full flex-col items-end gap-1.5 self-end">
+                    <div
+                      className={
+                        outcomeFirst
+                          ? "mb-1 flex max-w-full flex-col items-start gap-1.5 self-start"
+                          : "mb-1 flex max-w-full flex-col items-end gap-1.5 self-end"
+                      }
+                    >
                       {renderedPullRequestContexts.map((context) => (
                         <UserMessagePullRequestContextCard
                           key={context.index}
@@ -2207,7 +2544,13 @@ export const MessagesTimeline = memo(function MessagesTimeline({
                     </div>
                   )}
                   {userFiles.length > 0 && (
-                    <div className="mb-1 flex max-w-[280px] flex-wrap justify-end gap-1.5 self-end">
+                    <div
+                      className={
+                        outcomeFirst
+                          ? "mb-1 flex max-w-[280px] flex-wrap justify-start gap-1.5 self-start"
+                          : "mb-1 flex max-w-[280px] flex-wrap justify-end gap-1.5 self-end"
+                      }
+                    >
                       {userFiles.map((file) => (
                         <FileAttachmentChip key={file.id} file={file} />
                       ))}
@@ -2216,7 +2559,9 @@ export const MessagesTimeline = memo(function MessagesTimeline({
                   {userImages.length > 0 && (
                     <div
                       className={cn(
-                        "flex max-w-[240px] flex-wrap justify-end gap-2 self-end",
+                        outcomeFirst
+                          ? "flex max-w-[240px] flex-wrap justify-start gap-2 self-start"
+                          : "flex max-w-[240px] flex-wrap justify-end gap-2 self-end",
                         showUserText && "mb-1",
                       )}
                     >
@@ -2254,10 +2599,14 @@ export const MessagesTimeline = memo(function MessagesTimeline({
                   ) : showUserText ? (
                     <div
                       className={cn(
-                        "w-max max-w-full min-w-0 self-end bg-[var(--app-user-message-background)]",
-                        USER_MESSAGE_BUBBLE_RADIUS_CLASS_NAME,
-                        userMessageBubbleBorderClass,
-                        USER_MESSAGE_BUBBLE_SHELL_CHROME_CLASS_NAME,
+                        // Outcome-first: the prompt reads as quiet text on the column's
+                        // left edge, no bubble.
+                        outcomeFirst
+                          ? "w-full min-w-0 max-w-full self-start text-muted-foreground"
+                          : "w-max max-w-full min-w-0 self-end bg-[var(--app-user-message-background)]",
+                        outcomeFirst ? null : USER_MESSAGE_BUBBLE_RADIUS_CLASS_NAME,
+                        outcomeFirst ? null : userMessageBubbleBorderClass,
+                        outcomeFirst ? null : USER_MESSAGE_BUBBLE_SHELL_CHROME_CLASS_NAME,
                       )}
                       data-chat-find-document-id={row.message.id}
                     >
@@ -2265,6 +2614,7 @@ export const MessagesTimeline = memo(function MessagesTimeline({
                         text={userMessageText}
                         expanded={userMessageExpanded}
                         chatFontSizePx={normalizedChatFontSizePx}
+                        {...(outcomeFirst ? { maxLines: OUTCOME_FIRST_PROMPT_MAX_LINES } : {})}
                         onToggle={() => {
                           setExpandedUserMessagesById((previous) => ({
                             ...previous,
@@ -2276,7 +2626,11 @@ export const MessagesTimeline = memo(function MessagesTimeline({
                           text={userMessageText}
                           mentionReferences={row.message.mentions ?? []}
                           terminalContexts={terminalContexts}
-                          chatTypographyStyle={userMessageTypographyStyle}
+                          chatTypographyStyle={
+                            outcomeFirst
+                              ? outcomeFirstPromptTypographyStyle
+                              : userMessageTypographyStyle
+                          }
                           resolvedTheme={resolvedTheme}
                           markdownCwd={markdownCwd}
                           {...threadFindMarkdownProps(findHighlight, row.message.id)}
@@ -2286,7 +2640,11 @@ export const MessagesTimeline = memo(function MessagesTimeline({
                   ) : null}
                   {!isEditingThisMessage && (
                     <div
-                      className="flex items-center justify-end gap-2 pr-0.5 font-system-ui font-normal text-[var(--color-text-foreground-tertiary)]"
+                      className={
+                        outcomeFirst
+                          ? "flex items-center justify-start gap-2 pr-0.5 font-system-ui font-normal text-[var(--color-text-foreground-tertiary)]"
+                          : "flex items-center justify-end gap-2 pr-0.5 font-system-ui font-normal text-[var(--color-text-foreground-tertiary)]"
+                      }
                       style={chatMessageFooterStyle}
                     >
                       <p className={cn("tabular-nums", MESSAGE_HOVER_REVEAL_CLASS_NAME)}>
@@ -2531,6 +2889,9 @@ export const MessagesTimeline = memo(function MessagesTimeline({
           );
           const hasCollapsedWork = Boolean(collapsedTurnItems?.length);
           const isTailContentRow = row.id === tailContentRowId;
+          // Outcome-first Compact: a running turn's steps live in the running card's fold.
+          const hidesLiveWorkDisplay =
+            outcomeFirst && workDensity === "compact" && row.assistantTurnInProgress === true;
           const renderWorkDisplay = (
             display: typeof leadingWorkDisplay,
             placement: "leading" | "inline",
@@ -2585,7 +2946,7 @@ export const MessagesTimeline = memo(function MessagesTimeline({
                   <div className={WORK_ROW_STACK_CLASS_NAME}>
                     <div className={WORK_ROW_STACK_CLASS_NAME}>
                       {renderChunks.map((chunk) => {
-                        const summary = chunk.summary;
+                        const summary = outcomeSummary(chunk);
                         if (!summary) {
                           // Narration-tone entries render in the status block
                           // below; here they only serve as run boundaries.
@@ -2688,7 +3049,9 @@ export const MessagesTimeline = memo(function MessagesTimeline({
             <>
               {row.turnHeaderRowId === undefined ? renderSettledTurnHeader(row) : null}
               <div className="group min-w-0 py-0.5">
-                {conversationOnly ? null : renderWorkDisplay(leadingWorkDisplay, "leading")}
+                {conversationOnly || hidesLiveWorkDisplay
+                  ? null
+                  : renderWorkDisplay(leadingWorkDisplay, "leading")}
                 {row.message.asyncUserInput ? (
                   <AsyncUserInputCard
                     key={row.message.id}
@@ -2733,28 +3096,32 @@ export const MessagesTimeline = memo(function MessagesTimeline({
                     </InlineVisualEmbedContext.Provider>
                   </div>
                 ) : null}
-                {conversationOnly ? null : renderWorkDisplay(inlineWorkDisplay, "inline")}
-                {!conversationOnly && inlineEditedFilesFromTurnSummary.length > 0 && (
-                  <div className="mt-2.5 space-y-0.5">
-                    {inlineEditedFilesFromTurnSummary.map((file) => (
-                      <button
-                        key={`inline-summary-edit:${row.message.id}:${file.path}`}
-                        type="button"
-                        className="group/file-row flex w-full max-w-full items-center gap-2 px-0 py-1.5 text-left transition-colors duration-150 focus-visible:outline-none"
-                        title={file.path}
-                        onClick={() => onOpenTurnDiff(turnSummary!.turnId, file.path)}
-                      >
-                        <EditedFileRowContent
-                          filePath={file.path}
-                          additions={file.additions}
-                          deletions={file.deletions}
-                          fontSizePx={normalizedChatFontSizePx}
-                          compact={false}
-                        />
-                      </button>
-                    ))}
-                  </div>
-                )}
+                {conversationOnly || hidesLiveWorkDisplay
+                  ? null
+                  : renderWorkDisplay(inlineWorkDisplay, "inline")}
+                {!conversationOnly &&
+                  !outcomeFirst &&
+                  inlineEditedFilesFromTurnSummary.length > 0 && (
+                    <div className="mt-2.5 space-y-0.5">
+                      {inlineEditedFilesFromTurnSummary.map((file) => (
+                        <button
+                          key={`inline-summary-edit:${row.message.id}:${file.path}`}
+                          type="button"
+                          className="group/file-row flex w-full max-w-full items-center gap-2 px-0 py-1.5 text-left transition-colors duration-150 focus-visible:outline-none"
+                          title={file.path}
+                          onClick={() => onOpenTurnDiff(turnSummary!.turnId, file.path)}
+                        >
+                          <EditedFileRowContent
+                            filePath={file.path}
+                            additions={file.additions}
+                            deletions={file.deletions}
+                            fontSizePx={normalizedChatFontSizePx}
+                            compact={false}
+                          />
+                        </button>
+                      ))}
+                    </div>
+                  )}
                 {collapsedComputerActionEntries.map((workEntry) => (
                   <div key={`computer-action:${row.message.id}:${workEntry.id}`} className="mt-2">
                     <TimelineWorkEntryRow
@@ -2795,7 +3162,14 @@ export const MessagesTimeline = memo(function MessagesTimeline({
                   // turn settles. While the turn is live the composer's own
                   // live-changes strip owns this surface; showing the card too
                   // would duplicate it and pre-empt the strip mid-turn.
-                  if (conversationOnly || !turnSummary || row.assistantTurnInProgress) return null;
+                  // Outcome-first: the turn's outcome card carries the files, Undo and Review.
+                  if (
+                    outcomeFirst ||
+                    conversationOnly ||
+                    !turnSummary ||
+                    row.assistantTurnInProgress
+                  )
+                    return null;
                   const checkpointFiles = turnSummary.files;
                   if (checkpointFiles.length === 0) return null;
                   const fileChangesExpanded =
@@ -2805,17 +3179,8 @@ export const MessagesTimeline = memo(function MessagesTimeline({
                     expandedFileListByTurnId,
                     turnSummary.turnId,
                   );
-                  const checkpointTurnCount = turnSummary.checkpointTurnCount;
-                  const checkpointTurnCounts =
-                    turnSummary.checkpointTurnCounts ??
-                    (checkpointTurnCount === undefined ? [] : [checkpointTurnCount]);
-                  const canUndo =
-                    turnSummary.status !== "missing" &&
-                    turnSummary.status !== "error" &&
-                    turnSummary.checkpointRef !== undefined &&
-                    !turnSummary.checkpointRef.startsWith("provider-diff:") &&
-                    checkpointTurnCounts.length > 0 &&
-                    onUndoTurnFiles !== undefined;
+                  const checkpointTurnCounts = undoableCheckpointTurnCounts(turnSummary);
+                  const canUndo = checkpointTurnCounts.length > 0 && onUndoTurnFiles !== undefined;
                   const totalAdditions = checkpointFiles.reduce(
                     (sum, file) => sum + (file.additions ?? 0),
                     0,
@@ -2965,6 +3330,9 @@ export const MessagesTimeline = memo(function MessagesTimeline({
                     </div>
                   );
                 })()}
+                {outcomeFirst && !conversationOnly && row.turnHeader !== undefined
+                  ? renderTurnSteps(row)
+                  : null}
                 {pinnedSubagentEntries.length > 0 && !conversationOnly ? (
                   <div
                     className={cn(WORK_ROW_STACK_CLASS_NAME, "mt-3.5")}
@@ -3108,7 +3476,8 @@ export const MessagesTimeline = memo(function MessagesTimeline({
 
       {(row.kind === "work" || row.kind === "message" || row.kind === "inline-visual") &&
         row.turnEndMarker !== undefined &&
-        !conversationOnly && (
+        !conversationOnly &&
+        !(row.kind === "work" && endedWorkTurnOutcome(row) !== null) && (
           <div
             className={cn("-ml-0.5 pt-1", MUTED_LABEL_TEXT_CLASS_NAME)}
             style={{ fontSize: chatTypographyStyle.fontSize }}
@@ -3149,6 +3518,64 @@ export const MessagesTimeline = memo(function MessagesTimeline({
           // A failed call and a turn waiting on the user describe a stopped
           // state: they hold still instead of shimmering.
           const shimmers = workingState !== "tool-call-failed" && workingState !== "waiting";
+          if (outcomeFirst) {
+            const liveStepsKey = `live-steps:${row.id}`;
+            const liveStepCount = countTurnSteps(liveTurnSteps, liveTurnSteps.length);
+            return (
+              <div
+                ref={syncAnimationsToTimelineOrigin}
+                className="flex min-w-0 flex-col gap-3"
+                data-working-state={workingState}
+              >
+                <RunningTurnCard
+                  startedAt={activeTurnStartedAt ?? row.createdAt}
+                  fontSize={`${appTypographyScale.chatPx}px`}
+                  shimmer={shimmers}
+                >
+                  {liveToolCallDisplay ? (
+                    <RunningToolLine
+                      entry={liveToolCallDisplay.entry}
+                      failed={liveToolCallDisplay.tone === "failed"}
+                    />
+                  ) : (
+                    <>
+                      {workingIcon ? (
+                        <span aria-hidden="true" className="flex shrink-0">
+                          {renderWorkEntryIcon(workingIcon, MESSAGE_ACTION_ICON_CLASS_NAME)}
+                        </span>
+                      ) : null}
+                      <span className="min-w-0 truncate">{workingLabel}</span>
+                    </>
+                  )}
+                </RunningTurnCard>
+                {workDensity === "compact" && liveTurnSteps.length > 0 ? (
+                  <TurnStepsFold
+                    live
+                    stepCount={liveStepCount}
+                    open={toolGroupSummaryOverrides[liveStepsKey] ?? false}
+                    onToggle={(open) => setToolGroupSummaryOpen(liveStepsKey, open)}
+                    fontSize={chatTypographyStyle.fontSize}
+                  >
+                    <div className={WORK_ROW_STACK_CLASS_NAME}>
+                      {liveTurnSteps.map((workEntry) => (
+                        <TimelineWorkEntryRow
+                          key={`live-step:${workEntry.id}`}
+                          workEntry={workEntry}
+                          chatMetaFontSizePx={appTypographyScale.chatMetaPx}
+                          textFontSizePx={normalizedChatFontSizePx}
+                          density="compact"
+                          markdownCwd={markdownCwd}
+                          threadId={threadId}
+                          onImageExpand={onImageExpand}
+                          timestampFormat={timestampFormat}
+                        />
+                      ))}
+                    </div>
+                  </TurnStepsFold>
+                ) : null}
+              </div>
+            );
+          }
           return (
             <div
               ref={syncAnimationsToTimelineOrigin}
@@ -3767,6 +4194,24 @@ const fileDiffStatsByTurnSummary = new WeakMap<
 // Rows keep their identity until their content changes (useStableRows), so caching
 // per row object hands memoized markdown and tool rows the same array whenever a
 // row re-renders for an unrelated reason (an expansion, a sibling's extraData).
+// Checkpoint turn counts the end-of-turn Undo reverts, or none when the turn's files
+// cannot be restored from a checkpoint.
+function undoableCheckpointTurnCounts(turnSummary: TurnDiffSummary): number[] {
+  if (
+    turnSummary.status === "missing" ||
+    turnSummary.status === "error" ||
+    turnSummary.checkpointRef === undefined ||
+    turnSummary.checkpointRef.startsWith("provider-diff:")
+  ) {
+    return [];
+  }
+  const checkpointTurnCount = turnSummary.checkpointTurnCount;
+  return (
+    turnSummary.checkpointTurnCounts ??
+    (checkpointTurnCount === undefined ? [] : [checkpointTurnCount])
+  );
+}
+
 function knownAbsoluteFilePathsForRow(row: MessageTimelineRow): string[] {
   const cached = knownAbsoluteFilePathsByRow.get(row);
   if (cached) return cached;
@@ -4120,18 +4565,23 @@ const UserMessageCollapsibleText = memo(function UserMessageCollapsibleText(prop
   text: string;
   expanded: boolean;
   chatFontSizePx: number;
+  /** Lines shown before Show more; defaults to the transcript's user-message clamp. */
+  maxLines?: number;
   onToggle: () => void;
   children: ReactNode;
 }) {
   const { t } = useTranslation();
 
+  const maxLines = props.maxLines ?? USER_MESSAGE_COLLAPSED_MAX_LINES;
   const contentRef = useRef<HTMLDivElement>(null);
   const contentId = useId();
-  const [overflowing, setOverflowing] = useState(() => userMessageLikelyOverflows(props.text));
+  const [overflowing, setOverflowing] = useState(() =>
+    userMessageLikelyOverflows(props.text, maxLines),
+  );
   const collapsed = !props.expanded;
 
   const lineHeightPx = getChatTranscriptUserMessageLineHeightPx(props.chatFontSizePx);
-  const clampHeightPx = USER_MESSAGE_COLLAPSED_MAX_LINES * lineHeightPx;
+  const clampHeightPx = maxLines * lineHeightPx;
   const fadeStartPx = clampHeightPx - USER_MESSAGE_COLLAPSED_FADE_LINES * lineHeightPx;
   const clamped = collapsed && overflowing;
 

@@ -29,6 +29,8 @@ interface EditedFileRowProps {
   fontSize: CSSProperties["fontSize"];
   withFirstReset: boolean;
   onReview: () => void;
+  /** Borderless 28px row for the outcome-first card, which separates rows by spacing. */
+  plain?: boolean;
 }
 
 const MENU_ICON_CLASS_NAME = "size-3.5 shrink-0 text-muted-foreground";
@@ -57,14 +59,19 @@ export function EditedFileRow(props: EditedFileRowProps) {
     <div
       data-edited-file-row="true"
       className={cn(
-        "flex w-full min-w-0 items-center gap-1.5 overflow-hidden border-t border-[color:var(--color-border-light)] bg-transparent py-1.5 pr-2 transition-colors hover:bg-[var(--color-background-button-secondary-hover)] dark:bg-transparent dark:hover:bg-transparent",
-        props.withFirstReset && "first:border-t-0",
+        props.plain
+          ? "flex h-7 w-full min-w-0 items-center gap-1.5 overflow-hidden rounded-[var(--radius-menu-item)] bg-transparent pr-1 transition-colors hover:bg-[var(--color-background-button-secondary-hover)]"
+          : "flex w-full min-w-0 items-center gap-1.5 overflow-hidden border-t border-[color:var(--color-border-light)] bg-transparent py-1.5 pr-2 transition-colors hover:bg-[var(--color-background-button-secondary-hover)] dark:bg-transparent dark:hover:bg-transparent",
+        !props.plain && props.withFirstReset && "first:border-t-0",
       )}
     >
       <button
         type="button"
         aria-label={t("chat:reviewChangesTo", { value0: props.filePath })}
-        className="group/file-row flex min-w-0 flex-1 items-center gap-2 self-stretch bg-transparent py-1 pl-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60"
+        className={cn(
+          "group/file-row flex min-w-0 flex-1 items-center gap-2 self-stretch bg-transparent text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60",
+          props.plain ? "pl-2" : "py-1 pl-3",
+        )}
         onClick={props.onReview}
       >
         <FileEntryIcon
