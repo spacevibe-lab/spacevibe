@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 
 import {
   classifyProviderSetup,
-  describeOnboardingAgentSummary,
   isOnboardingSetupStep,
   nextOnboardingStep,
   previousOnboardingStep,
@@ -11,8 +10,6 @@ import {
   resolveOnboardingSteps,
   resolveOnboardingCompletionToReconcile,
   resolveOnboardingGate,
-  summarizeProviderSetup,
-  toggleSelection,
   type OnboardingImportScan,
 } from "./logic";
 
@@ -278,47 +275,5 @@ describe("classifyProviderSetup", () => {
         disabled: false,
       }),
     ).toBe("connected");
-  });
-});
-
-const summaryFor = (state: "detecting" | "check-failed" | "connected") =>
-  describeOnboardingAgentSummary(summarizeProviderSetup([{ provider: "codex", state }]));
-
-describe("summarizeProviderSetup", () => {
-  it("counts each state and excludes disabled providers from enabled", () => {
-    expect(
-      summarizeProviderSetup([
-        { provider: "codex", state: "connected" },
-        { provider: "claudeAgent", state: "needs-sign-in" },
-        { provider: "cursor", state: "not-installed" },
-        { provider: "opencode", state: "detecting" },
-        { provider: "grok", state: "check-failed" },
-        { provider: "pi", state: "disabled" },
-      ]),
-    ).toEqual({
-      enabled: 5,
-      connected: 1,
-      needsSignIn: 1,
-      notInstalled: 1,
-      unavailable: 0,
-      detecting: 1,
-      checkFailed: 1,
-    });
-  });
-
-  it("keeps the final welcome summary truthful until detection succeeds", () => {
-    expect(summaryFor("detecting")).toBe("Checking agents…");
-    expect(summaryFor("check-failed")).toBe("Could not check all agents");
-    expect(summaryFor("connected")).toBe("1 agent connected");
-  });
-});
-
-describe("toggleSelection", () => {
-  it("adds and removes without mutating the input", () => {
-    const initial: ReadonlySet<string> = new Set(["a"]);
-    const added = toggleSelection(initial, "b");
-    expect([...added]).toEqual(["a", "b"]);
-    expect([...initial]).toEqual(["a"]);
-    expect([...toggleSelection(added, "a")]).toEqual(["b"]);
   });
 });

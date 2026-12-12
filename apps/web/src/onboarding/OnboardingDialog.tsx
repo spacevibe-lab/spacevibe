@@ -14,6 +14,7 @@ import { CHAT_SURFACE_HEADER_HEIGHT_CLASS } from "~/components/chat/chatHeaderCo
 import { ProviderGuidedSignIn } from "~/components/settings/accounts/ProviderGuidedSignIn";
 import { Button } from "~/components/ui/button";
 import { Dialog, DialogPopup } from "~/components/ui/dialog";
+import { Spinner } from "~/components/ui/spinner";
 import { toastManager } from "~/components/ui/toast";
 import { isElectron } from "~/env";
 import {
@@ -22,6 +23,7 @@ import {
   useHasDesktopLeadingWindowControls,
 } from "~/hooks/useDesktopTopBarGutter";
 import { useTranslation } from "~/i18n";
+import { RefreshCwIcon } from "~/lib/icons";
 import { cn, isMacNavigatorPlatform } from "~/lib/utils";
 import { readNativeApi } from "~/nativeApi";
 import { useProjectImportDialogStore } from "~/projectImport/projectImportDialogStore";
@@ -71,7 +73,7 @@ function OnboardingFlow(props: {
     useOnboardingDialogStore.setState({ pausedStep: null });
   }, []);
 
-  const { rows, summary } = providerSetup;
+  const { rows } = providerSetup;
   const stateOf = (provider: ProviderKind) =>
     rows.find((row) => row.descriptor.kind === provider)?.state;
   // The scan starts while detection still runs, so a quick Continue lands on the user's
@@ -227,8 +229,11 @@ function OnboardingFlow(props: {
   const screen = (() => {
     switch (step) {
       case "agents": {
+        // Matches the card's empty state: nothing found on this machine at all.
         const noAgents =
-          !providerDetection.detecting && summary.connected + summary.needsSignIn === 0;
+          !providerDetection.detecting &&
+          rows.length > 0 &&
+          rows.every((row) => row.state === "not-installed");
         return (
           <OnboardingScreen
             kicker={t("onboarding:agentsKicker", { app: APP_BASE_NAME })}
@@ -241,7 +246,11 @@ function OnboardingFlow(props: {
                         ? "onboarding:agentsNoneTitleMac"
                         : "onboarding:agentsNoneTitleComputer",
                     )
-                  : t("onboarding:agentsTitle", { app: APP_BASE_NAME })
+                  : t(
+                      isMacNavigatorPlatform()
+                        ? "onboarding:agentsTitleMac"
+                        : "onboarding:agentsTitleComputer",
+                    )
             }
             description={
               providerDetection.detecting
@@ -256,7 +265,26 @@ function OnboardingFlow(props: {
               disabled: true,
               disabledReason: t("onboarding:firstStep"),
             }}
-            primary={{ label: t("git:continue"), onClick: goNext }}
+            leading={
+              <Button
+                variant="ghost"
+                disabled={providerDetection.detecting}
+                onClick={() => void providerDetection.detect()}
+              >
+                {providerDetection.detecting ? (
+                  <Spinner className="size-3.5" aria-hidden />
+                ) : (
+                  <RefreshCwIcon aria-hidden />
+                )}
+                {providerDetection.detecting
+                  ? t("onboarding:statusChecking")
+                  : t("onboarding:reDetect")}
+              </Button>
+            }
+            primary={{
+              label: noAgents ? t("onboarding:skipForNow") : t("git:continue"),
+              onClick: goNext,
+            }}
           >
             <ProvidersStep
               detection={providerDetection}

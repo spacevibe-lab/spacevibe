@@ -80,6 +80,14 @@ async function renderStep() {
   );
 }
 
+const claudeSignedOut: ServerProviderStatus = {
+  ...codexStatus,
+  provider: "claudeAgent",
+  instanceId: "claudeAgent",
+  driver: "claudeAgent",
+  authStatus: "unauthenticated",
+};
+
 it("does not report agents as not installed while the first probe is running", async () => {
   const pendingRefreshes: Array<(result: { providers: ServerProviderStatus[] }) => void> = [];
   mocks.refreshProviders.mockImplementation(
@@ -87,112 +95,73 @@ it("does not report agents as not installed while the first probe is running", a
   );
   await renderStep();
 
-  await expect.element(page.getByText("Checking 10 agents")).toBeVisible();
-  expect(page.getByText("Not installed").elements()).toHaveLength(0);
+  await expect.element(page.getByText("Codex", { exact: true })).toBeVisible();
+  expect(page.getByText(/Not installed/).elements()).toHaveLength(0);
+  expect(page.getByText(/Install .* to start/).elements()).toHaveLength(0);
 
   for (const resolve of pendingRefreshes) resolve({ providers: [codexStatus] });
 
   await expect.element(page.getByRole("img", { name: "Connected" })).toBeVisible();
-  await expect.element(page.getByText("1 connected")).toBeVisible();
-  await expect.element(page.getByText("9 not installed")).toBeVisible();
+  await expect.element(page.getByText(/^Not installed · Claude, /)).toBeVisible();
 });
 
-it("leaves missing agents unknown after a timeout and recovers on retry", async () => {
+it("leaves missing agents unknown after a timeout and recovers on Check again", async () => {
   const pendingRefreshes: Array<(error: Error) => void> = [];
   mocks.refreshProviders.mockImplementation(
     () => new Promise((_resolve, reject) => pendingRefreshes.push(reject)),
   );
   await renderStep();
-
-  await expect.element(page.getByText("Checking 10 agents")).toBeVisible();
+  await expect.element(page.getByText("Codex", { exact: true })).toBeVisible();
 
   for (const reject of pendingRefreshes) reject(new Error("WebSocket RPC timed out"));
 
-  await expect.element(page.getByText("10 not checked")).toBeVisible();
-  expect(page.getByText("Not installed").elements()).toHaveLength(0);
+  await expect.element(page.getByText("Not checked").first()).toBeVisible();
+  expect(page.getByText("Not checked").elements()).toHaveLength(10);
+  expect(page.getByText(/Not installed/).elements()).toHaveLength(0);
 
   mocks.refreshProviders.mockResolvedValue({ providers: [codexStatus] });
-  await page.getByRole("button", { name: "Re-detect" }).click();
+  await page.getByRole("button", { name: "Check again" }).first().click();
   await expect.element(page.getByRole("img", { name: "Connected" })).toBeVisible();
-  await expect.element(page.getByText("1 connected")).toBeVisible();
-  await expect.element(page.getByText("9 not installed")).toBeVisible();
+  await expect.element(page.getByText(/^Not installed · /)).toBeVisible();
 });
 
-it("keeps the default agent connected while re-enabling it alongside a custom instance", async () => {
-  const customCodex: ServerProviderStatus = {
-    ...codexStatus,
-    instanceId: "codex-work",
-    authStatus: "unauthenticated",
-  };
-  const providers = [codexStatus, customCodex];
-  mocks.getConfig.mockResolvedValue({ providers });
-  mocks.refreshProviders.mockResolvedValue({ providers });
-  mocks.updateSettingsAndWait.mockImplementationOnce(async () => {
-    mocks.settings.disabledProviders = ["codex"];
-  });
-  await renderStep();
-
-  const connected = page.getByText("1 connected");
-  const codexSwitch = page.getByRole("switch", { name: "Codex", exact: true });
-  await expect.element(connected).toBeVisible();
-  await codexSwitch.click();
-  await expect.element(codexSwitch).not.toBeChecked();
-  await expect.element(connected).not.toBeInTheDocument();
-
-  mocks.refreshProviders.mockResolvedValue({
-    providers: [
-      {
-        ...codexStatus,
-        enabled: false,
-        status: "warning",
-        available: false,
-        authStatus: "unknown",
-        checkedAt: "2026-09-23T13:33:19.154Z",
-      },
-      customCodex,
-    ],
-  });
-  const detect = page.getByRole("button", { name: "Re-detect" });
-  await detect.click();
-  await expect.element(detect).toBeEnabled();
-
-  let finishWrite!: () => void;
-  const pendingWrite = new Promise<void>((resolve) => {
-    finishWrite = resolve;
-  });
-  mocks.updateSettingsAndWait.mockReturnValueOnce(pendingWrite);
-  try {
-    await codexSwitch.click();
-    await expect.element(connected).toBeVisible();
-  } finally {
-    // A rejected save settles after settings are refetched, still disabled here.
-    finishWrite();
-  }
-  await expect.element(connected).not.toBeInTheDocument();
-  await expect.element(codexSwitch).not.toBeChecked();
-});
-
-it("switches on only the agents installed on this machine", async () => {
-  const claudeSignedOut: ServerProviderStatus = {
-    ...codexStatus,
-    provider: "claudeAgent",
-    instanceId: "claudeAgent",
-    driver: "claudeAgent",
-    authStatus: "unauthenticated",
-  };
+it("gives each agent one action and no switches", async () => {
   const providers = [codexStatus, claudeSignedOut];
   mocks.getConfig.mockResolvedValue({ providers });
   mocks.refreshProviders.mockResolvedValue({ providers });
   await renderStep();
 
-  await expect.element(page.getByText("1 connected")).toBeVisible();
-  await expect.element(page.getByText("1 needs sign-in")).toBeVisible();
-  await expect.element(page.getByText("8 not installed")).toBeVisible();
-  await expect.element(page.getByRole("switch", { name: "Codex", exact: true })).toBeChecked();
-  // Installed but signed out: on, with sign-in offered in place.
-  await expect.element(page.getByRole("switch", { name: "Claude", exact: true })).toBeChecked();
+  await expect.element(page.getByRole("img", { name: "Connected" })).toBeVisible();
   await expect.element(page.getByRole("button", { name: "Sign in", exact: true })).toBeVisible();
-  // Not on this machine: no switch until it is installed, only a way to set it up.
-  expect(page.getByRole("switch", { name: "Cursor", exact: true }).elements()).toHaveLength(0);
+  expect(page.getByRole("switch").elements()).toHaveLength(0);
+
+  // Missing agents fold into one line until asked for.
+  const show = page.getByRole("button", { name: "Show" });
+  await expect.element(show).toHaveAttribute("aria-expanded", "false");
+  await show.click();
+  await expect.element(page.getByRole("button", { name: "Hide" })).toBeVisible();
+  await expect.element(page.getByRole("link", { name: "Set up" }).first()).toBeVisible();
+  expect(page.getByRole("link", { name: "Set up" }).elements()).toHaveLength(8);
   expect(mocks.updateSettingsAndWait).not.toHaveBeenCalled();
+});
+
+it("shows an agent turned off in Settings as Off", async () => {
+  mocks.settings.disabledProviders = ["codex"];
+  const providers = [{ ...codexStatus, enabled: false, available: false }, claudeSignedOut];
+  mocks.getConfig.mockResolvedValue({ providers });
+  mocks.refreshProviders.mockResolvedValue({ providers });
+  await renderStep();
+
+  await expect.element(page.getByText("Off", { exact: true })).toBeVisible();
+  expect(page.getByRole("switch").elements()).toHaveLength(0);
+});
+
+it("suggests one agent to set up when nothing is installed", async () => {
+  mocks.refreshProviders.mockResolvedValue({ providers: [] });
+  await renderStep();
+
+  const setUpClaude = page.getByRole("link", { name: "Set up Claude" });
+  await expect.element(setUpClaude).toBeVisible();
+  await expect.element(page.getByText(/^Other agents · Codex, /)).toBeVisible();
+  expect(page.getByRole("link", { name: "Set up", exact: true }).elements()).toHaveLength(0);
 });

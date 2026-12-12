@@ -4,8 +4,7 @@
 // Exports: ONBOARDING_STEPS, resolveOnboardingSteps, resolveOnboardingImportOffer,
 //          nextOnboardingStep, previousOnboardingStep,
 //          isOnboardingSetupStep, resolveOnboardingGate, resolveOnboardingCompletionToReconcile,
-//          resolveLocalOnboardingCompletion, classifyProviderSetup, summarizeProviderSetup,
-//          describeOnboardingAgentSummary, toggleSelection
+//          resolveLocalOnboardingCompletion, classifyProviderSetup
 
 import type { ProviderKind, ServerProviderStatus } from "@spacevibe/contracts";
 
@@ -191,52 +190,4 @@ export function classifyProviderSetup(input: {
   // Providers whose auth is not probed report "unknown"; treat a detected binary as
   // usable rather than nagging for a sign-in SpaceVibe cannot verify.
   return input.status.authStatus === "unauthenticated" ? "needs-sign-in" : "connected";
-}
-
-export interface ProviderSetupSummary {
-  readonly enabled: number;
-  readonly connected: number;
-  readonly needsSignIn: number;
-  readonly notInstalled: number;
-  readonly unavailable: number;
-  readonly detecting: number;
-  readonly checkFailed: number;
-}
-
-export function summarizeProviderSetup(
-  states: ReadonlyArray<{ readonly provider: ProviderKind; readonly state: ProviderSetupState }>,
-): ProviderSetupSummary {
-  let enabled = 0;
-  let connected = 0;
-  let needsSignIn = 0;
-  let notInstalled = 0;
-  let unavailable = 0;
-  let detecting = 0;
-  let checkFailed = 0;
-  for (const entry of states) {
-    if (entry.state !== "disabled") enabled += 1;
-    if (entry.state === "connected") connected += 1;
-    if (entry.state === "needs-sign-in") needsSignIn += 1;
-    if (entry.state === "not-installed") notInstalled += 1;
-    if (entry.state === "unavailable") unavailable += 1;
-    if (entry.state === "detecting") detecting += 1;
-    if (entry.state === "check-failed") checkFailed += 1;
-  }
-  return { enabled, connected, needsSignIn, notInstalled, unavailable, detecting, checkFailed };
-}
-
-export function describeOnboardingAgentSummary(summary: ProviderSetupSummary): string {
-  if (summary.detecting > 0) return "Checking agents…";
-  if (summary.checkFailed > 0) return "Could not check all agents";
-  return `${summary.connected} agent${summary.connected === 1 ? "" : "s"} connected`;
-}
-
-export function toggleSelection<T>(selection: ReadonlySet<T>, id: T): ReadonlySet<T> {
-  const next = new Set(selection);
-  if (next.has(id)) {
-    next.delete(id);
-  } else {
-    next.add(id);
-  }
-  return next;
 }

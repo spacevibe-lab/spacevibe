@@ -75,6 +75,8 @@ export function OnboardingScreen(props: {
   readonly primary: OnboardingAction;
   /** Secondary actions just left of the primary ("Not now", "Explore first"). */
   readonly extra?: ReactNode;
+  /** A quiet action for the whole step, right of Back ("Re-detect"). */
+  readonly leading?: ReactNode;
   readonly children?: ReactNode;
 }) {
   usePrimaryOnEnter(props.primary);
@@ -101,6 +103,7 @@ export function OnboardingScreen(props: {
               {back.label}
             </Button>
           </WithDisabledReason>
+          {props.leading}
           <span className="flex-1" />
           {props.extra}
           <WithDisabledReason reason={primary.disabledReason} disabled={primaryDisabled}>
