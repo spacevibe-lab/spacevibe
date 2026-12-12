@@ -20,6 +20,13 @@ import type { SidebarNavItemId } from "./sidebarNavOrdering";
 import type { Space } from "./types";
 import { t } from "~/i18n";
 
+/**
+ * The one switch for the vertical app rail. Off (Wave 2): no rail column renders and the
+ * panel keeps a 4-tab bar (Home, Tasks, Code review, Settings) at the top of the sidebar card.
+ * Flip to true to bring the rail, its More menu and Customize back; the tab bar then hides.
+ */
+export const APP_RAIL_ENABLED = false;
+
 /** Rail items that switch the panel content instead of navigating. */
 export const RAIL_PANEL_ITEM_IDS = ["home", "spaces"] as const;
 export type RailPanelItemId = (typeof RAIL_PANEL_ITEM_IDS)[number];

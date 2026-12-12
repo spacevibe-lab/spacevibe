@@ -153,6 +153,7 @@ import { useNewChatDefault } from "../hooks/useNewChatDefault";
 import { resolveTasksSurfaceSlot, type SidebarNavItemId } from "../sidebarNavOrdering";
 import { useTasksSurfaceEnabled } from "../tasksSurface";
 import {
+  APP_RAIL_ENABLED,
   buildRailItemOrder,
   isRailItemAvailable,
   buildRailSpacesSections,
@@ -318,6 +319,7 @@ import {
   SidebarSnoozedThreadsSection,
 } from "./SidebarActivityView";
 import { DesktopUpdateRailButton } from "./DesktopUpdateRailButton";
+import { SidebarNavTabs } from "./SidebarNavTabs";
 import { SidebarIconButton, sidebarIconButtonSlotClass } from "./SidebarIconButton";
 import {
   ACTIVITY_COACHMARK_STORAGE_KEY,
@@ -4743,7 +4745,7 @@ export default function Sidebar() {
   // Phones have no shell slot: the rail rides inside the sidebar sheet, so its own wrapper
   // anchors the editor there.
   const [mobileRailElement, setMobileRailElement] = useState<HTMLDivElement | null>(null);
-  const railCustomizeAnchor = railSlot ?? mobileRailElement;
+  const railCustomizeAnchor = APP_RAIL_ENABLED ? (railSlot ?? mobileRailElement) : null;
   const [navCustomizeMenuPosition, setNavCustomizeMenuPosition] = useState<{
     x: number;
     y: number;
@@ -4841,7 +4843,8 @@ export default function Sidebar() {
   );
   const handleNavContextMenu = useCallback(
     (event: MouseEvent) => {
-      if (!readNativeApi()) return;
+      // "Customize" edits the rail, which is hidden while APP_RAIL_ENABLED is off.
+      if (!APP_RAIL_ENABLED || !readNativeApi()) return;
       event.preventDefault();
       setNavCustomizeMenuPosition({ x: event.clientX, y: event.clientY });
     },
@@ -8200,23 +8203,35 @@ export default function Sidebar() {
   const projectContextMenuHasOpenServer =
     projectContextMenuServer !== null && firstLocalServerUrl(projectContextMenuServer) !== null;
 
+  // Tab bar (rail off): Home, Tasks, Code review, Settings, built from the rail's own items,
+  // handlers and glyphs. Home stays active on thread routes even if a Space shortcut was
+  // pinned earlier; Tasks also covers the Kanban board.
+  const railSettingsItem: AppRailItem = {
+    id: "settings",
+    glyphs: railItemGlyphs("settings"),
+    label: t(APP_RAIL_LABEL_KEYS.settings),
+    badge: null,
+    active: railActiveItem === "settings",
+    onSelect: () => {
+      selectRailRouteItem("settings");
+      void navigate({ to: "/settings" });
+    },
+  };
+  const sidebarNavTabItems: AppRailItem[] = [
+    { ...railItemFor("home"), active: railActiveItem === "home" || railActiveItem === "spaces" },
+    {
+      ...railItemFor("tasks"),
+      active: railActiveItem === "tasks" || railActiveItem === "kanban",
+    },
+    railItemFor("pullRequests"),
+    railSettingsItem,
+  ];
+
   const appRailProps = {
     items: railItems,
     shortcuts: railShortcutItems,
     moreSlot: railMoreMenu,
-    bottomItems: [
-      {
-        id: "settings",
-        glyphs: railItemGlyphs("settings"),
-        label: t(APP_RAIL_LABEL_KEYS.settings),
-        badge: null,
-        active: railActiveItem === "settings",
-        onSelect: () => {
-          selectRailRouteItem("settings");
-          void navigate({ to: "/settings" });
-        },
-      },
-    ],
+    bottomItems: [railSettingsItem],
     bottomSlot: (
       <>
         <AppRailUsage
@@ -8240,7 +8255,7 @@ export default function Sidebar() {
 
   return (
     <>
-      {isMobile ? null : <AppRailPortal {...appRailProps} />}
+      {isMobile || !APP_RAIL_ENABLED ? null : <AppRailPortal {...appRailProps} />}
       {railCustomizeAnchor ? (
         <Popover
           open={isCustomizingNav}
@@ -8281,13 +8296,14 @@ export default function Sidebar() {
           beside the panel. On desktop both wrappers vanish (`contents`) and the rail is
           portaled into the shell instead. */}
       <div className={isMobile ? "flex min-h-0 flex-1" : "contents"}>
-        {isMobile ? (
+        {isMobile && APP_RAIL_ENABLED ? (
           <div ref={setMobileRailElement} className="flex shrink-0">
             <AppRail {...appRailProps} />
           </div>
         ) : null}
         <div className={isMobile ? "flex min-h-0 min-w-0 flex-1 flex-col" : "contents"}>
           <SidebarContent ref={setSidebarContentElement} className="gap-0 font-system-ui">
+            {APP_RAIL_ENABLED ? null : <SidebarNavTabs items={sidebarNavTabItems} />}
             {showArm64IntelBuildWarning && arm64IntelBuildWarningDescription ? (
               <SidebarGroup className="px-2 pt-2 pb-0">
                 <Alert variant="warning" className="rounded-2xl border-warning/40 bg-warning/8">
@@ -8356,6 +8372,14 @@ export default function Sidebar() {
                     onPrewarmView={prewarmSidebarViewTarget}
                   />
                   <div className="ml-auto flex items-center gap-1.5">
+                    {!APP_RAIL_ENABLED && showDesktopUpdateButton && desktopUpdateState ? (
+                      <DesktopUpdateRailButton
+                        placement="header"
+                        state={desktopUpdateState}
+                        installing={installingDesktopUpdate}
+                        onClick={handleDesktopUpdateButtonClick}
+                      />
+                    ) : null}
                     <SidebarIconButton
                       icon={SearchIcon}
                       label={t("workspace:primaryActions_search")}

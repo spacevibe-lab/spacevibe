@@ -302,6 +302,15 @@
     border-radius: var(--app-rail-inset-radius);
   }
 
+  /* Rail switched off (APP_RAIL_ENABLED): no rail column, so the panel card keeps one gap to
+     the window's left edge and header gutters measure from the window edge. */
+  [data-app-rail="off"] {
+    --app-rail-width: 0px;
+  }
+  [data-app-rail="off"] .app-rail-panel {
+    margin-left: var(--app-rail-inset-gap);
+  }
+
   /* No sidebar material sits behind the rail layout's rows, so chips take the panel tone. */
   [data-sidebar-layout="rail"] .sidebar-icon-chip {
     background: var(--app-rail-panel-background);
@@ -3615,6 +3624,18 @@ diffs-container {
   margin-right: 0;
   transition:
     border-width 0s linear 300ms,
+    margin-right 0s linear 300ms;
+}
+
+[data-app-rail="off"]:is(
+    [data-shell-sidebar-state="collapsed"],
+    :has([data-slot="sidebar"][data-side="left"][data-state="collapsed"])
+  )
+  .app-rail-panel {
+  margin-left: 0;
+  transition:
+    border-width 0s linear 300ms,
+    margin-left 0s linear 300ms,
     margin-right 0s linear 300ms;
 }
 

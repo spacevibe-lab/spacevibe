@@ -1,5 +1,6 @@
 import type { ComponentProps, CSSProperties } from "react";
 import { CHAT_SURFACE_HEADER_HEIGHT_PX } from "@spacevibe/shared/desktopChrome";
+import { APP_RAIL_ENABLED } from "~/appRail.logic";
 import { SidebarProvider } from "./ui/sidebar";
 
 /** Default thread sidebar width; a width the user resized to is restored over it. */
@@ -20,6 +21,7 @@ export function ChatShell(props: ComponentProps<typeof SidebarProvider>) {
       }
       data-sidebar-side="left"
       data-sidebar-layout="rail"
+      data-app-rail={APP_RAIL_ENABLED ? "on" : "off"}
       data-shell-sidebar-state={open ? "expanded" : "collapsed"}
     />
   );
