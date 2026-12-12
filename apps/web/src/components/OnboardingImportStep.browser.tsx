@@ -94,6 +94,7 @@ function ImportStepHarness(props: {
   readonly onBusyChange: (busy: boolean) => void;
   readonly onNext?: () => void;
   readonly onImported?: (outcome: OnboardingImportOutcome) => void;
+  readonly onChooseWhich?: () => void;
 }) {
   const scan = useOnboardingImportScan(props.providers ?? ["codex"]);
   return (
@@ -104,7 +105,7 @@ function ImportStepHarness(props: {
           detectionPending={false}
           onBack={vi.fn()}
           onNext={props.onNext ?? vi.fn()}
-          onChooseWhich={vi.fn()}
+          onChooseWhich={props.onChooseWhich ?? vi.fn()}
           onImported={props.onImported ?? vi.fn()}
           onBusyChange={props.onBusyChange}
         />
@@ -137,9 +138,7 @@ it("checks the recent projects and keeps a partial import on the step for a retr
     <ImportStepHarness onBusyChange={onBusyChange} onNext={onNext} onImported={onImported} />,
   );
 
-  await expect
-    .element(page.getByText("2 of 3 selected · active in the last 30 days"))
-    .toBeVisible();
+  await expect.element(page.getByRole("checkbox", { name: /spacevibe/ })).toBeChecked();
   expect(api.listProjectImports).toHaveBeenCalledWith({ providers: ["codex"], threadLimit: 20 });
   await expect.element(page.getByRole("checkbox", { name: /old-tool/ })).not.toBeChecked();
   await page.getByRole("button", { name: "Import 2 projects" }).click();
@@ -209,7 +208,7 @@ it("waits for the scan before Import, while Not now already moves on", async () 
   const onNext = vi.fn();
   await render(<ImportStepHarness onBusyChange={vi.fn()} onNext={onNext} />);
 
-  await expect.element(page.getByText("Searching Claude Code and Codex")).toBeVisible();
+  await expect.element(page.getByText(/^Looking for recent projects in /)).toBeVisible();
   await expect.element(page.getByRole("button", { name: "Import projects" })).toBeDisabled();
   await page.getByRole("button", { name: "Not now" }).click();
   expect(onNext).toHaveBeenCalledTimes(1);
@@ -227,7 +226,67 @@ it("offers a retry when the scan fails", async () => {
   await render(<ImportStepHarness onBusyChange={vi.fn()} />);
   await expect.element(page.getByText("Couldn't look for projects")).toBeVisible();
   await page.getByRole("button", { name: "Retry" }).click();
+  await expect.element(page.getByRole("checkbox", { name: /spacevibe/ })).toBeChecked();
+});
+
+it("offers only recent ordinary projects and sends the rest to the full dialog", async () => {
+  const at = (
+    key: string,
+    workspaceRoot: string,
+    overrides: Partial<ProjectImportProject> = {},
+  ) => ({
+    ...project(key, true),
+    workspaceRoot,
+    ...overrides,
+  });
+  api.listProjectImports.mockResolvedValue({
+    ...found,
+    projects: [
+      at("app-1", "/code/app-1"),
+      at("app-2", "/code/app-2"),
+      at("app-3", "/code/app-3"),
+      at("app-4", "/code/app-4"),
+      at("app-5", "/code/app-5"),
+      at("app-6", "/code/app-6", { lastActiveAt: "2026-01-01T00:00:00.000Z" }),
+      at("code", "/code"),
+      at("run-1", "/code/app-1/.claude/worktrees/run-1"),
+      at("gone", "/code/gone", { directoryExists: false }),
+    ],
+  });
+  const onChooseWhich = vi.fn();
+  await render(<ImportStepHarness onBusyChange={vi.fn()} onChooseWhich={onChooseWhich} />);
+
+  await expect.element(page.getByRole("button", { name: "Import 5 projects" })).toBeVisible();
+  expect(page.getByRole("checkbox").elements()).toHaveLength(5);
+  for (const hidden of [/app-6/, /^code/, /run-1/, /gone/]) {
+    expect(page.getByRole("checkbox", { name: hidden }).elements()).toHaveLength(0);
+  }
   await expect
-    .element(page.getByText("2 of 3 selected · active in the last 30 days"))
+    .element(page.getByText("4 more, including 1 worktree and 1 missing folder"))
     .toBeVisible();
+  await page.getByRole("button", { name: "Review all 9" }).click();
+  expect(onChooseWhich).toHaveBeenCalledTimes(1);
+});
+
+it("names a source it could not read instead of claiming its projects", async () => {
+  api.listProjectImports.mockResolvedValue({
+    ...found,
+    sources: [
+      ...found.sources,
+      {
+        ...found.sources[0]!,
+        provider: "claudeAgent",
+        providerInstanceId: ProviderInstanceId.makeUnsafe("claudeAgent"),
+        sourceHome: "~/.claude",
+        error: "Could not read local Claude Code history",
+        destinations: [],
+      },
+    ],
+  });
+  await render(<ImportStepHarness providers={["codex", "claudeAgent"]} onBusyChange={vi.fn()} />);
+
+  await expect
+    .element(page.getByText("Claude Code could not be read, so its projects are missing here."))
+    .toBeVisible();
+  await expect.element(page.getByText(/^Your most recent projects from Codex\./)).toBeVisible();
 });

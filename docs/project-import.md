@@ -149,13 +149,17 @@ running and stays when Codex or Claude Code is connected. Before the user reache
 out when the scan finds nothing or fails. Once the user is on it, it stays and says so ("No projects
 to bring in", or a failed scan with **Retry**).
 
-The step lists the projects with conversations left to import, newest first, with the ones active in
-the last 30 days checked. It offers:
+The step lists at most five projects with conversations left to import, newest first, with the ones
+active in the last 30 days checked. Folders that are rarely a project on their own stay out of that
+short list: worktrees inside a hidden folder (`~/.app/worktrees/…`, `repo/.claude/worktrees/…`), other
+hidden folders and the home folder, folders that hold other found projects, and folders that no
+longer exist. A line under the list counts what was left out and opens the full dialog. A source that
+could not be read is named above the list with **Retry**. It offers:
 
 - **Import N projects**. The button keeps its place and shows progress. A clean import moves on to
   **Start in a project** and shows a toast with **Undo** for ten seconds; Undo deletes the copies and
   the projects this import created. Failures stay on the step with **Retry failed** and **Continue**.
-- **Choose which**, which opens the Import projects dialog.
+- **Review all N**, which opens the Import projects dialog with every project found.
 - **Not now**, which moves on without importing. **Import** waits while the scan runs.
 
 **Start in a project** leads with the project used last and its recent conversations; with none, its
