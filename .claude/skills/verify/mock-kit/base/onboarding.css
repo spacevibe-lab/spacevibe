@@ -41,10 +41,10 @@
   width: var(--icon-size-logo);
   height: var(--icon-size-logo);
 }
-/* top bar: logo, step dots, skip; no hairline under it */
+/* top bar: logo, step dots, skip; no hairline under it. 44px like the app's chat header (CHAT_SURFACE_HEADER_HEIGHT_CLASS) */
 .ob .top {
   flex: none;
-  height: calc(var(--control-height) + var(--s4));
+  height: calc(var(--control-height) + var(--s3));
   display: flex;
   align-items: center;
   gap: var(--s3);
@@ -123,7 +123,8 @@
   background: var(--acc-hover);
 }
 .ob .btn.solid kbd {
-  font: var(--fs-xs) var(--mono);
+  font-family: inherit;
+  font-size: var(--fs-sm);
   opacity: 0.6;
 }
 .ob .btn.tint {
@@ -170,7 +171,6 @@
 }
 .ob h1 {
   font: 400 var(--fs-title)/1.25 var(--font-display-family);
-  letter-spacing: -0.02em;
 }
 .ob .lede {
   color: var(--dim);
@@ -544,13 +544,6 @@
 .ob .skipped .ico svg {
   width: 24px;
   height: 24px;
-}
-/* no ringed card inside the dialog card: inner regions separate by fill only */
-.ob.compact .body {
-  padding: var(--s2) var(--s4) 0;
-}
-.ob.compact .foot {
-  padding: var(--s3) 0 var(--s4);
 }
 /* before / after: before is the real screenshot at the same window size, after is drawn at 1:1 beside it */
 #stage .bf {
