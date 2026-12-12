@@ -46,7 +46,7 @@ const headerButtonDarkBorderClassName =
 //
 // Radius scale (SpaceVibe Preset A tuned): every square or secondary button is a 10px
 // squircle (`rounded-lg`), compact `xs`/`sm`/chip sizes drop to 8px (`rounded-md`), and only
-// the primary text CTA (`variant="default"` at a text size) is a pill with a semibold label.
+// the primary text CTA (`variant="default"` at a text size) is a pill. Every label is 500 (DESIGN.md).
 // The CTA pill uses `--radius-cta` rather than `rounded-full`, so dialog footers still give it
 // their compact override; only an explicit `shape="capsule"` opts out of that.
 const buttonVariants = cva(
@@ -61,7 +61,7 @@ const buttonVariants = cva(
     },
     variants: {
       shape: {
-        capsule: "rounded-full font-normal",
+        capsule: "rounded-full",
         default: "",
       },
       size: {
@@ -141,10 +141,9 @@ const buttonVariants = cva(
         size: "icon-xs",
         variant: "chrome-outline",
       },
-      // Primary CTA: a pill with a semibold label at every text size. Icon sizes keep the
-      // squircle, and an explicit capsule keeps its own regular weight.
+      // Primary CTA: a pill at every text size. Icon sizes keep the squircle.
       {
-        class: "rounded-[var(--radius-cta)] font-semibold",
+        class: "rounded-[var(--radius-cta)]",
         shape: "default",
         size: ["chip", "default", "lg", "sm", "xl", "xs"],
         variant: "default",
@@ -185,7 +184,6 @@ function Button({ className, variant, size, shape, render, ...props }: ButtonPro
 }
 
 /** Dialog footers and inline error actions share this sizing override. */
-const dialogActionButtonClassName =
-  "!h-auto !min-h-8 !rounded-md !px-3 !py-1 !font-normal sm:!min-h-7";
+const dialogActionButtonClassName = "!h-auto !min-h-8 !rounded-md !px-3 !py-1 sm:!min-h-7";
 
 export { Button, buttonVariants, dialogActionButtonClassName, headerButtonDarkBorderClassName };

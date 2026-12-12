@@ -121,7 +121,7 @@ Users can change theme, accent and fonts in Settings; every rule here is written
 - Neutral surfaces first; accent is a signal, never a fill for large areas.
 - Two floating cards (sidebar, right dock) on a flat window; the main column is not a card.
 - No divider lines between stacked regions; 1px rings stay only around cards, inputs, menus, popovers and toasts.
-- Two control heights (28px, 32px), three icon sizes (16, 14, 20px), one spacing scale (4/8/12/16/24px).
+- Two control heights (28px, 32px), three icon sizes (16, 14, 20px), one spacing scale (4/8/12/16/24px), two font weights (400, 500).
 - Concentric radii: 8px items inside 14px menus, 12px fields, 16px cards, 22px dialogs; only the primary text CTA is a pill.
 
 ## Colors
@@ -130,7 +130,7 @@ A near-monochrome palette with a single pink accent that follows the user's chos
 
 ### Primary
 
-- **SpaceVibe Pink** (#e34998, dark theme) and **SpaceVibe Pink Deep** (#c42878, light theme): the accent. Used for the one primary action of a region, the tint tier (`--primary-tint*`, accent text on a 12% accent fill), the selected thread row's leading bar, and focus. Primary-on-accent text is kept at AA contrast across mid-luminance accents by the clamp in `--primary-tint-foreground`.
+- **SpaceVibe Pink** (#e34998, dark theme) and **SpaceVibe Pink Deep** (#c42878, light theme): the accent. Used for the one primary action of a region, the tint tier (`--primary-tint*`, accent text on a 12% accent fill), the selected thread row's leading bar, and focus. Text on the solid accent follows the On-Fill Text Rule below; accent text on the tint fill is kept at AA by the clamp in `--primary-tint-foreground`.
 
 ### Neutral
 
@@ -150,6 +150,8 @@ A near-monochrome palette with a single pink accent that follows the user's chos
 
 **The Signal-Only Accent Rule.** Accent marks one primary action per region, the current selection and focus. It never fills a panel, header, banner or large background.
 
+**The On-Fill Text Rule.** Text and icons on the solid accent fill (solid button, send) are white on SpaceVibe's own pink, in dark (3.7:1) as in light. Why: the label is a short 500-weight word on a 32px fill, and Uniswap ships the same pairing. A user-picked accent goes through the AA clamp in `pickReadablePrimaryForeground` (`apps/web/src/theme/theme.logic.ts`), which switches to dark ink below 4.5:1, because the app cannot vet a colour it has never seen. `apps/web/src/theme/theme.logic.test.ts` pins both.
+
 **The Token-Not-Hex Rule.** Components read colour roles (`bg-primary`, `text-muted-foreground`, `--status-*`), never a hex value, because the user's theme and accent replace the reference palette at runtime.
 
 ## Typography
@@ -166,10 +168,27 @@ Every UI size derives from the base the user picks in Settings (default 13px) th
 - **UI small** (`text-ui-sm`, base × 0.92) and **UI extra small** (`text-ui-xs`, base × 0.84): secondary text, metadata.
 - **Chat** (`text-chat*`): transcript content, scaled from the same base.
 - **Mono** (`font-mono`, `text-chat-code`): code, paths, diffs.
+- **Weight:** 400 (`font-normal`, the default) for body, secondary text and metadata; 500 (`font-medium`) for button labels, titles, the selected item and the one emphasized figure. The display font keeps its single cut at 400.
 
 ### Named Rules
 
 **The Settings-Size Rule.** UI text follows the size the user chose in Settings: `text-ui` for body copy, `text-ui-sm`/`text-ui-xs` for secondary text, `text-ui-lg` for emphasized lines and small panel titles, `text-chat*` for transcript content, all from the `@theme` block of `apps/web/src/index.css` driven by `apps/web/src/hooks/useAppTypography.ts`. Inherit the UI font family. Never use fixed Tailwind sizes (`text-sm`, `text-xs`, `text-[11px]`) or the long `text-[length:var(--app-font-size-…)]` form; only dialog titles and large headings may use a fixed size. `apps/web/src/uiFontSize.test.ts` fails when one is added.
+
+**The Two-Weight Rule.** UI text uses only 400 and 500; every label of the `Button` primitive (`components/ui/button.tsx`) is 500. Do not use `font-semibold`, `font-bold` or heavier. Why: emphasis comes from size and colour, as in Uniswap's two-weight scale, and a third weight gave agents a choice they made differently on every screen. `apps/web/src/uiTypeRules.test.ts` fails on a new heavy weight; legacy files are ratcheted there and may only go down.
+
+**The Default-Tracking Rule.** Letter-spacing stays at the font's default. Only a large heading (20px and up) may tighten with `tracking-tight`, and a code set in `font-mono` (pairing codes, keycaps) may space out. Why: the system font already tracks each size, and hand-set tracking made one label read differently from its neighbours. `apps/web/src/uiTypeRules.test.ts` fails on `tracking-tighter`, `tracking-wide*` or an arbitrary `tracking-[…]` outside a `font-mono` line; legacy files are ratcheted.
+
+## Copy
+
+English UI strings live in `packages/shared/src/locales/en/`. `packages/shared/src/locales/enCopy.test.ts` checks the rules marked below; legacy strings are ratcheted per file and may only go down.
+
+**The Sentence-Case Rule.** Labels, buttons, menu items, titles and toasts capitalize the first word and names only ("Create branch", "Open in GitHub"). Do not set labels in all caps (`uppercase`) except codes, file-type badges and hex values. Why: about 3,460 of 3,580 short labels already do, and mixed case makes a menu look assembled from parts. Escape: `desktop.json` (the native macOS menu bar and system dialogs) keeps Title Case to match the system's own items; product and OS names keep their capitals (the `PROPER_NOUNS` list in the test). Title Case is tested; `uppercase` is doc only.
+
+**The No-Em-Dash Rule.** No em dash (—) in product copy; use a period, comma, colon or parentheses. Why: an em dash glues two thoughts that read better as two sentences, and agents overuse it. Tested; `chat.json` still holds 3.
+
+**The Ellipsis Rule.** Write "…" as one character, never "...". It ends three kinds of string: a pending state ("Saving…"), an input placeholder ("Search models…"), and a menu item or button that opens a dialog or picker asking for more input before the action runs ("Rename…", "Move to…"). An item that acts at once or only asks to confirm takes none ("Delete", "Archive"). Why: the dots promise one more step, as on macOS. The character is tested; the menu-item use is doc only.
+
+**The Toast Voice Rule.** A toast title is a short phrase with no final period ("Could not archive thread"); its description is one or two full sentences ending in a period, the last one saying what to do ("Check the chat."). No exclamation marks. Why: 246 of 272 titles and 91 of 95 descriptions already read this way. Doc only.
 
 ## Layout
 
@@ -177,8 +196,14 @@ Every UI size derives from the base the user picks in Settings (default 13px) th
 - **Spacing scale:** padding, margin and gap use only 4, 8, 12, 16 and 24px. Default inner padding is 12px; icon-to-label gap is 8px. A border-compensated `calc(--spacing(n)-1px)` counts as step n; 1–2px optical nudges that align a glyph are exempt.
 - **Density:** controls are 28px (list rows, small controls; `--control-height-sm`) or 32px (main text buttons; `--control-height`). Smaller sizes (`xs`, `icon-xs`, chips) are opt-in for dense chrome only; larger sizes for hero actions only.
 - **Scroll edges:** scrolling content fades at its edges over `--scroll-edge-fade-size` (24px) instead of drawing a line.
+- **Truncation:** text that does not fit is cut at the end (`truncate` for one line, `line-clamp-N` for a bounded block) inside a bounded box; it never pushes the layout wider.
+- **Loading:** the first load of content whose shape is known (a list, a panel, a preview) shows `Skeleton` blocks in that shape; a wait the user started shows `Spinner` (`components/ui/spinner.tsx`) on the control or row that started it; agent work in progress uses the `shimmer` text class.
 
 ### Named Rules
+
+**The End-Truncation Rule.** Truncate at the end, never the start or middle. Why: every one of the 561 truncations in the app already cuts at the end, so lists scan from the first word. Escape: a file path keeps its file name whole and lets the folder part truncate, because the name is what tells files apart. Doc only.
+
+**The Skeleton-or-Spinner Rule.** Use a skeleton where the layout is known before the data, and a spinner on the control where the user's own action is pending; never a page-level spinner over content the user already sees. Why: the skeleton keeps the layout still when data lands, and the spinner on the control answers "did my click register". Doc only.
 
 **The No-Divider Rule.** Do not draw a line between stacked regions of a surface: under a pane or chat header, above a terminal strip, under a file list, above an action bar, between settings rows. Separate them with spacing and fill. The 1px ring around cards, inputs, menus, popovers and toasts stays.
 
@@ -209,11 +234,17 @@ Radii are concentric so nested surfaces line up: 8px menu items and compact butt
 
 Three tiers, chosen by importance rather than taste (`components/ui/button.tsx`).
 
-- **Solid (`variant="default"`):** the one primary action of a region. Accent fill, pill shape, semibold label, 32px. Hover uses `--primary-hover`.
+- **Solid (`variant="default"`):** the one primary action of a region. Accent fill, pill shape, white 500-weight label, 32px. Hover uses `--primary-hover`.
 - **Tint (`variant="tint"`):** the second most important action. Accent text on a 12% accent fill, 18% on hover, 10px radius.
 - **Neutral (`outline`, `secondary`, `ghost`):** everything else. Transparent or control fill, hover to `--color-background-elevated-secondary`.
 - **Sizes:** `default` 32px for main text buttons, `sm` 28px for small ones. A glyph beside a label is 14px in `sm`, 16px in `default`.
-- **States:** focus shows a 2px ring in `--color-border-focus`; disabled drops to 64% opacity; touch targets grow to 44px on coarse pointers. Risky or primary actions (Approve, Deny, Retry, Sign in) always keep a text label.
+- **States:** keyboard focus shows a 2px ring in `--color-border-focus`; disabled drops to 64% opacity; touch targets grow to 44px on coarse pointers. Risky or primary actions (Approve, Deny, Retry, Sign in) always keep a text label.
+
+**The Keyboard-Focus Rule.** A button shows its focus ring only for keyboard focus (`focus-visible:`); rows and menu items show keyboard focus as their hover fill. Never put a ring or outline on plain `:focus`. Why: keyboard users must see where they are (WCAG 2.4.7), and a ring on `:focus` flashes on every mouse click. Text inputs keep their soft ring on any focus. `apps/web/src/uiTypeRules.test.ts` fails on `focus:ring*` or `focus:outline-*` (other than `-none`).
+
+### Icons
+
+Every icon comes from the registry in `apps/web/src/lib/icons.tsx` (brand logos from `components/Icons.tsx`); a component never imports an icon library itself. Why: the registry is the one place to change the set, and today it mixes Hugeicons, Central, Tabler and react-icons. Which set new icons come from is an open owner decision. `apps/web/src/uiTypeRules.test.ts` ratchets direct `@tabler/icons-react`, `react-icons`, `lucide-react` and `@hugeicons/*` imports outside the registry.
 
 ### Icon buttons
 
@@ -273,3 +304,16 @@ The sidebar and right dock are the only two cards in the frame: 16px radius, 1px
 - **Don't** add shadows to buttons or cards, or a full-pill radius to icon rows and chips.
 - **Don't** use Tailwind `group-has-*`, `peer-has-*` or `has-*` stacked with `*:`/`**:`.
 - **Don't** hard-code hex colours in components; read the theme's colour roles.
+- **Don't** use `font-semibold` or `font-bold`, or add letter-spacing to small text.
+- **Don't** write an em dash, "...", or Title Case labels in product copy.
+- **Don't** put a ring or outline on plain `:focus`; use `focus-visible:`.
+
+## Inferred, not decided
+
+Measured from current usage and adopted where one usage dominated; the owner has not confirmed these (2026-12-12). Change or drop a line by owner decision.
+
+- Default-Tracking Rule: 0 for UI text, `tracking-tight` for headings of 20px and up, spaced-out `font-mono` codes.
+- Sentence-Case Rule, including the Title Case escape for `desktop.json` and the no-`uppercase` line.
+- Toast Voice Rule, and the three uses of "…" in the Ellipsis Rule.
+- End-Truncation Rule, including the file-path escape.
+- Skeleton-or-Spinner Rule and the `shimmer` class for agent work.

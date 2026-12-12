@@ -449,6 +449,7 @@ describe("SpaceVibe preset", () => {
       accent: "#c42878",
       primaryHover: "#b0246c",
       primaryForeground: "#ffffff",
+      minContrast: 4.5,
     },
     {
       variant: "dark" as const,
@@ -457,8 +458,11 @@ describe("SpaceVibe preset", () => {
       sidebar: "#1b1b1b",
       control: "#242426",
       accent: "#e34998",
-      primaryHover: "#e65ba2",
-      primaryForeground: "#131313",
+      primaryHover: "#cc4289",
+      // The preset pink takes white text like Uniswap (owner decision, 3.7:1); only
+      // user-picked accents go through the AA clamp below.
+      primaryForeground: "#ffffff",
+      minContrast: 3.5,
     },
   ])("derives canvas, card, sidebar, control, primary and readable foreground ($variant)", (c) => {
     const pack = resolveThemePack(DEFAULT_THEME_STATE, c.variant);
@@ -476,8 +480,12 @@ describe("SpaceVibe preset", () => {
     expect(variables["--primary"]).toBe(c.accent);
     expect(variables["--primary-hover"]).toBe(c.primaryHover);
     expect(variables["--primary-foreground"]).toBe(c.primaryForeground);
-    expect(measureContrastRatio(c.accent, c.primaryForeground)).toBeGreaterThanOrEqual(4.5);
-    expect(measureContrastRatio(c.primaryHover, c.primaryForeground)).toBeGreaterThanOrEqual(4.5);
+    expect(measureContrastRatio(c.accent, c.primaryForeground)).toBeGreaterThanOrEqual(
+      c.minContrast,
+    );
+    expect(measureContrastRatio(c.primaryHover, c.primaryForeground)).toBeGreaterThanOrEqual(
+      c.minContrast,
+    );
     expect(variables["--border"]).toMatch(/, 0\.1\)$/);
   });
 
