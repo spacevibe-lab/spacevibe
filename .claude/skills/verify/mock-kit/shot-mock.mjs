@@ -32,6 +32,15 @@ for (const query of states) {
   await page.goto(`${file}?capture=1&fit=0&${query}`);
   await page.waitForSelector("html[data-ready]");
   await page.evaluate(() => document.fonts.ready);
+  // Mocks may embed real Before screenshots or pasted account rows: mask emails before saving.
+  await page.evaluate(() => {
+    const email = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g;
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+      const v = n.nodeValue.replace(email, "•••@•••");
+      if (v !== n.nodeValue) n.nodeValue = v;
+    }
+  });
   const name = query.replace(/[&=]/g, "_") || "default";
   const stage = page.locator("#stage");
   await stage.screenshot({ path: `${outDir}/${name}.png` });

@@ -1,5 +1,5 @@
 // Captures "Before" screenshots of a real surface across themes and window sizes, with
-// toasts hidden and personal paths redacted. The surface-specific clicks live in a small
+// toasts hidden, personal paths redacted and email addresses masked before each image is saved. The surface-specific clicks live in a small
 // steps file the mock owns.
 // Usage: node capture.mjs --url http://localhost:5911 --steps ./before-steps.mjs --out ./before
 //        [--themes dark,light] [--sizes compact,regular,wide] [--redact /tmp/demo,/private/tmp/demo]
@@ -48,21 +48,28 @@ for (const theme of themes) {
     });
     await waitForApp(page);
     if (steps.ready) await page.getByText(steps.ready).first().waitFor({ timeout: 60_000 });
-    // Home directories always become "~"; extra prefixes (a demo HOME) too.
+    // Home directories always become "~"; extra prefixes (a demo HOME) too. Email addresses
+    // (signed-in accounts) become "•••@•••" in text, field values and labelling attributes.
     const redact = () =>
       page.evaluate((prefixes) => {
+        const email = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g;
         const fix = (v) => {
           let s = v;
           for (const p of prefixes) s = s.replaceAll(p, "~");
-          return s.replace(/\/Users\/[^/\s]+/g, "~").replace(/\/home\/[^/\s]+/g, "~");
+          return s
+            .replace(/\/Users\/[^/\s]+/g, "~")
+            .replace(/\/home\/[^/\s]+/g, "~")
+            .replace(email, "•••@•••");
         };
         const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
         for (let n = walker.nextNode(); n; n = walker.nextNode()) {
           const v = fix(n.nodeValue);
           if (v !== n.nodeValue) n.nodeValue = v;
         }
-        for (const el of document.querySelectorAll("input[placeholder],textarea[placeholder]"))
-          el.placeholder = fix(el.placeholder);
+        for (const el of document.querySelectorAll("input,textarea")) el.value = fix(el.value);
+        for (const attr of ["placeholder", "title", "aria-label", "alt"])
+          for (const el of document.querySelectorAll(`[${attr}]`))
+            el.setAttribute(attr, fix(el.getAttribute(attr) ?? ""));
       }, redactPrefixes);
     const shot = async (name, wait = 2000) => {
       await page.waitForTimeout(wait);
