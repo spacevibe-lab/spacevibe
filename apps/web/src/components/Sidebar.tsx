@@ -50,6 +50,7 @@ import {
   CustomizeIcon,
   GitBranchIcon,
   ExternalLinkIcon,
+  FolderAddIcon,
   FolderOpenIcon,
   InboxIcon,
   KanbanIcon,
@@ -321,13 +322,8 @@ import {
 import { DesktopUpdateRailButton } from "./DesktopUpdateRailButton";
 import { SidebarNavTabs } from "./SidebarNavTabs";
 import { SidebarIconButton, sidebarIconButtonSlotClass } from "./SidebarIconButton";
-import {
-  ACTIVITY_COACHMARK_STORAGE_KEY,
-  OneTimeCoachmark,
-  TASKS_COACHMARK,
-} from "./OneTimeCoachmark";
+import { ACTIVITY_COACHMARK_STORAGE_KEY, OneTimeCoachmark } from "./OneTimeCoachmark";
 import { SidebarLeadingIcon } from "./SidebarLeadingIcon";
-import { SidebarPrimaryAction } from "./SidebarPrimaryAction";
 import { SIDEBAR_PANEL_TITLE_CLASS_NAME, SidebarPanelTitle } from "./SidebarPanelTitle";
 import { SpaceVibeLogo } from "./SpaceVibeLogo";
 import { SidebarMetaChipStack } from "./SidebarMetaChip";
@@ -8150,7 +8146,6 @@ export default function Sidebar() {
   };
   // The rail owns the route destinations, so the panel keeps only "New thread": always
   // there, since the rail's Customize has no New thread row to bring it back.
-  const panelSidebarNavIds: readonly SidebarNavItemId[] = ["newThread"];
   // Switching Home/Spaces or the Spaces level replays the surface enter animation.
   const sidebarSurfaceKey = showRailSpacesPanel
     ? `spaces:${railSpacesProject?.id ?? ""}`
@@ -8396,6 +8391,35 @@ export default function Sidebar() {
                       }}
                     />
                     {!isOnGroups ? (
+                      <>
+                        <SidebarIconButton
+                          icon={NewThreadIcon}
+                          label={sidebarNavDescriptors.newThread.label}
+                          glyph="leading"
+                          size="header"
+                          tooltip={
+                            newThreadShortcutLabel
+                              ? t("workspace:newThread", { value0: String(newThreadShortcutLabel) })
+                              : sidebarNavDescriptors.newThread.label
+                          }
+                          tooltipSide="bottom"
+                          data-app-tour="newThread"
+                          onClick={handlePrimaryNewThread}
+                          onMouseEnter={prefetchModelsForPrimaryNewThread}
+                          onFocus={prefetchModelsForPrimaryNewThread}
+                        />
+                        <SidebarIconButton
+                          icon={FolderAddIcon}
+                          label={t("workspace:sections_addProject")}
+                          glyph="leading"
+                          size="header"
+                          tooltip={t("workspace:sections_addProject")}
+                          tooltipSide="bottom"
+                          onClick={handleStartAddProject}
+                        />
+                      </>
+                    ) : null}
+                    {!isOnGroups ? (
                       <SidebarActivityBellButton
                         active={activityViewEnabled}
                         showUnreadDot={hasUnreadActivity}
@@ -8409,43 +8433,6 @@ export default function Sidebar() {
                 {/* The keyed content remounts with a short enter animation while the picker
                 stays mounted so its thumb can glide between Projects and Groups. */}
                 <div key={sidebarSurfaceKey} className="sidebar-surface-enter">
-                  {/* Primary sidebar actions stay limited to features we currently ship. */}
-                  {!isOnGroups ? (
-                    <SidebarGroup
-                      className="px-1.5 pt-1 pb-1.5"
-                      onContextMenu={handleNavContextMenu}
-                    >
-                      <SidebarMenu className="gap-0.5">
-                        {panelSidebarNavIds.map((id) => {
-                          const item = sidebarNavDescriptors[id];
-                          return (
-                            <SidebarPrimaryAction
-                              key={id}
-                              tourAnchor={id}
-                              {...(id === "tasks"
-                                ? {
-                                    coachmark: {
-                                      ...TASKS_COACHMARK,
-                                      title: t(TASKS_COACHMARK.titleKey),
-                                      description: t(TASKS_COACHMARK.descriptionKey),
-                                    },
-                                  }
-                                : {})}
-                              icon={item.icon}
-                              {...(item.iconClassName ? { iconClassName: item.iconClassName } : {})}
-                              label={item.label}
-                              active={item.active}
-                              badge={item.badge}
-                              onClick={item.onClick}
-                              {...(item.onMouseEnter ? { onMouseEnter: item.onMouseEnter } : {})}
-                              {...(item.onFocus ? { onFocus: item.onFocus } : {})}
-                            />
-                          );
-                        })}
-                      </SidebarMenu>
-                    </SidebarGroup>
-                  ) : null}
-
                   {isOnGroups ? (
                     <SidebarGroupsSurface
                       groupProjects={groupProjects}
@@ -8566,13 +8553,6 @@ export default function Sidebar() {
                               updateSettings({ sidebarProjectSortOrder: sortOrder });
                             }}
                             {...threadSortMenuProps}
-                          />
-                          <SidebarIconButton
-                            icon={AddPlusIcon}
-                            label={t("workspace:sections_addProject")}
-                            onClick={handleStartAddProject}
-                            tooltip={t("workspace:sections_addProject")}
-                            tooltipSide="right"
                           />
                         </>,
                       )}
