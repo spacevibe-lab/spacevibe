@@ -233,14 +233,19 @@ Cards are 16px-radius panels with a 1px ring. Dialogs are 22px-radius panels wit
 
 ### Composer
 
-The prompt input at the bottom of the chat column. It sits on the panel background so it lifts off the flat main column.
+The prompt input of the chat column. It sits on the panel background so it lifts off the flat main column.
 
-- **Two-ended action row.** Tools (attach, mode, model, permission, project) sit on the left; the send action sits alone on the right and is never pushed out of place.
+- **Empty landing.** One card directly under the heading "What are we building?", centred, at most 560px wide, with no logo above the heading, no project name in it and no grey tray. Inside a thread the composer keeps its place at the bottom and its tray.
+- **Context row.** Under the landing card, centred: project, branch, "New worktree", "Don't save", in that order. The project and branch chips truncate first; the two toggles never shrink.
+- **Toggle chips.** "New worktree" (worktree icon) and "Don't save" are chips with no checkbox box. They take the accent colour when on (`--primary` for the worktree, `--color-text-accent` for Don't save) and keep `aria-checked` or `aria-pressed`.
+- **Two-ended action row.** Left: `+`, the model button, the permission button. Right: the mic and send, nothing else. Send is never pushed out of place.
+- **Model button.** "6 Astra · Low": model name, a middle dot, the reasoning effort in `--color-text-foreground-secondary`. No effort bars and no reserved width; effort is changed in the model menu.
+- **Permission button.** Neutral label with no chevron; only its shield carries the level's colour (`--runtime-full-access-accent` for "Unrestricted"). The short label matches the menu entry.
+- **Plain `+` and mic.** No resting fill, a hover fill only. Send uses the `send` button variant (`--primary` fill, `--primary-foreground` icon); Stop replaces it in place at the same size.
+- **Placeholder.** "Ask for a change, a review or an answer" in `--color-text-foreground-secondary` (4.5:1 in dark and light).
 - **One row for controls.** A control never takes a row of its own; a bar holding a single control merges into the action row.
-- **Send becomes Stop in place.** While an agent is responding, the send button turns into the stop button at the same position and size.
 - **Long names truncate.** A long model or project name ends in "…" inside a bounded chip; it never widens the action row.
-- **Short label matches the menu.** An abbreviated chip label (`6 Astra Low`) uses the same words as the full entry in the menu it opens.
-- **Overflow by priority.** When the composer is narrow, the least important tools move into a `…` menu first; send never does. Measure the composer's own width, not the window.
+- **Overflow by priority.** When the composer is narrow, the least important tools go first (context meter, account name, "1M"), then `+` and the permission button move below the card; send never does. Measure the composer's own width, not the window.
 
 ### Signature: the floating shell
 

@@ -8,7 +8,7 @@ import type {
   ThreadId,
   RuntimeMode,
 } from "@spacevibe/contracts";
-import { ChevronDownIcon, WorktreeIcon } from "~/lib/icons";
+import { WorktreeIcon } from "~/lib/icons";
 import { HiOutlineHandRaised } from "react-icons/hi2";
 import { CentralIcon } from "~/lib/central-icons";
 import { useCallback, useMemo, useState, type ReactNode } from "react";
@@ -37,10 +37,7 @@ import {
   BranchToolbarBranchSelector,
   type BranchSelectorVariant,
 } from "./BranchToolbarBranchSelector";
-import {
-  RUNTIME_FULL_ACCESS_ACCENT_CLASS_NAME,
-  COMPOSER_PICKER_TRIGGER_TEXT_CLASS_NAME,
-} from "./chat/composerPickerStyles";
+import { COMPOSER_PICKER_TRIGGER_TEXT_CLASS_NAME } from "./chat/composerPickerStyles";
 import {
   ENVIRONMENT_ROW_CLASS_NAME,
   ENVIRONMENT_ROW_ICON_CLASS_NAME,
@@ -190,7 +187,8 @@ export function RuntimeUsageControls({
                 className={cn(
                   "min-w-0 shrink-0 justify-start gap-1.5 whitespace-nowrap px-2 [&_svg]:mx-0 sm:px-2.5",
                   COMPOSER_PICKER_TRIGGER_TEXT_CLASS_NAME,
-                  runtimeMode === "full-access" && RUNTIME_FULL_ACCESS_ACCENT_CLASS_NAME,
+                  // Neutral label; only the shield carries the level's colour.
+                  "text-[var(--color-text-foreground)]",
                 )}
                 title={t("common:clickToChangePermissions", {
                   value0: runtimePresentation.label,
@@ -202,22 +200,22 @@ export function RuntimeUsageControls({
           >
             <span className="inline-flex items-center gap-1.5">
               {runtimeMode === "full-access" ? (
-                <CentralIcon name="shield-access" className="size-3.5 shrink-0" />
+                <CentralIcon
+                  name="shield-access"
+                  className="size-3.5 shrink-0 text-[var(--runtime-full-access-accent)]"
+                />
               ) : runtimeMode === "auto" ? (
-                <CentralIcon name="shield-code" className="size-3.5 shrink-0" />
+                <CentralIcon
+                  name="shield-code"
+                  className="size-3.5 shrink-0 text-muted-foreground"
+                />
               ) : (
-                <HiOutlineHandRaised className="size-3.5 shrink-0" />
+                <HiOutlineHandRaised className="size-3.5 shrink-0 text-muted-foreground" />
               )}
               <span className={cn("truncate", hideLabel ? "sr-only" : "@max-[480px]:sr-only")}>
                 {runtimePresentation.label}
                 {runtimeModePending ? t("common:nextTurn") : ""}
               </span>
-              <ChevronDownIcon
-                className={cn(
-                  "size-3 shrink-0 opacity-70",
-                  hideLabel ? "hidden" : "@max-[480px]:hidden",
-                )}
-              />
             </span>
           </MenuTrigger>
           <ComposerPickerMenuPopup

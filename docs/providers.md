@@ -513,7 +513,7 @@ Capabilities vary. Do not assume a control available for one provider exists for
 
 Antigravity runs Google's official `agy acp` and uses the sign-in saved by the CLI.
 Use **Approval required** to review native permission requests in the conversation.
-**Full access** can grant a request once. Native Plan mode keeps its tool restrictions.
+**Unrestricted** can grant a request once. Native Plan mode keeps its tool restrictions.
 Google documents personal Google sign-in for interactive, single-user development
 with eligible Gemini models. For automated Gemini workflows, use a Gemini API key
 or Gemini Enterprise. [Google ACP guidance](https://antigravity.google/docs/ide/extensions/acp/)
@@ -971,7 +971,7 @@ Sources: [OpenAI app-server documentation](https://developers.openai.com/codex/a
 
 Use `spacevibe_capabilities` with `instanceId` for a specific provider account's catalog. The
 response lists `runtimeModes` and `compatibleRuntimeModes` for the caller. The Agent Gateway
-requires Full access to delegate to Antigravity. The gateway enforces this before creating
+requires Unrestricted to delegate to Antigravity. The gateway enforces this before creating
 a thread or worktree. An external OpenCode
 server configured by URL does not receive the thread-scoped SpaceVibe MCP credential.
 

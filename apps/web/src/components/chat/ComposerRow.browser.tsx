@@ -41,6 +41,7 @@ function ComposerRow({ onOpenPlan = () => {} }: { onOpenPlan?: () => void }) {
               isComposerFooterCompact={false}
               leadingControls={<button type="button">Attach</button>}
               composerPickerControls={null}
+              permissionControls={null}
               contextMeter={null}
               interactionMode="default"
               resetInteractionMode={() => {}}

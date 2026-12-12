@@ -101,7 +101,6 @@ type HarnessProps = {
   onProviderModelChange?: React.ComponentProps<typeof ComposerModelPicker>["onProviderModelChange"];
   onRefreshModels?: React.ComponentProps<typeof ComposerModelPicker>["onRefreshModels"];
   collapseAccountName?: boolean;
-  showEffortBars?: boolean;
 };
 
 function Harness(props: HarnessProps) {
@@ -138,7 +137,6 @@ function Harness(props: HarnessProps) {
       onProviderModelChange={props.onProviderModelChange ?? vi.fn()}
       {...(props.onRefreshModels ? { onRefreshModels: props.onRefreshModels } : {})}
       {...(props.collapseAccountName ? { collapseAccountName: true } : {})}
-      {...(props.showEffortBars === undefined ? {} : { showEffortBars: props.showEffortBars })}
       threadId={THREAD_ID}
       modelOptions={modelOptions?.codex}
       prompt={prompt}
@@ -500,90 +498,35 @@ describe("ComposerModelPicker", () => {
     }
   });
 
-  it.each([true, false])(
-    "steps the menu effort slider one level per wheel notch and clamps (bars %s)",
-    async (showEffortBars) => {
-      const screen = await mountPicker(
-        { effortControl: "slider", showEffortBars },
-        { reasoningEffort: "medium" },
-      );
-      try {
-        const slider = page.getByRole("menu").getByRole("slider", { name: "Reasoning effort" });
-        await expect.element(slider).toHaveAttribute("aria-valuetext", "Medium");
-
-        for (const expected of ["High", "Extra High", "Extra High"]) {
-          expect(wheelOver(menuSliderTrack(), -100)).toBe(true);
-          await expect.element(slider).toHaveAttribute("aria-valuetext", expected);
-        }
-        expect(stickyCodexEffort()).toBe("xhigh");
-
-        for (const expected of ["High", "Medium", "Low", "Low"]) {
-          expect(wheelOver(menuSliderTrack(), 100)).toBe(true);
-          await expect.element(slider).toHaveAttribute("aria-valuetext", expected);
-        }
-        expect(stickyCodexEffort()).toBe("low");
-
-        // Pinch-zoom passes through untouched.
-        const pinch = new WheelEvent("wheel", {
-          bubbles: true,
-          cancelable: true,
-          deltaY: -100,
-          ctrlKey: true,
-        });
-        menuSliderTrack().dispatchEvent(pinch);
-        expect(pinch.defaultPrevented).toBe(false);
-        await expect.element(slider).toHaveAttribute("aria-valuetext", "Low");
-      } finally {
-        await screen.unmount();
-      }
-    },
-  );
-
-  it("stands the effort bars on the trigger text's baseline at any UI font size", async () => {
-    useComposerDraftStore.getState().setModelSelection(THREAD_ID, {
-      provider: "codex",
-      model: GPT_5_5,
-      options: { reasoningEffort: "medium" },
-    });
-    const root = document.documentElement;
-    // Like the composer footer: a flex row that centers the trigger and the bars.
-    const screen = await render(
-      <div className="flex items-center">
-        <Harness showEffortBars />
-      </div>,
-    );
+  it("steps the menu effort slider one level per wheel notch and clamps", async () => {
+    const screen = await mountPicker({ effortControl: "slider" }, { reasoningEffort: "medium" });
     try {
-      const trigger = page.getByRole("button", { name: "Change model and reasoning" });
-      const bars = page.getByRole("slider", { name: "Reasoning effort" });
-      await expect.element(bars).toBeVisible();
+      const slider = page.getByRole("menu").getByRole("slider", { name: "Reasoning effort" });
+      await expect.element(slider).toHaveAttribute("aria-valuetext", "Medium");
 
-      const measure = () => {
-        // A zero-height inline-block sits on its line's baseline, so its bottom is it.
-        const label = trigger.element().querySelector("[data-composer-model-label]")!;
-        const probe = document.createElement("span");
-        probe.style.display = "inline-block";
-        label.append(probe);
-        const baseline = probe.getBoundingClientRect().bottom;
-        probe.remove();
-        const barBottoms = Array.from(
-          bars.element().querySelectorAll("[data-effort-level-index] span.bg-current"),
-          (bar) => bar.getBoundingClientRect().bottom,
-        );
-        return { baseline, barBottoms };
-      };
-
-      for (const fontSize of ["12px", "17px"]) {
-        root.style.setProperty("--app-font-size-ui-sm", fontSize);
-        await new Promise(requestAnimationFrame);
-        const { baseline, barBottoms } = measure();
-        // GPT-5.5: Low, Medium, High, Extra High.
-        expect(barBottoms).toHaveLength(4);
-        for (const bottom of barBottoms) {
-          expect(Math.abs(bottom - baseline)).toBeLessThanOrEqual(0.5);
-        }
+      for (const expected of ["High", "Extra High", "Extra High"]) {
+        expect(wheelOver(menuSliderTrack(), -100)).toBe(true);
+        await expect.element(slider).toHaveAttribute("aria-valuetext", expected);
       }
+      expect(stickyCodexEffort()).toBe("xhigh");
+
+      for (const expected of ["High", "Medium", "Low", "Low"]) {
+        expect(wheelOver(menuSliderTrack(), 100)).toBe(true);
+        await expect.element(slider).toHaveAttribute("aria-valuetext", expected);
+      }
+      expect(stickyCodexEffort()).toBe("low");
+
+      // Pinch-zoom passes through untouched.
+      const pinch = new WheelEvent("wheel", {
+        bubbles: true,
+        cancelable: true,
+        deltaY: -100,
+        ctrlKey: true,
+      });
+      menuSliderTrack().dispatchEvent(pinch);
+      expect(pinch.defaultPrevented).toBe(false);
+      await expect.element(slider).toHaveAttribute("aria-valuetext", "Low");
     } finally {
-      root.style.removeProperty("--app-font-size-ui-sm");
       await screen.unmount();
     }
   });
@@ -1140,9 +1083,9 @@ describe("Claude composer budget suffix", () => {
     document.body.innerHTML = "";
   });
   it.each([
-    ["claude-fable-5-1", "Fable 5.1", "high", "(1M)", false, "Fable 5.1High(1M)"],
-    ["claude-opus-4-7", "Opus", undefined, "(1M)", false, "OpusHigh(1M)"],
-    ["claude-fable-5-1", "Fable 5.1", "high", "(1M)", true, "Fable 5.1High(1M)"],
+    ["claude-fable-5-1", "Fable 5.1", "high", "(1M)", false, "Fable 5.1·High(1M)"],
+    ["claude-opus-4-7", "Opus", undefined, "(1M)", false, "Opus·High(1M)"],
+    ["claude-fable-5-1", "Fable 5.1", "high", "(1M)", true, "Fable 5.1·High(1M)"],
   ] as const)(
     "renders %s %s %s %s compact=%s",
     async (slug, name, effort, label, compact, expected) => {
@@ -1182,7 +1125,6 @@ describe("Claude composer budget suffix", () => {
           onPromptChange={vi.fn()}
           contextWindowLabel={label === "(1M)" ? runtimeLabel : label}
           hideContextWindowLabel={compact}
-          showEffortBars={!compact}
         />,
       );
       const button = page.getByRole("button", { name: "Change model and reasoning" });
@@ -1195,10 +1137,6 @@ describe("Claude composer budget suffix", () => {
       if (compact) {
         await expect.element(button).toHaveAttribute("title", label);
       }
-      // The effort bars go together with "1M".
-      expect(page.getByRole("slider", { name: "Reasoning effort" }).elements()).toHaveLength(
-        compact ? 0 : 1,
-      );
       await screen.unmount();
     },
   );

@@ -27,8 +27,12 @@ interface ChatComposerFooterProps {
    *  leading and trailing clusters sit beside the editor in the surface's grid. */
   layout?: "row" | "block";
   isComposerFooterCompact: boolean;
+  /** The `+` extras trigger. */
   leadingControls: ReactNode;
+  /** Model button (and the account picker before it), right after `+`. */
   composerPickerControls: ReactNode;
+  /** Permission button, after the model button. */
+  permissionControls: ReactNode;
   contextMeter: ReactNode;
   interactionMode: ProviderInteractionMode;
   resetInteractionMode: () => void;
@@ -107,6 +111,7 @@ export function ChatComposerFooter({
   isComposerFooterCompact,
   leadingControls,
   composerPickerControls,
+  permissionControls,
   contextMeter,
   interactionMode,
   resetInteractionMode,
@@ -159,15 +164,17 @@ export function ChatComposerFooter({
             ? "col-start-1 row-start-1 shrink-0 gap-0.5"
             : voiceActive
               ? "min-w-0 shrink-0 gap-1"
-              : isComposerFooterCompact
-                ? "min-w-0 flex-1 gap-1 overflow-hidden"
-                : "min-w-0 flex-1 gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:min-w-max sm:overflow-visible",
+              : // The model name ellipsizes inside this cluster, so it clips instead of growing.
+                "min-w-0 flex-1 gap-1 overflow-hidden",
         )}
       >
         {leadingControls}
 
         {!voice.recording && !voice.transcribing ? (
           <>
+            {composerPickerControls}
+            {permissionControls}
+            {contextMeter}
             {interactionMode !== "default" ? (
               <Button
                 variant="ghost"
@@ -227,8 +234,6 @@ export function ChatComposerFooter({
               : "min-w-0 shrink",
         )}
       >
-        {contextMeter}
-        {!voice.recording && !voice.transcribing ? composerPickerControls : null}
         {voice.enabled && (voice.recording || voice.transcribing) ? (
           <ComposerVoiceRecorderBar
             disabled={submission.connecting || submission.busy || submission.expired}
@@ -249,7 +254,7 @@ export function ChatComposerFooter({
             // spells out what Enter does.
             <Button
               type="submit"
-              variant="prominent"
+              variant="send"
               size="icon-xs"
               className={COMPOSER_ACTION_CIRCLE_CLASS_NAME}
               disabled={
@@ -321,7 +326,7 @@ export function ChatComposerFooter({
             {!voice.recording && !voice.transcribing ? (
               <Button
                 type="button"
-                variant="prominent"
+                variant="send"
                 size="icon-xs"
                 className={COMPOSER_ACTION_CIRCLE_CLASS_NAME}
                 onClick={submission.onInterrupt}
@@ -427,7 +432,7 @@ export function ChatComposerFooter({
               ) : null}
               <Button
                 type={showResume ? "button" : "submit"}
-                variant="prominent"
+                variant="send"
                 size="icon-xs"
                 className={COMPOSER_ACTION_CIRCLE_CLASS_NAME}
                 disabled={

@@ -83,12 +83,11 @@ import {
   gitStatusQueryOptions,
 } from "~/lib/gitReactQuery";
 import {
-  CheckboxCheckedIcon,
-  CheckboxUncheckedIcon,
   LoaderCircleIcon,
   RefreshCwIcon,
   TemporaryThreadIcon,
   FolderIcon,
+  WorktreeIcon,
 } from "~/lib/icons";
 import { getLocalFolderBrowseRootPath } from "~/lib/localFolderMentions";
 import { findProviderStatus, resolveVoiceTranscriptionTarget } from "~/lib/providerAvailability";
@@ -317,7 +316,6 @@ import { PullRequestThreadDialog } from "./PullRequestThreadDialog";
 import { RenameThreadDialog } from "./RenameThreadDialog";
 import { hasUnseenSnoozeReturn, resolveThreadProjectLabel } from "./Sidebar.logic";
 import { SidebarHeaderNavigationControls } from "./SidebarHeaderNavigationControls";
-import { SpaceVibeLogo } from "./SpaceVibeLogo";
 import { ThreadWorktreeHandoffDialog } from "./ThreadWorktreeHandoffDialog";
 
 import { ChatComposerFooter } from "./chat/ChatComposerFooter";
@@ -452,6 +450,7 @@ import {
   CHAT_COLUMN_GUTTER_CLASS_NAME,
   COMPOSER_COLUMN_FRAME_CLASS_NAME,
   COMPOSER_COMMAND_MENU_FLOATING_WRAPPER_CLASS_NAME,
+  COMPOSER_LANDING_COLUMN_CLASS_NAME,
   COMPOSER_EDITOR_PADDING_CLASS_NAME,
   COMPOSER_TOOLBAR_CHIP_TRIGGER_CLASS_NAME,
   COMPOSER_INPUT_SHELL_CLASS_NAME,
@@ -461,7 +460,6 @@ import {
   COMPOSER_TOOLBAR_CAPSULE_HOVER_CLASS_NAME,
   COMPOSER_TOOLBAR_TRIGGER_TEXT_CLASS_NAME,
   ENVIRONMENT_CONTENT_INSET_MOTION_CLASS,
-  COMPOSER_PLACEHOLDER_TEXT_CLASS_NAME,
   FILE_DROP_HIGHLIGHT_CLASS_NAME,
 } from "./chat/composerPickerStyles";
 import { getComposerTraitSelection } from "./chat/composerTraits";
@@ -517,7 +515,6 @@ import { Skeleton } from "./ui/skeleton";
 import { toastManager } from "./ui/toast";
 import { isSidechatThread, isStandaloneSidechatThread } from "@spacevibe/shared/sidechatThread";
 import { useTranslation } from "~/i18n";
-import { Translation } from "~/i18n/Translation";
 
 // The terminal panel loads xterm plus its addons (~223 KB gzip). Its mount point
 // is conditional, so loading it lazily keeps the terminal stack out of the initial
@@ -2335,8 +2332,8 @@ export default function ChatView({
     threadDetailHydration,
   ]);
   // Empty top-level threads render the centered landing composer instead of the transcript pane.
-  // Home-scoped chats get the global "What should we work on?" copy plus the project picker,
-  // while project-scoped drafts reuse the same centered layout with folder-specific copy.
+  // Home-scoped and project-scoped drafts share one heading; the project is picked from the
+  // context row under the card.
   const isCenteredEmptyLanding =
     timelineEntries.length === 0 &&
     !hasPendingThreadWork &&
@@ -3672,14 +3669,12 @@ export default function ChatView({
         composerForm.querySelector<HTMLElement>("[data-chat-composer-footer]");
       if (footerRow) {
         const rowOverflows = footerRow.scrollWidth > footerRow.clientWidth + 1;
-        // The leading cluster clips (overflow-hidden) in compact mode instead
-        // of growing the row's scrollWidth, so check it directly — a clipped
-        // "+"/access-rules cluster must also demote the tier.
+        // The leading cluster clips (overflow-hidden) instead of growing the
+        // row's scrollWidth, so check it directly: a clipped "+"/access-rules
+        // cluster must also demote the tier.
         const leadingCluster = footerRow.querySelector<HTMLElement>("[data-chat-composer-leading]");
         const leadingClips =
-          nextCompact &&
-          leadingCluster !== null &&
-          leadingCluster.scrollWidth > leadingCluster.clientWidth + 1;
+          leadingCluster !== null && leadingCluster.scrollWidth > leadingCluster.clientWidth + 1;
         const modelLabel = footerRow.querySelector<HTMLElement>("[data-composer-model-label]");
         // Shed secondary controls first. Keep an ellipsized model name while it is legible.
         const modelLabelNeedsSpace =
@@ -5193,7 +5188,6 @@ export default function ChatView({
       collapseAccountName={!composerFooterControlsPlan.showAccountName}
       hideContextWindowLabel={!composerFooterControlsPlan.showContextWindowLabel}
       contextWindowLabel={composerContextWindowLabel}
-      showEffortBars={settings.composerEffortBars && composerFooterControlsPlan.showEffortBars}
       fastModeNotice={composerFastModeNotice}
       effortControl={settings.composerEffortSlider ? "slider" : "menu"}
       provider={selectedProvider}
@@ -6120,9 +6114,9 @@ export default function ChatView({
   const emptyLandingControls = showEmptyLandingControls ? (
     <div
       data-empty-landing-controls="true"
-      // Top strip of the composer tray on the empty landing: the project / environment /
-      // branch chips wrap above the normal new-chat composer card.
-      className="@container flex min-h-8 w-full min-w-0 flex-nowrap items-center gap-x-1.5 overflow-hidden px-1 pb-1 pt-0.5 sm:min-h-7"
+      // Context row under the empty landing's card: project, branch, New worktree, Don't save,
+      // centred. The project and branch chips truncate first; the two toggles never shrink.
+      className="@container flex min-h-8 w-full min-w-0 flex-nowrap items-center justify-center gap-2 overflow-hidden px-1 pt-3 sm:min-h-7"
     >
       {isLocalDraftThread ? <NewChatComputerPicker /> : null}
       {showContainerChatWorkspacePicker ? (
@@ -6163,25 +6157,35 @@ export default function ChatView({
       ) : (
         emptyLandingProjectChip
       )}
-      {/* Reserve the Local/branch slot so project selection fades controls in without resizing. */}
-      <div
-        aria-hidden={showEmptyLandingBranchToolbar ? undefined : true}
-        className={cn(
-          "flex min-w-0 flex-1 items-center transition-[opacity,transform] duration-150 ease-out motion-reduce:transition-none",
-          showEmptyLandingBranchToolbar
-            ? "translate-y-0 opacity-100"
-            : "pointer-events-none opacity-0",
-        )}
-      >
-        {showEmptyLandingBranchToolbar ? (
-          <BranchToolbar
-            {...branchToolbarProps}
-            className="mx-0 min-w-0 flex-1 !justify-start !px-0 !pb-0 !pt-0"
-            showBranchSelector={isGitRepo}
-            showEnvironmentPicker={false}
-          />
-        ) : null}
-      </div>
+      {showEmptyLandingBranchToolbar ? (
+        <BranchToolbar
+          {...branchToolbarProps}
+          className="mx-0 w-auto min-w-0 shrink !px-0 !pb-0 !pt-0"
+          showBranchSelector={isGitRepo}
+          showEnvironmentPicker={false}
+        />
+      ) : null}
+      {showEmptyLandingBranchToolbar && (isGitRepo || envMode === "worktree") ? (
+        // Local is the default; turning this on is the same as picking "New worktree".
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          role="checkbox"
+          aria-checked={envMode === "worktree"}
+          data-slot="checkbox"
+          onClick={() => onEnvModeChange(envMode === "worktree" ? "local" : "worktree")}
+          className={cn(
+            "shrink-0 gap-1.5 whitespace-nowrap px-2 sm:px-2.5",
+            COMPOSER_TOOLBAR_CAPSULE_HOVER_CLASS_NAME,
+            COMPOSER_TOOLBAR_TRIGGER_TEXT_CLASS_NAME,
+            envMode === "worktree" && "!text-[var(--primary)]",
+          )}
+        >
+          <WorktreeIcon className="size-3.5" />
+          {t("chat:general_newWorktree")}
+        </Button>
+      ) : null}
       {showEmptyLandingBranchToolbar ? (
         <Button
           type="button"
@@ -6194,39 +6198,16 @@ export default function ChatView({
               ? t("chat:temporaryChat_tooltipKeep")
               : t("chat:temporaryChat_tooltipMake")
           }
-          aria-label={t("chat:temporaryChat_ariaLabel")}
+          aria-label={t("chat:temporaryChat_chipAriaLabel")}
           className={cn(
-            "ml-auto shrink-0 gap-1.5 whitespace-nowrap px-2 sm:px-2.5",
+            "shrink-0 gap-1.5 whitespace-nowrap px-2 sm:px-2.5",
             COMPOSER_TOOLBAR_CAPSULE_HOVER_CLASS_NAME,
             COMPOSER_TOOLBAR_TRIGGER_TEXT_CLASS_NAME,
             isThreadTemporary && "!text-[var(--color-text-accent)]",
           )}
         >
           <TemporaryThreadIcon className="size-3.5" />
-          <span className="sr-only sm:not-sr-only">{t("chat:temporaryChat_label")}</span>
-        </Button>
-      ) : null}
-      {showEmptyLandingBranchToolbar && (isGitRepo || envMode === "worktree") ? (
-        // Local is the default; ticking this is the same as picking "New worktree".
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          role="checkbox"
-          aria-checked={envMode === "worktree"}
-          data-slot="checkbox"
-          onClick={() => onEnvModeChange(envMode === "worktree" ? "local" : "worktree")}
-          className={cn(
-            "shrink-0 gap-1.5 whitespace-nowrap px-2 sm:px-2.5 [:hover,[data-pressed]]:bg-transparent data-pressed:bg-transparent",
-            COMPOSER_TOOLBAR_TRIGGER_TEXT_CLASS_NAME,
-          )}
-        >
-          {t("common:worktreeMode_worktree")}
-          {envMode === "worktree" ? (
-            <CheckboxCheckedIcon className="size-4" />
-          ) : (
-            <CheckboxUncheckedIcon className={cn("size-4", COMPOSER_PLACEHOLDER_TEXT_CLASS_NAME)} />
-          )}
+          {t("chat:temporaryChat_label")}
         </Button>
       ) : null}
     </div>
@@ -6445,7 +6426,8 @@ export default function ChatView({
         className="relative z-10 w-full overflow-visible"
         data-chat-composer-form="true"
         // The input sits in a grey tray; the stacked rail above it takes the tray's tone.
-        data-composer-tray-host=""
+        // The empty landing has no tray: one card, with its context row under it.
+        data-composer-tray-host={isCenteredEmptyLanding ? undefined : ""}
         data-chat-pane-scope={paneScopeId}
       >
         <ComposerColumnFrame>
@@ -6667,12 +6649,11 @@ export default function ChatView({
               isThreadDragOverComposer && "ring-1 ring-info/65",
             )}
             aria-disabled={isSidechatExpired}
-            // Soft grey tray behind the composer (new chat and started threads alike).
-            data-composer-tray=""
+            // Soft grey tray behind the composer in started threads; the empty landing has none.
+            data-composer-tray={isCenteredEmptyLanding ? undefined : ""}
             data-composer-layout={composerSingleRow ? "row" : undefined}
             {...threadMentionDropzoneProps}
           >
-            {emptyLandingControls}
             <div
               data-chat-composer-surface=""
               className={cn(
@@ -6864,7 +6845,7 @@ export default function ChatView({
                                 ? t("chat:placeholder_followUp")
                                 : standaloneSidechatContext
                                   ? t("chat:askAboutItem", { item: standaloneSidechatItemNoun })
-                                  : t("chat:doAnythingInSpaceVibe")
+                                  : t("chat:placeholder_default")
                   }
                   prediction={composerPrediction.ghost}
                   disabled={
@@ -6882,13 +6863,16 @@ export default function ChatView({
                   layout={composerSingleRow ? "row" : "block"}
                   isComposerFooterCompact={isComposerFooterCompact}
                   leadingControls={
-                    composerStatusBelow
+                    composerStatusBelow || !relocateComposerLeadingControls
                       ? composerExtrasTrigger
-                      : relocateComposerLeadingControls
-                        ? null
-                        : renderComposerLeadingControls({ iconOnly: false })
+                      : null
                   }
                   composerPickerControls={composerStatusBelow ? null : composerPickerControls}
+                  permissionControls={
+                    composerStatusBelow || relocateComposerLeadingControls ? null : (
+                      <RuntimeUsageControls {...runtimeUsageControlsProps} className="shrink-0" />
+                    )
+                  }
                   contextMeter={composerStatusBelow ? null : composerContextMeter}
                   interactionMode={interactionMode}
                   resetInteractionMode={handleResetInteractionMode}
@@ -6946,6 +6930,7 @@ export default function ChatView({
             </div>
             {composerStatusRow}
           </div>
+          {emptyLandingControls}
         </ComposerColumnFrame>
       </form>
     </div>
@@ -7183,95 +7168,43 @@ export default function ChatView({
             {shouldRenderChatPaneContent && isCenteredEmptyLanding ? (
               <div
                 className={cn(
-                  "chat-pane-enter welcome-dot-band relative flex min-h-0 flex-1 flex-col",
+                  "chat-pane-enter welcome-dot-band relative flex min-h-0 flex-1 flex-col items-center justify-center",
                   CHAT_COLUMN_GUTTER_CLASS_NAME,
                 )}
               >
-                {/* The heading floats centered in the space above the composer, which is
-                    anchored to the bottom of the pane (with its workspace-tools rail
-                    stacked on top of the input) so starting a chat keeps the composer
-                    where it lives for the rest of the conversation. */}
-                <div className="relative flex min-h-0 flex-1 items-center justify-center">
-                  <div
-                    className={cn(
-                      "flex flex-col items-center gap-4 px-6 text-center select-none",
-                      CHAT_COLUMN_FRAME_CLASS_NAME,
-                    )}
+                {/* One question and one card, centred as a block; the card sits right under the
+                    heading and its context row follows it. Starting a chat moves the composer
+                    to the bottom of the thread view. */}
+                <div className={COMPOSER_LANDING_COLUMN_CLASS_NAME}>
+                  <h2
+                    data-testid="empty-landing-heading"
+                    className="text-center text-[26px] font-normal leading-[1.15] tracking-[-0.015em] text-foreground select-none sm:text-[30px]"
                   >
-                    <SpaceVibeLogo aria-label={t("chat:chat_spacevibeLogo")} className="size-10" />
-                    <h2
-                      data-testid="empty-landing-heading"
-                      // A combobox contributes its (empty) value, not its text, to the
-                      // heading's name, which read as "What should we do in ?".
-                      aria-label={
-                        isEmptyChatLanding
-                          ? undefined
-                          : t("chat:whatShouldWeDoIn", {
-                              value0: activeProjectDisplayName ?? t("chat:emptyState_thisFolder"),
-                            })
-                      }
-                      className="text-[26px] font-normal leading-[1.15] tracking-[-0.015em] text-foreground sm:text-[30px]"
-                    >
-                      {isEmptyChatLanding ? (
-                        t("chat:emptyState_whatToWorkOn")
-                      ) : (
-                        <Translation
-                          message="chat:emptyLandingProjectHeading"
-                          components={{
-                            project: showEmptyLandingProjectPicker ? (
-                              <ProjectPicker
-                                align="center"
-                                side="bottom"
-                                selectionMode="project"
-                                selectedProjectId={activeProject.id}
-                                selectedWorkspaceRoot={activeProject.cwd}
-                                showResetToHome
-                                onSelectProject={handleSelectProjectForEmptyDraft}
-                                onCreateProjectFromPath={handleCreateProjectFromPickerPath}
-                                onResetToHome={handleResetWorkspaceToHome}
-                                renderTrigger={
-                                  <button
-                                    type="button"
-                                    data-testid="empty-landing-heading-project-trigger"
-                                    className="cursor-pointer rounded-sm text-inherit underline decoration-dotted decoration-[1.5px] underline-offset-[6px] transition-colors duration-150 ease-out hover:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60 motion-reduce:transition-none"
-                                  >
-                                    {activeProjectDisplayName ?? t("chat:emptyState_thisFolder")}
-                                  </button>
-                                }
-                              />
-                            ) : (
-                              <span className="text-inherit">
-                                {activeProjectDisplayName ?? t("chat:emptyState_thisFolder")}
-                              </span>
-                            ),
-                          }}
+                    {t("chat:emptyState_whatAreWeBuilding")}
+                  </h2>
+                  {/* Positioned so it paints above the empty chat background. */}
+                  <div className="relative w-full shrink-0">
+                    {activeThread.error ? (
+                      <div className="flex shrink-0 justify-center px-3 pb-2">
+                        <ThreadErrorBanner
+                          error={activeThread.error}
+                          onDismiss={dismissActiveThreadError}
+                          onUnblock={unblockThread}
+                          unblocking={unblockingActiveThread}
                         />
-                      )}
-                    </h2>
-                  </div>
-                </div>
-                {/* Positioned so it paints above the empty chat background. */}
-                <div className="relative w-full shrink-0 pb-3 sm:pb-4">
-                  {activeThread.error ? (
-                    <div className="flex shrink-0 justify-center px-3 pt-2">
-                      <ThreadErrorBanner
-                        error={activeThread.error}
-                        onDismiss={dismissActiveThreadError}
-                        onUnblock={unblockThread}
-                        unblocking={unblockingActiveThread}
-                      />
-                    </div>
-                  ) : null}
-                  {composerSection}
-                  {relocateComposerLeadingControls ? (
-                    <div className={COMPOSER_COLUMN_FRAME_CLASS_NAME}>
-                      <div className="flex w-full items-center gap-1">
-                        <div className="flex shrink-0 items-center gap-1 pl-1">
-                          {renderComposerLeadingControls({ iconOnly: true })}
+                      </div>
+                    ) : null}
+                    {composerSection}
+                    {relocateComposerLeadingControls ? (
+                      <div className={COMPOSER_COLUMN_FRAME_CLASS_NAME}>
+                        <div className="flex w-full items-center gap-1">
+                          <div className="flex shrink-0 items-center gap-1 pl-1">
+                            {renderComposerLeadingControls({ iconOnly: true })}
+                          </div>
                         </div>
                       </div>
-                    </div>
-                  ) : null}
+                    ) : null}
+                  </div>
                 </div>
               </div>
             ) : null}

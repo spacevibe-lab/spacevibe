@@ -23,7 +23,6 @@ const ALLOWED_LEGACY_FIXED_RADII: Readonly<Record<string, number>> = {
   "components/SiteFavicon.tsx": 1,
   "components/SpaceProjectPickerDialog.tsx": 1,
   "components/chat/ChatComposerFooter.tsx": 1,
-  "components/chat/ComposerEffortBars.tsx": 1,
   "components/chat/ComposerExtrasPanel.tsx": 1,
   "components/chat/ComposerImageAttachmentChip.tsx": 2,
   "components/chat/ComposerVoiceRecorderBar.tsx": 2,

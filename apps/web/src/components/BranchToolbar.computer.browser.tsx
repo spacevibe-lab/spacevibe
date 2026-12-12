@@ -16,7 +16,7 @@ describe("task-invoked Computer", () => {
       />,
     );
     await expect
-      .element(page.getByRole("button", { name: /Full access.*next turn/ }))
+      .element(page.getByRole("button", { name: /Unrestricted.*next turn/ }))
       .toBeVisible();
     expect(page.getByRole("button").element().getAttribute("title")).toContain("Ask for approval");
   });
@@ -30,7 +30,7 @@ describe("task-invoked Computer", () => {
     await expect
       .element(page.getByRole("menuitemradio", { name: /Computer:/ }))
       .not.toBeInTheDocument();
-    await page.getByRole("menuitemradio", { name: /Full access/ }).click();
+    await page.getByRole("menuitemradio", { name: /Unrestricted/ }).click();
     expect(onRuntime).toHaveBeenCalledExactlyOnceWith("full-access");
     await expect.element(page.getByRole("menu")).not.toBeInTheDocument();
   });

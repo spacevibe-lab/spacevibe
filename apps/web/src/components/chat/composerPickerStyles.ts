@@ -73,7 +73,7 @@ export const COMPOSER_PICKER_MODEL_GROUP_HEADER_CLASS_NAME = `grid w-full grid-c
 /** Indents model row labels under collapsible group headers. */
 export const COMPOSER_PICKER_MODEL_ROW_LABEL_INDENT_CLASS_NAME = "pl-[1.125rem]";
 
-/** Muted accent text for effort labels and empty-landing folder names.
+/** Muted accent text for account names and empty-landing folder names.
  *  Aliases the shared quiet-label tone so the picker and the transcript tool rows
  *  can never drift onto two different grays. */
 export const COMPOSER_MUTED_ACCENT_TEXT_CLASS_NAME = MUTED_LABEL_TEXT_CLASS_NAME;
@@ -133,6 +133,10 @@ export const CHAT_COLUMN_GUTTER_CLASS_NAME =
   "px-[var(--app-density-chat-gutter-x,0.75rem)] sm:px-[var(--app-density-chat-gutter-x-lg,1.25rem)]";
 /** Centers the chat column and applies the shared max width. */
 export const CHAT_COLUMN_FRAME_CLASS_NAME = `mx-auto w-full min-w-0 ${COMPOSER_MAX_WIDTH_CLASS_NAME}`;
+
+/** The empty landing's column: heading, card and context row, 560px at most, centred. */
+export const COMPOSER_LANDING_COLUMN_CLASS_NAME =
+  "mx-auto flex w-full min-w-0 max-w-[35rem] flex-col gap-6";
 
 /** Max width for the composer shell only; outer wrappers stay full width for shadow bleed. */
 export const COMPOSER_COLUMN_FRAME_CLASS_NAME = CHAT_COLUMN_FRAME_CLASS_NAME;
@@ -284,9 +288,6 @@ export const COMPOSER_INPUT_SURFACE_BANNER_CLASS_NAME = `chat-composer-surface-b
 export const COMPOSER_INLINE_ACTION_PILL_CLASS_NAME =
   "shrink-0 rounded-md border border-[color:var(--color-border-light)] px-2.5 py-0.5 text-foreground transition-colors hover:bg-[var(--color-background-button-secondary-hover)] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-background";
 
-export const RUNTIME_FULL_ACCESS_ACCENT_CLASS_NAME =
-  "text-[var(--runtime-full-access-accent)] hover:opacity-85";
-
 /** Minimum composer editor height — two lines at the element's line-height.
  *  `leading-relaxed` (1.625) keeps the input in step with the transcript/bubble leading. */
 export const COMPOSER_EDITOR_LINE_HEIGHT_CLASS_NAME = "leading-relaxed";
@@ -294,12 +295,9 @@ export const COMPOSER_EDITOR_TEXT_CLASS_NAME = "text-chat";
 /** Font, size, and leading shared by the composer editor and its placeholder so the
  *  placeholder always aligns with typed text. Keep both surfaces on this one token. */
 export const COMPOSER_EDITOR_TYPOGRAPHY_CLASS_NAME = `font-system-ui ${COMPOSER_EDITOR_TEXT_CLASS_NAME} ${COMPOSER_EDITOR_LINE_HEIGHT_CLASS_NAME}`;
-/** Muted empty-state copy for the composer prompt editor.
- *  Deliberately fainter than MUTED_LABEL_TEXT_CLASS_NAME and NOT aliased to it: a
- *  placeholder sits in the exact position typed text will occupy, so at the label
- *  tone it stops reading as an empty field and starts reading as content already
- *  in the input. The quiet-label token is for chrome that sits *next to* text. */
-export const COMPOSER_PLACEHOLDER_TEXT_CLASS_NAME = "text-[var(--color-text-foreground-tertiary)]";
+/** Empty-state copy for the composer prompt editor. Secondary tone (not the quiet-label
+ *  tertiary) so it passes WCAG AA (4.5:1) in dark and light. */
+export const COMPOSER_PLACEHOLDER_TEXT_CLASS_NAME = "text-[var(--color-text-foreground-secondary)]";
 export const COMPOSER_EDITOR_MIN_HEIGHT_CLASS_NAME =
   "min-h-[var(--app-density-composer-editor-min-height,2lh)]";
 /** Lexical wraps lines in `<p>` nodes; reset default margins so text sits flush above the footer. */

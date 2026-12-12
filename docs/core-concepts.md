@@ -387,7 +387,7 @@ Sidechats keep the source chat's project, folder, branch, and Local/Worktree env
 empty view shows the composer without the new-chat welcome screen or independent project, folder,
 branch, Local/Worktree, or Temporary controls.
 
-Sidechats inherit the source chat's selected permissions, including Full access. Approve for me
+Sidechats inherit the source chat's selected permissions, including Unrestricted. Approve for me
 is preserved when the selected provider and model support it; otherwise the sidechat uses Ask for
 approval. You can change a sidechat's permissions independently after creating it.
 

@@ -5,15 +5,16 @@ import { i18n } from ".";
 import { Translation } from "./Translation";
 
 describe("rich localized text", () => {
-  it("keeps the project control and complete project heading together", () => {
+  it("keeps a slotted control and the complete sentence together", () => {
     const html = renderToStaticMarkup(
       <Translation
-        message="chat:emptyLandingProjectHeading"
-        components={{ project: <button type="button">{"<project> & 项目"}</button> }}
+        message="git:pasteARepositoryNameOrItsGitHubURLName"
+        values={{ repository: "<project> & 项目" }}
+        components={{ repository: <button type="button" /> }}
       />,
     );
     expect(html).toBe(
-      'What should we do in <button type="button">&lt;project&gt; &amp; 项目</button>?',
+      'Paste an <button type="button">&lt;project&gt; &amp; 项目</button> name or its GitHub URL.',
     );
   });
 

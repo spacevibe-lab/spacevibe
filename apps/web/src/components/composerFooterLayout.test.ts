@@ -44,19 +44,18 @@ describe("composerFooterPlanForTier", () => {
   });
 
   it.each([
-    [0, true, true, true, true, false],
-    [1, false, true, true, true, false],
-    [2, false, false, true, true, false],
-    [3, false, false, false, false, false],
-    [4, false, false, false, false, true],
+    [0, true, true, true, false],
+    [1, false, true, true, false],
+    [2, false, false, true, false],
+    [3, false, false, false, false],
+    [4, false, false, false, true],
   ] as const)(
-    "tier %i sheds the meter, then the account name, then 1M and the bars, then moves the leading controls",
-    (tier, contextMeter, accountName, contextWindowLabel, effortBars, relocate) => {
+    "tier %i sheds the meter, then the account name, then 1M, then moves the leading controls",
+    (tier, contextMeter, accountName, contextWindowLabel, relocate) => {
       expect(composerFooterPlanForTier(tier, true)).toEqual({
         showContextMeter: contextMeter,
         showAccountName: accountName,
         showContextWindowLabel: contextWindowLabel,
-        showEffortBars: effortBars,
         relocateLeadingControls: relocate,
       });
     },

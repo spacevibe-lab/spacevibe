@@ -44,7 +44,6 @@ import { Button } from "../ui/button";
 import { Input } from "../ui/input";
 import { Menu, MenuGroup, MenuGroupLabel } from "../ui/menu";
 import { Skeleton } from "../ui/skeleton";
-import { ComposerEffortBars } from "./ComposerEffortBars";
 import { ComposerModelMenuTrigger } from "./ComposerModelMenuTrigger";
 import { ModelCatalogRefresh } from "./ModelCatalogRefresh";
 import {
@@ -74,7 +73,6 @@ import { COMPOSER_PICKER_MODEL_LIST_SCROLL_CLASS_NAME } from "./composerPickerSt
 import {
   getComposerTraitSelection,
   planComposerEffortChange,
-  resolveComposerOrderedEffortLadder,
   resolveComposerTraitStatusLabel,
   showsComposerFastModeBadge,
 } from "./composerTraits";
@@ -123,8 +121,6 @@ type ComposerModelPickerProps = {
   collapseAccountName?: boolean;
   hideContextWindowLabel?: boolean;
   contextWindowLabel?: string | null;
-  // Effort bars beside the trigger (on by default; off via the setting or a narrow footer).
-  showEffortBars?: boolean;
   // Set when the thread's provider reported that the requested fast mode is not serving.
   fastModeNotice?: FastModeNotice | null;
   disabled?: boolean;
@@ -319,10 +315,6 @@ export function ComposerModelPicker(props: ComposerModelPickerProps) {
     props.runtimeModel,
     t,
   );
-  const effortBarsLadder =
-    (props.showEffortBars ?? true)
-      ? resolveComposerOrderedEffortLadder(currentTraitSelection)
-      : null;
 
   const visibleProviderOptions = resolveVisibleProviderOptions({
     provider: props.provider,
@@ -574,7 +566,6 @@ export function ComposerModelPicker(props: ComposerModelPickerProps) {
         accountAccentColor={activeProviderTab?.accentColor}
         modelLabel={composerModelDisplayName(activeProvider, modelLabel)}
         statusLabel={resolveComposerTraitStatusLabel(currentTraitSelection, t)}
-        effortLevels={effortBarsLadder?.levels}
         contextWindowLabel={activeProvider === "claudeAgent" ? props.contextWindowLabel : null}
         showsFastBadge={showsComposerFastModeBadge(currentTraitSelection)}
         showsUltrafastBadge={currentTraitSelection.ultrafastModeEnabled}
@@ -586,19 +577,6 @@ export function ComposerModelPicker(props: ComposerModelPickerProps) {
         openPlaceholderLabel={usesEffortSlider ? "Select effort" : null}
         shortcutLabel={props.shortcutLabel}
       />
-      {effortBarsLadder ? (
-        <ComposerEffortBars
-          provider={props.provider}
-          providerInstanceId={props.selectedProviderInstanceId}
-          threadId={threadId}
-          model={props.model}
-          modelOptions={props.modelOptions}
-          prompt={props.prompt}
-          selection={currentTraitSelection}
-          ladder={effortBarsLadder}
-          disabled={props.disabled}
-        />
-      ) : null}
       <ComposerPickerMenuPopup
         align="start"
         side="top"

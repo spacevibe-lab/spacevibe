@@ -6153,9 +6153,9 @@ describe("ChatView transcript geometry (full app)", () => {
       const fullAccess = await waitForElement(
         () =>
           Array.from(document.querySelectorAll<HTMLElement>('[data-slot="menu-radio-item"]')).find(
-            (item) => item.textContent?.trim().startsWith("Full access"),
+            (item) => item.textContent?.trim().startsWith("Unrestricted"),
           ) ?? null,
-        "Missing Full access override",
+        "Missing Unrestricted override",
       );
       fullAccess.click();
       await vi.waitFor(() => {
@@ -9761,7 +9761,7 @@ describe("ChatView transcript geometry (full app)", () => {
 
   it.each([
     { picker: "model", label: "Change model and reasoning", terminalDock: false },
-    { picker: "permissions", label: "Full access", terminalDock: false },
+    { picker: "permissions", label: "Unrestricted", terminalDock: false },
     {
       picker: "model with a restored terminal dock",
       label: "Change model and reasoning",
@@ -9769,7 +9769,7 @@ describe("ChatView transcript geometry (full app)", () => {
     },
     {
       picker: "permissions with a restored terminal dock",
-      label: "Full access",
+      label: "Unrestricted",
       terminalDock: true,
     },
   ])("preserves the $picker picker on first window activation", async ({ label, terminalDock }) => {
@@ -12268,7 +12268,9 @@ describe("ChatView transcript geometry (full app)", () => {
         { timeout: 8_000, interval: 16 },
       );
       await expect.element(page.getByTestId("project-picker-trigger")).toBeInTheDocument();
-      await expect.element(page.getByRole("checkbox", { name: "Worktree" })).toBeInTheDocument();
+      await expect
+        .element(page.getByRole("checkbox", { name: "New worktree" }))
+        .toBeInTheDocument();
     } finally {
       await mounted.cleanup();
     }
@@ -13453,7 +13455,7 @@ describe("ChatView transcript geometry (full app)", () => {
           .element(page.getByRole("button", { name: "Local", exact: true }))
           .not.toBeInTheDocument();
         await expect
-          .element(page.getByRole("button", { name: "Temporary chat", exact: true }))
+          .element(page.getByRole("button", { name: "Don't save this chat", exact: true }))
           .not.toBeInTheDocument();
         if (kind === "standalone" && !started) {
           expect(editor.getAttribute("aria-placeholder")).toBe("Ask about this pull request");
@@ -13544,10 +13546,10 @@ describe("ChatView transcript geometry (full app)", () => {
 
     try {
       await expect.element(page.getByTestId("empty-landing-heading")).toBeInTheDocument();
-      // The project name sits in a combobox, which must not drop out of the heading's name.
-      expect(
-        page.getByTestId("empty-landing-heading").element().getAttribute("aria-label"),
-      ).toMatch(/^What should we do in \S.*\?$/);
+      // The heading is the same question with or without a project; the project is a chip.
+      const heading = page.getByTestId("empty-landing-heading").element();
+      expect(heading.textContent).toBe("What are we building?");
+      expect(heading.querySelector('[data-slot="combobox-trigger"]')).toBeNull();
       const pendingTurn = {
         turnId: TurnId.makeUnsafe("first-turn-starting"),
         state: "running" as const,

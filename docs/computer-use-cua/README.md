@@ -85,7 +85,7 @@ When the selected approval mode requires it, one Computer approval covers
 routine actions in the active task. Clipboard reads keep their existing
 separate approval rule. Provider reviews and consequential-action policies
 still apply: task consent is not a detector for every Delete, Send or Purchase
-button. Full access does not authorize foreground use. To watch an app in front,
+button. Unrestricted does not authorize foreground use. To watch an app in front,
 request it explicitly, for example “Show me the browser.” Naming an app alone
 does not grant that authorization. Declining or cancelling a foreground card
 keeps the task in the background for that turn. A card left unanswered for five
@@ -194,7 +194,7 @@ tasks must observe again. The global emergency Stop continues to stop all input.
 Explicit permission to show the app persists through routine continuations such
 as “continue” or “retry”. A new task, a stop/background request, imported history,
 or an automated/agent-authored message ends it. An app name alone never grants
-foreground access. Full access still does not authorize moving the user's screen.
+foreground access. Unrestricted still does not authorize moving the user's screen.
 
 Background launch asks macOS not to activate the app; an app may activate itself.
 An observed `focusChangedDuringLaunch` is returned and pauses subsequent input
@@ -275,7 +275,7 @@ persistence still needs real validation.
 | Chat Stop or task cancellation          | Ends the current task and fences its queued work. A subsequent user request can start a new task; old actions are not replayed.                                                                                                                                                                                                                               |
 | Physical Escape                         | Interrupts native and browser input. Each route requires a fresh model observation before continuing. No manual re-arm or repeated routine-task approval is added.                                                                                                                                                                                            |
 | Human input while the agent works       | Background work keeps running: typing, clicks and app switches, including in the app the agent is using, neither pause nor interrupt it. A foreground action in flight is interrupted by physical input. During recovery, continued input invalidates observations and renews the cooldown; fresh state after quiet reopens input with the same task consent. |
-| Lock, sleep or inactive desktop session | Pauses input. Returning requires fresh state before acting on screen, though opening an app by name is allowed, and renews routine-task consent in approval-required mode. Full access retains its standing approval mode.                                                                                                                                    |
+| Lock, sleep or inactive desktop session | Pauses input. Returning requires fresh state before acting on screen, though opening an app by name is allowed, and renews routine-task consent in approval-required mode. Unrestricted retains its standing approval mode.                                                                                                                                   |
 | Permission or listener loss             | Refuses new native input; recovery must restore the relevant grant/listener and obtain fresh state.                                                                                                                                                                                                                                                           |
 
 The patched macOS driver acknowledges an input epoch, drained operations and

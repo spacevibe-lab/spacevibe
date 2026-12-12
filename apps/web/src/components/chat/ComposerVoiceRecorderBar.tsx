@@ -134,7 +134,7 @@ export function ComposerVoiceRecorderBar(props: ComposerVoiceRecorderBarProps) {
 
       <Button
         type="button"
-        variant="prominent"
+        variant="send"
         size="icon-xs"
         className="size-7 rounded-full sm:size-7"
         aria-label={

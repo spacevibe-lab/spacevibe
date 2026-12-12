@@ -28,6 +28,7 @@ function footer(input: FooterInput) {
       isComposerFooterCompact={false}
       leadingControls={null}
       composerPickerControls={null}
+      permissionControls={null}
       contextMeter={null}
       interactionMode="default"
       resetInteractionMode={vi.fn()}

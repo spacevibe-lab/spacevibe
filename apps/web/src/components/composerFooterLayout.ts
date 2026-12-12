@@ -13,8 +13,8 @@ export function shouldUseCompactComposerFooter(
 
 // Progressive degradation for the footer's picker cluster.
 // Degradation order (first thing to go first): context-window meter ->
-// account/team name (its colored dot stays) -> context-window label ("1M") and
-// the effort bars -> relocate the leading controls (extras "+" menu,
+// account/team name (its colored dot stays) -> context-window label ("1M")
+// -> relocate the leading controls (extras "+" menu,
 // access-rules indicator) into the row below the input, next to the branch
 // toolbar. The model name and the effort name are never hidden; the model name
 // only ellipsizes.
@@ -30,7 +30,6 @@ export interface ComposerFooterControlsPlan {
   showContextMeter: boolean;
   showAccountName: boolean;
   showContextWindowLabel: boolean;
-  showEffortBars: boolean;
   relocateLeadingControls: boolean;
 }
 
@@ -38,7 +37,7 @@ export interface ComposerFooterControlsPlan {
 // tier 4 = leading controls move below the input.
 export const COMPOSER_FOOTER_MAX_TIER = 4;
 // Below this tier an ellipsized model name demotes the footer, so the meter,
-// account name, "1M" and effort bars go before the model name truncates.
+// account name and "1M" go before the model name truncates.
 export const COMPOSER_FOOTER_MODEL_LABEL_TIER = 3;
 // Past it, keep roughly a short model name visible before moving the leading controls.
 export const COMPOSER_MODEL_LABEL_MIN_VISIBLE_WIDTH_PX = 52;
@@ -54,7 +53,6 @@ export function composerFooterPlanForTier(
     showContextMeter: hasContextMeter && tier < 1,
     showAccountName: tier < 2,
     showContextWindowLabel: tier < 3,
-    showEffortBars: tier < 3,
     relocateLeadingControls: tier >= 4,
   };
 }

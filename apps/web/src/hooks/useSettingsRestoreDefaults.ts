@@ -139,7 +139,6 @@ export function useSettingsRestoreDefaults({
     ...(settings.composerEffortSlider !== defaults.composerEffortSlider
       ? ["settings:effortSlider"]
       : []),
-    ...(settings.composerEffortBars !== defaults.composerEffortBars ? ["settings:effortBars"] : []),
     ...(settings.showComposerSuggestions !== defaults.showComposerSuggestions
       ? ["settings:showSuggestions"]
       : []),

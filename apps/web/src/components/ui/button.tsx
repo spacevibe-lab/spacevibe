@@ -14,7 +14,7 @@ const headerButtonDarkBorderClassName =
 
 // Variant taxonomy (visual treatment) × size axis × content (icon / text / icon+text).
 //
-//   filled      → default (primary) | tint | secondary | destructive | prominent | circle
+//   filled      → default (primary) | tint | secondary | destructive | prominent | circle | send
 //   outlined    → outline | primary-outline | secondary-outline | destructive-outline | chrome-outline
 //   ghostly     → ghost | chrome | subtle | link
 //
@@ -113,10 +113,11 @@ const buttonVariants = cva(
           "border-[color:var(--color-border)] bg-[var(--color-background-elevated-primary-opaque)] text-primary [:hover,[data-pressed]]:border-primary/32 [:hover,[data-pressed]]:bg-primary/4",
         prominent:
           "rounded-full border-transparent bg-[var(--color-text-foreground)] text-[var(--color-background-surface)] transition-[transform,opacity] duration-150 hover:scale-105 disabled:opacity-20 disabled:hover:scale-100",
-        // Neutral filled circle for an icon action beside a `prominent` one (composer +, mic):
-        // SpaceVibe iOS's circle badges, so every composer action reads as one set.
+        // Plain icon action in the composer (+, mic): no resting fill, a hover fill only.
         circle:
-          "rounded-full border-transparent bg-[var(--color-background-button-secondary)] text-[var(--color-text-foreground)] transition-colors focus-visible:ring-[color:var(--color-border-focus)] focus-visible:ring-offset-0 [:hover,[data-pressed]]:bg-[var(--color-background-button-secondary-hover)]",
+          "rounded-full border-transparent bg-transparent text-[var(--color-text-foreground)] transition-colors focus-visible:ring-[color:var(--color-border-focus)] focus-visible:ring-offset-0 [:hover,[data-pressed]]:bg-[var(--color-background-button-secondary-hover)]",
+        // The composer's send (and its in-place stop): the accent fill, dimmed while disabled.
+        send: "rounded-full border-transparent bg-[var(--primary)] text-[var(--primary-foreground)] transition-[transform,opacity] duration-150 hover:scale-105 disabled:opacity-20 disabled:hover:scale-100",
         // Second tier: accent text on a low-opacity accent fill. Colours come from the
         // `--primary-tint*` tokens in index.css, which follow the user's accent.
         tint: "border-transparent bg-primary-tint text-primary-tint-foreground [:hover,[data-pressed]]:bg-primary-tint-hover",

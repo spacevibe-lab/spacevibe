@@ -10,7 +10,7 @@ import { Button } from "../ui/button";
 import { COMPOSER_ACTION_CIRCLE_CLASS_NAME } from "./composerPickerStyles";
 
 export const ComposerVoiceButton = function ComposerVoiceButton(props: {
-  /** `circle`: filled circle beside a prominent send button (chat composers). */
+  /** `circle`: plain icon beside the send button (chat composers). */
   appearance?: "circle" | "ghost";
   disabled?: boolean;
   isRecording: boolean;
@@ -47,10 +47,7 @@ export const ComposerVoiceButton = function ComposerVoiceButton(props: {
           className={cn("animate-spin text-primary", circle ? "size-3.5" : "size-4")}
         />
       ) : (
-        <MicIcon
-          aria-hidden="true"
-          className={cn("text-primary", circle ? "size-3.5" : "size-4")}
-        />
+        <MicIcon aria-hidden="true" className={cn(circle ? "size-3.5" : "size-4 text-primary")} />
       )}
     </Button>
   );

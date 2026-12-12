@@ -91,7 +91,7 @@ describe("runtimeModePresentation", () => {
 
   it("keeps the generic wording for other providers", () => {
     expect(runtimeModePresentation("full-access", "cursor")).toEqual({
-      label: "Full access",
+      label: "Unrestricted",
       description: "Unrestricted access to the internet and any file on your computer",
     });
     expect(runtimeModePresentation("approval-required", undefined)).toEqual({
