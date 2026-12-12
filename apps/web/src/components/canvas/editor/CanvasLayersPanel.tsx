@@ -627,7 +627,7 @@ export function CanvasLayersPanel({ className }: { className?: string }) {
                       <>
                         {row.locked ? (
                           <LayerFlagMarker label={t("workspace:canvasFlagLocked")} flag="locked">
-                            <LockIcon className="size-3 opacity-80" strokeWidth={2} />
+                            <LockIcon className="size-3 opacity-80" />
                           </LayerFlagMarker>
                         ) : row.lockedByParent ? (
                           <InheritedLockDot label={t("workspace:canvasLayerInheritedLock")} />
@@ -636,7 +636,7 @@ export function CanvasLayersPanel({ className }: { className?: string }) {
                         )}
                         {row.hidden ? (
                           <LayerFlagMarker label={t("workspace:canvasFlagHidden")} flag="hidden">
-                            <HiddenIcon className="size-3 opacity-80" strokeWidth={2} />
+                            <HiddenIcon className="size-3 opacity-80" />
                           </LayerFlagMarker>
                         ) : (
                           <span className="size-6" />
@@ -659,9 +659,9 @@ export function CanvasLayersPanel({ className }: { className?: string }) {
                           onClick={() => void flagRow(row, LAYER_LOCKED_ATTRIBUTE, !row.locked)}
                         >
                           {row.locked ? (
-                            <LockIcon className="size-3" strokeWidth={2} />
+                            <LockIcon className="size-3" />
                           ) : (
-                            <UnlockIcon className="size-3" strokeWidth={2} />
+                            <UnlockIcon className="size-3" />
                           )}
                         </LayerFlagButton>
                       )}
@@ -674,9 +674,9 @@ export function CanvasLayersPanel({ className }: { className?: string }) {
                         onClick={() => void flagRow(row, LAYER_HIDDEN_ATTRIBUTE, !row.hidden)}
                       >
                         {row.hidden ? (
-                          <HiddenIcon className="size-3" strokeWidth={2} />
+                          <HiddenIcon className="size-3" />
                         ) : (
-                          <VisibleIcon className="size-3" strokeWidth={2} />
+                          <VisibleIcon className="size-3" />
                         )}
                       </LayerFlagButton>
                     </>

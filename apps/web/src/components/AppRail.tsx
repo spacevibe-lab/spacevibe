@@ -87,8 +87,8 @@ export function railProjectGlyphs(
 /** A rail item whose glyph has no solid twin: the same icon at rest and while active. */
 const sameGlyphs = (glyph: RailGlyph): AppRailGlyphs => ({ idle: glyph, active: glyph });
 
-/** Hugeicons rail items: the same stroke glyph at rest and active. */
-type HugeiconRailItemId =
+/** Registry-icon rail items: the same stroke glyph at rest and active. */
+type RegistryRailItemId =
   | "home"
   | "canvas"
   | "inbox"
@@ -97,7 +97,7 @@ type HugeiconRailItemId =
   | "tasks"
   | "spaces"
   | "studio";
-const RAIL_HUGEICON_GLYPHS: Record<HugeiconRailItemId, AppRailGlyphs> = {
+const RAIL_REGISTRY_GLYPHS: Record<RegistryRailItemId, AppRailGlyphs> = {
   home: sameGlyphs(HomeIcon),
   canvas: sameGlyphs(CanvasIcon),
   inbox: sameGlyphs(InboxIcon),
@@ -105,22 +105,22 @@ const RAIL_HUGEICON_GLYPHS: Record<HugeiconRailItemId, AppRailGlyphs> = {
   automations: sameGlyphs(ClockIcon),
   tasks: sameGlyphs(TasksIcon),
   spaces: sameGlyphs(FoldersIcon),
-  // Hubs (stored id "studio"): the Hugeicons `dashboard-circle` circles.
+  // Hubs (stored id "studio"): the HubIcon circles.
   studio: sameGlyphs(HubIcon),
 };
 
 /** Central glyphs matching the Codex rail for the remaining fixed rail items. */
-const RAIL_ITEM_GLYPH_NAMES: Record<Exclude<RailItemId, HugeiconRailItemId>, string> = {
+const RAIL_ITEM_GLYPH_NAMES: Record<Exclude<RailItemId, RegistryRailItemId>, string> = {
   kanban: "columns-3-wide",
   settings: "settings-gear-4",
 };
 
-function isHugeiconRailItem(id: RailItemId): id is HugeiconRailItemId {
-  return id in RAIL_HUGEICON_GLYPHS;
+function isRegistryRailItem(id: RailItemId): id is RegistryRailItemId {
+  return id in RAIL_REGISTRY_GLYPHS;
 }
 
 export function railItemGlyphs(id: RailItemId): AppRailGlyphs {
-  if (isHugeiconRailItem(id)) return RAIL_HUGEICON_GLYPHS[id];
+  if (isRegistryRailItem(id)) return RAIL_REGISTRY_GLYPHS[id];
   return railCentralGlyphs(RAIL_ITEM_GLYPH_NAMES[id]);
 }
 

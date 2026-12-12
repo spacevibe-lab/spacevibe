@@ -1,5 +1,5 @@
 // FILE: canvasPageIcons.tsx
-// Purpose: The page list's icons: each CanvasPageIcon key drawn with one of the app's Hugeicons,
+// Purpose: The page list's icons: each CanvasPageIcon key drawn with one of the registry's icons,
 //          its label, the same glyph as SVG markup for the native page menu, and the glyph a
 //          page row shows (the default page icon when unset or when a newer client stored a key
 //          this one does not know).

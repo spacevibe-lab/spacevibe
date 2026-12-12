@@ -3,8 +3,9 @@
 //   the connector catalog.
 // Layer: Web UI support
 // Exports: BrandArtwork, KNOWN_BRAND_ARTWORK, normalizeBrandKey, readableBrandColor,
-//   BRAND_GLYPH_TILE_CLASS_NAME
+//   BRAND_GLYPH_TILE_CLASS_NAME, GitHubBrandIcon, McpBrandIcon
 
+import type { SVGProps } from "react";
 import type { IconType } from "react-icons";
 import paperAppIcon from "~/assets/brands/paper.png";
 import {
@@ -30,6 +31,16 @@ import {
   SiTodoist,
   SiVercel,
 } from "react-icons/si";
+
+// Logos the icon registry (lib/icons.tsx) re-exports: a brand keeps its own mark instead of a
+// Lucide glyph. react-icons marks its brand glyphs role="img"; beside a visible label that is an
+// unnamed picture, so the glyph is hidden from the accessibility tree like the other icons.
+export function GitHubBrandIcon(props: SVGProps<SVGSVGElement>) {
+  return <SiGithub className={props.className} style={props.style} aria-hidden />;
+}
+export function McpBrandIcon(props: SVGProps<SVGSVGElement>) {
+  return <SiModelcontextprotocol className={props.className} style={props.style} aria-hidden />;
+}
 
 export type BrandArtwork = {
   color: string;

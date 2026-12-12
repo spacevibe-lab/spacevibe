@@ -246,7 +246,7 @@ Three tiers, chosen by importance rather than taste (`components/ui/button.tsx`)
 
 ### Icons
 
-**The One-Icon-Set Rule.** New icons come from Lucide (`lucide-react`, ISC licence), added to the registry in `apps/web/src/lib/icons.tsx`; a component imports icons from `~/lib/icons`, never from a library. Brand logos stay in `components/Icons.tsx`. Why: one set keeps one stroke and style, and the registry is the one place to swap a glyph; today it mixes Hugeicons, Central, Tabler and react-icons (owner decision, 2026-12-12). Those four are legacy: replace them with Lucide when you touch them, never add to them. `apps/web/src/uiTypeRules.test.ts` ratchets the legacy icons in the registry, Central icons drawn by name (`<CentralIcon>`, `createCentralIcon*`) and direct library imports outside the registry; each count may only go down.
+**The One-Icon-Set Rule.** Icons come from Lucide (`lucide-react`, ISC licence) at its default 2px stroke, through the registry in `apps/web/src/lib/icons.tsx`; a component imports icons from `~/lib/icons`, never from a library. Brand logos stay logos: `components/Icons.tsx` and `lib/brandIcons.tsx` (the registry re-exports the GitHub and MCP marks from there). Why: one set keeps one stroke and style, and the registry is the one place to swap a glyph (owner decision, 2026-12-12; stroke 2 chosen the same day over Lucide at 1.5). The registry draws only Lucide. Central icons drawn by name (`<CentralIcon>`, `createCentralIcon*`, stored project and space icons, native menu icons) and direct react-icons imports outside the registry are legacy; `apps/web/src/uiTypeRules.test.ts` ratchets both, and each count may only go down.
 
 ### Icon buttons
 
@@ -353,7 +353,7 @@ These rules apply to every mock and rebuild of an existing surface. They exist b
 - **Don't** use `font-semibold` or `font-bold`, or add letter-spacing to small text.
 - **Don't** write an em dash, "...", or Title Case labels in product copy.
 - **Don't** put a ring or outline on plain `:focus`; use `focus-visible:`.
-- **Don't** add an icon from Hugeicons, Central, Tabler or react-icons; add a Lucide icon to `lib/icons.tsx`.
+- **Don't** add an icon from Central or react-icons, or a second icon library; add a Lucide icon to `lib/icons.tsx`.
 - **Don't** pick the smallest token to fit more on screen; density is the user's setting.
 - **Don't** drop a divider and shrink the padding in the same change.
 - **Don't** remove group labels, status lines or the selected state, or add a breadcrumb beside a sidebar that already shows the page.

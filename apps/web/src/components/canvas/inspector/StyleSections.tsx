@@ -580,7 +580,7 @@ export function OtherStylesSection({ model }: { model: InspectorModel }) {
                   className="opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100"
                   onClick={() => void model.commit({ [property]: null })}
                 >
-                  <Cancel01Icon className="size-3" strokeWidth={2} />
+                  <Cancel01Icon className="size-3" />
                 </IconButton>
               )}
             </li>

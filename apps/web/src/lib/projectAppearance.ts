@@ -52,7 +52,7 @@ export interface ProjectIconOption {
 
 /** The default folder, used as a fallback when a project has no detected favicon.
  *  It opens and closes with the project row.
- *  The value is only the persisted key: it renders the shared Hugeicons folder, not a Central asset. */
+ *  The value is only the persisted key: it renders the registry's folder icon, not a Central asset. */
 export const DEFAULT_PROJECT_ICON = "folder-2";
 
 /** Icons in the order the picker offers them. */

@@ -332,17 +332,16 @@ them sit on or point at the user's own frame content, so they keep one colour in
 whatever accent the user picked. Text follows Settings through the
 `text-ui*` tokens; radii follow the app's `--radius` scale.
 
-**Icons.** Every glyph the canvas draws today is a Hugeicons stroke-rounded icon from `~/lib/icons`
-(inlined in `lib/hugeicons.tsx`); a new glyph comes from Lucide, per DESIGN.md (The One-Icon-Set
-Rule). The Hugeicons cover the Canvas glyph wherever the canvas is named (rail, sidebar,
+**Icons.** Every glyph the canvas draws is a Lucide icon from `~/lib/icons`, per DESIGN.md (The
+One-Icon-Set Rule). They cover the Canvas glyph wherever the canvas is named (rail, sidebar,
 chat header, dock tab, library, chat cards), the toolbar's tools, the layer rows and their eye
 and lock flags, the inspector's field labels and actions, comments, the library's grid and list
-views, and the page icons. Concepts the app already draws with a Hugeicon use the same export
+views, and the page icons. Concepts the app already draws elsewhere use the same export
 (folder, plus, more, the side-panel toggles). Open full size and Back to chat are diagonal
 arrows, so they never read as the dock's own maximize. Glyphs that belong to a shared component
 stay that component's (select and menu chevrons, the checkbox, the tab close, the search field,
 the spinner), as do provider marks. Inspector glyphs go through `InspectorIcon` (14 px, or 12 px
-with a heavier stroke); other 12 px glyphs pass the same heavier stroke. A page keeps its icon key
+with `small`), all at Lucide's 2 px stroke. A page keeps its icon key
 (`CANVAS_PAGE_ICONS`); only the glyph each key draws lives in `canvasPageIcons.tsx`, and the page
 menu hands native menus that glyph as SVG markup.
 

@@ -1,9 +1,8 @@
 // FILE: pullRequestStatePresentation.tsx
 // Purpose: Single source of truth for how a pull request's (and an issue's) state renders —
 //          the sidebar thread badge, kanban card chip, list rows, detail panel, and dock tab
-//          all resolve label, color, and glyph from here so no surface can drift. Icons come
-//          from the three-node Central "reversed" family (pull-request / draft /
-//          request-closed / merge-conflict); merged uses the Hugeicons workflow-circle-06.
+//          all resolve label, color, and glyph from here so no surface can drift. Icons are the
+//          registry's Lucide git glyphs (pull request, draft, closed, merged, conflict).
 // Layer: Pull request presentation
 // Exports: PrStatePresentation, resolvePrStatePresentation, PR_STATE_PRESENTATION_ICONS,
 //          IssueStatePresentation, resolveIssueStatePresentation, ISSUE_STATE_PRESENTATION_ICONS,

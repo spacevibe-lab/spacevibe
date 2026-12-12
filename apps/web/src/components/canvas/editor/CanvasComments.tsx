@@ -703,11 +703,11 @@ function CommentThreadCard({
                           tooltip={t("workspace:canvasCommentMessageActions")}
                           className="opacity-0 group-hover/message:opacity-100 focus-visible:opacity-100 data-popup-open:opacity-100"
                         >
-                          <MoreHorizontalIcon className="size-3" strokeWidth={2} />
+                          <MoreHorizontalIcon className="size-3" />
                         </IconButton>
                       }
                     >
-                      <MoreHorizontalIcon className="size-3" strokeWidth={2} />
+                      <MoreHorizontalIcon className="size-3" />
                     </MenuTrigger>
                     <ComposerPickerMenuPopup align="end">
                       <MenuItem onClick={() => setEditing({ id: message.id, text: message.text })}>

@@ -25,7 +25,7 @@ import { ConnectorIcon } from "../ConnectorIcon";
 
 export type { MentionChipKind };
 
-// Folders are not a Central asset (null): they render the shared Hugeicons folder.
+// Folders are not a Central asset (null): they render the registry's folder icon.
 function composerMentionChipCentralIconName(
   path: string,
   kind: MentionChipKind = "path",

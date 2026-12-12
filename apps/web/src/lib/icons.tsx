@@ -1,525 +1,645 @@
-import { type CSSProperties, type FC, type SVGProps } from "react";
-import { PiSquareSplitHorizontal, PiSquareSplitVertical } from "react-icons/pi";
-import { RiApps2Line } from "react-icons/ri";
-import { SiGithub } from "react-icons/si";
-import { VscMcp } from "react-icons/vsc";
-import { cn } from "./utils";
-import { CentralIcon, getCentralIconUrl, type CentralIconVariant } from "./central-icons";
-import {
-  IconAlertCircle,
-  IconAlertOctagon,
-  IconAlertTriangle,
-  IconArchive,
-  IconArrowBackUp,
-  IconArrowForwardUp,
-  IconArrowDown,
-  IconArrowLeft,
-  IconArrowRight,
-  IconArrowUp,
-  IconArrowUpRight,
-  IconBolt,
-  IconBrain,
-  IconBulb,
-  IconBug,
-  IconCamera,
-  IconCheck,
-  IconChevronDown,
-  IconChevronLeft,
-  IconChevronRight,
-  IconChevronUp,
-  IconCircleCheck,
-  IconCircleDashed,
-  IconCoffee,
-  IconColumns2,
-  IconDots,
-  IconDownload,
-  IconEye,
-  IconFile,
-  IconFlag,
-  IconFlask2,
-  IconHistory,
-  IconInfoCircle,
-  IconLayoutDistributeHorizontal,
-  IconListCheck,
-  IconListDetails,
-  IconLoader2,
-  IconMail,
-  IconMaximize,
-  IconMinimize,
-  IconMinus,
-  IconDeviceDesktop,
-  IconDeviceLaptop,
-  IconDeviceMobileRotated,
-  IconPlugOff,
-  IconPower,
-  IconMessageCircle,
-  IconMoon,
-  IconPaperclip,
-  IconPlus,
-  IconRefresh,
-  IconRotate2,
-  IconSelector,
-  IconStar,
-  IconStarFilled,
-  IconSun,
-  IconTextWrap,
-  IconTrash,
-  IconX,
-  type TablerIcon,
-} from "@tabler/icons-react";
+// FILE: icons.tsx
+// Purpose: The app's one icon registry. Components import icons from here, never from a library.
+// Layer: Icon registry
 
-// The registry's icon type. New icons come from lucide-react; the other sets here are legacy
-// and only shrink (DESIGN.md, The One-Icon-Set Rule; uiTypeRules.test.ts).
+import { type FC, type SVGProps, useId } from "react";
+import {
+  LucideALargeSmall,
+  LucideAlignCenterHorizontal,
+  LucideAlignCenterVertical,
+  LucideAlignEndHorizontal,
+  LucideAlignEndVertical,
+  LucideAlignStartHorizontal,
+  LucideAlignStartVertical,
+  LucideAppWindow,
+  LucideArchive,
+  LucideArrowDown,
+  LucideArrowDownToLine,
+  LucideArrowLeft,
+  LucideArrowLeftRight,
+  LucideArrowLeftToLine,
+  LucideArrowRight,
+  LucideArrowRightToLine,
+  LucideArrowUp,
+  LucideArrowUpDown,
+  LucideArrowUpRight,
+  LucideArrowUpToLine,
+  LucideBell,
+  LucideBookOpen,
+  LucideBot,
+  LucideBotMessageSquare,
+  LucideBox,
+  LucideBrain,
+  LucideBug,
+  LucideCalendar,
+  LucideCamera,
+  LucideChartColumn,
+  LucideChartLine,
+  LucideChartPie,
+  LucideCheck,
+  LucideChevronDown,
+  LucideChevronLeft,
+  LucideChevronRight,
+  LucideChevronUp,
+  LucideChevronsUpDown,
+  LucideCircleAlert,
+  LucideCircleArrowUp,
+  LucideCircleCheck,
+  LucideCircleDashed,
+  LucideCircleDot,
+  LucideCircleQuestionMark,
+  LucideCircleSlash,
+  LucideClock,
+  LucideCloudSync,
+  LucideCloudUpload,
+  LucideCode,
+  LucideCoffee,
+  LucideColumns2,
+  LucideColumns3,
+  LucideComponent,
+  LucideCopy,
+  LucideCornerDownLeft,
+  LucideCornerDownRight,
+  LucideCornerUpLeft,
+  LucideDiff,
+  LucideDownload,
+  LucideDroplet,
+  LucideEllipsis,
+  LucideEraser,
+  LucideExpand,
+  LucideExternalLink,
+  LucideEye,
+  LucideEyeOff,
+  LucideFile,
+  LucideFileDiff,
+  LucideFileText,
+  LucideFlag,
+  LucideFlaskConical,
+  LucideFolder,
+  LucideFolderOpen,
+  LucideFolderPlus,
+  LucideFolders,
+  LucideFrame,
+  LucideFunnel,
+  LucideGauge,
+  LucideGift,
+  LucideGitBranch,
+  LucideGitCommitHorizontal,
+  LucideGitCompareArrows,
+  LucideGitMerge,
+  LucideGitMergeConflict,
+  LucideGitPullRequestArrow,
+  LucideGitPullRequestClosed,
+  LucideGitPullRequestCreateArrow,
+  LucideGitPullRequestDraft,
+  LucideGlobe,
+  LucideGripVertical,
+  LucideHammer,
+  LucideHand,
+  LucideHistory,
+  LucideHouse,
+  LucideImage,
+  LucideImport,
+  LucideInbox,
+  LucideInfo,
+  LucideKeyRound,
+  LucideKeyboard,
+  LucideLaptop,
+  LucideLayers,
+  LucideLayoutDashboard,
+  LucideLayoutGrid,
+  LucideLayoutGridCircles,
+  LucideLetterSpacing,
+  LucideLightbulb,
+  LucideLineHeight,
+  LucideLink,
+  LucideList,
+  LucideListChecks,
+  LucideListFilter,
+  LucideListTodo,
+  LucideLoaderCircle,
+  LucideLock,
+  LucideLockOpen,
+  LucideMail,
+  LucideMaximize,
+  LucideMaximize2,
+  LucideMessageCircle,
+  LucideMessageSquareDashed,
+  LucideMessageSquareMore,
+  LucideMessageSquarePlus,
+  LucideMessageSquareText,
+  LucideMessagesSquare,
+  LucideMic,
+  LucideMinimize,
+  LucideMinimize2,
+  LucideMinus,
+  LucideMonitor,
+  LucideMoon,
+  LucideMousePointer,
+  LucideMousePointer2,
+  LucideMousePointerClick,
+  LucideMove,
+  LucideMoveHorizontal,
+  LucideMoveVertical,
+  LucideNewspaper,
+  LucideOctagonAlert,
+  LucidePalette,
+  LucidePanelLeft,
+  LucidePanelLeftDashed,
+  LucidePanelRight,
+  LucidePanelRightDashed,
+  LucidePanelTopOpen,
+  LucidePaperclip,
+  LucidePause,
+  LucidePenTool,
+  LucidePencil,
+  LucidePencilLine,
+  LucidePilcrow,
+  LucidePin,
+  LucidePipette,
+  LucidePlay,
+  LucidePlus,
+  LucidePower,
+  LucidePresentation,
+  LucidePuzzle,
+  LucideRectangleHorizontal,
+  LucideRedo,
+  LucideRedo2,
+  LucideRefreshCw,
+  LucideRotateCcw,
+  LucideRotateCcwSquare,
+  LucideRotateCw,
+  LucideRotateCwSquare,
+  LucideRoute,
+  LucideRows3,
+  LucideSearch,
+  LucideSeparatorHorizontal,
+  LucideSeparatorVertical,
+  LucideServer,
+  LucideSettings,
+  LucideShrink,
+  LucideSlidersHorizontal,
+  LucideSmartphone,
+  LucideSparkles,
+  LucideSplit,
+  LucideSquare,
+  LucideSquareCheck,
+  LucideSquareCode,
+  LucideSquareDashed,
+  LucideSquarePen,
+  LucideSquareRoundCorner,
+  LucideSquareSplitHorizontal,
+  LucideSquareSplitVertical,
+  LucideSquareTerminal,
+  LucideSquareTextAlignBottomCenter,
+  LucideSquareTextAlignMiddleCenter,
+  LucideSquareTextAlignTopCenter,
+  LucideStar,
+  LucideSun,
+  LucideSwatchBook,
+  LucideTable,
+  LucideTablet,
+  LucideTag,
+  LucideTarget,
+  LucideTextAlignCenter,
+  LucideTextAlignEnd,
+  LucideTextAlignJustify,
+  LucideTextAlignStart,
+  LucideTextWrap,
+  LucideTrash2,
+  LucideTriangleAlert,
+  LucideType,
+  LucideUndo,
+  LucideUndo2,
+  LucideUnplug,
+  LucideUser,
+  LucideUsers,
+  LucideWorkflow,
+  LucideWrench,
+  LucideX,
+  LucideZap,
+} from "lucide-react";
+import { GitHubBrandIcon, McpBrandIcon } from "./brandIcons";
+import { cn } from "./utils";
+
+// The registry's icon type. Every glyph here is a Lucide icon (DESIGN.md, The One-Icon-Set Rule);
+// brand marks come from lib/brandIcons.tsx. uiTypeRules.test.ts keeps the legacy sets out.
 export type LucideIcon = FC<SVGProps<SVGSVGElement>>;
 
-function adaptIcon(Component: TablerIcon): LucideIcon {
-  return function AdaptedIcon(props) {
-    return <Component {...(props as any)} />;
+// A Lucide glyph drawn solid: the outline plus a fill in the same colour.
+function filled(Icon: LucideIcon): LucideIcon {
+  return function FilledIcon(props) {
+    return <Icon fill="currentColor" {...props} />;
   };
 }
 
-// Wraps a Central icon asset behind the LucideIcon API. Rendering via CSS mask
-// avoids stroke-on-stroke alpha summation that gave hand-drawn SVGs a
-// "stamped twice" look on shared vertices (the previous PinIcon bug).
-function centralIconWrapper(name: string, variant?: CentralIconVariant): LucideIcon {
-  return function CentralIconWrapper({ className, style, ...rest }) {
-    const ariaLabelRaw = (rest as { ["aria-label"]?: unknown })["aria-label"];
-    const label = typeof ariaLabelRaw === "string" ? ariaLabelRaw : undefined;
-    return (
-      <CentralIcon
-        name={name}
-        variant={variant}
-        className={typeof className === "string" ? className : undefined}
-        style={style as CSSProperties | undefined}
-        label={label}
-      />
-    );
+// Glyphs that used to be CSS-masked Central icons defaulted to 16px; keep that default so call
+// sites that never set a size do not grow to Lucide's 24px.
+function size16(Icon: LucideIcon): LucideIcon {
+  return function Size16Icon({ className, ...props }) {
+    return <Icon className={cn("size-4 shrink-0", className)} {...props} />;
   };
 }
 
-export const AppsIcon: LucideIcon = (props) => (
-  <RiApps2Line className={props.className} style={props.style} />
-);
+export const AppsIcon: LucideIcon = LucideLayoutGrid;
 // Composer stacked-panel glyphs (subagent strip / workflow run card).
-export const BackgroundTrayIcon: LucideIcon = centralIconWrapper("arrow-down-wall");
-export const ContextCompactionIcon: LucideIcon = centralIconWrapper("arrows-hide");
-export const BackToParentIcon: LucideIcon = centralIconWrapper("arrow-share-left");
-export const WorkflowIcon: LucideIcon = centralIconWrapper("agents");
-export const ComposerSendArrowIcon: LucideIcon = centralIconWrapper("arrow-up");
-export const SkillCubeIcon: LucideIcon = centralIconWrapper("building-blocks");
-export const NewThreadIcon: LucideIcon = centralIconWrapper("compose-pencil");
-// Command palette (⌘K) action glyphs: one Central outline set so the rows read as a family.
-export const ImportThreadIcon: LucideIcon = centralIconWrapper("import");
-export const UsageGaugeIcon: LucideIcon = centralIconWrapper("gauge");
-export const BugReportIcon: LucideIcon = centralIconWrapper("bug");
-export const UserIcon: LucideIcon = centralIconWrapper("user");
+export const BackgroundTrayIcon = size16(LucideArrowDownToLine);
+export const ContextCompactionIcon = size16(LucideMinimize2);
+export const BackToParentIcon = size16(LucideCornerUpLeft);
+export const WorkflowIcon = size16(LucideWorkflow);
+export const ComposerSendArrowIcon = size16(LucideArrowUp);
+export const SkillCubeIcon = size16(LucideBox);
+export const NewThreadIcon = size16(LucideSquarePen);
+// Command palette (⌘K) action glyphs.
+export const ImportThreadIcon = size16(LucideImport);
+export const UsageGaugeIcon = size16(LucideGauge);
+export const BugReportIcon = size16(LucideBug);
+export const UserIcon = size16(LucideUser);
 /** The "+" affordance behind every add/create action (Add project, activity header). */
-export const AddPlusIcon: LucideIcon = centralIconWrapper("plus-medium");
+export const AddPlusIcon = size16(LucidePlus);
 /** 2x3 dot grip for drag-to-reorder handles (provider rows, sidebar nav customize). */
-export const DragHandleIcon: LucideIcon = centralIconWrapper("dot-grid-2x3");
-export const EraserIcon: LucideIcon = centralIconWrapper("eraser");
-export const ArrowLeftIcon = adaptIcon(IconArrowLeft);
-export const ArrowRightIcon = adaptIcon(IconArrowRight);
-export const ArrowDownIcon = adaptIcon(IconArrowDown);
-export const ArrowUpIcon = adaptIcon(IconArrowUp);
-export const ArrowUpRightIcon = adaptIcon(IconArrowUpRight);
-export const SortIcon: LucideIcon = centralIconWrapper("arrow-top-bottom");
-// Single source for the robot/agent glyph. Sourced from the Central icon set so
-// every robot affordance (reasoning rows, agent-task rows, agent mention chips,
-// subagent menus, agent-activity headers) renders one identical icon. Use
-// BotIcon in React; AGENT_ROBOT_ICON_NAME for imperative DOM via
-// createCentralIconElement.
+export const DragHandleIcon = size16(LucideGripVertical);
+export const EraserIcon = size16(LucideEraser);
+export const ArrowLeftIcon: LucideIcon = LucideArrowLeft;
+export const ArrowRightIcon: LucideIcon = LucideArrowRight;
+export const ArrowDownIcon: LucideIcon = LucideArrowDown;
+export const ArrowUpIcon: LucideIcon = LucideArrowUp;
+export const ArrowUpRightIcon: LucideIcon = LucideArrowUpRight;
+export const SortIcon = size16(LucideArrowUpDown);
+// Single source for the robot/agent glyph: reasoning rows, agent-task rows, agent mention chips,
+// subagent menus and agent-activity headers render this one icon. AGENT_ROBOT_ICON_NAME is the
+// Central name imperative DOM still resolves through createCentralIconElement.
 export const AGENT_ROBOT_ICON_NAME = "robot-3";
-export const BotIcon: LucideIcon = centralIconWrapper(AGENT_ROBOT_ICON_NAME);
-export const BookOpenIcon: LucideIcon = centralIconWrapper("newspaper-2");
-export const BugIcon = adaptIcon(IconBug);
-export const CameraIcon = adaptIcon(IconCamera);
-export const CheckIcon = adaptIcon(IconCheck);
-export const ChevronDownIcon = adaptIcon(IconChevronDown);
-export const ChevronLeftIcon = adaptIcon(IconChevronLeft);
-export const ChevronRightIcon = adaptIcon(IconChevronRight);
-export const ChevronUpIcon = adaptIcon(IconChevronUp);
-export const ChevronsUpDownIcon = adaptIcon(IconSelector);
-export const CircleAlertIcon = adaptIcon(IconAlertCircle);
-export const OctagonAlertIcon = adaptIcon(IconAlertOctagon);
-export const CircleCheckIcon = adaptIcon(IconCircleCheck);
-export const CircleDashedIcon = adaptIcon(IconCircleDashed);
-// User-input rows: a question-mark circle while the agent waits for an answer,
-// and an up-arrow circle once the answer is submitted. Sourced from the Central
-// set so they sit visually beside the other timeline glyphs (robot, search, …).
-export const CircleQuestionIcon: LucideIcon = centralIconWrapper("circle-questionmark");
-export const ArrowUpCircleIcon: LucideIcon = centralIconWrapper("arrow-up-circle");
-export const CloudSyncIcon = centralIconWrapper("cloud-sync");
-export const Columns2Icon = adaptIcon(IconColumns2);
-export const CoffeeIcon = adaptIcon(IconCoffee);
-export const ChangesIcon = centralIconWrapper("changes");
+export const BotIcon = size16(LucideBot);
+export const BookOpenIcon = size16(LucideNewspaper);
+export const BugIcon: LucideIcon = LucideBug;
+export const CameraIcon: LucideIcon = LucideCamera;
+export const CheckIcon: LucideIcon = LucideCheck;
+export const ChevronDownIcon: LucideIcon = LucideChevronDown;
+export const ChevronLeftIcon: LucideIcon = LucideChevronLeft;
+export const ChevronRightIcon: LucideIcon = LucideChevronRight;
+export const ChevronUpIcon: LucideIcon = LucideChevronUp;
+export const ChevronsUpDownIcon: LucideIcon = LucideChevronsUpDown;
+export const CircleAlertIcon: LucideIcon = LucideCircleAlert;
+export const OctagonAlertIcon: LucideIcon = LucideOctagonAlert;
+export const CircleCheckIcon: LucideIcon = LucideCircleCheck;
+export const CircleDashedIcon: LucideIcon = LucideCircleDashed;
+// User-input rows: a question-mark circle while the agent waits for an answer, and an up-arrow
+// circle once the answer is submitted.
+export const CircleQuestionIcon = size16(LucideCircleQuestionMark);
+export const ArrowUpCircleIcon = size16(LucideCircleArrowUp);
+export const CloudSyncIcon = size16(LucideCloudSync);
+export const Columns2Icon: LucideIcon = LucideColumns2;
+export const CoffeeIcon: LucideIcon = LucideCoffee;
+export const ChangesIcon = size16(LucideFileDiff);
 /** The one "Keybindings" glyph: the Help menu row, the feature tour, and (by basename) the
  *  Settings nav entry, so the three always match. */
 export const KEYBINDINGS_ICON_NAME = "shortcut";
-export const KeyboardIcon: LucideIcon = centralIconWrapper(KEYBINDINGS_ICON_NAME);
+export const KeyboardIcon = size16(LucideKeyboard);
+// COPY_ICON_NAME is the Central name native context menus resolve by name.
 export const COPY_ICON_NAME = "square-behind-square-6";
-// The in-app copy glyph is the mirrored Hugeicons copy; COPY_ICON_NAME stays the Central name
-// native context menus resolve by name.
-export { Copy01MirroredIcon as CopyIcon } from "./hugeicons";
-export const LightbulbIcon = adaptIcon(IconBulb);
-export const LinkIcon = centralIconWrapper("chain-link-3");
-// Pull request menu glyphs: a text page for "View PR", the Central GitHub mark for the
-// inline "Open in GitHub" button, and a plus bubble for "Add to chat".
-export const PageTextIcon: LucideIcon = centralIconWrapper("page-text");
-export const GitHubMarkIcon: LucideIcon = centralIconWrapper("github");
-export const ChatBubblePlusIcon: LucideIcon = centralIconWrapper("bubble-plus");
-export const DiffIcon = centralIconWrapper("difference-modified");
-export const DownloadIcon = adaptIcon(IconDownload);
+export const CopyIcon: LucideIcon = LucideCopy;
+export const LightbulbIcon: LucideIcon = LucideLightbulb;
+export const LinkIcon = size16(LucideLink);
+// Pull request menu glyphs: a text page for "View PR", the GitHub mark for the inline "Open in
+// GitHub" button, and a plus bubble for "Add to chat".
+export const PageTextIcon = size16(LucideFileText);
+export const GitHubMarkIcon = size16(GitHubBrandIcon);
+export const ChatBubblePlusIcon = size16(LucideMessageSquarePlus);
+export const DiffIcon = size16(LucideDiff);
 export const BELL_ICON_NAME = "notes";
-export const BellIcon: LucideIcon = centralIconWrapper(BELL_ICON_NAME);
-export const EllipsisIcon = adaptIcon(IconDots);
-export const EyeIcon = adaptIcon(IconEye);
-export const LayersIcon: LucideIcon = centralIconWrapper("layers-three");
-// Markdown Source/Preview toggle glyphs, sourced from the Central set so the
-// file-preview header controls share one visual language with the rest of the
-// chrome (raw source = code brackets, rendered preview = open eye).
-export const CodeIcon: LucideIcon = centralIconWrapper("code");
+export const BellIcon = size16(LucideBell);
+export const EllipsisIcon: LucideIcon = LucideEllipsis;
+export const EyeIcon: LucideIcon = LucideEye;
+export const LayersIcon = size16(LucideLayers);
+// Markdown Source/Preview toggle glyphs (raw source = code brackets, rendered preview = open eye).
+export const CodeIcon = size16(LucideCode);
 export const EYE_OPEN_ICON_NAME = "eye-open";
-export const EyeOpenIcon: LucideIcon = centralIconWrapper(EYE_OPEN_ICON_NAME);
-export const PaperclipIcon = adaptIcon(IconPaperclip);
-export const ArchiveIcon = adaptIcon(IconArchive);
-export const BrainIcon = adaptIcon(IconBrain);
-export const FileIcon = adaptIcon(IconFile);
-export const FlagIcon = adaptIcon(IconFlag);
-export const FlaskConicalIcon = adaptIcon(IconFlask2);
-export const GitCommitIcon: LucideIcon = centralIconWrapper("commits");
-export const GitMergeIcon: LucideIcon = centralIconWrapper("merged");
-export const PushIcon: LucideIcon = centralIconWrapper("cloud-simple-upload");
-// react-icons marks its brand glyphs role="img"; beside a visible label that is an unnamed
-// picture, so the glyph is hidden from the accessibility tree like the other icons here.
-export const GitHubIcon: LucideIcon = (props) => (
-  <SiGithub className={props.className} style={props.style} aria-hidden />
-);
-// Issue state glyphs, GitHub's shapes from the same Central outline set: a ring with a dot
-// (open), a checked ring (closed as completed), and a struck ring (closed as not planned).
-export const IssueOpenedIcon: LucideIcon = centralIconWrapper("record");
-export const IssueClosedIcon: LucideIcon = centralIconWrapper("circle-check");
-export const IssueNotPlannedIcon: LucideIcon = centralIconWrapper("circle-ban-sign");
-// Three descending-width lines — the app's one "filter controls" glyph (pull
-// request list filters, and anywhere else that opens a filter popover).
-export const FilterIcon: LucideIcon = centralIconWrapper("filter-2");
+export const EyeOpenIcon = size16(LucideEye);
+export const PaperclipIcon: LucideIcon = LucidePaperclip;
+export const ArchiveIcon: LucideIcon = LucideArchive;
+export const BrainIcon: LucideIcon = LucideBrain;
+export const FileIcon: LucideIcon = LucideFile;
+export const FlagIcon: LucideIcon = LucideFlag;
+export const FlaskConicalIcon: LucideIcon = LucideFlaskConical;
+export const GitCommitIcon = size16(LucideGitCommitHorizontal);
+export const GitMergeIcon = size16(LucideGitMerge);
+export const PushIcon = size16(LucideCloudUpload);
+export const GitHubIcon: LucideIcon = GitHubBrandIcon;
+// Issue state glyphs, GitHub's shapes: a ring with a dot (open), a checked ring (closed as
+// completed), and a struck ring (closed as not planned).
+export const IssueOpenedIcon = size16(LucideCircleDot);
+export const IssueClosedIcon = size16(LucideCircleCheck);
+export const IssueNotPlannedIcon = size16(LucideCircleSlash);
+// Three descending-width lines: the app's one "filter controls" glyph (pull request list
+// filters, and anywhere else that opens a filter popover).
+export const FilterIcon = size16(LucideListFilter);
 // GitHub labels (the code review label filter).
-export const TagIcon: LucideIcon = centralIconWrapper("tag");
+export const TagIcon = size16(LucideTag);
 // Two-person glyph for "reviewers"/"people" rows (pull request meta grid).
-export const UsersIcon: LucideIcon = centralIconWrapper("user-group");
-// One globe for the whole app (browser rows, web search, favicon fallback,
-// local servers): the Central glyph, so it matches the other work-row icons.
-export const GlobeIcon: LucideIcon = centralIconWrapper("globe");
+export const UsersIcon = size16(LucideUsers);
+// One globe for the whole app (browser rows, web search, favicon fallback, local servers).
+export const GlobeIcon = size16(LucideGlobe);
 export const WebSearchIcon: LucideIcon = GlobeIcon;
-// Hosts — the machines an account can reach. A rack rather than a
-// laptop: a host is as often a VPS as it is someone's desk.
-export const ServerIcon: LucideIcon = centralIconWrapper("server");
+// Hosts: the machines an account can reach. A rack rather than a laptop: a host is as often a
+// VPS as it is someone's desk.
+export const ServerIcon = size16(LucideServer);
 // Handset glyph for the iOS Simulator dock pane.
-export const DeviceMobileIcon: LucideIcon = centralIconWrapper("phone");
+export const DeviceMobileIcon = size16(LucideSmartphone);
 // Connections device rows: a paired iPad, and any paired computer.
-export const DeviceTabletIcon: LucideIcon = centralIconWrapper("tablet");
-export const DeviceComputerIcon: LucideIcon = centralIconWrapper("macbook");
+export const DeviceTabletIcon = size16(LucideTablet);
+export const DeviceComputerIcon = size16(LucideLaptop);
 // Hardware-button glyphs for the simulator's control rail.
-export const DeviceHomeIcon: LucideIcon = centralIconWrapper("home");
-export const DeviceShutterIcon: LucideIcon = centralIconWrapper("camera-1");
-// Simulator toolbar: start/stop a screen recording, turn the view, power the
-// device off, and let go of it. The two Tabler glyphs have no Central
-// equivalent that reads as unambiguously as a rotating handset and a power symbol.
-export const DeviceRecordIcon: LucideIcon = centralIconWrapper("record");
-export const DeviceRecordStopIcon: LucideIcon = centralIconWrapper("stop", "fill");
-export const DeviceRotateIcon = adaptIcon(IconDeviceMobileRotated);
-export const DevicePowerIcon = adaptIcon(IconPower);
-export const DeviceDetachIcon = adaptIcon(IconPlugOff);
-export const McpIcon: LucideIcon = (props) => (
-  <VscMcp className={props.className} style={props.style} />
-);
-export const PluginIcon: LucideIcon = centralIconWrapper("puzzle");
+export const DeviceHomeIcon = size16(LucideHouse);
+export const DeviceShutterIcon = size16(LucideCamera);
+// Simulator toolbar: start/stop a screen recording, turn the view, power the device off, and
+// let go of it.
+export const DeviceRecordIcon = size16(LucideCircleDot);
+export const DeviceRecordStopIcon = size16(filled(LucideSquare));
+export const DeviceRotateIcon: LucideIcon = LucideRotateCcwSquare;
+export const DevicePowerIcon: LucideIcon = LucidePower;
+export const DeviceDetachIcon: LucideIcon = LucideUnplug;
+export const McpIcon: LucideIcon = McpBrandIcon;
+export const PluginIcon = size16(LucidePuzzle);
 // Single hammer/build glyph (tool-call rows, codex provider, "build" scripts).
-// Sourced from the Central set so it matches the other work-row icons (pencil,
-// terminal, skill cube) it sits beside, instead of the Tabler wrench it used to be.
-export const HammerIcon: LucideIcon = centralIconWrapper("hammer");
-export const HistoryIcon = adaptIcon(IconHistory);
+export const HammerIcon = size16(LucideHammer);
+export const HistoryIcon: LucideIcon = LucideHistory;
 /** Hand a to-do to an agent. */
-export const DelegateIcon: LucideIcon = centralIconWrapper("sparkles-two");
-export const CalendarIcon: LucideIcon = centralIconWrapper("calendar-1");
-export const InfoIcon = adaptIcon(IconInfoCircle);
-export const KanbanIcon = centralIconWrapper("columns-3-wide");
+export const DelegateIcon = size16(LucideBotMessageSquare);
+export const CalendarIcon = size16(LucideCalendar);
+export const InfoIcon: LucideIcon = LucideInfo;
+export const KanbanIcon = size16(LucideColumns3);
 /** Take-control affordance for the computer dock pane. */
-export const CursorClickIcon: LucideIcon = centralIconWrapper("cursor-click");
-export const ListChecksIcon = adaptIcon(IconListCheck);
-export const ListTodoIcon = adaptIcon(IconListDetails);
-export const Loader2Icon = adaptIcon(IconLoader2);
-export const LoaderCircleIcon = adaptIcon(IconLoader2);
-export const LoaderIcon = adaptIcon(IconLoader2);
-export const MailIcon = adaptIcon(IconMail);
-export const Maximize2 = adaptIcon(IconMaximize);
-export const Minimize2 = adaptIcon(IconMinimize);
-export const MessageCircleIcon = adaptIcon(IconMessageCircle);
-export const MinusIcon = adaptIcon(IconMinus);
-export const ChatBubbleIcon: LucideIcon = centralIconWrapper("bubble-text");
-// Canonical side-chat glyph — every sidechat surface (right dock pane, environment
-// panel rows, tabs) must use this one so the feature reads consistently.
-export const MicIcon: LucideIcon = centralIconWrapper("microphone");
-export const PanelLeftIcon = centralIconWrapper("sidebar-simple-left-wide");
-export const PanelRightCloseIcon = centralIconWrapper("sidebar-simple-right-wide");
-export const WindowIcon: LucideIcon = centralIconWrapper("window");
-export const LayoutSidebarIcon: LucideIcon = centralIconWrapper("layout-sidebar");
+export const CursorClickIcon = size16(LucideMousePointerClick);
+export const ListChecksIcon: LucideIcon = LucideListChecks;
+export const ListTodoIcon: LucideIcon = LucideListTodo;
+export const Loader2Icon: LucideIcon = LucideLoaderCircle;
+export const LoaderCircleIcon: LucideIcon = LucideLoaderCircle;
+export const LoaderIcon: LucideIcon = LucideLoaderCircle;
+export const MailIcon: LucideIcon = LucideMail;
+export const Maximize2: LucideIcon = LucideMaximize;
+export const Minimize2: LucideIcon = LucideMinimize;
+export const MessageCircleIcon: LucideIcon = LucideMessageCircle;
+export const MinusIcon: LucideIcon = LucideMinus;
+export const ChatBubbleIcon = size16(LucideMessageSquareText);
+// Canonical side-chat glyph: every sidechat surface (right dock pane, environment panel rows,
+// tabs) must use this one so the feature reads consistently.
+export const MicIcon = size16(LucideMic);
+export const PanelLeftIcon = size16(LucidePanelLeft);
+export const PanelRightCloseIcon = size16(LucidePanelRight);
+export const WindowIcon = size16(LucideAppWindow);
+export const LayoutSidebarIcon = size16(LucidePanelLeft);
 export const PENCIL_ICON_NAME = "pencil";
-export const PencilIcon: LucideIcon = centralIconWrapper(PENCIL_ICON_NAME);
+export const PencilIcon = size16(LucidePencil);
 export const PIN_ICON_NAME = "pin";
-export const PinIcon: LucideIcon = centralIconWrapper(PIN_ICON_NAME);
-// Solid pin from the fill set — used wherever a pin reflects "pinned" status
-// (project + thread rows and their hover cards) rather than a neutral action.
-export const PinFilledIcon: LucideIcon = centralIconWrapper("pin", "fill");
-export const PauseIcon: LucideIcon = centralIconWrapper("pause", "fill");
-export const PlayIcon: LucideIcon = centralIconWrapper("play", "fill");
-// Outline transport glyphs (Central "reversed" set) for surfaces that read as a
-// row of neutral actions rather than playback state — e.g. the composer goal strip.
-export const PauseOutlineIcon: LucideIcon = centralIconWrapper("pause");
-export const PlayOutlineIcon: LucideIcon = centralIconWrapper("play");
-/** Outline trash can from the Central set (Trash2 is the legacy Tabler glyph). */
-export const TrashCanIcon: LucideIcon = centralIconWrapper("trash-can");
+export const PinIcon = size16(LucidePin);
+// Solid pin: used wherever a pin reflects "pinned" status (project + thread rows and their
+// hover cards) rather than a neutral action.
+export const PinFilledIcon = size16(filled(LucidePin));
+export const PauseIcon = size16(filled(LucidePause));
+export const PlayIcon = size16(filled(LucidePlay));
+// Outline transport glyphs for surfaces that read as a row of neutral actions rather than
+// playback state, e.g. the composer goal strip.
+export const PauseOutlineIcon = size16(LucidePause);
+export const PlayOutlineIcon = size16(LucidePlay);
+export const TrashCanIcon = size16(LucideTrash2);
 // Persistent thread goal ("Pursuing goal" strip, /goal surfaces).
-export const GoalIcon: LucideIcon = centralIconWrapper("target-arrow");
-export const Plus = adaptIcon(IconPlus);
-export const PlusIcon = adaptIcon(IconPlus);
-export const RefreshCwIcon = adaptIcon(IconRefresh);
-export const RotateCcwIcon = adaptIcon(IconRotate2);
-export const Rows3Icon = adaptIcon(IconLayoutDistributeHorizontal);
-export const SearchIcon: LucideIcon = centralIconWrapper("magnifying-glass");
-// Single source for the settings gear. Every settings affordance renders this
-// one Central glyph so gears stay identical across the chrome.
-export const SettingsIcon: LucideIcon = centralIconWrapper("settings-gear-4");
-export const StarIcon = adaptIcon(IconStar);
-export const StarFilledIcon = adaptIcon(IconStarFilled);
-export const SunIcon = adaptIcon(IconSun);
-export const MoonIcon = adaptIcon(IconMoon);
-export const DeviceLaptopIcon = adaptIcon(IconDeviceLaptop);
-export const MonitorIcon = adaptIcon(IconDeviceDesktop);
-export const StopIcon: LucideIcon = centralIconWrapper("stop", "fill");
-export const StopFilledIcon: LucideIcon = centralIconWrapper("stop", "fill");
-export const SquareSplitHorizontal: LucideIcon = (props) => (
-  <PiSquareSplitHorizontal className={props.className} style={props.style} />
-);
-export const SquareSplitVertical: LucideIcon = (props) => (
-  <PiSquareSplitVertical className={props.className} style={props.style} />
-);
-const TemporaryThreadGlyph = centralIconWrapper("bubble-annotation-5");
-// Dotted "annotation" chat bubble — the temporary thread marker shown on the
-// composer toggle and beside temporary threads in the sidebar.
+export const GoalIcon = size16(LucideTarget);
+export const Plus: LucideIcon = LucidePlus;
+export const PlusIcon: LucideIcon = LucidePlus;
+export const RefreshCwIcon: LucideIcon = LucideRefreshCw;
+export const RotateCcwIcon: LucideIcon = LucideRotateCcw;
+export const Rows3Icon: LucideIcon = LucideRows3;
+export const SearchIcon = size16(LucideSearch);
+// Single source for the settings gear, so gears stay identical across the chrome.
+export const SettingsIcon = size16(LucideSettings);
+export const StarIcon: LucideIcon = LucideStar;
+export const StarFilledIcon = filled(LucideStar);
+export const SunIcon: LucideIcon = LucideSun;
+export const MoonIcon: LucideIcon = LucideMoon;
+export const DeviceLaptopIcon: LucideIcon = LucideLaptop;
+export const MonitorIcon: LucideIcon = LucideMonitor;
+export const StopIcon = size16(filled(LucideSquare));
+export const StopFilledIcon = StopIcon;
+export const SquareSplitHorizontal: LucideIcon = LucideSquareSplitHorizontal;
+export const SquareSplitVertical: LucideIcon = LucideSquareSplitVertical;
+// Dashed chat bubble: the temporary thread marker shown on the composer toggle and beside
+// temporary threads in the sidebar.
 export const TemporaryThreadIcon: LucideIcon = ({ className, ...props }) => (
-  <TemporaryThreadGlyph className={cn("size-3.5 shrink-0", className)} {...props} />
+  <LucideMessageSquareDashed className={cn("size-3.5 shrink-0", className)} {...props} />
 );
-export const TextWrapIcon = adaptIcon(IconTextWrap);
-export const Trash2 = adaptIcon(IconTrash);
-export const TriangleAlertIcon = adaptIcon(IconAlertTriangle);
-export const Undo2Icon = adaptIcon(IconArrowBackUp);
-// Single source for every "reset / restore default / revert" affordance (settings
-// row resets, Restore defaults, effort-slider reset, space reset, file revert):
-// the Central reversed counter-clockwise arrow, never a Tabler/Lucide rotate glyph.
-export const ResetIcon: LucideIcon = centralIconWrapper("arrow-rotate-counter-clockwise");
-export const Redo2Icon = adaptIcon(IconArrowForwardUp);
-export const XIcon = adaptIcon(IconX);
-export const ZapIcon = adaptIcon(IconBolt);
-// Single source for the fast-mode glyph. Every fast-mode affordance (composer
-// trait badges, the effort-header toggle, the /fast command) renders this one solid
-// lightning bolt from the Central fill set instead of mixing Tabler/Ionicons bolts.
-export const FastModeIcon: LucideIcon = centralIconWrapper("zap", "fill");
-// Outline twin of FastModeIcon (Central reversed set) for the inactive toggle state.
-export const FastModeOutlineIcon: LucideIcon = centralIconWrapper("zap");
+export const TextWrapIcon: LucideIcon = LucideTextWrap;
+export const Trash2: LucideIcon = LucideTrash2;
+export const TriangleAlertIcon: LucideIcon = LucideTriangleAlert;
+export const Undo2Icon: LucideIcon = LucideUndo2;
+// Single source for every "reset / restore default / revert" affordance (settings row resets,
+// Restore defaults, effort-slider reset, space reset, file revert).
+export const ResetIcon = size16(LucideRotateCcw);
+export const Redo2Icon: LucideIcon = LucideRedo2;
+export const XIcon: LucideIcon = LucideX;
+export const ZapIcon: LucideIcon = LucideZap;
+// Single source for the fast-mode glyph. Every fast-mode affordance (composer trait badges, the
+// effort-header toggle, the /fast command) renders this one solid lightning bolt.
+export const FastModeIcon = size16(filled(LucideZap));
+// Outline twin of FastModeIcon for the inactive toggle state.
+export const FastModeOutlineIcon = size16(LucideZap);
 
-const fastModeZapMask = `url("${getCentralIconUrl("zap", "fill")}")`;
-const ultrafastEchoMask: CSSProperties = {
-  maskImage: `${fastModeZapMask}, ${fastModeZapMask}`,
-  maskSize: "0.875rem 0.875rem",
-  maskPosition: "0.25rem center, 0.1rem center",
-  maskRepeat: "no-repeat",
-  // Cut a shifted copy of the foreground out of the rear bolt, leaving a clear gap.
-  maskComposite: "subtract",
-};
+// Lucide's zap outline, drawn twice by UltrafastModeIcon.
+const ZAP_PATH =
+  "M15.914 4a1.5 1.5 0 0 0-2.474-1.561l-9 9A1.5 1.5 0 0 0 5.5 14h4.002a.5.5 0 0 1 .471.666L8.086 20a1.5 1.5 0 0 0 2.475 1.56l9-9A1.5 1.5 0 0 0 18.5 10h-3.997a.5.5 0 0 1-.472-.667z";
+// Two 14px bolts on a 18×16 box: the front one at the left edge, the rear one 4px right of it.
+const boltAt = (x: number) => `translate(${x} 1) scale(${14 / 24})`;
 
 export function UltrafastModeIcon(props: { className?: string | undefined }) {
+  const maskId = useId();
   return (
-    <span
+    <svg
       aria-hidden="true"
-      className={cn("relative inline-block h-4 w-[1.125rem] shrink-0", props.className)}
+      viewBox="0 0 18 16"
+      fill="currentColor"
+      stroke="currentColor"
+      strokeWidth={2}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={cn("h-4 w-[1.125rem] shrink-0", props.className)}
     >
-      <span className="absolute inset-0 bg-current" style={ultrafastEchoMask} />
-      <FastModeIcon className="absolute top-1/2 left-0 size-3.5 -translate-y-1/2" />
-    </span>
+      {/* Cut a shifted copy of the front bolt out of the rear one, leaving a clear gap. */}
+      <mask id={maskId} maskUnits="userSpaceOnUse" x={0} y={0} width={18} height={16}>
+        <rect width={18} height={16} fill="white" stroke="none" />
+        <path d={ZAP_PATH} transform={boltAt(1.6)} fill="black" stroke="black" />
+      </mask>
+      <g mask={`url(#${maskId})`}>
+        <path d={ZAP_PATH} transform={boltAt(4)} />
+      </g>
+      <path d={ZAP_PATH} transform={boltAt(0)} />
+    </svg>
   );
 }
 
 // Sidebar and panel toggles, expand/collapse, top-bar add, handoff, Hubs, the rail's update
-// button, the one closed / one open folder every project and path row shares, add-folder, and the
-// stacked-folders glyph used as the single representation of a file tree / explorer surface
-// (right-dock explorer, editor Files activity, diff file-tree toggle), Home, Inbox, Code review,
-// Tasks, Worktrees (the split glyph turned to point right), Editor view, Computer use (a mirrored
-// pointer), the one terminal glyph, open-outside-the-app, and the schedule clock that doubles as the automation glyph everywhere it appears (meta chip,
-// Automations nav, slash command, created card, environment section) (Hugeicons, inlined).
-export {
-  AiBrain01Icon as ThinkingIcon,
-  HammerIcon as WorkingIcon,
-  Loading03Icon as ActivityLoadingIcon,
-  MessageSearch01Icon as MessageDeliveryCheckIcon,
-  BookOpen01Icon as WorkDetailsIcon,
-  AppleReminderIcon as TasksIcon,
-  ArrowDataTransferHorizontalIcon as HandoffIcon,
-  CheckmarkSquare02Icon as CheckboxCheckedIcon,
-  Navigation03Icon as ComputerUseIcon,
-  ClockHour7Icon as ClockIcon,
-  CollapseIcon as PanelCollapseIcon,
-  DashboardCircleIcon as HubIcon,
-  Download01Icon as UpdateDownloadIcon,
-  ExpandIcon as PanelExpandIcon,
-  EraserIcon as ClearReadIcon,
-  Folder02Icon as FolderOpenIcon,
-  FolderAddIcon,
-  FolderClosedIcon as FolderIcon,
-  BookOpen01Icon as BookIcon,
-  // Transcript file reads (rows and collapsed read groups) wear the page.
-  File01Icon as FileReadIcon,
-  // A transcript tool-call group that mixes kinds.
-  Layers01Icon as ToolGroupMixedIcon,
-  // Generic (dynamic) tool-call rows in the transcript.
-  ToolsIcon as ToolCallIcon,
-  GiftIcon,
-  MessageEdit01Icon as FeedbackIcon,
-  SlidersHorizontalIcon as CustomizeIcon,
-  FolderLibraryIcon as FoldersIcon,
-  GitMergeConflictIcon,
-  GitPullRequestArrowIcon as GitPullRequestIcon,
-  GitPullRequestClosedIcon,
-  GitPullRequestCreateArrowIcon as CreatePullRequestIcon,
-  GitPullRequestDraftIcon,
-  // Forking a thread reuses the branch glyph, so fork and branch share one visual.
-  WorkflowCircle05Icon as GitBranchIcon,
-  WorkflowCircle05Icon as GitForkIcon,
-  SidechatIcon,
-  SourceCodeSquareIcon as EditorViewIcon,
-  GitCompareArrowsIcon as CodeReviewIcon,
-  Home07Icon as HomeIcon,
-  InboxIcon,
-  Camera01Icon,
-  CornerDownRightIcon as SteerIcon,
-  // Agent-created child threads nested under their creator.
-  CornerDownRightIcon as ChildThreadsIcon,
-  Key01Icon,
-  MoreHorizontalIcon,
-  LinkSquare02Icon as ExternalLinkIcon,
-  LayoutAlignLeftIcon,
-  LayoutAlignRightIcon,
-  LayoutLeftIcon,
-  LayoutRightIcon,
-  PanelTopOpenIcon,
-  PlusSignIcon,
-  SquareIcon as CheckboxUncheckedIcon,
-  SplitIcon as WorktreeIcon,
-  SquareTerminalIcon as TerminalIcon,
-  // Merged pull requests (the PR-state glyph); merge *actions* keep GitMergeIcon.
-  WorkflowCircle06Icon as GitMergedSimpleIcon,
-} from "./hugeicons";
+// button, the one closed / one open folder every project and path row shares, add-folder, the
+// stacked-folders glyph used as the single representation of a file tree / explorer surface,
+// Home, Inbox, Code review, Tasks, Worktrees, Editor view, Computer use, the one terminal glyph,
+// open-outside-the-app, and the schedule clock that doubles as the automation glyph.
+export const ThinkingIcon: LucideIcon = LucideBrain;
+export const WorkingIcon: LucideIcon = LucideHammer;
+export const ActivityLoadingIcon: LucideIcon = LucideLoaderCircle;
+export const MessageDeliveryCheckIcon: LucideIcon = LucideMessageSquareText;
+export const WorkDetailsIcon: LucideIcon = LucideBookOpen;
+export const TasksIcon: LucideIcon = LucideListTodo;
+export const HandoffIcon: LucideIcon = LucideArrowLeftRight;
+export const CheckboxCheckedIcon: LucideIcon = LucideSquareCheck;
+export const ComputerUseIcon: LucideIcon = LucideMousePointer2;
+export const ClockIcon: LucideIcon = LucideClock;
+export const PanelCollapseIcon: LucideIcon = LucideShrink;
+export const HubIcon: LucideIcon = LucideLayoutGridCircles;
+export const UpdateDownloadIcon: LucideIcon = LucideDownload;
+export const DownloadIcon: LucideIcon = LucideDownload;
+export const PanelExpandIcon: LucideIcon = LucideExpand;
+export const ClearReadIcon: LucideIcon = LucideEraser;
+export const FolderOpenIcon: LucideIcon = LucideFolderOpen;
+export const FolderAddIcon: LucideIcon = LucideFolderPlus;
+export const FolderIcon: LucideIcon = LucideFolder;
+export const BookIcon: LucideIcon = LucideBookOpen;
+// Transcript file reads (rows and collapsed read groups) wear the page.
+export const FileReadIcon: LucideIcon = LucideFileText;
+// A transcript tool-call group that mixes kinds.
+export const ToolGroupMixedIcon: LucideIcon = LucideLayers;
+// Generic (dynamic) tool-call rows in the transcript.
+export const ToolCallIcon: LucideIcon = LucideWrench;
+export const GiftIcon: LucideIcon = LucideGift;
+export const FeedbackIcon: LucideIcon = LucideMessageSquareMore;
+export const CustomizeIcon: LucideIcon = LucideSlidersHorizontal;
+export const FoldersIcon: LucideIcon = LucideFolders;
+export const GitMergeConflictIcon: LucideIcon = LucideGitMergeConflict;
+export const GitPullRequestIcon: LucideIcon = LucideGitPullRequestArrow;
+export const GitPullRequestClosedIcon: LucideIcon = LucideGitPullRequestClosed;
+export const CreatePullRequestIcon: LucideIcon = LucideGitPullRequestCreateArrow;
+export const GitPullRequestDraftIcon: LucideIcon = LucideGitPullRequestDraft;
+// Forking a thread reuses the branch glyph, so fork and branch share one visual.
+export const GitBranchIcon: LucideIcon = LucideGitBranch;
+export const GitForkIcon: LucideIcon = LucideGitBranch;
+export const SidechatIcon: LucideIcon = LucideMessagesSquare;
+export const EditorViewIcon: LucideIcon = LucideSquareCode;
+export const CodeReviewIcon: LucideIcon = LucideGitCompareArrows;
+export const HomeIcon: LucideIcon = LucideHouse;
+export const InboxIcon: LucideIcon = LucideInbox;
+export const Camera01Icon: LucideIcon = LucideCamera;
+export const SteerIcon: LucideIcon = LucideCornerDownRight;
+// Agent-created child threads nested under their creator.
+export const ChildThreadsIcon: LucideIcon = LucideCornerDownRight;
+export const Key01Icon: LucideIcon = LucideKeyRound;
+export const MoreHorizontalIcon: LucideIcon = LucideEllipsis;
+export const ExternalLinkIcon: LucideIcon = LucideExternalLink;
+// Sidebar and right-dock toggles: the dashed panel while it is closed, the solid one while open.
+export const LayoutAlignLeftIcon: LucideIcon = LucidePanelLeftDashed;
+export const LayoutAlignRightIcon: LucideIcon = LucidePanelRightDashed;
+export const LayoutLeftIcon: LucideIcon = LucidePanelLeft;
+export const LayoutRightIcon: LucideIcon = LucidePanelRight;
+export const PanelTopOpenIcon: LucideIcon = LucidePanelTopOpen;
+export const PlusSignIcon: LucideIcon = LucidePlus;
+export const CheckboxUncheckedIcon: LucideIcon = LucideSquare;
+export const WorktreeIcon: LucideIcon = LucideSplit;
+export const TerminalIcon: LucideIcon = LucideSquareTerminal;
+// Merged pull requests (the PR-state glyph); merge *actions* keep GitMergeIcon.
+export const GitMergedSimpleIcon: LucideIcon = LucideGitMerge;
 
-// The design canvas: its glyph wherever the canvas is named (rail, sidebar, chat header, dock tab,
-// library, chat cards), the toolbar's tools, the layers panel's rows and flags, the inspector's
-// field labels and actions, comments, the library's views, and the page icons. Concepts the app
-// already draws with a Hugeicon (folder, plus, more, expand/collapse, the side-panel toggles) use
-// those exports above (Hugeicons, inlined).
-export {
-  PaintBoardIcon as CanvasIcon,
-  Cursor01Icon as CursorIcon,
-  HandIcon,
-  FrameIcon as FrameToolIcon,
-  RectangularIcon as RectangleIcon,
-  TextIcon as TextToolIcon,
-  Image01Icon as ImageIcon,
-  Comment01Icon as CommentIcon,
-  Undo03Icon as UndoIcon,
-  Redo03Icon as RedoIcon,
-  // Inline SVG layers and the Vector page icon.
-  PenTool03Icon as VectorIcon,
-  ViewIcon as VisibleIcon,
-  ViewOffSlashIcon as HiddenIcon,
-  SquareLock02Icon as LockIcon,
-  SquareUnlock02Icon as UnlockIcon,
-  ArrowShrinkIcon as ResizeToFitIcon,
-  ArrowExpandIcon as ResizeToFillIcon,
-  AlignLeftIcon,
-  AlignHorizontalCenterIcon,
-  AlignRightIcon,
-  AlignTopIcon,
-  AlignVerticalCenterIcon,
-  AlignBottomIcon,
-  Rotate01Icon as RotationIcon,
-  Rotate360Icon as Rotate90Icon,
-  ArrowRight02Icon as FlexRowIcon,
-  ArrowDown02Icon as FlexColumnIcon,
-  ArrowDown02Icon as UnderlineOffsetIcon,
-  CornerDownLeftIcon as FlexWrapIcon,
-  SeparatorVerticalIcon as GapHorizontalIcon,
-  SeparatorHorizontalIcon as GapVerticalIcon,
-  ArrowHorizontalIcon as PaddingHorizontalIcon,
-  // The cursor while a number field's label is dragged to scrub its value.
-  ArrowHorizontalIcon as ScrubCursorIcon,
-  ArrowVerticalIcon as PaddingVerticalIcon,
-  ArrowLeftToLineIcon as PaddingLeftIcon,
-  ArrowUpToLineIcon as PaddingTopIcon,
-  ArrowRightToLineIcon as PaddingRightIcon,
-  ArrowDownToLineIcon as PaddingBottomIcon,
-  // Per-side padding, shadow spread and outline offset.
-  ArrowAllDirectionIcon as AllSidesIcon,
-  SquareRoundCornerIcon as CornerRadiusIcon,
-  BorderNone02Icon as IndividualCornersIcon,
-  SolidLine01Icon as StrokeWidthIcon,
-  TextFontIcon as FontSizeIcon,
-  ParagraphSpacingIcon as LineHeightIcon,
-  LetterSpacingIcon,
-  TextAlignLeftIcon,
-  TextAlignCenterIcon,
-  TextAlignRightIcon,
-  TextAlignJustifyCenterIcon as TextAlignJustifyIcon,
-  AlignBoxTopCenterIcon as TextAlignTopIcon,
-  AlignBoxMiddleCenterIcon as TextAlignMiddleIcon,
-  AlignBoxBottomCenterIcon as TextAlignBottomIcon,
-  ParagraphIcon as TextFormattingIcon,
-  BlurIcon,
-  ColorPickerIcon as EyedropperIcon,
-  Cancel01Icon,
-  Copy01Icon,
-  Tick02Icon,
-  CheckmarkCircle02Icon as ResolveIcon,
-  // Restore a turn's changes, reopen a resolved comment.
-  UndoIcon as RestoreIcon,
-  MinusSignIcon,
-  DragDropVerticalIcon,
-  StarIcon as FavoriteIcon,
-  ArrowUp02Icon as SendIcon,
-  ArrowLeft02Icon as BackIcon,
-  FilterIcon as FunnelIcon,
-  UserIcon as PersonIcon,
-  BotIcon as AgentBotIcon,
-  GridViewIcon,
-  LeftToRightListBulletIcon as ListViewIcon,
-  PencilLineIcon,
-  TableIcon,
-  Presentation01Icon as SlidesIcon,
-  Route01Icon as PlanIcon,
-  ColorsIcon as SwatchIcon,
-  ChartColumnIcon as BarChartIcon,
-  ChartLineData01Icon as LineChartIcon,
-  PieChartIcon,
-  SmartPhone01Icon as PhoneIcon,
-  DashboardSquare01Icon as DashboardIcon,
-  ComponentIcon as ComponentsIcon,
-  SparklesIcon,
-  Archive02Icon as ArchiveBoxIcon,
-  File02Icon as PageIcon,
-  // Attached files and pasted-text cards in the composer and transcript.
-  File02Icon as AttachedFileIcon,
-  Delete02Icon as DeleteIcon,
-  PencilEdit02Icon as RenameIcon,
-  // Open the docked canvas at full size, and back to the chat's pane: diagonal arrows, unlike
-  // the dock's own maximize (PanelExpandIcon).
-  ArrowExpand01Icon as OpenFullSizeIcon,
-  ArrowShrink02Icon as CollapseToPaneIcon,
-} from "./hugeicons";
+// The design canvas: its glyph wherever the canvas is named (rail, sidebar, chat header, dock
+// tab, library, chat cards), the toolbar's tools, the layers panel's rows and flags, the
+// inspector's field labels and actions, comments, the library's views, and the page icons.
+export const CanvasIcon: LucideIcon = LucidePalette;
+export const CursorIcon: LucideIcon = LucideMousePointer;
+export const HandIcon: LucideIcon = LucideHand;
+export const FrameToolIcon: LucideIcon = LucideFrame;
+export const RectangleIcon: LucideIcon = LucideRectangleHorizontal;
+export const TextToolIcon: LucideIcon = LucideType;
+export const ImageIcon: LucideIcon = LucideImage;
+export const CommentIcon: LucideIcon = LucideMessageSquareText;
+export const UndoIcon: LucideIcon = LucideUndo;
+export const RedoIcon: LucideIcon = LucideRedo;
+// Inline SVG layers and the Vector page icon.
+export const VectorIcon: LucideIcon = LucidePenTool;
+export const VisibleIcon: LucideIcon = LucideEye;
+export const HiddenIcon: LucideIcon = LucideEyeOff;
+export const LockIcon: LucideIcon = LucideLock;
+export const UnlockIcon: LucideIcon = LucideLockOpen;
+export const ResizeToFitIcon: LucideIcon = LucideShrink;
+export const ResizeToFillIcon: LucideIcon = LucideExpand;
+export const AlignLeftIcon: LucideIcon = LucideAlignStartVertical;
+export const AlignHorizontalCenterIcon: LucideIcon = LucideAlignCenterVertical;
+export const AlignRightIcon: LucideIcon = LucideAlignEndVertical;
+export const AlignTopIcon: LucideIcon = LucideAlignStartHorizontal;
+export const AlignVerticalCenterIcon: LucideIcon = LucideAlignCenterHorizontal;
+export const AlignBottomIcon: LucideIcon = LucideAlignEndHorizontal;
+export const RotationIcon: LucideIcon = LucideRotateCw;
+export const Rotate90Icon: LucideIcon = LucideRotateCwSquare;
+export const FlexRowIcon: LucideIcon = LucideArrowRight;
+export const FlexColumnIcon: LucideIcon = LucideArrowDown;
+export const UnderlineOffsetIcon: LucideIcon = LucideArrowDown;
+export const FlexWrapIcon: LucideIcon = LucideCornerDownLeft;
+export const GapHorizontalIcon: LucideIcon = LucideSeparatorVertical;
+export const GapVerticalIcon: LucideIcon = LucideSeparatorHorizontal;
+export const PaddingHorizontalIcon: LucideIcon = LucideMoveHorizontal;
+// The cursor while a number field's label is dragged to scrub its value.
+export const ScrubCursorIcon: LucideIcon = LucideMoveHorizontal;
+export const PaddingVerticalIcon: LucideIcon = LucideMoveVertical;
+export const PaddingLeftIcon: LucideIcon = LucideArrowLeftToLine;
+export const PaddingTopIcon: LucideIcon = LucideArrowUpToLine;
+export const PaddingRightIcon: LucideIcon = LucideArrowRightToLine;
+export const PaddingBottomIcon: LucideIcon = LucideArrowDownToLine;
+// Per-side padding, shadow spread and outline offset.
+export const AllSidesIcon: LucideIcon = LucideMove;
+export const CornerRadiusIcon: LucideIcon = LucideSquareRoundCorner;
+export const IndividualCornersIcon: LucideIcon = LucideSquareDashed;
+export const StrokeWidthIcon: LucideIcon = LucideMinus;
+export const FontSizeIcon: LucideIcon = LucideALargeSmall;
+export const LineHeightIcon: LucideIcon = LucideLineHeight;
+export const LetterSpacingIcon: LucideIcon = LucideLetterSpacing;
+export const TextAlignLeftIcon: LucideIcon = LucideTextAlignStart;
+export const TextAlignCenterIcon: LucideIcon = LucideTextAlignCenter;
+export const TextAlignRightIcon: LucideIcon = LucideTextAlignEnd;
+export const TextAlignJustifyIcon: LucideIcon = LucideTextAlignJustify;
+export const TextAlignTopIcon: LucideIcon = LucideSquareTextAlignTopCenter;
+export const TextAlignMiddleIcon: LucideIcon = LucideSquareTextAlignMiddleCenter;
+export const TextAlignBottomIcon: LucideIcon = LucideSquareTextAlignBottomCenter;
+export const TextFormattingIcon: LucideIcon = LucidePilcrow;
+export const BlurIcon: LucideIcon = LucideDroplet;
+export const EyedropperIcon: LucideIcon = LucidePipette;
+export const Cancel01Icon: LucideIcon = LucideX;
+export const Copy01Icon: LucideIcon = LucideCopy;
+export const Tick02Icon: LucideIcon = LucideCheck;
+export const ResolveIcon: LucideIcon = LucideCircleCheck;
+// Restore a turn's changes, reopen a resolved comment.
+export const RestoreIcon: LucideIcon = LucideUndo2;
+export const MinusSignIcon: LucideIcon = LucideMinus;
+export const DragDropVerticalIcon: LucideIcon = LucideGripVertical;
+export const FavoriteIcon: LucideIcon = LucideStar;
+export const SendIcon: LucideIcon = LucideArrowUp;
+export const BackIcon: LucideIcon = LucideArrowLeft;
+export const FunnelIcon: LucideIcon = LucideFunnel;
+export const PersonIcon: LucideIcon = LucideUser;
+export const AgentBotIcon: LucideIcon = LucideBot;
+export const GridViewIcon: LucideIcon = LucideLayoutGrid;
+export const ListViewIcon: LucideIcon = LucideList;
+export const PencilLineIcon: LucideIcon = LucidePencilLine;
+export const TableIcon: LucideIcon = LucideTable;
+export const SlidesIcon: LucideIcon = LucidePresentation;
+export const PlanIcon: LucideIcon = LucideRoute;
+export const SwatchIcon: LucideIcon = LucideSwatchBook;
+export const BarChartIcon: LucideIcon = LucideChartColumn;
+export const LineChartIcon: LucideIcon = LucideChartLine;
+export const PieChartIcon: LucideIcon = LucideChartPie;
+export const PhoneIcon: LucideIcon = LucideSmartphone;
+export const DashboardIcon: LucideIcon = LucideLayoutDashboard;
+export const ComponentsIcon: LucideIcon = LucideComponent;
+export const SparklesIcon: LucideIcon = LucideSparkles;
+export const ArchiveBoxIcon: LucideIcon = LucideArchive;
+export const PageIcon: LucideIcon = LucideFileText;
+// Attached files and pasted-text cards in the composer and transcript.
+export const AttachedFileIcon: LucideIcon = LucideFileText;
+export const DeleteIcon: LucideIcon = LucideTrash2;
+export const RenameIcon: LucideIcon = LucidePencil;
+// Open the docked canvas at full size, and back to the chat's pane: diagonal arrows, unlike the
+// dock's own maximize (PanelExpandIcon).
+export const OpenFullSizeIcon: LucideIcon = LucideMaximize2;
+export const CollapseToPaneIcon: LucideIcon = LucideMinimize2;

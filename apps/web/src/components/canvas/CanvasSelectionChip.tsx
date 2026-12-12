@@ -165,7 +165,7 @@ export function CanvasSelectionCard({ card }: { card: CanvasSelectionCardData })
         title={card.title}
         subtitle={
           <span className="flex min-w-0 items-center gap-1">
-            <CanvasIcon className="size-3 shrink-0" strokeWidth={2} />
+            <CanvasIcon className="size-3 shrink-0" />
             <span className="truncate">{card.subtitle}</span>
           </span>
         }

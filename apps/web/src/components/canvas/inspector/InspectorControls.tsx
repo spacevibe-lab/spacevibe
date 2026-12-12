@@ -421,7 +421,7 @@ function SortableRow({
           {...attributes}
           {...listeners}
         >
-          <DragDropVerticalIcon className="size-3" strokeWidth={2} />
+          <DragDropVerticalIcon className="size-3" />
         </button>
       ) : null}
       {children}
@@ -648,10 +648,7 @@ export function FieldLetter({ children }: { children: ReactNode }) {
   return <span className="text-ui-xs font-medium">{children}</span>;
 }
 
-/**
- * A Hugeicon used as a field label or toggle glyph: 14px, or 12px with `small` (drawn with a
- * heavier stroke at that size, as the app's other small Hugeicons are).
- */
+/** An icon used as a field label or toggle glyph: 14px, or 12px with `small`. */
 export function InspectorIcon({
   icon: Icon,
   small = false,
@@ -661,12 +658,7 @@ export function InspectorIcon({
   small?: boolean;
   className?: string;
 }) {
-  return (
-    <Icon
-      className={cn(small ? "size-3" : "size-3.5", className)}
-      {...(small ? { strokeWidth: 2 } : {})}
-    />
-  );
+  return <Icon className={cn(small ? "size-3" : "size-3.5", className)} />;
 }
 
 // ── Toggles ──────────────────────────────────────────────────────────────

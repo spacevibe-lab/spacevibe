@@ -182,7 +182,7 @@ export function FontPicker({
         }}
       >
         {/* Filled while the font is a favourite. */}
-        <FavoriteIcon className="size-3" strokeWidth={2} fill={on ? "currentColor" : "none"} />
+        <FavoriteIcon className="size-3" fill={on ? "currentColor" : "none"} />
       </span>
     );
   };

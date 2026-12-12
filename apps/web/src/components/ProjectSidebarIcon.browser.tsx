@@ -35,7 +35,7 @@ it("uses a project's favicon as the sidebar glyph when one is available", async 
     expect(icon?.getAttribute("alt")).toBe("");
     expect(icon?.getAttribute("aria-hidden")).toBe("true");
   });
-  expect(document.querySelector('[data-testid="project-icon"] [data-slot="hugeicon"]')).toBeNull();
+  expect(document.querySelector('[data-testid="project-icon"] svg.lucide')).toBeNull();
 });
 
 it("keeps the folder glyph when a project has no usable favicon", async () => {
@@ -47,9 +47,7 @@ it("keeps the folder glyph when a project has no usable favicon", async () => {
 
   await vi.waitFor(() => {
     expect(document.querySelector('[data-testid="project-icon"] img')).toBeNull();
-    expect(
-      document.querySelector('[data-testid="project-icon"] [data-slot="hugeicon"]'),
-    ).not.toBeNull();
+    expect(document.querySelector('[data-testid="project-icon"] svg.lucide')).not.toBeNull();
   });
 });
 
@@ -71,10 +69,10 @@ it.each([
     if (appearance.kind === "emoji") {
       expect(root?.textContent).toBe(appearance.emoji);
     } else {
-      const glyph = root?.querySelector<HTMLElement>("[data-slot]");
+      const glyph = root?.querySelector<HTMLElement | SVGElement>("svg.lucide, [data-slot]");
       expect(glyph?.style.color).toBe(`var(--project-${appearance.color})`);
-      expect(glyph?.getAttribute("data-slot")).toBe(
-        appearance.icon === DEFAULT_PROJECT_ICON ? "hugeicon" : "central-icon",
+      expect(glyph?.getAttribute("data-slot") ?? "lucide").toBe(
+        appearance.icon === DEFAULT_PROJECT_ICON ? "lucide" : "central-icon",
       );
     }
   },
@@ -94,9 +92,7 @@ it("falls back to the folder if the displayed favicon fails to load", async () =
 
   await vi.waitFor(() => {
     expect(document.querySelector('[data-testid="project-icon"] img')).toBeNull();
-    expect(
-      document.querySelector('[data-testid="project-icon"] [data-slot="hugeicon"]'),
-    ).not.toBeNull();
+    expect(document.querySelector('[data-testid="project-icon"] svg.lucide')).not.toBeNull();
   });
 });
 
@@ -117,9 +113,7 @@ it("does not retain another project's favicon when the folder changes", async ()
   );
 
   expect(document.querySelector('[data-testid="project-icon"] img')).toBeNull();
-  expect(
-    document.querySelector('[data-testid="project-icon"] [data-slot="hugeicon"]'),
-  ).not.toBeNull();
+  expect(document.querySelector('[data-testid="project-icon"] svg.lucide')).not.toBeNull();
 });
 
 it("switches every glyph of a project together when its logo fails to display", async () => {

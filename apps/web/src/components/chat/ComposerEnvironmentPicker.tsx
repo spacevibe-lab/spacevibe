@@ -161,7 +161,7 @@ export function ComposerEnvironmentPicker({
           ) : null}
           {canHandoffToLocal && onHandoffToLocal ? (
             <WorkInMenuItem
-              icon={<HandoffIcon className={ENV_MENU_ICON_CLASS_NAME} strokeWidth={1.75} />}
+              icon={<HandoffIcon className={ENV_MENU_ICON_CLASS_NAME} />}
               label={t("chat:handOffToLocal")}
               disabled={handoffBusy}
               onSelect={() => onHandoffToLocal()}

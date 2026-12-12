@@ -84,7 +84,6 @@ const RAW_ICON_IMPORT =
 const ICON_REGISTRY_FILES = new Set([
   "components/Icons.tsx",
   "lib/brandIcons.tsx",
-  "lib/hugeicons.tsx",
   "lib/icons.tsx",
 ]);
 const ALLOWED_LEGACY_RAW_ICON_IMPORTS: Readonly<Record<string, number>> = {
@@ -99,14 +98,8 @@ const ALLOWED_LEGACY_RAW_ICON_IMPORTS: Readonly<Record<string, number>> = {
   "projectImport/ImportChatPanel.tsx": 1,
 };
 
-// New icons come from Lucide (`lucide-react`). The other sets in the registry are legacy: each
-// count may only go down, as icons move to Lucide.
-const ALLOWED_LEGACY_REGISTRY_ICONS: Readonly<Record<string, number>> = {
-  "./hugeicons": 144,
-  "@tabler/icons-react": 59,
-  centralIconWrapper: 72,
-  "react-icons": 5,
-};
+// The registry draws only Lucide (`lucide-react`); the legacy sets may not come back.
+const ALLOWED_LEGACY_REGISTRY_ICONS: Readonly<Record<string, number>> = {};
 // Central icons drawn outside the registry, by name.
 const CENTRAL_ICON_USE = /<CentralIcon\b|createCentralIcon(?:Element|Component)\(/g;
 const CENTRAL_ICON_HOME_FILES = new Set(["lib/central-icons.tsx", "lib/icons.tsx"]);

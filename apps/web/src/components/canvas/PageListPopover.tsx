@@ -130,7 +130,7 @@ export function PageListPopover({
                   />
                 }
               >
-                <PlusSignIcon className="size-3" strokeWidth={2} />
+                <PlusSignIcon className="size-3" />
               </TooltipTrigger>
               <TooltipPopup side="top">{t("workspace:canvasAddPage")}</TooltipPopup>
             </Tooltip>
@@ -213,7 +213,7 @@ export function PageListPopover({
                       tooltip={t("workspace:canvasRenamePage")}
                       {...rowAction(() => startRename(page.id))}
                     >
-                      <RenameIcon className="size-3" strokeWidth={2} />
+                      <RenameIcon className="size-3" />
                     </IconButton>
                     <IconButton
                       size="icon-xs"
@@ -222,7 +222,7 @@ export function PageListPopover({
                       disabled={!canDelete}
                       {...rowAction(() => onDelete(page.id))}
                     >
-                      <DeleteIcon className="size-3" strokeWidth={2} />
+                      <DeleteIcon className="size-3" />
                     </IconButton>
                   </span>
                 )}

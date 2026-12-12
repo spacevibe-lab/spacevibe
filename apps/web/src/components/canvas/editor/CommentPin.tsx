@@ -81,7 +81,7 @@ export function CommentAvatar({
       ) : userInitial ? (
         userInitial
       ) : (
-        <PersonIcon className="size-2.75" strokeWidth={2} />
+        <PersonIcon className="size-2.75" />
       )}
     </span>
   );
