@@ -6,7 +6,7 @@
 
 import { useId, useMemo, useState, type KeyboardEvent, type RefObject } from "react";
 
-import { CentralIcon } from "~/lib/central-icons";
+import { NamedIcon } from "~/lib/namedIcons";
 import {
   DEFAULT_PROJECT_ICON,
   PROJECT_COLOR_LABEL_KEYS,
@@ -263,7 +263,7 @@ export function ProjectAppearancePicker({
                       {option.name === DEFAULT_PROJECT_ICON ? (
                         <FolderIcon className="size-5" style={tintStyle} />
                       ) : (
-                        <CentralIcon name={option.name} className="size-5" style={tintStyle} />
+                        <NamedIcon name={option.name} className="size-5" style={tintStyle} />
                       )}
                     </button>
                   );

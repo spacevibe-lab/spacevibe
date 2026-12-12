@@ -10,7 +10,7 @@ import type {
 } from "@spacevibe/contracts";
 import { WorktreeIcon } from "~/lib/icons";
 import { HiOutlineHandRaised } from "react-icons/hi2";
-import { CentralIcon } from "~/lib/central-icons";
+import { NamedIcon } from "~/lib/namedIcons";
 import { useCallback, useMemo, useState, type ReactNode } from "react";
 import { useAppSettings } from "~/appSettings";
 
@@ -200,15 +200,12 @@ export function RuntimeUsageControls({
           >
             <span className="inline-flex items-center gap-1.5">
               {runtimeMode === "full-access" ? (
-                <CentralIcon
+                <NamedIcon
                   name="shield-access"
                   className="size-3.5 shrink-0 text-[var(--runtime-full-access-accent)]"
                 />
               ) : runtimeMode === "auto" ? (
-                <CentralIcon
-                  name="shield-code"
-                  className="size-3.5 shrink-0 text-muted-foreground"
-                />
+                <NamedIcon name="shield-code" className="size-3.5 shrink-0 text-muted-foreground" />
               ) : (
                 <HiOutlineHandRaised className="size-3.5 shrink-0 text-muted-foreground" />
               )}
@@ -247,14 +244,14 @@ export function RuntimeUsageControls({
                 <RuntimeModeMenuItem
                   mode="auto"
                   provider={provider}
-                  icon={<CentralIcon name="shield-code" className="size-4 shrink-0" />}
+                  icon={<NamedIcon name="shield-code" className="size-4 shrink-0" />}
                 />
               ) : null}
               <RuntimeModeMenuItem
                 mode="full-access"
                 provider={provider}
                 accent
-                icon={<CentralIcon name="shield-access" className="size-4 shrink-0" />}
+                icon={<NamedIcon name="shield-access" className="size-4 shrink-0" />}
               />
             </MenuRadioGroup>
           </ComposerPickerMenuPopup>
@@ -515,7 +512,7 @@ export default function BranchToolbar({
 
                 <Collapsible open={rateLimitsOpen} onOpenChange={setRateLimitsOpen}>
                   <MenuItem closeOnClick={false} onClick={() => setRateLimitsOpen((open) => !open)}>
-                    <CentralIcon name="clock" className="size-3.5 text-muted-foreground" />
+                    <NamedIcon name="clock" className="size-3.5 text-muted-foreground" />
                     <span className="min-w-0 flex-1 truncate">
                       {t("common:rateLimitsRemaining")}
                     </span>

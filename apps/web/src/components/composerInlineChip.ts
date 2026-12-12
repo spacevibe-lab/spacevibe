@@ -160,7 +160,7 @@ export const COMPOSER_ATTACHMENT_CHIP_CLASS_NAME =
   "inline-flex min-w-0 max-w-full items-center gap-0.5 rounded-full border border-[color:var(--color-border)] bg-[var(--composer-surface)] p-px text-ui-sm font-medium text-[var(--color-text-foreground)]";
 
 // ── Skill helpers ─────────────────────────────────────────────────────
-/** Central icon basename shared by every skill token (editor + timeline). */
+/** Stored icon name shared by every skill token (editor + timeline). */
 export const COMPOSER_INLINE_SKILL_CHIP_ICON_NAME = "building-blocks";
 
 function formatComposerInlineTokenLabel(name: string): string {

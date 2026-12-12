@@ -65,7 +65,7 @@ import {
 import { automationLifecycleState, canPauseAutomation } from "~/lib/automationStatus";
 import { useDesktopTopBarWindowControlsGutterClassName } from "~/hooks/useDesktopTopBarGutter";
 import { RouteSurfaceHeader } from "~/components/RouteSurface";
-import { CentralIcon } from "~/lib/central-icons";
+import { NamedIcon } from "~/lib/namedIcons";
 import { cn } from "~/lib/utils";
 import {
   buildModelSelection,
@@ -439,7 +439,7 @@ function AutomationDetailView() {
               >
                 {t("automation:detail_breadcrumb")}
               </button>
-              <CentralIcon
+              <NamedIcon
                 name="chevron-right-small"
                 className="size-3.5 shrink-0 text-muted-foreground"
               />
@@ -525,7 +525,7 @@ function AutomationDetailView() {
                     }
                     onClick={togglePause}
                   >
-                    <CentralIcon name={definition.enabled ? "pause" : "play"} className="size-4" />
+                    <NamedIcon name={definition.enabled ? "pause" : "play"} className="size-4" />
                   </Button>
                 ) : null}
                 <Button
@@ -536,7 +536,7 @@ function AutomationDetailView() {
                   title={t("computer:detail_delete")}
                   onClick={() => void deleteDefinition()}
                 >
-                  <CentralIcon name="trash-can-simple" className="size-4" />
+                  <NamedIcon name="trash-can-simple" className="size-4" />
                 </Button>
                 <Button
                   type="button"
@@ -563,7 +563,7 @@ function AutomationDetailView() {
                   }
                   onClick={() => runNowMutation.mutate(definition)}
                 >
-                  <CentralIcon name="play" className="size-4" />
+                  <NamedIcon name="play" className="size-4" />
                   {t("automation:detail_runNow")}
                 </Button>
               </div>
@@ -651,7 +651,7 @@ function AutomationDetailView() {
                     label={
                       <>
                         {t("automation:detail_runsIn")}
-                        <CentralIcon
+                        <NamedIcon
                           name="info-simple"
                           className="size-3 text-muted-foreground"
                           aria-label={t("automation:detail_runsInTooltip")}
@@ -1104,7 +1104,7 @@ function AutomationDetailView() {
                 </option>
               ))}
             </select>
-            <CentralIcon
+            <NamedIcon
               name="chevron-down-small"
               className="pointer-events-none absolute right-2 size-3 text-muted-foreground"
             />
@@ -1293,7 +1293,7 @@ function RunRow({
             onCancel();
           }}
         >
-          <CentralIcon name="stop" className="size-3.5" />
+          <NamedIcon name="stop" className="size-3.5" />
         </Button>
       ) : null}
       <span className="shrink-0 tabular-nums text-muted-foreground">

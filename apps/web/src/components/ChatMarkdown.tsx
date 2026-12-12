@@ -53,7 +53,7 @@ import { LRUCache } from "../lib/lruCache";
 import { dedentCode, parseCodeFenceInfo, type CodeFenceInfo } from "../lib/codeFence";
 import { MAX_SYNTAX_HIGHLIGHT_INPUT_CHARS } from "../lib/syntaxHighlightingLimits";
 import { getFileIconName, pathLooksLikeKnownFile } from "../file-icons";
-import { CentralIcon } from "~/lib/central-icons";
+import { NamedIcon } from "~/lib/namedIcons";
 import {
   isLocalImageMarkdownSrc,
   isLocalVideoMarkdownSrc,
@@ -1295,7 +1295,7 @@ function CodeBlockHeaderTitle({ fence }: { fence: CodeFenceInfo }) {
   if (fence.isFileReference && fence.fileName) {
     return (
       <span className="chat-markdown-codeblock__file" title={fence.filePath ?? fence.fileName}>
-        <CentralIcon
+        <NamedIcon
           name={getFileIconName(fence.filePath ?? fence.fileName)}
           className="chat-markdown-codeblock__file-icon"
         />

@@ -2,11 +2,11 @@ import { FLOATING_OVERLAY_SURFACE_CLASS_NAME } from "~/surfaceStyles";
 import type { ContextMenuItem } from "@spacevibe/contracts";
 import { createShortcutKbdElement } from "./components/ui/kbd";
 import { formatShortcutLabel } from "./keybindings";
-import { createCentralIconElement } from "./lib/central-icons";
+import { createNamedIconElement } from "~/lib/namedIcons";
 import { isInlineSvgMenuIcon } from "./lib/nativeMenuIcons";
 
-function createMenuIconElement(icon: string): HTMLElement | null {
-  if (!isInlineSvgMenuIcon(icon)) return createCentralIconElement(icon, "opacity-60");
+function createMenuIconElement(icon: string): Element | null {
+  if (!isInlineSvgMenuIcon(icon)) return createNamedIconElement(icon, "opacity-60");
   const wrapper = document.createElement("span");
   wrapper.className = "flex size-4 shrink-0 items-center justify-center opacity-60 [&>svg]:size-4";
   wrapper.innerHTML = icon;
@@ -211,7 +211,7 @@ export function showContextMenuFallback<T extends string>(
 
         if (item.children) {
           btn.setAttribute("aria-haspopup", "menu");
-          const chevron = createCentralIconElement("chevron-right", "ms-auto opacity-60");
+          const chevron = createNamedIconElement("chevron-right", "ms-auto opacity-60");
           if (chevron) btn.appendChild(chevron);
         } else if (item.shortcut) {
           // The key that does the same where the menu opened, as the app's React menus show it.

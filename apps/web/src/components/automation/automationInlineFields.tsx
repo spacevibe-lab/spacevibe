@@ -6,7 +6,7 @@
 
 import type { AutomationMode, AutomationWorktreeMode } from "@spacevibe/contracts";
 
-import { CentralIcon } from "~/lib/central-icons";
+import { NamedIcon } from "~/lib/namedIcons";
 import { useCommitDraft, useCommitDraftBlurHandlers } from "~/lib/automationInlineDraft";
 import { cn } from "~/lib/utils";
 import { t, useTranslation } from "~/i18n";
@@ -148,7 +148,7 @@ export function InlineSelect({
           </option>
         ))}
       </select>
-      <CentralIcon
+      <NamedIcon
         name="chevron-down-small"
         className="pointer-events-none absolute right-1 size-3 text-muted-foreground"
       />

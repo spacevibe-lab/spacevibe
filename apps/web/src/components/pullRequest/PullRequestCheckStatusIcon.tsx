@@ -6,7 +6,7 @@
 
 import type { PullRequestCheckStatus } from "@spacevibe/contracts";
 
-import { CentralIcon } from "~/lib/central-icons";
+import { NamedIcon } from "~/lib/namedIcons";
 import { Loader2Icon } from "~/lib/icons";
 import { cn } from "~/lib/utils";
 
@@ -30,18 +30,16 @@ export function PullRequestCheckStatusIcon({ status }: { status: PullRequestChec
       );
     case "success":
       return (
-        <CentralIcon
+        <NamedIcon
           name="circle-check"
-          variant="fill"
           className={cn(CHECK_STATUS_ICON_CLASS, CHECK_SUCCESS_COLOR_CLASS)}
         />
       );
     case "failure":
     case "cancelled":
       return (
-        <CentralIcon
+        <NamedIcon
           name="circle-x"
-          variant="fill"
           className={cn(CHECK_STATUS_ICON_CLASS, CHECK_FAILURE_COLOR_CLASS)}
         />
       );

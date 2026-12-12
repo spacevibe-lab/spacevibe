@@ -7,7 +7,7 @@
 
 import { type KeyboardEvent as ReactKeyboardEvent, useState } from "react";
 
-import { CentralIcon } from "~/lib/central-icons";
+import { NamedIcon } from "~/lib/namedIcons";
 import { cn } from "~/lib/utils";
 import { Badge } from "./ui/badge";
 import { SearchInput } from "./ui/search-input";
@@ -66,7 +66,7 @@ function SettingsSearchResultRow(props: {
         onClick={() => onSelect(entry)}
       >
         <SidebarLeadingIcon size="sm" tone="text-inherit">
-          <CentralIcon name={icon} className={SETTINGS_SIDEBAR_ICON_CLASS_NAME} />
+          <NamedIcon name={icon} className={SETTINGS_SIDEBAR_ICON_CLASS_NAME} />
         </SidebarLeadingIcon>
         <span className={SETTINGS_SIDEBAR_ITEM_LABEL_CLASS_NAME}>
           {settingsSectionLabel(entry.section)}
@@ -200,7 +200,7 @@ export function SettingsSidebarNav(props: {
                           onClick={() => props.onSelectSection(item.id)}
                         >
                           <SidebarLeadingIcon size="sm" tone="text-inherit">
-                            <CentralIcon
+                            <NamedIcon
                               name={item.icon}
                               className={SETTINGS_SIDEBAR_ICON_CLASS_NAME}
                             />

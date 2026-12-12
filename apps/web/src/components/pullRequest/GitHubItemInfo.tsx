@@ -13,7 +13,7 @@ import { useState, type ReactNode } from "react";
 import { Button } from "~/components/ui/button";
 import { DisclosureChevron } from "~/components/ui/DisclosureChevron";
 import { DisclosureRegion } from "~/components/ui/DisclosureRegion";
-import { CentralIcon } from "~/lib/central-icons";
+import { NamedIcon } from "~/lib/namedIcons";
 import {
   BotIcon,
   ChatBubbleIcon,
@@ -161,7 +161,7 @@ function MergeStatusSection({ detail }: { detail: PullRequestDetail }) {
     <InfoSection variant="column" label={t("git:mergeStatus")}>
       <span className="flex items-center gap-2">
         {status.tone === "success" ? (
-          <CentralIcon name="circle-check" variant="fill" className="size-4 text-status-success" />
+          <NamedIcon name="circle-check" className="size-4 text-status-success" />
         ) : status.tone === "conflict" ? (
           <PullRequestConflictIcon className="size-4" />
         ) : (

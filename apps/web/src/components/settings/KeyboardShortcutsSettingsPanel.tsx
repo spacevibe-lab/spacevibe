@@ -26,7 +26,7 @@ import {
   type ShortcutEditorRow,
   type ShortcutEditorSource,
 } from "~/keybindingEditor";
-import { CentralIcon } from "~/lib/central-icons";
+import { NamedIcon } from "~/lib/namedIcons";
 import { AddPlusIcon, PencilIcon, ResetIcon, TrashCanIcon } from "~/lib/icons";
 import { ensureNativeApi, readNativeApi } from "~/nativeApi";
 import { serverConfigQueryOptions, serverQueryKeys } from "~/lib/serverReactQuery";
@@ -197,7 +197,7 @@ function LocalKeyboardShortcutsSettingsPanel() {
           }}
           className="[&>[data-slot=input]]:pr-9"
         />
-        <CentralIcon
+        <NamedIcon
           name="cmd-box"
           className="pointer-events-none absolute right-2.5 top-1/2 size-4 -translate-y-1/2 text-[var(--color-text-foreground-tertiary)]"
         />

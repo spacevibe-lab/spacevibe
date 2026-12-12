@@ -1,9 +1,9 @@
 // FILE: SpaceIcon.tsx
-// Purpose: Renders built-in and custom Space icons through SpaceVibe's Central asset renderer.
+// Purpose: Renders built-in and custom Space icons by their stored names (lib/namedIcons.tsx).
 
 import { SPACE_ICON_NAMES, type SpaceIconName } from "@spacevibe/contracts";
 
-import { CentralIcon } from "~/lib/central-icons";
+import { NamedIcon } from "~/lib/namedIcons";
 import { DEFAULT_VOID_SPACE_ICON, type VoidSpaceIconName } from "~/lib/spaceGrouping";
 import { cn } from "~/lib/utils";
 
@@ -87,6 +87,6 @@ export function SpaceIcon(props: {
   label?: string;
 }) {
   return (
-    <CentralIcon name={props.icon} label={props.label} className={cn("size-4", props.className)} />
+    <NamedIcon name={props.icon} label={props.label} className={cn("size-4", props.className)} />
   );
 }

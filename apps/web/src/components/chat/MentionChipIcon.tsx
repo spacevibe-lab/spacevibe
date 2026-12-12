@@ -13,7 +13,7 @@ import {
   threadIdFromProviderMentionReference,
   type MentionChipKind,
 } from "~/lib/composerMentions";
-import { CentralIcon, createCentralIconElement } from "~/lib/central-icons";
+import { NamedIcon, createNamedIconElement } from "~/lib/namedIcons";
 import { MessageCircleIcon, PluginIcon, FolderIcon } from "~/lib/icons";
 import { COMPOSER_INLINE_MENTION_CHIP_ICON_CLASS_NAME } from "../composerInlineChip";
 import type { ProviderMentionReference } from "@spacevibe/contracts";
@@ -25,11 +25,8 @@ import { ConnectorIcon } from "../ConnectorIcon";
 
 export type { MentionChipKind };
 
-// Folders are not a Central asset (null): they render the registry's folder icon.
-function composerMentionChipCentralIconName(
-  path: string,
-  kind: MentionChipKind = "path",
-): string | null {
+// Folders have no stored name (null): they render the registry's folder icon.
+function composerMentionChipIconName(path: string, kind: MentionChipKind = "path"): string | null {
   if (kind === "plugin" || path.startsWith("plugin://")) {
     return "puzzle";
   }
@@ -40,7 +37,7 @@ function composerMentionChipCentralIconName(
 }
 
 // `theme` is retained for call-site compatibility but no longer affects icon
-// selection (Central icons are theme-agnostic `currentColor` glyphs).
+// selection (file icons are theme-agnostic `currentColor` glyphs).
 // `className` lets callers size the glyph per surface (composer token vs timeline
 // echo) while keeping the file/folder/plugin selection logic in one place.
 export const MentionChipIcon = function MentionChipIcon(props: {
@@ -86,20 +83,20 @@ export const MentionChipIcon = function MentionChipIcon(props: {
   if (kind === "directory") {
     return <FolderIcon className={className} />;
   }
-  // Masked Central glyph painted with `bg-current`, so the file icon inherits the
+  // The file icon draws in `currentColor`, so it inherits the
   // chip's text color (it shares the filename's color) instead of a per-filetype
   // tint. `getFileIconName` already falls back to the bracket glyph when unknown.
-  return <CentralIcon name={getFileIconName(props.path)} className={className} />;
+  return <NamedIcon name={getFileIconName(props.path)} className={className} />;
 };
 
-// Lexical composer only — use a single masked Central icon (same as skill chips)
+// Lexical composer only — use a single named icon element (same as skill chips)
 // so @ tokens align with / and $ tokens. User-message bubbles keep MentionChipIcon.
 export function createMentionChipIconElement(
   path: string,
   kind: MentionChipKind = "path",
   className: string = COMPOSER_INLINE_MENTION_CHIP_ICON_CLASS_NAME,
-): HTMLElement {
-  const iconName = composerMentionChipCentralIconName(path, kind);
+): Element {
+  const iconName = composerMentionChipIconName(path, kind);
   if (iconName === null) {
     const host = document.createElement("span");
     host.ariaHidden = "true";
@@ -107,8 +104,8 @@ export function createMentionChipIconElement(
     return host;
   }
   return (
-    createCentralIconElement(iconName, className) ??
-    createCentralIconElement("code-brackets", className) ??
+    createNamedIconElement(iconName, className) ??
+    createNamedIconElement("code-brackets", className) ??
     document.createElement("span")
   );
 }

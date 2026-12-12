@@ -42,7 +42,7 @@ import {
 } from "@spacevibe/shared/browserShortcuts";
 
 import { isElectron } from "~/env";
-import { CentralIcon } from "~/lib/central-icons";
+import { NamedIcon } from "~/lib/namedIcons";
 import { readNativeApi } from "~/nativeApi";
 import { BrowserVaultButton } from "./BrowserVault";
 import type { DockPaneRuntimeMode } from "~/lib/dockPaneActivation";
@@ -120,7 +120,7 @@ const BROWSER_ACTION_MENU_PANEL_CLASS_NAME = "w-52 min-w-52";
 const BROWSER_ACTION_MENU_ITEM_CLASS_NAME =
   "text-[var(--color-text-foreground)] data-highlighted:text-[var(--color-text-foreground)]";
 const BROWSER_ACTION_MENU_ICON_CLASS_NAME =
-  "inline-flex size-3.5 shrink-0 items-center justify-center text-muted-foreground [&>svg]:size-3.5 [&>[data-slot=central-icon]]:size-3.5";
+  "inline-flex size-3.5 shrink-0 items-center justify-center text-muted-foreground [&>svg]:size-3.5";
 const EMPTY_BROWSER_ANNOTATIONS: readonly BrowserAnnotationDraft[] = [];
 const NATIVE_BROWSER_OBSCURING_OVERLAY_SELECTOR = [
   NATIVE_SURFACE_MENU_OVERLAY_SELECTOR,
@@ -162,7 +162,7 @@ export function BrowserAnnotationButton(props: {
             type="button"
             variant={props.controller.active ? "default" : "ghost"}
             size="icon-sm"
-            className="size-7 [&_[data-slot=central-icon]]:!opacity-100"
+            className="size-7 [&_svg]:!opacity-100"
             disabled={props.disabled}
             aria-label={label}
             aria-pressed={props.controller.active}
@@ -173,7 +173,7 @@ export function BrowserAnnotationButton(props: {
           />
         }
       >
-        <CentralIcon name="window-cursor" className="size-3.5" />
+        <NamedIcon name="window-cursor" className="size-3.5" />
       </TooltipTrigger>
       <TooltipPopup side="bottom">
         {props.controller.active

@@ -22,7 +22,7 @@ import {
   type ShortcutEditorSource,
 } from "~/keybindingEditor";
 import { formatShortcutLabel, splitShortcutLabel, suspendShortcutDispatch } from "~/keybindings";
-import { CentralIcon } from "~/lib/central-icons";
+import { NamedIcon } from "~/lib/namedIcons";
 import { CircleCheckIcon, TriangleAlertIcon } from "~/lib/icons";
 import {
   shortcutFromKeyboardEvent,
@@ -326,7 +326,7 @@ function ShortcutRecorder({
     <div className="flex flex-col gap-3 px-4 pt-4 pb-3">
       <div className="flex items-center gap-3">
         <div className="flex size-9 shrink-0 items-center justify-center rounded-[9px] border border-[color:var(--color-border)] bg-muted text-foreground">
-          <CentralIcon name="shortcut" className="size-4.5" />
+          <NamedIcon name="shortcut" className="size-4.5" />
         </div>
         <div className="min-w-0 space-y-0.5">
           <DialogTitle className="truncate text-[15px]">{row.label}</DialogTitle>

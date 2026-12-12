@@ -1,5 +1,5 @@
 // FILE: SpaceEditorDialog.tsx
-// Purpose: Shared create/edit dialog for a Space name and curated Central icon.
+// Purpose: Shared create/edit dialog for a Space name and curated icon.
 
 import { SPACE_NAME_MAX_LENGTH } from "@spacevibe/contracts";
 import { useEffect, useId, useRef, useState } from "react";

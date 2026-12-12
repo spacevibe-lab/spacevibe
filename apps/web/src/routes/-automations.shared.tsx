@@ -100,7 +100,7 @@ import {
   type AutomationFailurePolicyValue,
 } from "~/lib/automationFailurePolicy";
 import { ClockIcon, FolderIcon, SkillCubeIcon, WorktreeIcon } from "~/lib/icons";
-import { CentralIcon } from "~/lib/central-icons";
+import { NamedIcon } from "~/lib/namedIcons";
 import { resolveRuntimeModelDescriptor } from "~/components/chat/runtimeModelCapabilities";
 import { resolveProviderDiscoveryCwd } from "~/lib/providerDiscovery";
 import {
@@ -290,7 +290,7 @@ export function RunStatusIndicator({
 }) {
   if (runStatusVariant(status) === "success") {
     return (
-      <CentralIcon
+      <NamedIcon
         name="circle-check"
         className={cn("size-3.5 shrink-0 text-muted-foreground", className)}
       />
@@ -1128,7 +1128,7 @@ export function AutomationDialog({
               aria-label={t("automation:form_aboutAriaLabel")}
               title={t("automation:form_aboutTooltip")}
             >
-              <CentralIcon name="info-simple" className="size-4" />
+              <NamedIcon name="info-simple" className="size-4" />
             </Button>
             <Menu>
               <MenuTrigger render={<Button variant="outline" size="sm" />}>
@@ -1150,7 +1150,7 @@ export function AutomationDialog({
               disabled={busy}
               onClick={() => onOpenChange(false)}
             >
-              <CentralIcon name="cross-small" className="size-4" />
+              <NamedIcon name="cross-small" className="size-4" />
             </Button>
           </div>
         </div>
@@ -1227,7 +1227,7 @@ export function AutomationDialog({
                 <MenuTrigger render={<Button variant="ghost" size="sm" className={CHIP_CLASS} />}>
                   <WorktreeIcon className="size-4" />
                   <span className="capitalize">{form.worktreeMode}</span>
-                  <CentralIcon name="chevron-down-small" className="size-3.5 opacity-60" />
+                  <NamedIcon name="chevron-down-small" className="size-3.5 opacity-60" />
                 </MenuTrigger>
                 <ComposerPickerMenuPopup align="start" className="w-40">
                   <MenuRadioGroup
@@ -1252,7 +1252,7 @@ export function AutomationDialog({
                 <span className="max-w-[10rem] truncate">
                   {selectedProject?.name ?? t("automation:form_selectProject")}
                 </span>
-                <CentralIcon name="chevron-down-small" className="size-3.5 opacity-60" />
+                <NamedIcon name="chevron-down-small" className="size-3.5 opacity-60" />
               </MenuTrigger>
               <ComposerPickerMenuPopup align="start" className="w-56">
                 <MenuRadioGroup value={form.projectId} onValueChange={chooseProject}>
@@ -1282,7 +1282,7 @@ export function AutomationDialog({
               <MenuTrigger render={<Button variant="ghost" size="sm" className={CHIP_CLASS} />}>
                 <ClockIcon className="size-4" />
                 <span>{formatCadence(schedule, formatLocale)}</span>
-                <CentralIcon name="chevron-down-small" className="size-3.5 opacity-60" />
+                <NamedIcon name="chevron-down-small" className="size-3.5 opacity-60" />
               </MenuTrigger>
               <ComposerPickerMenuPopup align="start" className="w-56">
                 <MenuGroup>
@@ -1556,7 +1556,7 @@ export function AutomationDialog({
                   />
                 }
               >
-                <CentralIcon
+                <NamedIcon
                   name={
                     form.runtimeMode === "auto"
                       ? "shield-code"
@@ -1577,7 +1577,7 @@ export function AutomationDialog({
                   </MenuRadioItem>
                   {selectedModelSupportsAuto ? (
                     <MenuRadioItem value="auto">
-                      <CentralIcon name="shield-code" className="size-4" />
+                      <NamedIcon name="shield-code" className="size-4" />
                       {t("common:worktreeMode_auto")}
                     </MenuRadioItem>
                   ) : null}

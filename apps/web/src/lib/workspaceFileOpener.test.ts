@@ -85,15 +85,6 @@ describe("resolveWorkspaceFileOpenTarget", () => {
     );
   });
 
-  it("maps SpaceVibe public asset URLs to their workspace files", () => {
-    expect(
-      resolveWorkspaceFileOpenTarget("/central-icons-reversed/magnifying-glass.svg", "/repo/app"),
-    ).toBe("apps/web/public/central-icons-reversed/magnifying-glass.svg");
-    expect(resolveWorkspaceFileOpenTarget("/central-icons-fill/search.svg:12", "/repo/app")).toBe(
-      "apps/web/public/central-icons-fill/search.svg",
-    );
-  });
-
   it("returns null for paths outside the workspace", () => {
     expect(resolveWorkspaceFileOpenTarget("/elsewhere/file.ts", "/repo/app")).toBeNull();
     expect(resolveWorkspaceFileOpenTarget("/repo/app/file.ts", null)).toBeNull();

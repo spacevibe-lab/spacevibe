@@ -18,7 +18,7 @@ import { createPortal } from "react-dom";
 import { TasksCoachmark } from "./OneTimeCoachmark";
 import type { RailItemId } from "~/appRail.logic";
 import { useEditorRailStore, type EditorRailItem } from "~/editorRailStore";
-import { createCentralIconComponent } from "~/lib/central-icons";
+import { createNamedIconComponent } from "~/lib/namedIcons";
 import {
   CanvasIcon,
   ClockIcon,
@@ -42,21 +42,21 @@ import { SidebarIconButton } from "./SidebarIconButton";
 import { useTranslation } from "~/i18n";
 
 type RailGlyph = ComponentType<{ className?: string }>;
-/** A rail button's glyph pair: outline at rest, filled while active (like Codex). */
+/** A rail button's glyph pair, at rest and while active. */
 export type AppRailGlyphs = { readonly idle: RailGlyph; readonly active: RailGlyph };
+
+/** The same icon at rest and while active. */
+const sameGlyphs = (glyph: RailGlyph): AppRailGlyphs => ({ idle: glyph, active: glyph });
 
 // Glyph components are cached so a shortcut keeps one component identity across renders.
 const glyphCache = new Map<string, AppRailGlyphs>();
 
-/** Rail glyphs for a Central icon name (rail items and Space shortcuts). */
-export function railCentralGlyphs(name: string): AppRailGlyphs {
-  const cacheKey = `central:${name}`;
+/** Rail glyphs for a stored icon name (rail items and Space shortcuts). */
+export function railNamedGlyphs(name: string): AppRailGlyphs {
+  const cacheKey = `named:${name}`;
   const cached = glyphCache.get(cacheKey);
   if (cached) return cached;
-  const glyphs = {
-    idle: createCentralIconComponent(name),
-    active: createCentralIconComponent(name, "fill"),
-  };
+  const glyphs = sameGlyphs(createNamedIconComponent(name));
   glyphCache.set(cacheKey, glyphs);
   return glyphs;
 }
@@ -84,9 +84,6 @@ export function railProjectGlyphs(
   return glyphs;
 }
 
-/** A rail item whose glyph has no solid twin: the same icon at rest and while active. */
-const sameGlyphs = (glyph: RailGlyph): AppRailGlyphs => ({ idle: glyph, active: glyph });
-
 /** Registry-icon rail items: the same stroke glyph at rest and active. */
 type RegistryRailItemId =
   | "home"
@@ -109,7 +106,7 @@ const RAIL_REGISTRY_GLYPHS: Record<RegistryRailItemId, AppRailGlyphs> = {
   studio: sameGlyphs(HubIcon),
 };
 
-/** Central glyphs matching the Codex rail for the remaining fixed rail items. */
+/** Stored icon names for the remaining fixed rail items. */
 const RAIL_ITEM_GLYPH_NAMES: Record<Exclude<RailItemId, RegistryRailItemId>, string> = {
   kanban: "columns-3-wide",
   settings: "settings-gear-4",
@@ -121,11 +118,11 @@ function isRegistryRailItem(id: RailItemId): id is RegistryRailItemId {
 
 export function railItemGlyphs(id: RailItemId): AppRailGlyphs {
   if (isRegistryRailItem(id)) return RAIL_REGISTRY_GLYPHS[id];
-  return railCentralGlyphs(RAIL_ITEM_GLYPH_NAMES[id]);
+  return railNamedGlyphs(RAIL_ITEM_GLYPH_NAMES[id]);
 }
 
 /** The rail's "more" glyph (Codex's "…"). */
-export const RAIL_MORE_GLYPHS = railCentralGlyphs("dot-grid-1x3-horizontal");
+export const RAIL_MORE_GLYPHS = railNamedGlyphs("dot-grid-1x3-horizontal");
 
 export type AppRailItem = {
   /** A rail item id, or a shortcut key ("space:…" / "project:…"). */

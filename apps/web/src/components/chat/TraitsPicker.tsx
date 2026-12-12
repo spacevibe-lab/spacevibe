@@ -163,8 +163,8 @@ export function resolveTraitsTriggerSummary(
   };
 }
 
-// Compact icon toggle for fast mode. Outline zap (Central reversed set) = default
-// speed, filled zap (Central fill set) = fast mode on. Toggling keeps the menu
+// Compact icon toggle for fast mode. Outline zap = default speed, filled zap = fast
+// mode on. Toggling keeps the menu
 // open so the state flip is visible in place. `tone="muted"` docks at the far
 // right of the Effort section header; `tone="accent"` is the slider card's
 // larger, accent-colored variant.

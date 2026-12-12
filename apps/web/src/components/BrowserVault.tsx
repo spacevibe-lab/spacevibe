@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { BrowserVaultSettings, BrowserVaultSnapshot } from "@spacevibe/contracts";
-import { CentralIcon } from "~/lib/central-icons";
+import { NamedIcon } from "~/lib/namedIcons";
 import { Key01Icon } from "~/lib/icons";
 import { readNativeApi } from "~/nativeApi";
 import { Button } from "./ui/button";
@@ -133,7 +133,7 @@ export function BrowserVaultDialog() {
       <DialogPopup className="max-w-lg">
         <DialogHeader className="pb-3">
           <DialogTitle className="flex items-center gap-2 pr-8">
-            <CentralIcon name="key-1" className="size-4 text-muted-foreground" />
+            <NamedIcon name="key-1" className="size-4 text-muted-foreground" />
             {t("computer:savedLogins")}
           </DialogTitle>
         </DialogHeader>
@@ -232,7 +232,7 @@ export function BrowserVaultDialog() {
                 </div>
                 {snapshot.logins.length === 0 ? (
                   <div className="flex flex-col items-center gap-3 py-6 text-center">
-                    <CentralIcon
+                    <NamedIcon
                       name="keyhole"
                       className="size-7 text-[var(--color-text-foreground-tertiary)]"
                     />
@@ -248,7 +248,7 @@ export function BrowserVaultDialog() {
                     {snapshot.logins.map((login) => (
                       <li key={login.id} className="py-3">
                         <div className="flex items-start gap-3">
-                          <CentralIcon name="key-1" className="mt-1 size-4 text-muted-foreground" />
+                          <NamedIcon name="key-1" className="mt-1 size-4 text-muted-foreground" />
                           <div className="min-w-0 flex-1">
                             <p className="break-words text-ui leading-snug font-medium">
                               {login.origin}
@@ -286,7 +286,7 @@ export function BrowserVaultDialog() {
                               )
                             }
                           >
-                            <CentralIcon name="eye-open" className="size-4" />
+                            <NamedIcon name="eye-open" className="size-4" />
                           </Button>
                           <Button
                             variant="ghost"
@@ -298,7 +298,7 @@ export function BrowserVaultDialog() {
                             disabled={busy}
                             onClick={() => setDeleting(login.id)}
                           >
-                            <CentralIcon name="trash-can" className="size-4" />
+                            <NamedIcon name="trash-can" className="size-4" />
                           </Button>
                         </div>
                         <DisclosureRegion

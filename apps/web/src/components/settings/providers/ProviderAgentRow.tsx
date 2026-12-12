@@ -17,7 +17,7 @@ import { CSS } from "@dnd-kit/utilities";
 
 import type { AppSettings } from "~/appSettings";
 import { useTranslation } from "~/i18n";
-import { CentralIcon } from "~/lib/central-icons";
+import { NamedIcon } from "~/lib/namedIcons";
 import { providerStatusInstanceKey } from "~/lib/providerAvailability";
 import { providerSetupStatusLabel } from "~/lib/providerSetupStatus";
 import { cn } from "~/lib/utils";
@@ -176,7 +176,7 @@ export function ProviderAgentRow(props: {
             {...attributes}
             {...listeners}
           >
-            <CentralIcon name="dot-grid-2x3" className="size-4" />
+            <NamedIcon name="dot-grid-2x3" className="size-4" />
           </button>
           <ProviderIcon provider={provider} className="size-4 shrink-0" />
           <div className="min-w-0 flex-1 space-y-0.5">

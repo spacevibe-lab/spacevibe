@@ -8,7 +8,7 @@ import {
 import { useLocation } from "@tanstack/react-router";
 import type { useSortable } from "@dnd-kit/sortable";
 import { ThreadId } from "@spacevibe/contracts";
-import { CentralIcon } from "../../lib/central-icons";
+import { NamedIcon } from "~/lib/namedIcons";
 import {
   ArchiveIcon,
   EllipsisIcon,
@@ -179,7 +179,7 @@ function WorkspaceProjectIcon({
     ? { color: projectColorValue(appearance.color) }
     : undefined;
   if (appearance?.kind === "icon" && appearance.icon !== DEFAULT_PROJECT_ICON)
-    return <CentralIcon name={appearance.icon} className="size-4" style={style} />;
+    return <NamedIcon name={appearance.icon} className="size-4" style={style} />;
   const Folder = expanded ? FolderOpenIcon : FolderIcon;
   return <Folder className="size-4" style={style} />;
 }

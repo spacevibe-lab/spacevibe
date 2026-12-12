@@ -24,7 +24,7 @@ import { Button } from "~/components/ui/button";
 import { Menu, MenuRadioGroup, MenuRadioItem, MenuTrigger } from "~/components/ui/menu";
 import { useRefreshProviderStatusesNow } from "~/hooks/useProviderStatusRefresh";
 import { useProviderStatusesForLocalConfig } from "~/hooks/useProviderStatusesForLocalConfig";
-import { CentralIcon } from "~/lib/central-icons";
+import { NamedIcon } from "~/lib/namedIcons";
 import {
   ChevronDownIcon,
   ComposerSendArrowIcon,
@@ -148,7 +148,7 @@ export function GitHubItemFloatingComposer({
             </span>
           )}
           <span className={CHIP_CLASS_NAME} title={t("git:runsInThisProjectSLocalCheckout")}>
-            <CentralIcon name="macbook-air" className="size-3.5 shrink-0" />
+            <NamedIcon name="macbook-air" className="size-3.5 shrink-0" />
             {LOCAL_ENVIRONMENT.shortLabel}
           </span>
         </div>

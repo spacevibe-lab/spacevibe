@@ -29,7 +29,7 @@ import {
 } from "~/lib/terminalContext";
 import { formatComposerMentionToken } from "~/lib/composerMentions";
 import { basenameOfPath } from "~/file-icons";
-import { createCentralIconElement } from "~/lib/central-icons";
+import { createNamedIconElement } from "~/lib/namedIcons";
 import {
   COMPOSER_INLINE_DECORATOR_HOST_CLASS_NAME,
   COMPOSER_EDITOR_INLINE_CHIP_CLASS_NAME,
@@ -162,7 +162,7 @@ function renderMentionChipDom(
 function renderSkillChipDom(container: HTMLElement, name: string): void {
   resetInlineChipContainer(container);
 
-  const icon = createCentralIconElement(
+  const icon = createNamedIconElement(
     COMPOSER_INLINE_SKILL_CHIP_ICON_NAME,
     COMPOSER_INLINE_CHIP_INLINE_ICON_CLASS_NAME,
   );
@@ -216,7 +216,7 @@ function renderAgentMentionChipDom(container: HTMLElement, alias: string, color:
   container.style.backgroundColor = colorStyles.bg;
   container.style.color = colorStyles.text;
 
-  const icon = createCentralIconElement(
+  const icon = createNamedIconElement(
     AGENT_ROBOT_ICON_NAME,
     COMPOSER_INLINE_AGENT_CHIP_ICON_CLASS_NAME,
   );

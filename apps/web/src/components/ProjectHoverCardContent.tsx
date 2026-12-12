@@ -38,8 +38,8 @@ export type ProjectHoverCardContentProps = {
 // card slim.
 const ROW_CLASS_NAME = SIDEBAR_HOVER_CARD_ROW_CLASS_NAME;
 // Icons stay one step dimmer than their label so the glyph reads as a quiet
-// affordance, not a peer of the text. Central glyphs paint via bg-current, so
-// the explicit text color here tints them directly.
+// affordance, not a peer of the text. Glyphs draw in currentColor, so the
+// explicit text color here tints them directly.
 const ICON_CLASS_NAME = "size-3.5 shrink-0 text-muted-foreground";
 
 function formatChatCount(count: number): string {

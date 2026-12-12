@@ -597,7 +597,7 @@ describe("ChatMarkdown user variant", () => {
       const markup = await renderUserMarkdown(`what if a key is \`${token}\``);
 
       expect(markup).toContain("<code>");
-      expect(markup).not.toContain('data-slot="central-icon"');
+      expect(markup).not.toContain("<svg");
     }
   });
 

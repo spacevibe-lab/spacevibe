@@ -71,7 +71,7 @@ import {
   WorktreeIcon,
   XIcon,
 } from "~/lib/icons";
-import { createCentralIconComponent } from "~/lib/central-icons";
+import { createNamedIconComponent } from "~/lib/namedIcons";
 import {
   PR_STATE_PRESENTATION_ICONS,
   resolvePrStatePresentation,
@@ -277,7 +277,7 @@ import {
   AppRail,
   AppRailPortal,
   appRailButtonClassName,
-  railCentralGlyphs,
+  railNamedGlyphs,
   railItemGlyphs,
   railProjectGlyphs,
   type AppRailItem,
@@ -620,11 +620,11 @@ import { spaceDisplayIcon, spaceDisplayName, resolveActiveSpaceId } from "../lib
 import { isSidechatThread } from "@spacevibe/shared/sidechatThread";
 import { t, useTranslation } from "~/i18n";
 
-// Central glyphs for the sidebar section-header buttons (expand/collapse, sort, add).
-const ExpandAllIcon = createCentralIconComponent("expand-45");
-const CollapseAllIcon = createCentralIconComponent("minimize-45");
-const SortFilterIcon = createCentralIconComponent("filter-2");
-const BackArrowIcon = createCentralIconComponent("arrow-left");
+// Named glyphs for the sidebar section-header buttons (expand/collapse, sort, add).
+const ExpandAllIcon = createNamedIconComponent("expand-45");
+const CollapseAllIcon = createNamedIconComponent("minimize-45");
+const SortFilterIcon = createNamedIconComponent("filter-2");
+const BackArrowIcon = createNamedIconComponent("arrow-left");
 
 const EMPTY_KEYBINDINGS: ResolvedKeybindingsConfig = [];
 const subscribeGitHubProvisioningCapability = (listener: () => void) =>
@@ -8045,7 +8045,7 @@ export default function Sidebar() {
       return [
         {
           id: shortcut.key,
-          glyphs: railCentralGlyphs(spaceDisplayIcon(shortcut.spaceId, spaces, voidSpace)),
+          glyphs: railNamedGlyphs(spaceDisplayIcon(shortcut.spaceId, spaces, voidSpace)),
           label: spaceDisplayName(shortcut.spaceId, spaces, voidSpace, t),
           badge: null,
           active: activeRailShortcutKey === shortcut.key,

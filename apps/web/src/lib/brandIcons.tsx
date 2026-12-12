@@ -3,9 +3,9 @@
 //   the connector catalog.
 // Layer: Web UI support
 // Exports: BrandArtwork, KNOWN_BRAND_ARTWORK, normalizeBrandKey, readableBrandColor,
-//   BRAND_GLYPH_TILE_CLASS_NAME, GitHubBrandIcon, McpBrandIcon
+//   BRAND_GLYPH_TILE_CLASS_NAME, GitHubBrandIcon, McpBrandIcon, NAMED_BRAND_ICONS
 
-import type { SVGProps } from "react";
+import type { ReactElement, SVGProps } from "react";
 import type { IconType } from "react-icons";
 import paperAppIcon from "~/assets/brands/paper.png";
 import {
@@ -30,6 +30,22 @@ import {
   SiSupabase,
   SiTodoist,
   SiVercel,
+  SiBun,
+  SiC,
+  SiGit,
+  SiGooglechrome,
+  SiJavascript,
+  SiJson,
+  SiMarkdown,
+  SiNpm,
+  SiOpenjdk,
+  SiPhp,
+  SiPython,
+  SiReact,
+  SiRust,
+  SiSvelte,
+  SiTypescript,
+  SiVuedotjs,
 } from "react-icons/si";
 
 // Logos the icon registry (lib/icons.tsx) re-exports: a brand keeps its own mark instead of a
@@ -41,6 +57,37 @@ export function GitHubBrandIcon(props: SVGProps<SVGSVGElement>) {
 export function McpBrandIcon(props: SVGProps<SVGSVGElement>) {
   return <SiModelcontextprotocol className={props.className} style={props.style} aria-hidden />;
 }
+
+// File-type and app marks drawn by stored name (lib/namedIcons.tsx): a language or tool keeps
+// its logo instead of a generic file glyph.
+function brandMark(Mark: IconType) {
+  return function BrandMark(props: SVGProps<SVGSVGElement>) {
+    return <Mark className={props.className} style={props.style} aria-hidden />;
+  };
+}
+export const NAMED_BRAND_ICONS: Readonly<
+  Record<string, (props: SVGProps<SVGSVGElement>) => ReactElement>
+> = {
+  bun: brandMark(SiBun),
+  c: brandMark(SiC),
+  chrome: brandMark(SiGooglechrome),
+  git: brandMark(SiGit),
+  github: brandMark(SiGithub),
+  java: brandMark(SiOpenjdk),
+  javascript: brandMark(SiJavascript),
+  json: brandMark(SiJson),
+  linear: brandMark(SiLinear),
+  markdown: brandMark(SiMarkdown),
+  npm: brandMark(SiNpm),
+  php: brandMark(SiPhp),
+  phyton: brandMark(SiPython),
+  react: brandMark(SiReact),
+  rust: brandMark(SiRust),
+  svelte: brandMark(SiSvelte),
+  typescript: brandMark(SiTypescript),
+  vercel: brandMark(SiVercel),
+  vue: brandMark(SiVuedotjs),
+};
 
 export type BrandArtwork = {
   color: string;

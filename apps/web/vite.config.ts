@@ -13,7 +13,7 @@ import { tanstackRouter } from "@tanstack/router-plugin/vite";
 import { defineConfig, type Plugin } from "vite";
 import pkg from "./package.json" with { type: "json" };
 import { bootChunkGroups } from "./scripts/boot-chunk-groups";
-import { listFiles, pruneProductionIcons } from "./scripts/production-assets";
+import { listFiles } from "./scripts/production-assets";
 import { createViteReactCompilerPlugin } from "./scripts/react-compiler-vite";
 
 const port = Number(process.env.PORT ?? 5733);
@@ -89,25 +89,18 @@ function katexWoff2OnlyPlugin(): Plugin {
 
 // Prune before compression. closeBundle hooks are parallel by default;
 // enforce: "post" alone does not make the asynchronous compression hook wait.
-function centralIconPrunePlugin(): Plugin {
-  let resolvedRoot = process.cwd();
+function devOnlyAssetPrunePlugin(): Plugin {
   let resolvedOutDir = "dist";
   return {
-    name: "spacevibe-central-icon-prune",
+    name: "spacevibe-dev-only-asset-prune",
     apply: "build",
     configResolved(config) {
-      resolvedRoot = config.root;
       resolvedOutDir = path.resolve(config.root, config.build.outDir);
     },
     closeBundle: {
       order: "pre",
       sequential: true,
       async handler() {
-        await pruneProductionIcons(path.join(resolvedRoot, "public"), resolvedOutDir, [
-          path.join(resolvedRoot, "src"),
-          path.resolve(resolvedRoot, "../../packages/contracts/src"),
-          path.resolve(resolvedRoot, "../../packages/shared/src"),
-        ]);
         // MSW is used by the dev-served browser tests, never the production app.
         await Promise.all(
           ["", ".gz", ".br"].map((suffix) =>
@@ -141,7 +134,7 @@ function precompressPlugin(): Plugin {
   return {
     name: "spacevibe-precompress",
     apply: "build",
-    // Run after central-icon pruning so removed files don't get sidecars.
+    // Run after dev-only asset pruning so removed files don't get sidecars.
     enforce: "post",
     configResolved(config) {
       resolvedOutDir = path.resolve(config.root, config.build.outDir);
@@ -282,7 +275,7 @@ export default defineConfig({
     katexWoff2OnlyPlugin(),
     pruneUnusedShikiThemesPlugin(),
     bootPreloadManifestPlugin(),
-    centralIconPrunePlugin(),
+    devOnlyAssetPrunePlugin(),
     precompressPlugin(),
   ],
   worker: {

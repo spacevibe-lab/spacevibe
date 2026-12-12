@@ -2,8 +2,8 @@
 // Purpose: Icons for imperative context menus, matching the glyphs the same actions use in React UI.
 // Layer: web UI utility
 // Exports: THREAD_CONTEXT_MENU_ICONS
-// Why: Native menus cannot render React components, so Central glyphs are passed by basename and
-//      other icon sets are rendered to SVG markup from the same components the app shows.
+// Why: Native menus cannot render React components, so named glyphs are passed by name and
+//      registry icons are rendered to SVG markup from the same components the app shows.
 
 import { renderStaticMarkup } from "./renderStaticMarkup";
 import type { ReactElement } from "react";

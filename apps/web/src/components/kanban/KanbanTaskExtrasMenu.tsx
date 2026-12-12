@@ -19,7 +19,7 @@ import {
   MenuSubTrigger,
   MenuTrigger,
 } from "~/components/ui/menu";
-import { CentralIcon } from "~/lib/central-icons";
+import { NamedIcon } from "~/lib/namedIcons";
 import { BugIcon, ListTodoIcon, MessageCircleIcon, PlusIcon, WorktreeIcon } from "~/lib/icons";
 import type { DraftThreadEnvMode } from "../../composerDraftStore";
 import { useTranslation } from "~/i18n";
@@ -102,7 +102,7 @@ export function KanbanTaskExtrasMenu({
         >
           <MenuRadioItem value="local">
             <span className="inline-flex items-center gap-2">
-              <CentralIcon name="macbook-air" className="size-4 shrink-0" />
+              <NamedIcon name="macbook-air" className="size-4 shrink-0" />
               {t("computer:worktreeMode_local")}
             </span>
           </MenuRadioItem>

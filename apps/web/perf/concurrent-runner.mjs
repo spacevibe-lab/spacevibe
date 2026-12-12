@@ -11,10 +11,7 @@ const server = createServer((req, res) => {
   const pathname = new URL(req.url, "http://localhost").pathname;
   const path = resolve(
     artifacts,
-    "." +
-      (pathname.startsWith("/assets/") || pathname.startsWith("/central-icons")
-        ? "/" + activeVariant + "-dist" + pathname
-        : pathname),
+    "." + (pathname.startsWith("/assets/") ? "/" + activeVariant + "-dist" + pathname : pathname),
   );
   if (!path.startsWith(artifacts + "/")) {
     res.writeHead(403).end();

@@ -233,8 +233,8 @@ function filled(Icon: LucideIcon): LucideIcon {
   };
 }
 
-// Glyphs that used to be CSS-masked Central icons defaulted to 16px; keep that default so call
-// sites that never set a size do not grow to Lucide's 24px.
+// Some glyphs have always defaulted to 16px; keep that default so call sites that never set a
+// size do not grow to Lucide's 24px.
 function size16(Icon: LucideIcon): LucideIcon {
   return function Size16Icon({ className, ...props }) {
     return <Icon className={cn("size-4 shrink-0", className)} {...props} />;
@@ -267,8 +267,8 @@ export const ArrowUpIcon: LucideIcon = LucideArrowUp;
 export const ArrowUpRightIcon: LucideIcon = LucideArrowUpRight;
 export const SortIcon = size16(LucideArrowUpDown);
 // Single source for the robot/agent glyph: reasoning rows, agent-task rows, agent mention chips,
-// subagent menus and agent-activity headers render this one icon. AGENT_ROBOT_ICON_NAME is the
-// Central name imperative DOM still resolves through createCentralIconElement.
+// subagent menus and agent-activity headers render this one icon. AGENT_ROBOT_ICON_NAME is its
+// stored name, for imperative DOM built through createNamedIconElement.
 export const AGENT_ROBOT_ICON_NAME = "robot-3";
 export const BotIcon = size16(LucideBot);
 export const BookOpenIcon = size16(LucideNewspaper);
@@ -296,7 +296,7 @@ export const ChangesIcon = size16(LucideFileDiff);
  *  Settings nav entry, so the three always match. */
 export const KEYBINDINGS_ICON_NAME = "shortcut";
 export const KeyboardIcon = size16(LucideKeyboard);
-// COPY_ICON_NAME is the Central name native context menus resolve by name.
+// COPY_ICON_NAME is the stored name native context menus resolve (lib/namedIcons.tsx).
 export const COPY_ICON_NAME = "square-behind-square-6";
 export const CopyIcon: LucideIcon = LucideCopy;
 export const LightbulbIcon: LucideIcon = LucideLightbulb;

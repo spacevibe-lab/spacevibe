@@ -6,7 +6,7 @@
 
 import { useEffect, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 
-import { CentralIcon } from "~/lib/central-icons";
+import { NamedIcon } from "~/lib/namedIcons";
 import {
   DEFAULT_PROJECT_ICON,
   projectColorValue,
@@ -101,7 +101,7 @@ export function ProjectSidebarIcon({
   }
   if (appearance?.kind === "icon" && appearance.icon !== DEFAULT_PROJECT_ICON) {
     return (
-      <CentralIcon
+      <NamedIcon
         name={appearance.icon}
         className={glyphClassName}
         style={colorStyle(appearance.color)}

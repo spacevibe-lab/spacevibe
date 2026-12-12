@@ -60,7 +60,7 @@ import {
 import { ComposerPickerSelectPopup } from "./chat/ComposerPickerMenuPopup";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "./ui/input-group";
 import { Select, SelectItem, SelectTrigger, SelectValue } from "./ui/select";
-import { CentralIcon } from "~/lib/central-icons";
+import { NamedIcon } from "~/lib/namedIcons";
 import { useTranslation } from "~/i18n";
 import { settleAttempt } from "~/lib/settle";
 
@@ -842,7 +842,7 @@ export function CreateProjectDialog(props: {
                   className={cn(PROJECT_DIALOG_FIELD_CONTROL_CLASS_NAME, "w-9 shrink-0 sm:h-9")}
                   onClick={() => setSpaceEditorOpen(true)}
                 >
-                  <CentralIcon name="plus-medium" className="size-4" aria-hidden="true" />
+                  <NamedIcon name="plus-medium" className="size-4" aria-hidden="true" />
                 </Button>
               </div>
             </div>

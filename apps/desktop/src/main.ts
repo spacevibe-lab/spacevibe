@@ -1158,7 +1158,7 @@ function getDestructiveMenuIcon(): Electron.NativeImage | undefined {
     return undefined;
   }
 }
-// Renderer-rasterized Central icons: 32px PNGs shown in a 16pt macOS menu slot.
+// Renderer-rasterized menu icons: 32px PNGs shown in a 16pt macOS menu slot.
 const CONTEXT_MENU_ICON_DATA_URL_PREFIX = "data:image/png;base64,";
 const CONTEXT_MENU_ICON_MAX_DATA_URL_LENGTH = 64_000;
 // NSMenu sizes to its widest title and Electron has no minimum width; trailing em

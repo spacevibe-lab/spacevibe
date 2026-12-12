@@ -11,7 +11,7 @@ import { toastManager } from "./ui/toast";
 import type { AutomationDefinition } from "@spacevibe/contracts";
 import { useLocation, useNavigate, useParams } from "@tanstack/react-router";
 
-import { CentralIcon } from "~/lib/central-icons";
+import { NamedIcon } from "~/lib/namedIcons";
 import { AddPlusIcon } from "~/lib/icons";
 import { cn } from "~/lib/utils";
 import {
@@ -73,7 +73,7 @@ export function RailAutomationsPanel({
             params: { automationId: definition.id },
           })
         }
-        leading={<CentralIcon name={icon.name} className={icon.className} />}
+        leading={<NamedIcon name={icon.name} className={icon.className} />}
         title={definition.name}
         detail={[
           sessions.length ? computers.find((computer) => computer.id === localId)?.detail : null,
@@ -119,7 +119,7 @@ export function RailAutomationsPanel({
                 active={href === path}
                 dimmed={!automation.enabled || !available}
                 title={automation.name}
-                leading={<CentralIcon name="globe" className="size-4 text-muted-foreground" />}
+                leading={<NamedIcon name="globe" className="size-4 text-muted-foreground" />}
                 detail={`${session.host.hostName} · ${available ? automation.detail : "Disconnected"}`}
                 meta={
                   automation.unread ? (

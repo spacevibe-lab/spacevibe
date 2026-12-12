@@ -27,7 +27,7 @@ import {
 
 import { CHAT_SURFACE_HEADER_HEIGHT_PX } from "@spacevibe/shared/desktopChrome";
 
-import { CentralIcon } from "~/lib/central-icons";
+import { NamedIcon } from "~/lib/namedIcons";
 import { type LucideIcon } from "~/lib/icons";
 import { scrollTabIntoView } from "~/lib/tabStrip";
 import { cn } from "~/lib/utils";
@@ -401,7 +401,7 @@ export function SurfaceTabChip({
           >
             {icon}
           </span>
-          <CentralIcon name="cross-small" className={DOCK_TAB_CLOSE_GLYPH_CLASS_NAME} />
+          <NamedIcon name="cross-small" className={DOCK_TAB_CLOSE_GLYPH_CLASS_NAME} />
         </button>
       ) : icon === null ? null : (
         glyph
@@ -459,7 +459,7 @@ export function SurfaceTabChip({
           onPointerDown={sortable ? (event) => event.stopPropagation() : undefined}
           onClick={handleClose}
         >
-          <CentralIcon name="cross-small" className="size-4 shrink-0" />
+          <NamedIcon name="cross-small" className="size-4 shrink-0" />
         </button>
       ) : null}
     </div>
@@ -533,7 +533,7 @@ export function SurfaceTabStrip({
 }
 
 export const CHAT_HEADER_ICON_CONTROL_CLASS_NAME =
-  "!size-7 shrink-0 rounded-lg squircle [&_svg,&_[data-slot=central-icon]]:mx-0";
+  "!size-7 shrink-0 rounded-lg squircle [&_svg]:mx-0";
 
 /**
  * Square chrome icon-button footprint shared by every right-dock header — the tab
@@ -606,10 +606,7 @@ export function chatHeaderControlVariant(
  *  {@link SurfaceChipIcon} so they match the Toggle chips beside them. */
 function chatHeaderIconStrengthClassName(tone: ChatHeaderControlTone): string {
   return tone === "surface"
-    ? cn(
-        CHAT_SURFACE_CONTROL_IDLE_TEXT_CLASS_NAME,
-        "[&_[data-slot=central-icon]]:!opacity-70 [&_svg]:!size-4 [&_svg]:!opacity-70 [&_[data-slot=central-icon]]:!size-4",
-      )
+    ? cn(CHAT_SURFACE_CONTROL_IDLE_TEXT_CLASS_NAME, "[&_svg]:!size-4 [&_svg]:!opacity-70")
     : CHAT_HEADER_ICON_STRENGTH_CLASS_NAME;
 }
 
@@ -683,10 +680,7 @@ export interface SurfacePanelToggleState {
   readonly attention?: boolean;
 }
 
-const SURFACE_PANEL_TOGGLE_CLASS_NAME = cn(
-  CHAT_HEADER_TOGGLE_CLASS_NAME,
-  "!size-7 [&_svg,&_[data-slot=central-icon]]:mx-0",
-);
+const SURFACE_PANEL_TOGGLE_CLASS_NAME = cn(CHAT_HEADER_TOGGLE_CLASS_NAME, "!size-7 [&_svg]:mx-0");
 
 /** Header chip that opens/closes a right-side surface panel — the shared form of
  *  what used to be identical ProjectToggle/LibraryToggle implementations. */

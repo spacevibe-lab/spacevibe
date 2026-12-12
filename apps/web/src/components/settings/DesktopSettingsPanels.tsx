@@ -18,7 +18,7 @@ import type { AppSettingsBinding } from "~/appSettings";
 import { createLatestAppSnapRequestGuard } from "~/appSnap.logic";
 import { useRefreshOnWindowReturn } from "~/hooks/useRefreshOnWindowReturn";
 import { playAppSnapCaptureSound } from "~/lib/appSnapSound";
-import { CentralIcon } from "~/lib/central-icons";
+import { NamedIcon } from "~/lib/namedIcons";
 import { cn } from "~/lib/utils";
 import { isElectron } from "~/env";
 import {
@@ -360,7 +360,7 @@ function LocalAppSnapSettingsPanel({
     <div className="space-y-6">
       <SettingsCard divided={false} className="flex items-start gap-3 px-4 py-3.5">
         <span className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-lg border border-[color:var(--color-border)] text-muted-foreground">
-          <CentralIcon name="screen-capture" className="size-4" />
+          <NamedIcon name="screen-capture" className="size-4" />
         </span>
         <div className="min-w-0 space-y-1">
           <p className={SETTINGS_CARD_ROW_TITLE_CLASS_NAME}>

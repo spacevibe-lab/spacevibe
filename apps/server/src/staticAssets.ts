@@ -7,21 +7,11 @@ export const STATIC_IMMUTABLE_CACHE_CONTROL = "public, max-age=31536000, immutab
 // Non-hashed files (index.html, manifests) must revalidate so deploys take
 // effect on the next load.
 export const STATIC_REVALIDATE_CACHE_CONTROL = "no-cache";
-// Icon sets have stable names but change only on dependency bumps, and the UI
-// requests thousands of them per session; a bounded max-age keeps them out of
-// the per-load revalidation path without an eternal-cache deploy hazard.
-export const STATIC_ICON_CACHE_CONTROL = "public, max-age=86400";
-
-const ICON_DIRECTORY_PREFIXES = ["central-icons-reversed/", "central-icons-fill/"];
-
 // Vite writes content-hashed filenames under assets/; everything else
 // (index.html, public/ files) keeps a stable name and must revalidate.
 export function staticCacheControl(relativePath: string): string {
   const normalized = relativePath.replaceAll("\\", "/");
   if (normalized.startsWith("assets/")) return STATIC_IMMUTABLE_CACHE_CONTROL;
-  if (ICON_DIRECTORY_PREFIXES.some((prefix) => normalized.startsWith(prefix))) {
-    return STATIC_ICON_CACHE_CONTROL;
-  }
   return STATIC_REVALIDATE_CACHE_CONTROL;
 }
 

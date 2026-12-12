@@ -246,7 +246,7 @@ Three tiers, chosen by importance rather than taste (`components/ui/button.tsx`)
 
 ### Icons
 
-**The One-Icon-Set Rule.** Icons come from Lucide (`lucide-react`, ISC licence) at its default 2px stroke, through the registry in `apps/web/src/lib/icons.tsx`; a component imports icons from `~/lib/icons`, never from a library. Brand logos stay logos: `components/Icons.tsx` and `lib/brandIcons.tsx` (the registry re-exports the GitHub and MCP marks from there). Why: one set keeps one stroke and style, and the registry is the one place to swap a glyph (owner decision, 2026-12-12; stroke 2 chosen the same day over Lucide at 1.5). The registry draws only Lucide. Central icons drawn by name (`<CentralIcon>`, `createCentralIcon*`, stored project and space icons, native menu icons) and direct react-icons imports outside the registry are legacy; `apps/web/src/uiTypeRules.test.ts` ratchets both, and each count may only go down.
+**The One-Icon-Set Rule.** Icons come from Lucide (`lucide-react`, ISC licence) at its default 2px stroke, through the registry in `apps/web/src/lib/icons.tsx`; a component imports icons from `~/lib/icons` (or by stored name from `~/lib/namedIcons`), never from a library. Brand logos stay logos: `components/Icons.tsx` and `lib/brandIcons.tsx` (the registry re-exports the GitHub and MCP marks from there). Why: one set keeps one stroke and style, and the registry is the one place to swap a glyph (owner decision, 2026-12-12; stroke 2 chosen the same day over Lucide at 1.5). An icon chosen by a stored name (project and space icons, settings entries, file types, native menu items) goes through `lib/namedIcons.tsx`, which maps every name the app has ever stored to a Lucide glyph, or to a Simple Icons brand mark for a language or tool (file chips keep their language logos, owner decision 2026-12-12); never remove a key there, and `lib/namedIcons.test.ts` checks every stored name still draws. Direct react-icons imports outside the registry are legacy: `apps/web/src/uiTypeRules.test.ts` ratchets them, and the count may only go down.
 
 ### Icon buttons
 
@@ -353,7 +353,7 @@ These rules apply to every mock and rebuild of an existing surface. They exist b
 - **Don't** use `font-semibold` or `font-bold`, or add letter-spacing to small text.
 - **Don't** write an em dash, "...", or Title Case labels in product copy.
 - **Don't** put a ring or outline on plain `:focus`; use `focus-visible:`.
-- **Don't** add an icon from Central or react-icons, or a second icon library; add a Lucide icon to `lib/icons.tsx`.
+- **Don't** import an icon library outside the registry or add a second one; add a Lucide icon to `lib/icons.tsx`, or a named one to `lib/namedIcons.tsx`.
 - **Don't** pick the smallest token to fit more on screen; density is the user's setting.
 - **Don't** drop a divider and shrink the padding in the same change.
 - **Don't** remove group labels, status lines or the selected state, or add a breadcrumb beside a sidebar that already shows the page.

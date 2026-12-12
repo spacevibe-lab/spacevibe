@@ -4,7 +4,7 @@
 // Exports: FileEntryIcon
 
 import { getAttachmentIconName, getFileIconName } from "../../file-icons";
-import { CentralIcon } from "~/lib/central-icons";
+import { NamedIcon } from "~/lib/namedIcons";
 import { cn } from "~/lib/utils";
 import { FolderIcon, FolderOpenIcon } from "~/lib/icons";
 
@@ -52,7 +52,7 @@ export const FileEntryIcon = function FileEntryIcon(props: {
   // undefined for source-file surfaces (diff/editor/timeline) that key purely
   // off the path.
   mimeType?: string | null | undefined;
-  // Vestigial: Central icons are `currentColor` glyphs, so theme no longer
+  // Vestigial: file icons are `currentColor` glyphs, so theme no longer
   // affects icon selection. Optional so theme-less surfaces (e.g. markdown
   // file links, code-block headers) can reuse this same primitive.
   theme?: "light" | "dark" | undefined;
@@ -84,9 +84,6 @@ export const FileEntryIcon = function FileEntryIcon(props: {
         FILE_ICON_COLOR_CLASS_BY_ICON_NAME["code-brackets"]);
 
   return (
-    <CentralIcon
-      name={iconName}
-      className={cn("size-4 shrink-0", props.className, colorClassName)}
-    />
+    <NamedIcon name={iconName} className={cn("size-4 shrink-0", props.className, colorClassName)} />
   );
 };

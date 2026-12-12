@@ -3385,7 +3385,7 @@ export const MessagesTimeline = memo(function MessagesTimeline({
                       </MessageActionButton>
                     ) : null}
                     {showPinToggle ? (
-                      // Same Central pin glyph in both states — the darker tint is what
+                      // Same pin glyph in both states — the darker tint is what
                       // signals "this message is pinned".
                       <MessageActionButton
                         label={pinActionLabel("message", messagePinned)}

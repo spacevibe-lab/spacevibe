@@ -1,5 +1,5 @@
 // FILE: projectAppearance.ts
-// Purpose: The local look of a project in the sidebar and rail: a curated Central icon in
+// Purpose: The local look of a project in the sidebar and rail: a curated icon in
 //          one of a few palette colors, or an emoji. Also owns parsing of the persisted form.
 // Layer: Web lib (pure)
 // Exports: ProjectAppearance, PROJECT_ICON_OPTIONS, PROJECT_COLORS, and helpers.
@@ -41,7 +41,7 @@ export function projectColorValue(color: ProjectColor): string {
 }
 
 export interface ProjectIconOption {
-  /** Central icon asset name; also the persisted value. */
+  /** Stored icon name (lib/namedIcons.tsx); also the persisted value. */
   readonly name: string;
   readonly label: string;
   readonly labelKey: string;
@@ -52,7 +52,7 @@ export interface ProjectIconOption {
 
 /** The default folder, used as a fallback when a project has no detected favicon.
  *  It opens and closes with the project row.
- *  The value is only the persisted key: it renders the registry's folder icon, not a Central asset. */
+ *  The value is only the persisted key: it renders the registry's folder icon, not the named folder glyph. */
 export const DEFAULT_PROJECT_ICON = "folder-2";
 
 /** Icons in the order the picker offers them. */

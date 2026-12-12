@@ -574,9 +574,7 @@ export function ChatHeader({
           <Toggle
             className={cn(
               CHAT_HEADER_TOGGLE_CLASS_NAME,
-              togglesRightDock || !showDiffTotals
-                ? "!size-7 [&_svg,&_[data-slot=central-icon]]:mx-0"
-                : null,
+              togglesRightDock || !showDiffTotals ? "!size-7 [&_svg]:mx-0" : null,
             )}
             pressed={togglesRightDock ? rightDockOpen : diffOpen}
             onPressedChange={togglesRightDock ? onToggleRightDock : onToggleDiff}

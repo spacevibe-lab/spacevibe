@@ -2,7 +2,7 @@
 import type { ThreadEnvironmentMode } from "@spacevibe/contracts";
 import type { ReactNode } from "react";
 import { CheckIcon, ChevronDownIcon, HandoffIcon, WorktreeIcon } from "~/lib/icons";
-import { CentralIcon } from "~/lib/central-icons";
+import { NamedIcon } from "~/lib/namedIcons";
 import type { ThreadEnvironmentPresentation } from "~/lib/threadEnvironment";
 import { COMPOSER_TOOLBAR_PICKER_TRIGGER_CLASS_NAME } from "./composerPickerStyles";
 import { ComposerPickerMenuPopup } from "./ComposerPickerMenuPopup";
@@ -82,7 +82,7 @@ export function ComposerEnvironmentPicker({
 
   const envGlyph = (className: string) =>
     environmentPresentation.mode === "local" ? (
-      <CentralIcon name="macbook-air" className={className} />
+      <NamedIcon name="macbook-air" className={className} />
     ) : (
       <WorktreeIcon className={className} />
     );
@@ -126,13 +126,13 @@ export function ComposerEnvironmentPicker({
           <MenuGroupLabel>{t("chat:workIn")}</MenuGroupLabel>
           {environmentPresentation.mode === "local" ? (
             <WorkInMenuItem
-              icon={<CentralIcon name="macbook-air" className={ENV_MENU_ICON_CLASS_NAME} />}
+              icon={<NamedIcon name="macbook-air" className={ENV_MENU_ICON_CLASS_NAME} />}
               label={environmentPresentation.localOptionLabel}
               selected
             />
           ) : (
             <WorkInMenuItem
-              icon={<CentralIcon name="macbook-air" className={ENV_MENU_ICON_CLASS_NAME} />}
+              icon={<NamedIcon name="macbook-air" className={ENV_MENU_ICON_CLASS_NAME} />}
               label={environmentPresentation.localOptionLabel}
               onSelect={() => onEnvModeChange("local")}
             />

@@ -3,22 +3,22 @@
  */
 import { type ProviderKind } from "@spacevibe/contracts";
 import {
+  OpenCodeReversedIcon,
   PROVIDER_GLYPHS,
   providerIconToneClassName,
   type ProviderIconTone,
 } from "./providerIconGlyphs";
 import type { ReactNode, SVGProps } from "react";
 
-import { CentralIcon } from "~/lib/central-icons";
 import { cn } from "~/lib/utils";
 import type { Icon } from "./Icons";
 
 export { providerIconToneClassName, type ProviderIconTone };
 
-// The bundled SVG has a dark outer fill, so dark mode swaps to the reversed Central asset.
-// React's SVGProps has no `title`, so accept it via an explicit prop type and forward it
-// only to CentralIcon (an HTML span, which supports `title`); the light-mode SVG conveys
-// its accessible name through aria-label instead.
+// The bundled SVG has a dark outer fill, so dark mode swaps to the reversed mark, drawn in the
+// text colour. React's SVGProps has no `title`, so accept it via an explicit prop type and
+// render it as the reversed mark's <title>; the light-mode SVG conveys its accessible name
+// through aria-label instead.
 const OpenCodeProviderIcon = ({
   className,
   style,
@@ -28,7 +28,7 @@ const OpenCodeProviderIcon = ({
   "aria-label": ariaLabel,
   ...svgProps
 }: SVGProps<SVGSVGElement> & { title?: string }) => {
-  const centralIconLabel =
+  const reversedLabel =
     ariaHidden === true || ariaHidden === "true" || typeof ariaLabel !== "string"
       ? undefined
       : ariaLabel;
@@ -45,13 +45,15 @@ const OpenCodeProviderIcon = ({
         className={cn(className, "dark:hidden")}
         style={style}
       />
-      <CentralIcon
-        name="opencode"
-        label={centralIconLabel}
-        title={title}
+      <OpenCodeReversedIcon
+        role={reversedLabel ? "img" : undefined}
+        aria-label={reversedLabel}
+        aria-hidden={reversedLabel ? undefined : true}
         className={cn(className, "hidden dark:inline-block dark:text-foreground")}
         style={style}
-      />
+      >
+        {title ? <title>{title}</title> : null}
+      </OpenCodeReversedIcon>
     </>
   );
 };

@@ -7,8 +7,7 @@ import type { ReactNode } from "react";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "./ui/tooltip";
 
 // Match the hover actions' 20px slots and 8px gap; glyphs match the provider avatar.
-const CHIP_SLOT =
-  "inline-flex size-5 shrink-0 items-center justify-center [&_svg]:size-3 [&_[data-slot=central-icon]]:size-3";
+const CHIP_SLOT = "inline-flex size-5 shrink-0 items-center justify-center [&_svg]:size-3";
 
 function SidebarMetaChip({ tooltip, children }: { tooltip: string; children: ReactNode }) {
   return (

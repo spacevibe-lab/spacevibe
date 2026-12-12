@@ -69,11 +69,8 @@ it.each([
     if (appearance.kind === "emoji") {
       expect(root?.textContent).toBe(appearance.emoji);
     } else {
-      const glyph = root?.querySelector<HTMLElement | SVGElement>("svg.lucide, [data-slot]");
+      const glyph = root?.querySelector<SVGElement>("svg.lucide");
       expect(glyph?.style.color).toBe(`var(--project-${appearance.color})`);
-      expect(glyph?.getAttribute("data-slot") ?? "lucide").toBe(
-        appearance.icon === DEFAULT_PROJECT_ICON ? "lucide" : "central-icon",
-      );
     }
   },
 );

@@ -57,7 +57,7 @@ export type SettingsNavItem = {
   group: SettingsNavGroupId;
   label: string;
   description: string;
-  /** Basename of a SVG under `/central-icons-reversed`. */
+  /** Stored icon name, drawn by lib/namedIcons.tsx. */
   icon: string;
   eyebrow: string;
   /**

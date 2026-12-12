@@ -171,7 +171,7 @@ function SnippetLineText(props: { text: string; query: string }) {
 
 // Parent directory, clipped at the head rather than the tail: the deepest
 // folder is what disambiguates two identically named files, so long paths read
-// as `…/public/central-icons-reversed` instead of `apps/web/public/central-…`.
+// as `…/src/components/chat` instead of `apps/web/src/comp…`.
 // The RTL container moves the ellipsis to the start while the `bdi` keeps the
 // path itself laid out left to right.
 function DirectoryText(props: { dir: string; className?: string }) {

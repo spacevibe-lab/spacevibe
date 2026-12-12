@@ -60,6 +60,20 @@ export const PiIcon: ProviderGlyph = (props) => (
   </svg>
 );
 
+// OpenCode's mark reversed for dark backgrounds, drawn in the current text colour.
+export const OpenCodeReversedIcon: ProviderGlyph = ({ children, ...props }) => (
+  <svg {...props} viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+    {children}
+    <path opacity="0.4" d="M16 10.0002V18.0002H8V10.0002H16Z" fill="currentColor" />
+    <path
+      fillRule="evenodd"
+      clipRule="evenodd"
+      d="M20 22H4V2H20V22ZM16 6H8V18H16V6Z"
+      fill="currentColor"
+    />
+  </svg>
+);
+
 export const OpenCodeIcon: ProviderGlyph = (props) => (
   <svg {...props} viewBox="0 0 32 40" fill="none" xmlns="http://www.w3.org/2000/svg">
     <g clipPath="url(#opencode__clip0_1311_94969)">

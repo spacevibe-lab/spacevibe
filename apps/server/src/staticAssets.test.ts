@@ -5,7 +5,6 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  STATIC_ICON_CACHE_CONTROL,
   STATIC_IMMUTABLE_CACHE_CONTROL,
   STATIC_REVALIDATE_CACHE_CONTROL,
   ifNoneMatchSatisfies,
@@ -98,10 +97,8 @@ describe("negotiateStaticEncodingPreference identity handling", () => {
 });
 
 describe("staticCacheControl", () => {
-  it("tiers hashed assets, icon sets, and revalidating files", () => {
+  it("tiers hashed assets and revalidating files", () => {
     expect(staticCacheControl("assets/app-abc123.js")).toBe(STATIC_IMMUTABLE_CACHE_CONTROL);
-    expect(staticCacheControl("central-icons-reversed/file.svg")).toBe(STATIC_ICON_CACHE_CONTROL);
-    expect(staticCacheControl("central-icons-fill/file.svg")).toBe(STATIC_ICON_CACHE_CONTROL);
     expect(staticCacheControl("index.html")).toBe(STATIC_REVALIDATE_CACHE_CONTROL);
     expect(staticCacheControl("manifest.webmanifest")).toBe(STATIC_REVALIDATE_CACHE_CONTROL);
   });

@@ -48,24 +48,6 @@ export function useWorkspaceFileOpener(): WorkspaceFileOpener | null {
 // The in-app viewer previews whole files, so the position is dropped.
 const FILE_POSITION_SUFFIX_PATTERN = /:\d+(?::\d+)?$/;
 const TRAILING_PATH_SEPARATOR_PATTERN = /[\\/]+$/;
-const SPACEVIBE_PUBLIC_ASSET_PATH_PREFIXES = [
-  "/central-icons-reversed/",
-  "/central-icons-fill/",
-] as const;
-const SPACEVIBE_WEB_PUBLIC_WORKSPACE_DIR = "apps/web/public";
-
-function resolveSpaceVibePublicAssetOpenTarget(path: string, workspaceRoot: string | null) {
-  if (!workspaceRoot) {
-    return null;
-  }
-  const normalizedPath = path.replace(/\\/g, "/");
-  if (!SPACEVIBE_PUBLIC_ASSET_PATH_PREFIXES.some((prefix) => normalizedPath.startsWith(prefix))) {
-    return null;
-  }
-  const relativePath = `${SPACEVIBE_WEB_PUBLIC_WORKSPACE_DIR}${normalizedPath}`;
-  return isWorkspaceRelativePathSafe(relativePath) ? relativePath : null;
-}
-
 /**
  * Maps directory references that can be identified without a filesystem probe
  * to the workspace-relative path expected by the Explorer. The workspace root
@@ -126,13 +108,7 @@ export function resolveWorkspaceFileOpenTarget(
   if (!workspaceRoot) {
     return null;
   }
-  const workspaceRelativePath = workspaceRelativePathOf(withoutPosition, workspaceRoot);
-  if (workspaceRelativePath) {
-    return workspaceRelativePath;
-  }
-  // CentralIcon assets are linked in chat as Vite root URLs
-  // (`/central-icons-...`) but the file viewer needs the repo path.
-  return resolveSpaceVibePublicAssetOpenTarget(withoutPosition, workspaceRoot);
+  return workspaceRelativePathOf(withoutPosition, workspaceRoot);
 }
 
 /**

@@ -1,11 +1,11 @@
 // FILE: nativeMenuIcons.ts
-// Purpose: Rasterize Central icons or inline SVG into PNG template images for native context menus.
+// Purpose: Rasterize named icons or inline SVG into PNG template images for native context menus.
 // Layer: web platform utility
 // Exports: withNativeMenuIcons, isInlineSvgMenuIcon
-// Depends on: Central icon asset URLs and DOM canvas rasterization.
+// Depends on: the named icon registry (lib/namedIcons.tsx) and DOM canvas rasterization.
 
 import type { ContextMenuItem, DesktopContextMenuItem } from "@spacevibe/contracts";
-import { getCentralIconUrl } from "./central-icons";
+import { namedIconSvgMarkup } from "./namedIcons";
 
 // macOS menus reserve a 16pt image slot; render at 2x so Retina menus stay crisp.
 const NATIVE_MENU_ICON_POINTS = 16;
@@ -17,16 +17,12 @@ export function isInlineSvgMenuIcon(icon: string): boolean {
   return icon.startsWith("<svg");
 }
 
-async function loadMenuIconSvg(icon: string): Promise<string | null> {
-  if (isInlineSvgMenuIcon(icon)) return icon;
-  const iconUrl = getCentralIconUrl(icon);
-  if (!iconUrl) return null;
-  const response = await fetch(iconUrl);
-  return response.ok ? response.text() : null;
+function loadMenuIconSvg(icon: string): string | null {
+  return isInlineSvgMenuIcon(icon) ? icon : namedIconSvgMarkup(icon);
 }
 
 async function rasterizeMenuIcon(icon: string): Promise<string | null> {
-  const markup = await loadMenuIconSvg(icon);
+  const markup = loadMenuIconSvg(icon);
   if (!markup) return null;
   // Template images only use alpha; macOS tints them for appearance and highlight.
   const svg = markup.replaceAll("currentColor", "#000");

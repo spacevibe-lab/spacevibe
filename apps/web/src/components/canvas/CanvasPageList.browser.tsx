@@ -432,7 +432,7 @@ describe("canvas page list", () => {
       );
       expect(menuIds()).toEqual(["rename", "add-divider", "icon:none", "delete"]);
       const iconRow = (native.contextMenu.show.mock.calls[0]![0] as ContextMenuItem[])[2]!;
-      // One row with a submenu: every icon, each drawn with its Central icon.
+      // One row with a submenu: every icon, each drawn with its glyph.
       expect(iconRow.children?.map((item) => item.id)).toContain("icon:pie-chart");
       expect(iconRow.children?.every((item) => typeof item.icon === "string")).toBe(true);
 

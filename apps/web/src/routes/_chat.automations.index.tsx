@@ -9,7 +9,7 @@ import { CHAT_BACKGROUND_CLASS_NAME } from "~/components/chat/composerPickerStyl
 import { Button } from "~/components/ui/button";
 import { RouteInsetSurface } from "~/components/RouteInsetSurface";
 import { RouteSurfaceHeader } from "~/components/RouteSurface";
-import { CentralIcon } from "~/lib/central-icons";
+import { NamedIcon } from "~/lib/namedIcons";
 import { ClockIcon } from "~/lib/icons";
 import { cn } from "~/lib/utils";
 import { useAutomations } from "./-automations.shared";
@@ -56,7 +56,7 @@ function AutomationsRouteView() {
               title={t("chat:list_refreshAriaLabel")}
               onClick={() => void refetch()}
             >
-              <CentralIcon name="arrow-rotate-clockwise" className="size-4" />
+              <NamedIcon name="arrow-rotate-clockwise" className="size-4" />
             </Button>
           </div>
         </RouteSurfaceHeader>

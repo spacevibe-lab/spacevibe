@@ -7,7 +7,7 @@
 import type { ModelSelection, ProjectAgentOverview, ProjectId } from "@spacevibe/contracts";
 import { useEffect, useRef, useState, type ComponentType } from "react";
 
-import { createCentralIconComponent } from "~/lib/central-icons";
+import { createNamedIconComponent } from "~/lib/namedIcons";
 import { FolderOpenIcon } from "~/lib/icons";
 import { SidebarLeadingIcon } from "~/components/SidebarLeadingIcon";
 import {
@@ -73,10 +73,10 @@ const GROUP_SETTINGS_SECTION_ICONS: Record<
   GroupSettingsSection,
   ComponentType<{ className?: string }>
 > = {
-  general: createCentralIconComponent("settings-gear-4"),
-  memory: createCentralIconComponent("brain"),
+  general: createNamedIconComponent("settings-gear-4"),
+  memory: createNamedIconComponent("brain"),
   environment: FolderOpenIcon,
-  plugins: createCentralIconComponent("plugin-1"),
+  plugins: createNamedIconComponent("plugin-1"),
 };
 
 export function GroupSettingsDialog(props: {
