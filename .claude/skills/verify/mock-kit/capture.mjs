@@ -72,7 +72,10 @@ for (const theme of themes) {
             el.setAttribute(attr, fix(el.getAttribute(attr) ?? ""));
       }, redactPrefixes);
     const shot = async (name, wait = 2000) => {
-      await page.waitForTimeout(wait);
+      // The last click leaves the pointer over whatever lands there next; a hovered button would be
+      // captured as its hover look. Park the pointer in the corner and let hover transitions end.
+      await page.mouse.move(0, 0);
+      await page.waitForTimeout(Math.max(wait, 300));
       await redact();
       await page.screenshot({ path: `${outDir}/${name}-${theme}-${size}.png` });
       count += 1;

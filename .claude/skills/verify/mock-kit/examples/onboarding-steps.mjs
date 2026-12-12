@@ -5,7 +5,7 @@
 export const ready = "Skip intro";
 
 const STEP_BY_TITLE = [
-  [/^(Pick the agents|Looking for agents|No agents)/, "agents"],
+  [/^(Your agents on this|Pick the agents|Looking for agents|No agents)/, "agents"],
   [/^(Continue where|Looking for your recent)/, "import"],
   [/^Start in a project/, "ready"],
 ];

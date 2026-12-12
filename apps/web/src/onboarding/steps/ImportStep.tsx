@@ -332,7 +332,6 @@ export function ImportStep(props: {
                 <Button
                   size="sm"
                   variant="ghost"
-                  className="-me-2"
                   disabled={run.running}
                   onClick={() => void scan.rescan()}
                 >
@@ -430,7 +429,6 @@ export function ImportStep(props: {
                 <Button
                   size="sm"
                   variant="ghost"
-                  className="-me-2"
                   disabled={run.running}
                   onClick={props.onChooseWhich}
                 >
