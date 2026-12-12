@@ -247,7 +247,9 @@ export function RightDock(props: RightDockProps) {
     if (!props.state.open) setExpandedKey(null);
   }
   const minWidth = props.minWidth;
-  const openWidthFraction = props.openWidthFraction ?? 0.5;
+  // A fresh dock opens at 40% of the shell (the area right of the sidebar), so the chat stays the
+  // wider column; a width the user dragged to is restored instead (see DESIGN.md, Layout).
+  const openWidthFraction = props.openWidthFraction ?? 0.4;
   const activePaneKind = activePane?.kind ?? null;
   const widthStorageKey = props.widthStorageKey;
   const shouldAcceptWidth = props.shouldAcceptWidth;

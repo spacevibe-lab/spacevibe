@@ -173,7 +173,7 @@ Every UI size derives from the base the user picks in Settings (default 13px) th
 
 ## Layout
 
-- **Shell:** two floating cards, the sidebar (default 230px) and the right dock (default 284px), with an 8px gap to the window edge and to the main column. Widths are defaults only; resizing, min/max limits and persisted widths are kept. Below 720px the sidebar becomes a drawer.
+- **Shell:** two floating cards, the sidebar (default 230px) and the right dock, with an 8px gap to the window edge and to the main column. A fresh right dock opens at 40% of the area right of the sidebar and never narrower than 360px, so the chat stays the wider column (about 457px of dock and 720px of chat at a 1440px window); below about 1200px it sits at the 360px minimum. Widths are defaults only; resizing, min/max limits and persisted widths are kept. Below 720px the sidebar becomes a drawer.
 - **Spacing scale:** padding, margin and gap use only 4, 8, 12, 16 and 24px. Default inner padding is 12px; icon-to-label gap is 8px. A border-compensated `calc(--spacing(n)-1px)` counts as step n; 1–2px optical nudges that align a glyph are exempt.
 - **Density:** controls are 28px (list rows, small controls; `--control-height-sm`) or 32px (main text buttons; `--control-height`). Smaller sizes (`xs`, `icon-xs`, chips) are opt-in for dense chrome only; larger sizes for hero actions only.
 - **Scroll edges:** scrolling content fades at its edges over `--scroll-edge-fade-size` (24px) instead of drawing a line.
@@ -197,7 +197,7 @@ The system is flat with tonal layering. Panels sit one tone above the canvas; fl
 
 ## Shapes
 
-Radii are concentric so nested surfaces line up: 8px menu items and compact buttons inside 14px menus, 10px default buttons and icon buttons (the `--radius` base), 12px text fields, 16px cards, 22px dialogs, and a full pill (`--radius-cta`) for the primary text CTA only. Small icon rows and chips never use a full pill. Borders are a 1px ring in the border colour, used only around cards, inputs, menus, popovers and toasts.
+Radii are concentric so nested surfaces line up: 8px menu items and compact buttons inside 14px menus, 10px default buttons (the `--radius` base), 8px icon buttons, 12px text fields, 16px cards, 22px dialogs, and a full pill (`--radius-cta`) for the primary text CTA only. Small icon rows and chips never use a full pill. Borders are a 1px ring in the border colour, used only around cards, inputs, menus, popovers and toasts.
 
 ### Named Rules
 

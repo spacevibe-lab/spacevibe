@@ -94,6 +94,8 @@ it.each(["browser", "terminal"] as const)(
                 widthStorageKey={storageKey(thread)}
                 minWidth={300}
                 defaultWidth="500px"
+                // Pin the old even split: this test is about restoring widths, not the default.
+                openWidthFraction={0.5}
                 shouldAcceptWidth={() => true}
                 addMenuKinds={[]}
                 onClosePane={() => {}}
@@ -189,6 +191,8 @@ it("restores a saved width only while the narrower shell can fit its composer", 
           state={state}
           minWidth={300}
           defaultWidth="600px"
+          // Pin the old even split: this test is about restoring widths, not the default.
+          openWidthFraction={0.5}
           widthStorageKey={storageKey}
           shouldAcceptWidth={({ nextWidth, wrapper }) => {
             const previous = wrapper.style.getPropertyValue("--sidebar-width");
@@ -252,6 +256,8 @@ it("keeps the resize rail reachable from the chat side in the rail layout", asyn
         state={state}
         minWidth={300}
         defaultWidth="50vw"
+        // Pin the old even split: this test is about restoring widths, not the default.
+        openWidthFraction={0.5}
         shouldAcceptWidth={() => true}
         addMenuKinds={[]}
         onClosePane={() => {}}
@@ -609,7 +615,7 @@ it("restores host accessibility on resize, thread changes, collapse and final cl
   expect(covered.style.visibility).toBe("");
 });
 
-it("opens at half the shell by default and at the host's share when it asks for one", async () => {
+it("opens at 40% of the shell by default and at the host's share when it asks for one", async () => {
   await page.viewport(1280, 800);
   const state: RightDockThreadState = {
     open: true,
@@ -655,9 +661,9 @@ it("opens at half the shell by default and at the host's share when it asks for 
     return { screen, measure };
   };
 
-  const half = await dockWidth(undefined);
-  await expect.poll(half.measure).toBe(500);
-  await half.screen.unmount();
+  const defaultOpen = await dockWidth(undefined);
+  await expect.poll(defaultOpen.measure).toBe(400);
+  await defaultOpen.screen.unmount();
 
   const quarter = await dockWidth(0.25);
   await expect.poll(quarter.measure).toBe(250);

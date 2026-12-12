@@ -155,7 +155,8 @@ const DockFilePane = lazy(() =>
 );
 
 const DIFF_INLINE_DEFAULT_WIDTH = "max(28rem, calc(50vw - 8rem))";
-const SINGLE_PANEL_MIN_WIDTH = 26 * 16;
+// Narrowest the right dock may open or be dragged to (DESIGN.md, Layout).
+const SINGLE_PANEL_MIN_WIDTH = 360;
 
 const allowAnySplitDirection = (_direction: SplitDirection) => true;
 
