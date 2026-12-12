@@ -2265,6 +2265,25 @@ export const checkAntigravityProviderStatus = (
         message: "Antigravity CLI is installed, authenticated, and returned available models.",
       } satisfies ServerProviderStatus;
     }
+    // `agy models` never starts sign-in; a signed-out CLI exits 1 with "Please sign in ...".
+    if (
+      Result.isSuccess(models) &&
+      Option.isSome(models.success) &&
+      models.success.value.code !== 0 &&
+      /please sign in|not signed in/iu.test(models.success.value.stderr)
+    ) {
+      return {
+        provider: ANTIGRAVITY_PROVIDER,
+        instanceId: ANTIGRAVITY_PROVIDER,
+        driver: ANTIGRAVITY_PROVIDER,
+        status: "error",
+        available: true,
+        authStatus: "unauthenticated",
+        version: parsedVersion,
+        checkedAt,
+        message: "Antigravity CLI is not signed in. Run `agy login` and try again.",
+      } satisfies ServerProviderStatus;
+    }
     return {
       provider: ANTIGRAVITY_PROVIDER,
       instanceId: ANTIGRAVITY_PROVIDER,

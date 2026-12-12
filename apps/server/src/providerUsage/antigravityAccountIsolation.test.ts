@@ -30,12 +30,12 @@ it.skipIf(process.platform === "win32")(
         `#!${process.execPath}
 const fs = require('node:fs');
 const path = require('node:path');
-if (process.argv.includes('--version')) { console.log('1.5.20'); process.exit(0); }
+if (process.argv.includes('--version')) { console.log('1.5.22'); process.exit(0); }
 if (process.env.AGY_CLI_FORCE_FILE_TOKEN_STORAGE !== 'true') process.exit(2);
 const store = path.join(process.env.HOME, 'fixture-account.json');
 if (process.argv[2] === 'fixture-login') {
   fs.writeFileSync(store, JSON.stringify({ account: process.argv[3], generation: 0 }), {mode: 0o600});
-} else if (process.argv.includes('/usage')) {
+} else if (process.argv[2] === 'usage') {
   const session = JSON.parse(fs.readFileSync(store));
   session.generation++;
   fs.writeFileSync(store, JSON.stringify(session));

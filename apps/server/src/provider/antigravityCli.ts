@@ -105,7 +105,6 @@ export async function runAntigravityHelperProcess(
     timeoutMs?: number;
     environment?: Readonly<Record<string, string>>;
     baseEnvironment?: NodeJS.ProcessEnv;
-    stopOnStderr?: string;
   } = {},
 ): Promise<{
   stdout: string;
@@ -125,7 +124,7 @@ export async function runAntigravityHelperProcess(
     }) as AntigravityChildProcess;
     const output = createBoundedProcessOutput();
     let settled = false;
-    let stopping = false;
+    let timingOut = false;
     const timeoutMs = options.timeoutMs ?? MODEL_DISCOVERY_TIMEOUT_MS;
     const finish = (callback: () => void) => {
       if (settled) return;
@@ -133,12 +132,10 @@ export async function runAntigravityHelperProcess(
       clearTimeout(timer);
       callback();
     };
-    const stop = (timeout: boolean) => {
-      if (settled || stopping) return;
-      stopping = true;
-      const message = timeout
-        ? `Antigravity helper timed out after ${timeoutMs}ms: ${command} ${args.join(" ")}`
-        : "Antigravity helper requested interactive input";
+    const stopOnTimeout = () => {
+      if (settled || timingOut) return;
+      timingOut = true;
+      const message = `Antigravity helper timed out after ${timeoutMs}ms: ${command} ${args.join(" ")}`;
       // Wait for the supervised teardown before returning output or releasing the caller's cwd.
       void teardownChildProcessTree(child).then(
         (result) =>
@@ -150,10 +147,8 @@ export async function runAntigravityHelperProcess(
                   { cause: result.signalErrors[0] },
                 ),
               );
-            } else if (timeout) {
-              reject(new Error(message));
             } else {
-              resolve({ ...output.snapshot(), code: 1 });
+              reject(new Error(message));
             }
           }),
         (cause) =>
@@ -167,22 +162,17 @@ export async function runAntigravityHelperProcess(
           ),
       );
     };
-    const timer = setTimeout(() => stop(true), timeoutMs);
+    const timer = setTimeout(stopOnTimeout, timeoutMs);
     child.stdout.setEncoding("utf8");
     child.stderr.setEncoding("utf8");
     child.stdout.on("data", (chunk) => output.append("stdout", chunk));
-    child.stderr.on("data", (chunk) => {
-      output.append("stderr", chunk);
-      if (options.stopOnStderr && output.snapshot().stderr.includes(options.stopOnStderr)) {
-        stop(false);
-      }
-    });
+    child.stderr.on("data", (chunk) => output.append("stderr", chunk));
     child.once("error", (cause) => {
-      if (stopping) return;
+      if (timingOut) return;
       finish(() => reject(cause));
     });
     child.once("close", (code) => {
-      if (stopping) return;
+      if (timingOut) return;
       const { stdout, stderr } = output.snapshot();
       finish(() => resolve({ stdout, stderr, code: code ?? 1 }));
     });

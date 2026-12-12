@@ -1,5 +1,5 @@
 // FILE: providerUsage/providers/antigravity.test.ts
-// Purpose: Protect the official `/usage` response boundary and honest signed-out/error states.
+// Purpose: Protect the official `agy usage` response boundary and honest signed-out/error states.
 
 import { defaultInstanceIdForProvider } from "@spacevibe/shared/providerInstances";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -13,7 +13,10 @@ vi.mock("../../provider/antigravityCli", () => ({ runAntigravityHelperProcess: v
 const run = vi.mocked(runAntigravityHelperProcess);
 const ctx = { homeDir: "/unused", env: {}, platform: process.platform, nowMs: 0 };
 
-const supportedVersion = { code: 0, stderr: "", stdout: "agy 1.1.11" };
+const supportedVersion = { code: 0, stderr: "", stdout: "agy 1.5.22" };
+
+const SIGNED_OUT_STDERR =
+  "Error: Please sign in to view account usage. Launch the CLI without arguments to sign in.";
 
 function nativeOutput(groups: unknown[], numTurns = 0) {
   return JSON.stringify({
@@ -84,7 +87,7 @@ describe("Antigravity live limits", () => {
       .mockResolvedValueOnce(supportedVersion)
       .mockResolvedValueOnce({
         code: 1,
-        stderr: "Authentication required. Please visit the URL to log in",
+        stderr: SIGNED_OUT_STDERR,
         stdout: "",
       });
     const selectedProfile = { ...ctx, instanceId: defaultInstanceIdForProvider("antigravity") };
@@ -117,8 +120,27 @@ describe("Antigravity live limits", () => {
     expect(signedOut).toMatchObject([{ status: "needs-auth", limits: [] }]);
   });
 
-  it.each(["agy 1.1.10", "version unavailable"])(
-    "does not send /usage as a prompt when the version probe returns %s",
+  it("reads quota with the non-interactive usage subcommand, never print mode", async () => {
+    // Print mode (`--print /usage`) starts Google OAuth and opens the browser when signed out.
+    run.mockResolvedValueOnce(supportedVersion).mockResolvedValueOnce({
+      code: 1,
+      stderr: SIGNED_OUT_STDERR,
+      stdout: "",
+    });
+
+    const snapshot = await antigravityUsageFetcher.fetch(ctx);
+
+    expect(snapshot.status).toBe("needs-auth");
+    expect(run).toHaveBeenCalledTimes(2);
+    const usageArgs = run.mock.calls[1]?.[1] ?? [];
+    expect(usageArgs.slice(0, 3)).toEqual(["usage", "--output-format", "json"]);
+    for (const flag of ["--print", "-p", "--prompt", "-i", "--prompt-interactive"]) {
+      expect(usageArgs).not.toContain(flag);
+    }
+  });
+
+  it.each(["agy 1.5.21", "version unavailable"])(
+    "does not query usage when the version probe returns %s",
     async (stdout) => {
       run.mockResolvedValueOnce({ code: 0, stderr: "", stdout });
 
@@ -132,11 +154,10 @@ describe("Antigravity live limits", () => {
 
   it.each([
     {
-      name: "interactive authentication",
+      name: "a signed-out CLI",
       code: 1,
       stdout: "",
-      stderr:
-        "Authentication required. Please visit the URL to log in:\nhttps://accounts.google.com/test",
+      stderr: SIGNED_OUT_STDERR,
       status: "needs-auth",
     },
     {

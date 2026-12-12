@@ -1,6 +1,8 @@
 // FILE: providerUsage/providers/antigravity.ts
-// Purpose: Convert the native Antigravity `/usage` report into SpaceVibe's live usage snapshot.
-// The CLI owns Google sign-in, credential storage, and refresh.
+// Purpose: Convert the native Antigravity `agy usage` report into SpaceVibe's live usage snapshot.
+// The CLI owns Google sign-in, credential storage, and refresh. This background probe must never
+// start sign-in: print mode (`agy --print /usage`) launches Google OAuth in the user's browser when
+// the CLI is signed out, while the `usage` subcommand only reports that sign-in is needed.
 
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -22,10 +24,12 @@ import type { ProviderUsageFetcher } from "../types";
 
 const PROVIDER = "antigravity";
 const SOURCE = "antigravity-cli";
-// Earlier versions may send /usage to the model as a regular prompt in print mode.
-const MINIMUM_NATIVE_USAGE_VERSION = "1.1.11";
+// First release with the non-interactive `agy usage` subcommand.
+const MINIMUM_NATIVE_USAGE_VERSION = "1.5.22";
 const VERSION_PROBE_TIMEOUT_MS = 3_000;
-const SIGN_IN_PROMPT = "Authentication required. Please visit the URL to log in";
+const USAGE_TIMEOUT_MS = 12_000;
+// `agy usage` exits 1 with "Error: Please sign in to view account usage. ..." when signed out.
+const SIGNED_OUT_PATTERN = /please sign in|not signed in/iu;
 const WINDOW_MINUTES = { "5h": 300, weekly: 10_080 } as const;
 
 // Preserve the primary Gemini window labels selected by the existing usage rings.
@@ -113,27 +117,10 @@ export const antigravityUsageFetcher: ProviderUsageFetcher = {
 
       const result = await runAntigravityHelperProcess(
         binaryPath,
-        [
-          "--print",
-          "/usage",
-          "--output-format",
-          "json",
-          "--print-timeout",
-          "10s",
-          "--settings",
-          '{"disableSlashCommands":false}',
-          "--disable-slash-commands=false",
-          "--log-file",
-          join(cwd, "agy.log"),
-        ],
-        {
-          cwd,
-          baseEnvironment,
-          timeoutMs: 12_000,
-          stopOnStderr: SIGN_IN_PROMPT,
-        },
+        ["usage", "--output-format", "json"],
+        { cwd, baseEnvironment, timeoutMs: USAGE_TIMEOUT_MS },
       );
-      if (result.stderr.includes(SIGN_IN_PROMPT))
+      if (result.code !== 0 && SIGNED_OUT_PATTERN.test(result.stderr))
         return needsAuthSnapshot(PROVIDER, ctx.nowMs, SOURCE);
       if (result.code === 0) {
         const limits = readLimits(result.stdout);

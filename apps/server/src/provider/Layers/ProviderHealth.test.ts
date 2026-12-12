@@ -3137,6 +3137,37 @@ it.layer(NodeServices.layer)("ProviderHealth", (it) => {
         ),
       ),
     );
+
+    it.effect("reports sign-in needed when a signed-out CLI refuses to list models", () =>
+      Effect.gen(function* () {
+        const status = yield* checkAntigravityProviderStatus();
+        assert.strictEqual(status.status, "error");
+        assert.strictEqual(status.available, true);
+        assert.strictEqual(status.authStatus, "unauthenticated");
+        assert.strictEqual(
+          status.message,
+          "Antigravity CLI is not signed in. Run `agy login` and try again.",
+        );
+      }).pipe(
+        Effect.provide(
+          mockSpawnerLayer((args) => {
+            const joined = args.join(" ");
+            if (joined === "--version") {
+              return { stdout: "Antigravity CLI 1.5.30\n", stderr: "", code: 0 };
+            }
+            if (joined === "models") {
+              return {
+                stdout: "Fetching available models...\n",
+                stderr:
+                  "Error: Please sign in to view available models. Launch the CLI without arguments to sign in.\n",
+                code: 1,
+              };
+            }
+            throw new Error(`Unexpected args: ${joined}`);
+          }),
+        ),
+      ),
+    );
   });
 
   describe("checkGrokProviderStatus", () => {

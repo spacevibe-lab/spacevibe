@@ -831,7 +831,9 @@ These account environments block ambient API credentials; explicitly configured 
 available to managed sessions and the selected login process, and are never written into terminal shims.
 
 Antigravity account limits appear in **Settings → Usage**. SpaceVibe runs the official CLI quota
-report in the background with the selected account, using the sign-in already managed by Antigravity.
+report (`agy usage`, Antigravity CLI 1.5.22 or newer) in the background with the selected account,
+using the sign-in already managed by Antigravity. Background probes never start sign-in: a signed-out
+CLI shows as needing sign-in instead of opening a browser window.
 
 On macOS, managed Claude accounts keep the system home and username for Keychain access.
 Separate `CLAUDE_CONFIG_DIR` and `CLAUDE_SECURESTORAGE_CONFIG_DIR` values isolate each account;
