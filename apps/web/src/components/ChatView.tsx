@@ -7183,7 +7183,7 @@ export default function ChatView({
             {shouldRenderChatPaneContent && isCenteredEmptyLanding ? (
               <div
                 className={cn(
-                  "chat-pane-enter relative flex min-h-0 flex-1 flex-col",
+                  "chat-pane-enter welcome-dot-band relative flex min-h-0 flex-1 flex-col",
                   CHAT_COLUMN_GUTTER_CLASS_NAME,
                 )}
               >
