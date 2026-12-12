@@ -51,12 +51,40 @@ node $K/extract-icons.mjs --url <url> --out <mock>/icons.json [--ui CheckIcon,Fo
 node $K/capture.mjs --url <url> --steps <mock>/before-steps.mjs --out <mock>/before \
   [--themes dark,light] [--sizes compact,regular,wide] [--redact <demo HOME>]
 $K/stop-instance.sh mymock
+
+# build and check the mock itself
+node $K/build-mock.mjs --css <mock>/src/tokens.generated.css,$K/base/alias.css,$K/base/onboarding.css,<mock>/src/<name>.css \
+  --js $K/base/helpers.js,<mock>/src/<name>.js --icons <mock>/src/icons.json --out <mock>/index.html
+bash ~/.claude/scripts/check-mock-shell.sh <mock>/index.html
+node $K/shot-mock.mjs --file <mock>/index.html --out <dir> --measure [--rows ".arow"] "" "size=compact&state=fix"
 ```
 
+- Keep every source of a mock in `specs/<mock>/`: `src/` (generated tokens, `icons.json`, the mock's own CSS and JS), a `build.sh` holding the `build-mock.mjs` line, `before/` and `index.html`. `specs/` is gitignored, so it stays local but survives a reboot; never keep mock sources in `/tmp`. Example: `specs/onboarding-agents-mock/`.
+- `base/` is shared by every mock: `alias.css` (short names for real tokens), `onboarding.css` (the onboarding dialog frame, button tiers `.btn.solid` / `.tint` / `.neutral` / `.ghost`, `.sm` = 28px), `helpers.js` (icon helper `I`, `ic`, the SpaceVibe mark, providers in app order, sample projects). Extend them rather than copying into a mock.
+- `shot-mock.mjs --measure` prints each button's size and edges, the height and right edge of each `--rows` match, and every box whose content overflows (`scrolls`, `ellipsis` or `CLIPS`). Any `CLIPS` is a bug. Reviewers reuse it instead of writing their own probe.
 - `start-instance.sh` picks the first free port pair in 3900-3999 / 5900-5999, uses a scratch `SPACEVIBE_HOME`, drops `SPACEVIBE_AUTH_TOKEN`, and refuses a name that is already running. `stop-instance.sh` kills only the ports recorded for that name.
 - A steps file holds the surface-specific clicks; see `mock-kit/examples/onboarding-steps.mjs`. Follow what is on screen rather than a fixed list: the onboarding import step drops out before the user reaches it when the scan finds nothing. Set `ONBOARDING_IMPORT=skip` to press Not now instead of importing.
 - `capture.mjs` hides toasts and rewrites `/Users/<name>` and `/home/<name>` to `~`. Screens that list real projects still show real names unless `--provider-home` points at demo data; keep Before shots out of git.
 - `--provider-home` makes agent detection run the installed CLIs with a demo HOME. A CLI that is signed in only in the real HOME may open its own sign-in window (seen with Antigravity); close it, do not sign in.
+- A demo HOME is a scratch directory whose `.claude`, `.codex` and project folders are symlinks into demo data. Claude reads as connected when the instance runs with a fake, non-empty `ANTHROPIC_API_KEY`. Demo Claude transcripts fail the SDK's session validation, so the import happy path cannot be captured from demo data.
+
+### App facts a mock gets wrong
+
+Read these before drawing; each one cost a search or a review round.
+
+- Headings use Cal Sans, which `apps/web/index.html` loads from Google Fonts; nothing is bundled. `build-mock.mjs` adds the same stylesheet, so do not look for a font file.
+- List rows are 28px (`--control-height-sm`) with `--radius-menu-item` (8px). The onboarding card is `ONBOARDING_CARD_CLASS_NAME` in `apps/web/src/onboarding/OnboardingScreen.tsx`: `--radius-card` (16px), 4px padding, 1px ring.
+- The onboarding primary button has `min-w-42` (168px), so it keeps one width on every step. Accent fills only that button; per-row actions are outline or ghost `sm`.
+- Provider order and names come from `packages/shared/src/providerMetadata.ts`; logos come from `extract-icons.mjs`, never by hand.
+
+### Before the first review
+
+Run this pass yourself; on the 2026-12-12 agents mock it would have caught four of the five round-one blockers.
+
+1. Walk the owner's request or complaint point by point and name where the render answers each one.
+2. Shoot the compact size with worst-case data through `shot-mock.mjs --measure`: no `CLIPS`, no row taller than its token, every right-column item on one edge.
+3. The primary button keeps its width and place across steps and states.
+4. Each empty state has exactly one next step.
 
 ## Real provider verification
 

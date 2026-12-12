@@ -1,0 +1,36 @@
+/* Mock shorthands, every one an alias of a real app token above. */
+#stage {
+  --canvas: var(--background);
+  --control: var(--color-background-control);
+  --line: var(--border);
+  --ink: var(--foreground);
+  --dim: var(--muted-foreground);
+  --faint: var(--color-text-foreground-tertiary);
+  --hover: var(--color-background-button-secondary-hover);
+  --active: var(--color-background-button-secondary-active);
+  --acc: var(--primary);
+  --acc-hover: var(--primary-hover);
+  --acc-fg: var(--primary-foreground);
+  --tint: var(--primary-tint);
+  --tint-hover: var(--primary-tint-hover);
+  --tint-fg: var(--primary-tint-foreground);
+  --ok: var(--status-success);
+  --warn: var(--warning);
+  --bad: var(--status-failure);
+  --shadow: var(--shadow-dialog);
+  --scrim: rgba(0, 0, 0, 0.52);
+  --s1: 4px;
+  --s2: 8px;
+  --s3: 12px;
+  --s4: 16px;
+  --s6: 24px; /* DESIGN.md spacing scale (Tailwind steps, no CSS token) */
+  --fs-xs: var(--app-font-size-ui-xs);
+  --fs-sm: var(--app-font-size-ui-sm);
+  --fs-ui: var(--app-font-size-ui);
+  --fs-lg: var(--app-font-size-ui-lg);
+  --fs-title: 22px; /* display headings may use a fixed size (AGENTS.md) */
+  --mono: var(--font-mono-family);
+}
+body[data-theme="light"] #stage {
+  --scrim: rgba(13, 13, 13, 0.28);
+}

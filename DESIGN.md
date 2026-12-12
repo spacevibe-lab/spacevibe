@@ -154,7 +154,7 @@ A near-monochrome palette with a single pink accent that follows the user's chos
 
 ## Typography
 
-**UI font:** the theme's UI family, falling back to the platform system stack (-apple-system, Segoe UI, system-ui). **Display font:** `--font-display` names Cal Sans (a single semibold-looking cut, set at normal weight), but the app does not bundle it: unless the user has it installed, display text renders in the UI font. **Mono:** the theme's code family, falling back to JetBrains Mono.
+**UI font:** the theme's UI family, falling back to the platform system stack (-apple-system, Segoe UI, system-ui). **Display font:** `--font-display` names Cal Sans (a single semibold-looking cut, set at normal weight). The app does not bundle it: `apps/web/index.html` loads it from Google Fonts without blocking first paint, so display text renders in the UI font until the sheet arrives, and stays in it offline. **Mono:** the theme's code family, falling back to JetBrains Mono.
 
 Every UI size derives from the base the user picks in Settings (default 13px) through `getAppTypographyScale` (`apps/web/src/lib/appTypography.ts`) and is applied with the `text-ui*` and `text-chat*` utilities. Line heights are Tailwind defaults. No new text size or line-height rule is added without a decision.
 
