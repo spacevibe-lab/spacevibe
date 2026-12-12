@@ -170,6 +170,8 @@ Every UI size derives from the base the user picks in Settings (default 13px) th
 - **Mono** (`font-mono`, `text-chat-code`): code, paths, diffs.
 - **Weight:** 400 (`font-normal`, the default) for body, secondary text and metadata; 500 (`font-medium`) for button labels, titles, the selected item and the one emphasized figure. The display font keeps its single cut at 400.
 
+**The Distinct-Steps Rule.** On a page with a title, groups and rows, each step down differs from its neighbour by colour or size, never by weight alone: page title in `font-display`; group label muted at 400 (`SETTINGS_SECTION_LABEL_CLASS_NAME`, `SIDEBAR_SECTION_LABEL_CLASS_NAME`); row title in `foreground` at 500; description and metadata muted at 400. A group label is never ink, and a row title is never 400 next to a 500 label. Why: when the group label and the row title share one colour, the label reads as one more row and the page goes flat. Doc only.
+
 ### Named Rules
 
 **The Settings-Size Rule.** UI text follows the size the user chose in Settings: `text-ui` for body copy, `text-ui-sm`/`text-ui-xs` for secondary text, `text-ui-lg` for emphasized lines and small panel titles, `text-chat*` for transcript content, all from the `@theme` block of `apps/web/src/index.css` driven by `apps/web/src/hooks/useAppTypography.ts`. Inherit the UI font family. Never use fixed Tailwind sizes (`text-sm`, `text-xs`, `text-[11px]`) or the long `text-[length:var(--app-font-size-…)]` form; only dialog titles and large headings may use a fixed size. `apps/web/src/uiFontSize.test.ts` fails when one is added.
@@ -205,7 +207,7 @@ English UI strings live in `packages/shared/src/locales/en/`. `packages/shared/s
 
 **The Skeleton-or-Spinner Rule.** Use a skeleton where the layout is known before the data, and a spinner on the control where the user's own action is pending; never a page-level spinner over content the user already sees. Why: the skeleton keeps the layout still when data lands, and the spinner on the control answers "did my click register". Doc only.
 
-**The No-Divider Rule.** Do not draw a line between stacked regions of a surface: under a pane or chat header, above a terminal strip, under a file list, above an action bar, between settings rows. Separate them with spacing and fill. The 1px ring around cards, inputs, menus, popovers and toasts stays.
+**The No-Divider Rule.** Do not draw a line between stacked regions of a surface: under a pane or chat header, above a terminal strip, under a file list, above an action bar, between settings rows. Separate them with spacing and fill. The 1px ring around cards, inputs, menus, popovers and toasts stays. A stack that loses its lines keeps at least the padding it had with them; dropping a divider and shrinking the padding in the same change leaves rows with nothing to separate them.
 
 ## Elevation & Depth
 
@@ -250,6 +252,8 @@ Three tiers, chosen by importance rather than taste (`components/ui/button.tsx`)
 
 A 28×28px hit box with a centred 16px icon and an 8px radius (`components/ui/icon-button.tsx`). Icon-only controls show their name and keyboard shortcut in the styled tooltip (`Search ⌘K`).
 
+A shortcut shown anywhere (tooltip, menu, field hint, settings list) renders through `ShortcutKbd` (`components/ui/kbd.tsx`) from the keybinding label, so macOS shows `⌘F` and other platforms `Ctrl+F`. Never type a shortcut as words ("Cmd F", "Cmd+Enter") in a label, hint or description. Doc only.
+
 ### List rows and menus
 
 List rows (`TreeRow`, sidebar rows, menu and command items) are 28px high with an 8px radius. Menus are 14px-radius panels with `--shadow-elevated`. Menus stay compact: variants of one action (handoff targets, copy variants, fork targets, hub moves) share one parent row that opens a submenu instead of each taking a top-level line. Imperative context menus get this from `children` on `ContextMenuItem` via `apps/web/src/lib/contextMenuGroup.ts` (a native submenu on desktop, a flyout in the browser); React menus use `MenuSub` from `apps/web/src/components/ui/menu.tsx`. A group with a single entry stays a plain row. The selected thread row keeps an accent bar on its leading edge.
@@ -292,9 +296,33 @@ Outcome first: each agent turn says whether it worked and what changed before th
 - **Prompt.** The user's prompt sits on the column's left edge in `--muted-foreground`, no bubble, clamped at 6 lines with Show more whenever the clamp cuts. Chat text keeps its sizes, line heights and weights.
 - **Header slots.** The diff badge and the labelled git button keep one 112px width each (`w-28`); counts of 1,000 or more shorten to "1.2k" (`lib/formatShortCount.ts`). Commit and Push stay in place, disabled, while a turn runs: tooltip "Wait for the agent to finish", a press shows "The agent is still working" with Stop.
 
+### Settings pages
+
+Built from `components/settings/SettingsPanelPrimitives.tsx` and the classes in `apps/web/src/settingsPanelStyles.ts`. A page does not restyle a row, a label or a card locally; a change goes into those two files so every page moves together.
+
+- **Page head.** The page title in `font-display`. Explanations live in each group's short hint, not in a page-wide description under the title (owner decision, 2026-12-12). No breadcrumb: the settings sidebar already shows where the user is. A breadcrumb is allowed only for a page one level deeper than the sidebar lists (an agent's detail page).
+- **Group label.** `SETTINGS_SECTION_LABEL_CLASS_NAME`: `text-ui`, 400, muted, above its card. Never ink or 500 (the Distinct-Steps Rule).
+- **Row.** `SettingsRow`: 12px left and right, `--app-density-settings-row-padding-y` (10px at Regular) top and bottom, title `text-ui` 500 in `foreground`, description `text-ui` muted under it, the control at the right edge and vertically centred. Rows never get shorter than this in a mock or a page; a denser screen comes from the user's Density setting (`lib/appDensity.ts`), not from picking smaller tokens.
+- **Controls in a row.** `default` size (32px). Every control in one card shares that height and the card's right edge, and selects in one card share one width. A segmented control is used for two to four short, mutually exclusive values; on one page either every segmented control shows icons or none does.
+- **Same value, same control.** A kind of value is edited the same way on every page: a font is picked from a select, a size with the stepper, a shortcut with `ShortcutKbd` and the recorder. A free text field is only for values with no fixed list (a path, a command).
+- **Sidebar.** Entry labels in `foreground`, icons muted, the selected entry on the hover fill. Once the list holds more than seven entries it keeps its group labels; blank gaps alone do not say why entries belong together. A count badge names what it counts in its tooltip and uses the warning colour only for items that need the user's action.
+- **Names.** Pages, groups and settings use the word a user would type into search: "Appearance", "Notifications", "Keyboard shortcuts", "Theme", not a coined word ("Look", "Space"). SpaceVibe's own voice belongs in descriptions and messages, not in navigation nouns. Renaming a page or a setting is an owner decision, and settings search keeps finding the old name.
+
 ### Signature: the floating shell
 
 The sidebar and right dock are the only two cards in the frame: 16px radius, 1px ring, panel background, content clipped to the radius, 8px from the window edge. The sidebar header shows the logo only.
+
+## Redesigning a screen
+
+These rules apply to every mock and rebuild of an existing surface. They exist because a mock can use only allowed tokens and still look worse than the screen it replaces.
+
+**The Beat-the-Before Rule.** A redesign must be better than the current screen, not only different from it. Before drawing, write down what the Before capture gets right (text steps, row height, control size, names, group labels, selected state) and keep each one unless the After fixes a named problem with it; say which problem in the mock's notes. Judge Before and After side by side at the same window size, theme, text size and data. An After that is denser, flatter, dimmer or harder to scan than the Before loses, however new it looks. Every control, action and status of the Before survives in the After or its removal is an owner decision; merging two controls that do different things (hide from the picker, turn off) counts as a removal. Escape: the owner approves the loss for a named gain. Doc only; for mocks, `mock-gate.mjs` is the machine check.
+
+**The Role-Not-Smallest Rule.** A token from the scale is allowed, not automatically right. Pick each value by the role the element plays, from the anatomy in this file (card padding 12px, settings row padding, 32px controls where a row has room, 28px only in dense chrome), never the smallest token that fits. Why: 4px card padding and 28px controls pass every token lint and still read cramped. Doc only.
+
+**The Keep-Wayfinding Rule.** Do not remove what tells the user where they are and what a group is: group labels, the page title, the selected state, an icon's tooltip, a status line that says what a setting is doing now ("Off · Idle"). Do not add a second signal for the same thing either (a breadcrumb beside a sidebar that already shows the page). Why: a cleaner-looking page that hides location makes every visit slower. Doc only.
+
+**The Readable-Contrast Rule.** Text the user reads to act (entry labels, row titles, control values) stays in `foreground`; muted colour is for descriptions, group labels, metadata and placeholders only. Do not dim a whole list or an idle control to make the screen look calmer. Why: muted text everywhere leaves no difference between "read this" and "ignore this". Doc only.
 
 ## Do's and Don'ts
 
@@ -307,6 +335,10 @@ The sidebar and right dock are the only two cards in the frame: 16px radius, 1px
 - **Do** separate regions with spacing and fill, and lift inner surfaces with the panel background.
 - **Do** reuse the primitives in `apps/web/src/components/ui/` and extend them with a variant before writing a new one.
 - **Do** scale a borrowed emphasis pattern to the region it lands in; diff figures stay at the neighbouring text size, set apart by colour.
+- **Do** make each step of a page (title, group label, row title, description) differ by colour or size.
+- **Do** build settings pages from `SettingsPanelPrimitives.tsx` and keep its row padding, 500 row titles and 32px controls.
+- **Do** list what the Before screen gets right before redesigning it, and compare Before and After at the same size, theme and data.
+- **Do** render shortcuts with `ShortcutKbd`.
 
 ### Don't:
 
@@ -322,6 +354,12 @@ The sidebar and right dock are the only two cards in the frame: 16px radius, 1px
 - **Don't** write an em dash, "...", or Title Case labels in product copy.
 - **Don't** put a ring or outline on plain `:focus`; use `focus-visible:`.
 - **Don't** add an icon from Hugeicons, Central, Tabler or react-icons; add a Lucide icon to `lib/icons.tsx`.
+- **Don't** pick the smallest token to fit more on screen; density is the user's setting.
+- **Don't** drop a divider and shrink the padding in the same change.
+- **Don't** remove group labels, status lines or the selected state, or add a breadcrumb beside a sidebar that already shows the page.
+- **Don't** rename a page or setting to a coined word; use the word users search for.
+- **Don't** mute entry labels, row titles or control values.
+- **Don't** type a shortcut as words ("Cmd F").
 
 ## Inferred, not decided
 
@@ -332,3 +370,4 @@ Measured from current usage and adopted where one usage dominated; the owner has
 - Toast Voice Rule, and the three uses of "…" in the Ellipsis Rule.
 - End-Truncation Rule, including the file-path escape.
 - Skeleton-or-Spinner Rule and the `shimmer` class for agent work.
+- Distinct-Steps Rule, the Settings pages section (seven-entry threshold for group labels, one width for selects in a card, icons all or none on segmented controls, the badge line, the naming line), the shortcut line under Icon buttons, the padding clause of the No-Divider Rule, and the four rules under Redesigning a screen: taken from the shipped settings code and from what a 2026-12-12 settings mock lost against it.
