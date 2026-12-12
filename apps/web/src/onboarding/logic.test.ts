@@ -40,41 +40,65 @@ const RECONCILE_BASE = {
 describe("onboarding steps", () => {
   const DEFAULT_STEPS = resolveOnboardingSteps({ offerImport: false });
 
-  it("shows only the local steps without import when no importable projects are offered", () => {
-    expect(DEFAULT_STEPS).toEqual(["welcome", "agents", "tasks", "ready"]);
+  it("goes from the agents straight to the project when no import is offered", () => {
+    expect(DEFAULT_STEPS).toEqual(["agents", "ready"]);
   });
 
   it("clamps navigation at both ends", () => {
-    expect(nextOnboardingStep(DEFAULT_STEPS, "welcome")).toBe("agents");
+    expect(nextOnboardingStep(DEFAULT_STEPS, "agents")).toBe("ready");
     expect(nextOnboardingStep(DEFAULT_STEPS, "ready")).toBe("ready");
-    expect(previousOnboardingStep(DEFAULT_STEPS, "agents")).toBe("welcome");
-    expect(previousOnboardingStep(DEFAULT_STEPS, "welcome")).toBe("welcome");
+    expect(previousOnboardingStep(DEFAULT_STEPS, "ready")).toBe("agents");
+    expect(previousOnboardingStep(DEFAULT_STEPS, "agents")).toBe("agents");
   });
 
   it("places the import step after the agents while a Codex or Claude Code scan can still find work", () => {
     const offered = (scan: OnboardingImportScan) =>
-      resolveOnboardingImportOffer({ importProviderConnected: true, scan });
+      resolveOnboardingImportOffer({
+        detectionPending: false,
+        importProviderConnected: true,
+        scan,
+      });
     const stillLooking: OnboardingImportScan[] = ["idle", "scanning", "found"];
     expect(stillLooking.map(offered)).toEqual([true, true, true]);
     expect(offered("empty")).toBe(false);
     expect(offered("failed")).toBe(false);
-    expect(resolveOnboardingImportOffer({ importProviderConnected: false, scan: "found" })).toBe(
-      false,
-    );
     const withImport = resolveOnboardingSteps({ offerImport: true });
-    expect(withImport).toEqual(["welcome", "agents", "import", "tasks", "ready"]);
-    // A scan that ends empty while the step is open moves on to the next step.
-    expect(nextOnboardingStep(resolveOnboardingSteps({ offerImport: false }), "import")).toBe(
-      "tasks",
-    );
-    expect(previousOnboardingStep(resolveOnboardingSteps({ offerImport: false }), "import")).toBe(
-      "agents",
-    );
+    expect(withImport).toEqual(["agents", "import", "ready"]);
+    expect(nextOnboardingStep(DEFAULT_STEPS, "import")).toBe("ready");
+    expect(previousOnboardingStep(DEFAULT_STEPS, "import")).toBe("agents");
   });
 
-  it("treats everything after the welcome as a setup step", () => {
-    expect(isOnboardingSetupStep("welcome")).toBe(false);
-    expect(isOnboardingSetupStep("agents")).toBe(true);
+  it("keeps the import step while agent detection is still running", () => {
+    // A quick Continue during detection must not skip the user's projects.
+    expect(
+      resolveOnboardingImportOffer({
+        detectionPending: true,
+        importProviderConnected: false,
+        scan: "scanning",
+      }),
+    ).toBe(true);
+    expect(
+      resolveOnboardingImportOffer({
+        detectionPending: true,
+        importProviderConnected: false,
+        scan: "empty",
+      }),
+    ).toBe(false);
+  });
+
+  it("drops the import step once detection ends with neither import agent connected", () => {
+    expect(
+      resolveOnboardingImportOffer({
+        detectionPending: false,
+        importProviderConnected: false,
+        scan: "found",
+      }),
+    ).toBe(false);
+  });
+
+  it("treats every step after the agents as a setup step", () => {
+    expect(isOnboardingSetupStep("agents")).toBe(false);
+    expect(isOnboardingSetupStep("import")).toBe(true);
     expect(isOnboardingSetupStep("ready")).toBe(true);
   });
 });

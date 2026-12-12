@@ -5,7 +5,8 @@ Codex and Claude Code conversations enter SpaceVibe through one engine. There ar
 - **Import projects from…** in the command palette asks for Claude Code, Codex, or both, then opens
   the Import projects dialog for many projects at once.
 - **Import thread** in the command palette (keybinding `sidebar.importThread`) imports one chat.
-- First-run onboarding offers an import step when Codex or Claude Code is connected.
+- First-run onboarding offers an import step while agents are being detected and when Codex or Claude
+  Code is connected.
 
 Discovery reads local history stores on the machine running the SpaceVibe server. A browser connected
 to a remote server sees that server's stores. Codex's configured home and `CODEX_SQLITE_HOME`, and
@@ -140,16 +141,23 @@ creates the chat in the active project and resumes the provider session.
 
 ## First-run onboarding
 
-A step after **Agents** appears when Codex or Claude Code is connected. SpaceVibe looks for projects in
-the background. The step is skipped silently when nothing is found or the scan fails.
+Onboarding has three steps: **Agents**, **Import** and **Start in a project**. The project scan
+starts as soon as the tour opens, so the import step is offered while agent detection is still
+running and stays when Codex or Claude Code is connected. Before the user reaches it, the step drops
+out when the scan finds nothing or fails. Once the user is on it, it stays and says so ("No projects
+to bring in", or a failed scan with **Retry**).
 
-The step shows one tile per account with its conversation count and store path, and previews the
-recommended projects. It offers:
+The step lists the projects with conversations left to import, newest first, with the ones active in
+the last 30 days checked. It offers:
 
-- **Import N recent projects**. Progress shows in place. Failures are listed with **Retry** and do
-  not block **Continue**.
+- **Import N projects**. The button keeps its place and shows progress. A clean import moves on to
+  **Start in a project** and shows a toast with **Undo** for ten seconds; Undo deletes the copies and
+  the projects this import created. Failures stay on the step with **Retry failed** and **Continue**.
 - **Choose which**, which opens the Import projects dialog.
-- **Not now**.
+- **Not now**, which moves on without importing. **Import** waits while the scan runs.
+
+**Start in a project** leads with the project used last and its recent conversations; with none, its
+one action is choosing a folder (a typed path in the browser build).
 
 ## Ledger and recovery
 

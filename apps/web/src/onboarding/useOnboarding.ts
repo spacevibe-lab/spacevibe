@@ -116,8 +116,11 @@ export function useOnboarding(): UseOnboardingResult {
   // later proves the install is configured (desktop can hydrate from a transient empty
   // startup snapshot, and an errored settings query can recover with a server marker), but
   // only while the user is still reading the intro/tour and has made no setup choices.
+  const paused = useOnboardingDialogStore((store) => store.pausedStep !== null);
   useEffect(() => {
     if (gate === "pending" || betaWelcomePending) return;
+    // Stepped aside for Settings: it reopens itself when the user leaves Settings.
+    if (paused) return;
     markStartupGateSettled();
     if (gate === "show" && !isOpen) {
       openStore("first-run");
@@ -135,6 +138,7 @@ export function useOnboarding(): UseOnboardingResult {
     markStartupGateSettled,
     openReason,
     openStore,
+    paused,
   ]);
 
   // Reconcile the server marker once per session: a completion whose write failed, or an

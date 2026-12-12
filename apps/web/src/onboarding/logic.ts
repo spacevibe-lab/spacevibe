@@ -10,7 +10,7 @@
 import type { ProviderKind, ServerProviderStatus } from "@spacevibe/contracts";
 
 /** Every step in display order; `resolveOnboardingSteps` picks the ones this run shows. */
-export const ONBOARDING_STEPS = ["welcome", "agents", "import", "tasks", "ready"] as const;
+export const ONBOARDING_STEPS = ["agents", "import", "ready"] as const;
 export type OnboardingStep = (typeof ONBOARDING_STEPS)[number];
 
 export interface OnboardingStepInputs {
@@ -25,15 +25,21 @@ export function resolveOnboardingSteps(input: OnboardingStepInputs): readonly On
 export type OnboardingImportScan = "idle" | "scanning" | "found" | "empty" | "failed";
 
 /**
- * The import step needs a connected Codex or Claude Code account. It stays in the tour
- * while the background scan runs, and drops out silently when the scan finds nothing to
- * bring in or fails.
+ * The import step needs Codex or Claude Code. It is offered while agent detection is still
+ * running (the scan starts right away, so a quick Continue does not skip the user's
+ * projects) and once either agent is connected. It drops out when the scan finds nothing
+ * to bring in or fails, unless the user is already on it (the caller latches it).
  */
 export function resolveOnboardingImportOffer(input: {
+  readonly detectionPending: boolean;
   readonly importProviderConnected: boolean;
   readonly scan: OnboardingImportScan;
 }): boolean {
-  return input.importProviderConnected && input.scan !== "empty" && input.scan !== "failed";
+  return (
+    (input.detectionPending || input.importProviderConnected) &&
+    input.scan !== "empty" &&
+    input.scan !== "failed"
+  );
 }
 
 /** Position of `step` in the full order, so a step missing from `steps` still resolves. */
@@ -52,12 +58,12 @@ export function previousOnboardingStep(
   steps: readonly OnboardingStep[],
   step: OnboardingStep,
 ): OnboardingStep {
-  return steps.findLast((candidate) => stepRank(candidate) < stepRank(step)) ?? "welcome";
+  return steps.findLast((candidate) => stepRank(candidate) < stepRank(step)) ?? "agents";
 }
 
-/** Steps where the user has started making setup choices; the tour must not auto-close past here. */
+/** Steps past the first; reaching one means the user is making setup choices. */
 export function isOnboardingSetupStep(step: OnboardingStep): boolean {
-  return step !== "welcome";
+  return step !== "agents";
 }
 
 export interface LocalOnboardingCompletion {

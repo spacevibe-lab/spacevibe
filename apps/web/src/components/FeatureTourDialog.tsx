@@ -63,7 +63,11 @@ export function FeatureTourDialog() {
     FeatureTourSeenSchema,
   );
   const startupBlocking = useOnboardingDialogStore(
-    (state) => !state.startupGateSettled || state.isOpen || state.betaWelcomePending,
+    (state) =>
+      !state.startupGateSettled ||
+      state.isOpen ||
+      state.pausedStep !== null ||
+      state.betaWelcomePending,
   );
   const importing = useProjectImportDialogStore((state) => state.isOpen);
   const importAnnouncement = useProjectImportAnnouncement();

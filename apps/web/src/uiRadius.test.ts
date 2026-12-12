@@ -48,9 +48,6 @@ const ALLOWED_LEGACY_FIXED_RADII: Readonly<Record<string, number>> = {
   "components/ui/keycap.tsx": 2,
   "featureTour/AppTour.tsx": 5,
   "lib/brandIcons.tsx": 1,
-  "onboarding/stage/ProviderRing.tsx": 1,
-  "onboarding/stage/stageTokens.ts": 1,
-  "onboarding/steps/ImportStep.tsx": 2,
   "projectImport/ProjectImportHeroScene.tsx": 1,
 };
 

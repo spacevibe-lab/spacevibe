@@ -1,6 +1,6 @@
 // FILE: useOnboardingImportScan.ts
-// Purpose: Looks for Codex and Claude Code projects in the background as soon as one of
-//          those agents is connected, so the onboarding import step opens with results.
+// Purpose: Looks for Codex and Claude Code projects in the background from the moment the
+//          tour opens, so the onboarding import step opens with results.
 // Layer: Web hook (onboarding)
 
 import {
@@ -8,7 +8,7 @@ import {
   type ListProjectImportsResult,
   type ProjectImportProvider,
 } from "@spacevibe/contracts";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { ensureNativeApi } from "~/nativeApi";
 import type { OnboardingImportScan } from "./logic";
@@ -61,9 +61,17 @@ export function useOnboardingImportScan(
     }
   }, []);
 
+  // The provider set narrows once detection settles (a missing or signed-out agent drops
+  // out); rescanning then keeps the current list on screen instead of flashing a skeleton.
+  const hasResultRef = useRef(false);
+  hasResultRef.current = state.result !== null;
   useEffect(() => {
-    if (!providerKey) return;
-    void scanProviders(providerKey, false);
+    if (!providerKey) {
+      // Nothing left to scan: drop any request still in flight.
+      requestRef.current += 1;
+      return;
+    }
+    void scanProviders(providerKey, hasResultRef.current);
   }, [providerKey, scanProviders]);
 
   const rescan = useCallback(
@@ -71,5 +79,18 @@ export function useOnboardingImportScan(
     [providerKey, scanProviders],
   );
 
-  return { scan: providerKey ? state.scan : "idle", result: state.result, rescan };
+  // A provider that dropped out (missing, off, signed out) no longer contributes projects,
+  // even when the quiet rescan that would have removed them failed.
+  const result = useMemo(() => {
+    if (!providerKey || !state.result) return null;
+    const scanned = new Set(providerKey.split(","));
+    return {
+      ...state.result,
+      projects: state.result.projects.filter((project) =>
+        project.providers.some((provider) => scanned.has(provider)),
+      ),
+    };
+  }, [providerKey, state.result]);
+
+  return { scan: providerKey ? state.scan : "idle", result, rescan };
 }

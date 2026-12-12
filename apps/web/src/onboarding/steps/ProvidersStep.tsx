@@ -1,50 +1,109 @@
 // FILE: ProvidersStep.tsx
-// Purpose: Agents step of the onboarding: a grid with one cell per runtime, its detection
-//          status, an enable/disable switch for the installed ones (bound to the
-//          server-backed `disabledProviders` setting), guided sign-in for detected but
-//          unauthenticated CLIs, and a setup-guide link for missing ones.
+// Purpose: Agents step of the onboarding: one row per runtime in a card, a state icon with
+//          its tooltip, the one action that state needs (sign in, Settings, set up), and an
+//          enable switch bound to the server-backed `disabledProviders` setting. A summary
+//          line above the rows counts each state.
 // Layer: Web UI component
 
 import type { ProviderKind } from "@spacevibe/contracts";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 
 import { ProviderIcon } from "~/components/ProviderIcon";
-import { ProviderGuidedSignIn } from "~/components/settings/accounts/ProviderGuidedSignIn";
 import { Button } from "~/components/ui/button";
-import { Skeleton } from "~/components/ui/skeleton";
-import { StatusDot } from "~/components/ui/status-chip";
+import { ScrollArea } from "~/components/ui/scroll-area";
+import { Spinner } from "~/components/ui/spinner";
 import { Switch } from "~/components/ui/switch";
-import { ChevronRightIcon, RefreshCwIcon } from "~/lib/icons";
+import { Tooltip, TooltipPopup, TooltipTrigger } from "~/components/ui/tooltip";
 import { useTranslation } from "~/i18n";
+import { ArrowUpRightIcon, CheckIcon, RefreshCwIcon, TriangleAlertIcon } from "~/lib/icons";
 import { cn } from "~/lib/utils";
-import type { ProviderSetupState } from "../logic";
+import type { ProviderSetupState, ProviderSetupSummary } from "../logic";
+import { ONBOARDING_CARD_CLASS_NAME } from "../OnboardingScreen";
 import type { ProviderDetection } from "../useProviderDetection";
 import type { ProviderSetup } from "../useProviderSetup";
-import { ONBOARDING_LIVE_COLOR } from "../stage/stageTokens";
 
-/** Status as a dot + word; the dot carries the colour, the copy stays muted. */
-const STATE_PRESENTATION: Record<ProviderSetupState, { label: string; dotClassName: string }> = {
-  connected: { label: "chat:connected", dotClassName: "bg-[var(--color-text-accent)]" },
-  "needs-sign-in": { label: "common:needsSignIn", dotClassName: "bg-warning" },
-  "not-installed": { label: "onboarding:notInstalled", dotClassName: "bg-muted-foreground/40" },
-  unavailable: { label: "common:triageOutcome_needsAttention", dotClassName: "bg-warning" },
-  detecting: { label: "onboarding:detecting", dotClassName: "bg-muted-foreground/40" },
-  "check-failed": { label: "onboarding:couldNotCheck", dotClassName: "bg-warning" },
-  disabled: { label: "chat:disabled", dotClassName: "bg-muted-foreground/40" },
-};
+/** A state shown as an icon; its tooltip and accessible name carry the word. */
+function StateIcon(props: { readonly label: string; readonly children: ReactNode }) {
+  return (
+    <Tooltip>
+      <TooltipTrigger
+        render={
+          <span
+            role="img"
+            aria-label={props.label}
+            tabIndex={0}
+            className="inline-flex size-6 items-center justify-center rounded-md outline-none"
+          />
+        }
+      >
+        {props.children}
+      </TooltipTrigger>
+      <TooltipPopup>
+        <p>{props.label}</p>
+      </TooltipPopup>
+    </Tooltip>
+  );
+}
 
-const CELL_ACTION_CLASS_NAME =
-  "inline-flex cursor-pointer items-center gap-0.5 text-ui-sm transition-opacity hover:opacity-75 motion-reduce:transition-none";
+function warn(text: string) {
+  return (
+    <span className="inline-flex items-center gap-1 text-warning">
+      <TriangleAlertIcon className="size-3.5" aria-hidden />
+      {text}
+    </span>
+  );
+}
+
+export function ProvidersSummary(props: { readonly summary: ProviderSetupSummary }) {
+  const { t } = useTranslation();
+  const { summary } = props;
+  if (summary.detecting > 0) {
+    return (
+      <span className="inline-flex items-center gap-1">
+        <Spinner className="size-3.5" aria-hidden />
+        {t("onboarding:summaryChecking", { count: summary.enabled })}
+      </span>
+    );
+  }
+  return (
+    <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
+      {summary.connected > 0 ? (
+        <span className="inline-flex items-center gap-1 text-success">
+          <CheckIcon className="size-3.5" aria-hidden />
+          {t("onboarding:summaryConnected", { count: summary.connected })}
+        </span>
+      ) : null}
+      {summary.needsSignIn > 0
+        ? warn(t("onboarding:summaryNeedSignIn", { count: summary.needsSignIn }))
+        : null}
+      {summary.unavailable > 0
+        ? warn(t("onboarding:summaryUnavailable", { count: summary.unavailable }))
+        : null}
+      {summary.checkFailed > 0
+        ? warn(t("onboarding:summaryNotChecked", { count: summary.checkFailed }))
+        : null}
+      {summary.notInstalled > 0 ? (
+        <span>{t("onboarding:summaryNotInstalled", { count: summary.notInstalled })}</span>
+      ) : null}
+    </span>
+  );
+}
 
 export function ProvidersStep(props: {
   readonly detection: ProviderDetection;
   readonly setup: ProviderSetup;
+  readonly onSignIn: (provider: ProviderKind) => void;
+  readonly signingIn: boolean;
+  /** Opens Settings for an agent that is installed but unusable. */
+  readonly onOpenSettings: () => void;
+  /** The user made a choice here; the first-run gate must not auto-close the tour. */
+  readonly onEngaged: () => void;
 }) {
   const { t } = useTranslation();
-  const { detection } = props;
+  const { detection, onEngaged } = props;
   const { rows, summary, setProviderDisabled } = props.setup;
 
-  // Probe once on entry so a CLI installed while the intro was open shows up.
+  // Probe once on entry so a CLI installed while the tour was open shows up.
   const refreshedOnEntryRef = useRef(false);
   useEffect(() => {
     if (refreshedOnEntryRef.current) return;
@@ -52,171 +111,149 @@ export function ProvidersStep(props: {
     void detection.detect({ silent: true });
   }, [detection]);
 
-  // The same isolated sign-in Settings uses: it runs the CLI's login command itself, so
-  // nobody has to know that command or open a terminal. Re-probe when it closes.
-  const [signingInProvider, setSigningInProvider] = useState<ProviderKind | null>(null);
-  const signingIn = signingInProvider
-    ? rows.find((row) => row.descriptor.kind === signingInProvider)
-    : undefined;
+  const stateIcon = (state: ProviderSetupState, message: string | undefined) => {
+    switch (state) {
+      case "connected":
+        return (
+          <StateIcon label={t("onboarding:statusConnected")}>
+            <CheckIcon className="size-4 text-success" aria-hidden />
+          </StateIcon>
+        );
+      case "needs-sign-in":
+        return (
+          <StateIcon label={t("onboarding:statusNeedsSignIn")}>
+            <TriangleAlertIcon className="size-4 text-warning" aria-hidden />
+          </StateIcon>
+        );
+      case "unavailable":
+        return (
+          <StateIcon label={message ?? t("onboarding:statusUnavailable")}>
+            <TriangleAlertIcon className="size-4 text-warning" aria-hidden />
+          </StateIcon>
+        );
+      case "check-failed":
+        return (
+          <StateIcon label={t("onboarding:statusNotChecked")}>
+            <TriangleAlertIcon className="size-4 text-warning" aria-hidden />
+          </StateIcon>
+        );
+      case "detecting":
+        return (
+          <StateIcon label={t("onboarding:statusChecking")}>
+            <Spinner className="size-4 text-muted-foreground" aria-hidden />
+          </StateIcon>
+        );
+      case "not-installed":
+        return (
+          <span className="text-ui-sm text-muted-foreground">{t("onboarding:notInstalled")}</span>
+        );
+      case "disabled":
+        return (
+          <span className="text-ui-sm text-muted-foreground">{t("onboarding:statusOff")}</span>
+        );
+    }
+  };
 
   return (
-    <div className="flex min-h-full flex-col">
-      <div className="flex h-11 shrink-0 items-center justify-between gap-3 border-b border-border bg-background px-8 text-ui text-muted-foreground">
+    <div className={cn(ONBOARDING_CARD_CLASS_NAME, "flex-[0_1_auto]")}>
+      <div className="flex min-h-8 shrink-0 items-center justify-between gap-2 ps-2 text-ui-sm font-medium text-muted-foreground">
         <span aria-live="polite">
-          {summary.detecting > 0
-            ? t("onboarding:detectingAgentsOnThisMachine")
-            : summary.checkFailed > 0
-              ? t("onboarding:couldnTCheckAllAgentsTryReDetect")
-              : [
-                  t("onboarding:providerSummary", {
-                    connected: summary.connected,
-                    needsSignIn: summary.needsSignIn,
-                    notInstalled: summary.notInstalled,
-                  }),
-                  // Rare enough to stay out of the line until there is one to report.
-                  ...(summary.unavailable > 0
-                    ? [t("onboarding:providerSummaryUnavailable", { count: summary.unavailable })]
-                    : []),
-                ].join(" · ")}
+          <ProvidersSummary summary={summary} />
         </span>
-        <button
-          type="button"
+        <Button
+          size="sm"
+          variant="ghost"
           disabled={detection.detecting}
-          className="inline-flex cursor-pointer items-center gap-1.5 text-muted-foreground transition-colors hover:text-foreground disabled:opacity-60 motion-reduce:transition-none"
           onClick={() => void detection.detect()}
         >
-          <RefreshCwIcon
-            className={cn("size-3.5", detection.detecting && "animate-spin")}
-            aria-hidden
-          />
+          <RefreshCwIcon aria-hidden />
           {t("onboarding:reDetect")}
-        </button>
+        </Button>
       </div>
-
-      <div className="grid auto-rows-[176px] grid-cols-2 sm:grid-cols-3 xl:grid-cols-5">
-        {rows.map(({ descriptor, status, state }) => {
-          const presentation = STATE_PRESENTATION[state];
-          const enabled = state !== "disabled";
-          const installed = status?.available === true;
-          // A switch only means something for a CLI that is on this machine: missing
-          // agents read as off, and cannot be switched on until they are installed.
-          const switchable =
-            installed ||
-            state === "disabled" ||
-            state === "check-failed" ||
-            state === "unavailable";
-          const switchId = `onboarding-provider-${descriptor.kind}`;
-          return (
-            <div
-              key={descriptor.kind}
-              className={cn(
-                "-mt-px -ml-px flex flex-col justify-between border border-border p-6 transition-colors motion-reduce:transition-none",
-                // Opaque, so the landscape behind the stage never shows through the copy.
-                installed && enabled
-                  ? "bg-popover"
-                  : "bg-background shadow-[inset_0_0_0_100vmax_rgb(0_0_0/0.03)] dark:shadow-[inset_0_0_0_100vmax_rgb(255_255_255/0.03)]",
-              )}
-            >
-              <div className="flex items-start justify-between gap-3">
+      <ScrollArea scrollFade className="min-h-0">
+        <ul className="flex flex-col pb-2">
+          {rows.map(({ descriptor, status, state }) => {
+            const enabled = state !== "disabled";
+            const installed = status?.available === true;
+            // A switch only means something for a CLI on this machine: missing agents
+            // read as off and cannot be switched on until they are installed.
+            const switchable =
+              installed ||
+              state === "disabled" ||
+              state === "check-failed" ||
+              state === "unavailable";
+            const dim = state === "not-installed" || state === "disabled" || state === "detecting";
+            const switchId = `onboarding-provider-${descriptor.kind}`;
+            return (
+              <li
+                key={descriptor.kind}
+                className="flex min-h-9 items-center gap-3 rounded-md px-2 py-1"
+              >
                 <ProviderIcon
                   provider={descriptor.kind}
-                  className={cn("size-7 shrink-0", !(installed && enabled) && "opacity-55")}
+                  className={cn("size-5 shrink-0", dim && "opacity-45")}
+                  aria-hidden
                 />
-                <Switch
-                  id={switchId}
-                  checked={enabled && switchable}
-                  disabled={!switchable}
-                  aria-label={t(
-                    enabled && switchable ? "settings:disableProvider" : "settings:enableProvider",
-                    {
-                      provider: descriptor.displayName,
-                    },
-                  )}
-                  onCheckedChange={(checked) => setProviderDisabled(descriptor.kind, !checked)}
-                />
-              </div>
-              <div className="flex flex-col gap-1">
                 <label
-                  htmlFor={switchId}
+                  htmlFor={switchable ? switchId : undefined}
                   className={cn(
-                    "cursor-pointer truncate text-ui-lg",
-                    installed && enabled ? "text-foreground" : "text-muted-foreground",
+                    "min-w-0 flex-1 truncate text-ui font-medium",
+                    dim ? "text-muted-foreground" : "text-foreground",
+                    switchable && "cursor-pointer",
                   )}
                 >
                   {descriptor.displayName}
                 </label>
-                <span className="flex h-lh items-center gap-1.5 text-ui-sm text-muted-foreground">
-                  {state === "detecting" ? (
-                    <>
-                      <Skeleton aria-hidden className="h-2.5 w-20 rounded-full" />
-                      <span className="sr-only">{t(presentation.label)}</span>
-                    </>
-                  ) : (
-                    <>
-                      <StatusDot aria-hidden className={presentation.dotClassName} />
-                      {t(presentation.label)}
-                    </>
-                  )}
-                </span>
-                {state === "unavailable" ? (
-                  // Installed but unusable: say what the server found, not "set it up".
-                  <span
-                    className="line-clamp-2 min-h-7 text-ui-xs text-muted-foreground sm:min-h-6"
-                    title={status?.message}
+                {stateIcon(state, status?.message)}
+                {state === "needs-sign-in" ? (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    disabled={props.signingIn}
+                    onClick={() => {
+                      onEngaged();
+                      props.onSignIn(descriptor.kind);
+                    }}
                   >
-                    {status?.message ?? t("onboarding:providerUnavailableHint")}
-                  </span>
+                    {t("chat:providerModelPicker_signIn")}
+                  </Button>
                 ) : null}
-                <span
-                  className={cn(
-                    "flex h-7 items-center sm:h-6",
-                    state === "unavailable" && "hidden",
-                  )}
-                >
-                  {state === "needs-sign-in" ? (
-                    <Button
-                      size="xs"
-                      shape="capsule"
-                      className="px-2.5"
-                      disabled={signingInProvider !== null}
-                      onClick={() => setSigningInProvider(descriptor.kind)}
-                    >
-                      {t("chat:providerModelPicker_signIn")}
-                    </Button>
-                  ) : null}
-                  {state === "not-installed" ? (
-                    <a
-                      href={descriptor.setupDocsHref}
-                      target="_blank"
-                      rel="noreferrer"
-                      className={CELL_ACTION_CLASS_NAME}
-                      style={{ color: ONBOARDING_LIVE_COLOR }}
-                    >
-                      {t("computer:setUp")}
-                      <ChevronRightIcon className="size-3" aria-hidden />
-                    </a>
-                  ) : null}
-                </span>
-              </div>
-            </div>
-          );
-        })}
-      </div>
-
-      {signingIn ? (
-        <ProviderGuidedSignIn
-          key={signingIn.descriptor.kind}
-          account={{
-            provider: signingIn.descriptor.kind,
-            instanceId: signingIn.descriptor.kind,
-            label: signingIn.descriptor.displayName,
-          }}
-          onClosed={() => {
-            setSigningInProvider(null);
-            void detection.detect({ silent: true });
-          }}
-        />
-      ) : null}
+                {state === "unavailable" ? (
+                  <Button size="sm" variant="outline" onClick={props.onOpenSettings}>
+                    {t("onboarding:providerSettings")}
+                  </Button>
+                ) : null}
+                {state === "not-installed" ? (
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    render={<a href={descriptor.setupDocsHref} target="_blank" rel="noreferrer" />}
+                  >
+                    <ArrowUpRightIcon aria-hidden />
+                    {t("computer:setUp")}
+                  </Button>
+                ) : null}
+                {switchable ? (
+                  <Switch
+                    id={switchId}
+                    checked={enabled}
+                    aria-label={t(
+                      enabled ? "settings:disableProvider" : "settings:enableProvider",
+                      { provider: descriptor.displayName },
+                    )}
+                    onCheckedChange={(checked) => {
+                      onEngaged();
+                      setProviderDisabled(descriptor.kind, !checked);
+                    }}
+                  />
+                ) : (
+                  <span aria-hidden className="w-10 shrink-0 sm:w-8" />
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      </ScrollArea>
     </div>
   );
 }

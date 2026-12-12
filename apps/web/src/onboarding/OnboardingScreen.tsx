@@ -1,8 +1,8 @@
 // FILE: OnboardingScreen.tsx
-// Purpose: One full-window onboarding screen: the numbered two-tone hero (muted lead,
-//          strong statement), its description and actions, then the stage below a
-//          full-width hairline. The 1200px column's side guides run from the header to the
-//          bottom edge. Enter triggers the primary action unless focus is on a control.
+// Purpose: One onboarding step: a single column with the title and its line of copy, the
+//          step's content, and one footer that never moves between steps (Back on the left,
+//          the primary action at the bottom right). Enter triggers the primary action unless
+//          focus is on a control.
 // Layer: Web UI layout component
 
 import { useEffect, useEffectEvent, type ReactNode } from "react";
@@ -10,17 +10,20 @@ import { useEffect, useEffectEvent, type ReactNode } from "react";
 import { Button } from "~/components/ui/button";
 import { DialogDescription, DialogTitle } from "~/components/ui/dialog";
 import { Spinner } from "~/components/ui/spinner";
-import { cn } from "~/lib/utils";
+import { Tooltip, TooltipPopup, TooltipTrigger } from "~/components/ui/tooltip";
 
 export interface OnboardingAction {
   readonly label: string;
   readonly onClick: () => void;
   readonly disabled?: boolean;
   readonly busy?: boolean;
+  /** Tooltip shown while the action is disabled, saying why. */
+  readonly disabledReason?: string;
 }
 
-/** The column every screen shares, with its side guides. */
-export const ONBOARDING_COLUMN_CLASS_NAME = "mx-auto w-full max-w-[1200px] border-x border-border";
+/** The card every step's content sits in: card fill, 1px ring, card radius. */
+export const ONBOARDING_CARD_CLASS_NAME =
+  "flex min-h-0 flex-col overflow-hidden rounded-[var(--radius-card)] bg-card p-1 ring-1 ring-border";
 
 const INTERACTIVE_TARGET =
   "input, textarea, select, button, a, [contenteditable=''], [contenteditable='true'], [role='switch'], [role='checkbox'], [role='textbox'], .xterm";
@@ -42,143 +45,80 @@ function usePrimaryOnEnter(action: OnboardingAction | undefined) {
   }, []);
 }
 
-export function OnboardingScreen(props: {
-  /** Two-digit step number shown above the title; omitted on the welcome and last screens. */
-  readonly number?: string;
-  readonly numberSuffix?: string;
-  readonly lead: string;
-  readonly statement: string;
-  readonly description: ReactNode;
-  readonly primary?: OnboardingAction | undefined;
-  readonly secondary?: OnboardingAction | undefined;
-  /** Extra controls beside the actions (a status chip, a path field). */
-  readonly actionsExtra?: ReactNode;
-  /** `inline` sits under the description (hero screens); `side` aligns to the right. */
-  readonly actionsPlacement?: "inline" | "side";
-  /** Right-hand hero content in place of side actions (the final receipt). */
-  readonly aside?: ReactNode;
-  /** Shown under the actions (errors, inline forms). */
-  readonly footnote?: ReactNode;
-  readonly stageClassName?: string;
-  readonly children?: ReactNode;
-}) {
-  const placement = props.actionsPlacement ?? "side";
-  usePrimaryOnEnter(props.primary);
-
-  const actions =
-    props.primary || props.secondary || props.actionsExtra ? (
-      <div
-        className={cn(
-          "flex shrink-0 flex-wrap items-center gap-2",
-          placement === "inline" && "pt-1.5",
-        )}
-      >
-        {placement === "side" && props.secondary ? (
-          <SecondaryButton action={props.secondary} />
-        ) : null}
-        {placement === "side" ? props.actionsExtra : null}
-        {props.primary ? (
-          <Button
-            shape="capsule"
-            size="lg"
-            className="gap-2 px-4"
-            disabled={props.primary.disabled || props.primary.busy}
-            onClick={props.primary.onClick}
-          >
-            {props.primary.busy ? <Spinner className="size-3.5" aria-hidden /> : null}
-            {props.primary.label}
-            <span aria-hidden className="text-ui-sm opacity-50">
-              ↵
-            </span>
-          </Button>
-        ) : null}
-        {placement === "inline" && props.secondary ? (
-          <SecondaryButton action={props.secondary} />
-        ) : null}
-        {placement === "inline" ? props.actionsExtra : null}
-      </div>
-    ) : null;
-
-  return (
-    <div className="flex min-h-0 flex-1 flex-col">
-      <section className={cn(ONBOARDING_COLUMN_CLASS_NAME, "shrink-0 px-8 pt-7 pb-8")}>
-        <div className="flex flex-wrap items-end justify-between gap-x-10 gap-y-6">
-          <div className="flex max-w-[760px] min-w-0 flex-col gap-4">
-            {props.number ? (
-              <span className="text-xl text-[var(--color-text-foreground-tertiary)] tabular-nums">
-                {props.number}
-                {props.numberSuffix ? ` · ${props.numberSuffix}` : null}
-              </span>
-            ) : null}
-            <DialogTitle className="font-sans text-[clamp(2.25rem,3.4vw,3rem)] leading-[1.08] font-normal tracking-[-0.035em] text-foreground">
-              <span className="text-[var(--color-text-foreground-tertiary)]">{props.lead}</span>
-              <br />
-              {props.statement}
-            </DialogTitle>
-            <DialogDescription className="max-w-[640px] text-ui-lg leading-relaxed text-muted-foreground">
-              {props.description}
-            </DialogDescription>
-            {placement === "inline" ? actions : null}
-            {props.footnote}
-          </div>
-          {placement === "side" ? actions : null}
-          {props.aside}
-        </div>
-      </section>
-      <div className="h-px shrink-0 bg-foreground/8" />
-      <section
-        className={cn(
-          ONBOARDING_COLUMN_CLASS_NAME,
-          "relative min-h-0 flex-1 overflow-y-auto",
-          props.stageClassName,
-        )}
-      >
-        {props.children}
-      </section>
-    </div>
-  );
-}
-
-function SecondaryButton(props: { action: OnboardingAction }) {
-  return (
-    <Button
-      shape="capsule"
-      size="lg"
-      variant="outline"
-      className="bg-background/70 px-4"
-      disabled={props.action.disabled}
-      onClick={props.action.onClick}
-    >
-      {props.action.label}
-    </Button>
-  );
-}
-
-/** A small capsule that reports a live state next to the actions ("Waiting for iPhone"). */
-export function OnboardingStatusChip(props: {
-  readonly tone: "live" | "success";
+/**
+ * A disabled button cannot take pointer events, so the reason tooltip hangs off a wrapper
+ * that stays hoverable. Enabled buttons render bare.
+ */
+export function WithDisabledReason(props: {
+  readonly reason: string | undefined;
+  readonly disabled: boolean;
   readonly children: ReactNode;
 }) {
+  if (!props.disabled || !props.reason) return props.children;
   return (
-    <span
-      role="status"
-      className={cn(
-        "inline-flex h-10 items-center gap-2 rounded-full border px-4 text-ui sm:h-9",
-        props.tone === "live"
-          ? "border-[color-mix(in_srgb,var(--color-text-accent)_30%,transparent)] bg-[color-mix(in_srgb,var(--color-text-accent)_8%,transparent)] text-[var(--color-text-accent)]"
-          : "border-success/30 bg-success/8 text-success",
-      )}
-    >
-      <span
-        aria-hidden
-        className={cn(
-          "size-1.5 rounded-full",
-          props.tone === "live"
-            ? "bg-[var(--color-text-accent)] motion-safe:animate-pulse"
-            : "bg-success",
-        )}
-      />
-      {props.children}
-    </span>
+    <Tooltip>
+      <TooltipTrigger render={<span className="inline-flex" tabIndex={0} />}>
+        {props.children}
+      </TooltipTrigger>
+      <TooltipPopup>
+        <p>{props.reason}</p>
+      </TooltipPopup>
+    </Tooltip>
+  );
+}
+
+export function OnboardingScreen(props: {
+  readonly kicker?: string;
+  readonly title: string;
+  readonly description: ReactNode;
+  readonly back: OnboardingAction;
+  readonly primary: OnboardingAction;
+  /** Secondary actions just left of the primary ("Not now", "Explore first"). */
+  readonly extra?: ReactNode;
+  readonly children?: ReactNode;
+}) {
+  usePrimaryOnEnter(props.primary);
+  const { back, primary } = props;
+  const primaryDisabled = Boolean(primary.disabled || primary.busy);
+  return (
+    <div className="flex min-h-0 flex-1 justify-center px-4 pt-2 sm:px-6 sm:pt-4">
+      <div className="flex min-h-0 w-full max-w-160 flex-col gap-4 xl:max-w-180">
+        <div className="flex shrink-0 flex-col gap-2">
+          {props.kicker ? (
+            <span className="text-ui font-medium text-muted-foreground">{props.kicker}</span>
+          ) : null}
+          <DialogTitle className="font-display text-[22px] leading-tight font-normal text-foreground">
+            {props.title}
+          </DialogTitle>
+          <DialogDescription className="max-w-[60ch] text-ui text-muted-foreground">
+            {props.description}
+          </DialogDescription>
+        </div>
+        {props.children}
+        <div className="mt-auto flex shrink-0 items-center gap-2 pt-3 pb-4 sm:pt-4 sm:pb-6">
+          <WithDisabledReason reason={back.disabledReason} disabled={Boolean(back.disabled)}>
+            <Button variant="outline" disabled={back.disabled} onClick={back.onClick}>
+              {back.label}
+            </Button>
+          </WithDisabledReason>
+          <span className="flex-1" />
+          {props.extra}
+          <WithDisabledReason reason={primary.disabledReason} disabled={primaryDisabled}>
+            <Button
+              shape="capsule"
+              className="min-w-42 gap-2 px-4"
+              disabled={primaryDisabled}
+              onClick={primary.onClick}
+            >
+              {primary.busy ? <Spinner className="size-3.5" aria-hidden /> : null}
+              {primary.label}
+              <span aria-hidden className="text-ui-sm opacity-60">
+                ↵
+              </span>
+            </Button>
+          </WithDisabledReason>
+        </div>
+      </div>
+    </div>
   );
 }

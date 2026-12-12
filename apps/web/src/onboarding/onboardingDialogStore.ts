@@ -5,6 +5,8 @@
 
 import { create } from "zustand";
 
+import type { OnboardingStep } from "./logic";
+
 export type OnboardingOpenReason = "first-run" | "replay";
 
 interface OnboardingDialogStore {
@@ -28,11 +30,18 @@ interface OnboardingDialogStore {
    * started making choices in it.
    */
   engaged: boolean;
+  /**
+   * Set while the tour steps aside for Settings (an agent that needs fixing). The tour is
+   * not done: it comes back at this step when the user leaves Settings.
+   */
+  pausedStep: OnboardingStep | null;
   open: (reason: OnboardingOpenReason) => void;
   /** Settings → "Open welcome tour". */
   openDialog: () => void;
   close: () => void;
   markEngaged: () => void;
+  pause: (step: OnboardingStep) => void;
+  resume: () => void;
   markStartupGateSettled: () => void;
   setBetaWelcomePending: (pending: boolean) => void;
 }
@@ -43,10 +52,13 @@ export const useOnboardingDialogStore = create<OnboardingDialogStore>((set) => (
   betaWelcomePending: false,
   openReason: null,
   engaged: false,
-  open: (reason) => set({ isOpen: true, openReason: reason, engaged: false }),
-  openDialog: () => set({ isOpen: true, openReason: "replay", engaged: false }),
-  close: () => set({ isOpen: false, openReason: null, engaged: false }),
+  pausedStep: null,
+  open: (reason) => set({ isOpen: true, openReason: reason, engaged: false, pausedStep: null }),
+  openDialog: () => set({ isOpen: true, openReason: "replay", engaged: false, pausedStep: null }),
+  close: () => set({ isOpen: false, openReason: null, engaged: false, pausedStep: null }),
   markEngaged: () => set({ engaged: true }),
+  pause: (step) => set({ isOpen: false, engaged: true, pausedStep: step }),
+  resume: () => set((state) => (state.pausedStep === null ? state : { isOpen: true })),
   markStartupGateSettled: () => set({ startupGateSettled: true }),
   setBetaWelcomePending: (pending) => set({ betaWelcomePending: pending }),
 }));

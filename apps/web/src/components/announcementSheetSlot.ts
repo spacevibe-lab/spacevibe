@@ -77,7 +77,11 @@ export function useAnnouncementSheetSlot(
     (state) => !state.startupSettled || state.pending.some((other) => other !== id),
   );
   const onboardingBlocking = useOnboardingDialogStore(
-    (state) => !state.startupGateSettled || state.isOpen || state.betaWelcomePending,
+    (state) =>
+      !state.startupGateSettled ||
+      state.isOpen ||
+      state.pausedStep !== null ||
+      state.betaWelcomePending,
   );
   const ready = wantsOpen && (!waitForOnboarding || !onboardingBlocking);
   const last = order === "last";

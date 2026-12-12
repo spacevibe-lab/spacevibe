@@ -41,7 +41,7 @@ export function AppSnapWelcomeDialog({ children }: { children?: ReactNode }) {
   // Both startup dialogs probe asynchronously; without arbitration a fresh macOS install
   // could stack this sheet on the welcome tour. Wait for the tour's gate and its close.
   const onboardingBlocking = useOnboardingDialogStore(
-    (store) => !store.startupGateSettled || store.isOpen,
+    (store) => !store.startupGateSettled || store.isOpen || store.pausedStep !== null,
   );
 
   useEffect(() => {
