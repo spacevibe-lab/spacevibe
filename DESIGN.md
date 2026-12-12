@@ -244,7 +244,7 @@ Three tiers, chosen by importance rather than taste (`components/ui/button.tsx`)
 
 ### Icons
 
-Every icon comes from the registry in `apps/web/src/lib/icons.tsx` (brand logos from `components/Icons.tsx`); a component never imports an icon library itself. Why: the registry is the one place to change the set, and today it mixes Hugeicons, Central, Tabler and react-icons. Which set new icons come from is an open owner decision. `apps/web/src/uiTypeRules.test.ts` ratchets direct `@tabler/icons-react`, `react-icons`, `lucide-react` and `@hugeicons/*` imports outside the registry.
+**The One-Icon-Set Rule.** New icons come from Lucide (`lucide-react`, ISC licence), added to the registry in `apps/web/src/lib/icons.tsx`; a component imports icons from `~/lib/icons`, never from a library. Brand logos stay in `components/Icons.tsx`. Why: one set keeps one stroke and style, and the registry is the one place to swap a glyph; today it mixes Hugeicons, Central, Tabler and react-icons (owner decision, 2026-12-12). Those four are legacy: replace them with Lucide when you touch them, never add to them. `apps/web/src/uiTypeRules.test.ts` ratchets the legacy icons in the registry, Central icons drawn by name (`<CentralIcon>`, `createCentralIcon*`) and direct library imports outside the registry; each count may only go down.
 
 ### Icon buttons
 
@@ -321,6 +321,7 @@ The sidebar and right dock are the only two cards in the frame: 16px radius, 1px
 - **Don't** use `font-semibold` or `font-bold`, or add letter-spacing to small text.
 - **Don't** write an em dash, "...", or Title Case labels in product copy.
 - **Don't** put a ring or outline on plain `:focus`; use `focus-visible:`.
+- **Don't** add an icon from Hugeicons, Central, Tabler or react-icons; add a Lucide icon to `lib/icons.tsx`.
 
 ## Inferred, not decided
 

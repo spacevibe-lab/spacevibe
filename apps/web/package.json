@@ -53,6 +53,7 @@
     "i18next": "^26.4.4",
     "katex": "^0.16.45",
     "lexical": "^0.41.0",
+    "lucide-react": "^1.91.0",
     "micromark-util-decode-string": "2.0.1",
     "monaco-editor": "0.57.0",
     "pdf-lib": "1.17.1",

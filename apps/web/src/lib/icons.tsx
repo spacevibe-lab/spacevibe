@@ -68,7 +68,8 @@ import {
   type TablerIcon,
 } from "@tabler/icons-react";
 
-// Keep the existing icon API stable while the app moves from Lucide to Tabler.
+// The registry's icon type. New icons come from lucide-react; the other sets here are legacy
+// and only shrink (DESIGN.md, The One-Icon-Set Rule; uiTypeRules.test.ts).
 export type LucideIcon = FC<SVGProps<SVGSVGElement>>;
 
 function adaptIcon(Component: TablerIcon): LucideIcon {

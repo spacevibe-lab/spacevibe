@@ -99,6 +99,55 @@ const ALLOWED_LEGACY_RAW_ICON_IMPORTS: Readonly<Record<string, number>> = {
   "projectImport/ImportChatPanel.tsx": 1,
 };
 
+// New icons come from Lucide (`lucide-react`). The other sets in the registry are legacy: each
+// count may only go down, as icons move to Lucide.
+const ALLOWED_LEGACY_REGISTRY_ICONS: Readonly<Record<string, number>> = {
+  "./hugeicons": 144,
+  "@tabler/icons-react": 59,
+  centralIconWrapper: 72,
+  "react-icons": 5,
+};
+// Central icons drawn outside the registry, by name.
+const CENTRAL_ICON_USE = /<CentralIcon\b|createCentralIcon(?:Element|Component)\(/g;
+const CENTRAL_ICON_HOME_FILES = new Set(["lib/central-icons.tsx", "lib/icons.tsx"]);
+const ALLOWED_LEGACY_CENTRAL_USES: Readonly<Record<string, number>> = {
+  "components/AppRail.tsx": 2,
+  "components/BranchToolbar.tsx": 5,
+  "components/BrowserPanel.tsx": 1,
+  "components/BrowserVault.tsx": 5,
+  "components/ChatMarkdown.tsx": 1,
+  "components/CreateProjectDialog.tsx": 1,
+  "components/ProjectAppearancePicker.tsx": 1,
+  "components/ProjectSidebarIcon.tsx": 1,
+  "components/ProviderIcon.tsx": 1,
+  "components/RailAutomationsPanel.tsx": 2,
+  "components/SettingsSidebarNav.tsx": 2,
+  "components/Sidebar.tsx": 4,
+  "components/SpaceIcon.tsx": 1,
+  "components/automation/automationInlineFields.tsx": 1,
+  "components/chat/ComposerEnvironmentPicker.tsx": 3,
+  "components/chat/FileEntryIcon.tsx": 1,
+  "components/chat/InlineSkillChip.tsx": 1,
+  "components/chat/MentionChipIcon.tsx": 3,
+  "components/chat/chatHeaderControls.tsx": 2,
+  "components/chat/group/GroupSettingsDialog.tsx": 3,
+  "components/composer-nodes/index.tsx": 2,
+  "components/hosts/WorkspaceProjects.tsx": 1,
+  "components/kanban/KanbanTaskExtrasMenu.tsx": 1,
+  "components/pullRequest/GitHubItemFloatingComposer.tsx": 1,
+  "components/pullRequest/GitHubItemInfo.tsx": 1,
+  "components/pullRequest/PullRequestCheckStatusIcon.tsx": 2,
+  "components/settings/DesktopSettingsPanels.tsx": 1,
+  "components/settings/KeyboardShortcutsSettingsPanel.tsx": 1,
+  "components/settings/ShortcutRecorderDialog.tsx": 1,
+  "components/settings/providers/ProviderAgentRow.tsx": 1,
+  "contextMenuFallback.ts": 2,
+  "routes/-automations.list.tsx": 1,
+  "routes/-automations.shared.tsx": 8,
+  "routes/_chat.automations.$automationId.tsx": 7,
+  "routes/_chat.automations.index.tsx": 1,
+};
+
 function sourceFiles(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
     const path = join(dir, entry.name);
@@ -194,6 +243,48 @@ describe("UI type rules", () => {
     expect(
       errors,
       `Import icons from ~/lib/icons (DESIGN.md, Icons):\n${errors.join("\n")}`,
+    ).toEqual([]);
+  });
+
+  it("adds new registry icons from Lucide only", () => {
+    const registry = readFileSync(join(srcDir, "lib/icons.tsx"), "utf8")
+      .replace(/\/\*[\s\S]*?\*\//g, "")
+      .replace(/\/\/.*$/gm, "");
+    const found = new Map<string, string[]>();
+    const add = (source: string, names: string[]) =>
+      found.set(source, [...(found.get(source) ?? []), ...names]);
+    for (const match of registry.matchAll(
+      /(?:import|export)\s*\{([^}]*)\}\s*from\s*"(@tabler\/icons-react|\.\/hugeicons|react-icons\/[\w-]+)"/g,
+    )) {
+      const names = match[1]!
+        .split(",")
+        .map((name) => name.trim())
+        .filter((name) => name && !name.startsWith("type "));
+      add(match[2]!.startsWith("react-icons") ? "react-icons" : match[2]!, names);
+    }
+    add(
+      "centralIconWrapper",
+      [...registry.matchAll(/centralIconWrapper\("([^"]+)"/g)].map((m) => m[1]!),
+    );
+    const errors = ratchetErrors(
+      found,
+      ALLOWED_LEGACY_REGISTRY_ICONS,
+      "ALLOWED_LEGACY_REGISTRY_ICONS",
+    );
+    expect(
+      errors,
+      `Add new icons to lib/icons.tsx from lucide-react (DESIGN.md, Icons):\n${errors.join("\n")}`,
+    ).toEqual([]);
+  });
+
+  it("draws Central icons by name only where it already did", () => {
+    const found = new Map(
+      [...matchesByFile(CENTRAL_ICON_USE)].filter(([path]) => !CENTRAL_ICON_HOME_FILES.has(path)),
+    );
+    const errors = ratchetErrors(found, ALLOWED_LEGACY_CENTRAL_USES, "ALLOWED_LEGACY_CENTRAL_USES");
+    expect(
+      errors,
+      `Use a Lucide icon from ~/lib/icons (DESIGN.md, Icons):\n${errors.join("\n")}`,
     ).toEqual([]);
   });
 });

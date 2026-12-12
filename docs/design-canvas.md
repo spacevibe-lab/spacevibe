@@ -332,8 +332,9 @@ them sit on or point at the user's own frame content, so they keep one colour in
 whatever accent the user picked. Text follows Settings through the
 `text-ui*` tokens; radii follow the app's `--radius` scale.
 
-**Icons.** Every glyph the canvas draws is a Hugeicons stroke-rounded icon from `~/lib/icons`
-(inlined in `lib/hugeicons.tsx`): the Canvas glyph wherever the canvas is named (rail, sidebar,
+**Icons.** Every glyph the canvas draws today is a Hugeicons stroke-rounded icon from `~/lib/icons`
+(inlined in `lib/hugeicons.tsx`); a new glyph comes from Lucide, per DESIGN.md (The One-Icon-Set
+Rule). The Hugeicons cover the Canvas glyph wherever the canvas is named (rail, sidebar,
 chat header, dock tab, library, chat cards), the toolbar's tools, the layer rows and their eye
 and lock flags, the inspector's field labels and actions, comments, the library's grid and list
 views, and the page icons. Concepts the app already draws with a Hugeicon use the same export
