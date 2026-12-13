@@ -104,7 +104,7 @@ components:
 
 # Design System: SpaceVibe
 
-Scope: the web app (`apps/web`, also shown inside the desktop app). This file records the visual system the app already ships (the "SpaceVibe Preset A Tuned" theme and the Wave 2 base kit); it describes the incumbent design for refinement, not a redesign brief. The source of truth for values is the code: `apps/web/src/index.css` (`@theme` and `:root`), `apps/web/src/theme/theme.logic.ts` and `theme.seed.generated.ts`, and the primitives in `apps/web/src/components/ui/`. When code and this file disagree, fix this file in the same commit. Users can change theme, accent, fonts and text size in Settings; every rule here is written against tokens so it holds for any theme, with SpaceVibe's own preset as the reference values. Engineering rules for UI work (authorization, reuse, tests) stay in [AGENTS.md](AGENTS.md).
+Scope: the web app (`apps/web`, also shown inside the desktop app). This file records the visual system the app already ships (the "SpaceVibe Preset A Tuned" theme and the Wave 2 base kit); it describes the incumbent design for refinement, not a redesign brief. [9. Approved direction](#9-approved-direction-workspace-redesign) is the one exception: owner-approved changes that are not built yet. The source of truth for values is the code: `apps/web/src/index.css` (`@theme` and `:root`), `apps/web/src/theme/theme.logic.ts` and `theme.seed.generated.ts`, and the primitives in `apps/web/src/components/ui/`. When code and this file disagree, fix this file in the same commit. Users can change theme, accent, fonts and text size in Settings; every rule here is written against tokens so it holds for any theme, with SpaceVibe's own preset as the reference values. Engineering rules for UI work (authorization, reuse, tests) stay in [AGENTS.md](AGENTS.md).
 
 ## Do / Don't
 
@@ -406,6 +406,71 @@ SpaceVibe Pink #e34998 (dark) / #c42878 (light), Canvas #131313 / #f9f9f9, Panel
 ### Incremental Iteration
 
 Change one thing per prompt. Keep the accent for the primary action, selection and focus. Do not add dividers, button or card shadows, a third font weight, or a full pill on anything but the primary text CTA.
+
+## 9. Approved direction: workspace redesign
+
+Approved by the owner on 2026-12-13 from mocks of the workspace screen in five states (done, running, waiting for approval, waiting for an answer, interrupted) and a component sheet. **Not built.** Sections 1–8 still describe the shipped app and stay the rules for code until a part lands; when it ships, move its rule into the section it belongs to and delete it here. Dark theme only: light values are not decided.
+
+### Tokens (dark)
+
+New values become role tokens under the Token-Not-Hex Rule; the hex values are the SpaceVibe preset.
+
+| Role                | Value                                                                     | Replaces                                        |
+| ------------------- | ------------------------------------------------------------------------- | ----------------------------------------------- |
+| Window, Card, Field | #131313, #1b1b1b, #242426                                                 | Canvas, Panel, Control (same values)            |
+| Row hover           | #222224                                                                   | The current hover fill                          |
+| Open item           | #2c2c2e: open thread row, open page's icon, active tab                    | The accent bar on the selected thread row       |
+| Terminal            | #171717                                                                   | New                                             |
+| Ring                | #262626                                                                   | The dark hairline (`--border`, about 10% white) |
+| Muted text          | #8f8f8f                                                                   | `muted-foreground` in dark                      |
+| Thread status       | Needs you #fe9a00, working #2b7fff, done and unread #00bc7d, idle #71717b | New; PR state keeps `--status-*`                |
+
+Hover is fainter than the open item so the open thread stays the brightest row while another row is hovered.
+
+**The No-Name-Clash Rule.** A colour token never shares its name with a text-size token. Why: Tailwind builds `text-<name>` from both `--color-*` and `--text-*`, so one class sets both the size and the colour; in the 2026-12-13 mocks a colour named `control` next to a `control` type style turned every neutral button label the colour of its own fill. No clash exists in `apps/web/src/index.css` today. Doc only.
+
+### Radii
+
+| Radius | Roles                                                              | Replaces                  |
+| ------ | ------------------------------------------------------------------ | ------------------------- |
+| 8px    | Buttons, fields, rows, chips, tabs, tooltips, icon buttons         | 10px buttons, 12px fields |
+| 12px   | Menus, popovers, toasts, the outcome card                          | 14px menus                |
+| 16px   | Sidebar card, right panel card, composer, dialogs, the user bubble | 22px dialogs              |
+| Pill   | Send, the solid primary button, status dots                        | Same                      |
+
+### Frame
+
+- **Sidebar card.** 240px (was 230px). The header holds only the macOS window controls (90px reserved from the window's left edge) and the sidebar toggle; no logo. Then the search field with `⌘K` and the new-thread button beside it, then threads grouped by project. No view tab bar: the thread list is Home.
+- **Sidebar footer.** Icon buttons: Activity (switches the sidebar to the activity feed; carries the needs-you count as a 14px #fe9a00 badge), Tasks and Code review (open their page in the main column; return by picking a thread or the same icon), Settings at the right end (swaps the sidebar for the section list with a `← Settings` back row). Kanban is a view inside Tasks; Inbox has no entry because the activity feed covers what needs the user.
+- **Project row.** Favicon, name at 500, an aggregate dot (#fe9a00 when any thread needs the user), the chevron at the right edge with the hidden-thread count left of it when collapsed.
+- **Thread row.** Two lines. Line 1: the title, and the status at the right edge: a 12px spinner while the agent works, connects or prepares a worktree, otherwise a 6px dot; the state name lives in the tooltip and screen-reader text. Line 2: a 12px monochrome agent logo and the branch. No timestamp (it stays in the hover card), no agent name, no status word, no diff figures. On hover, pin and archive take the status slot. There is no failed thread state, so no red dot.
+- **Top bar.** The thread title, Commit, the terminal toggle and the right-panel toggle. Commit keeps the rule in [Chat transcript](#chat-transcript): in place and disabled while a turn runs.
+- **User prompt.** A right-aligned bubble (#242426, 16px radius, at most 80% of the lane). Replaces the outcome-first "no bubble" prompt line.
+- **Composer.** As in [Composer](#composer), with a context strip under it: branch and worktree controls.
+- **Terminal.** A 240px strip across the bottom of the main column, #171717, no line above it, a row of terminal tabs with new and close. The app has no such strip today: a terminal is a header chip, a right-dock pane or a full-column overlay.
+- **Right panel.** Tabs are the open panes, as the code already works: icon and label each, the active tab on the open-item fill with a close button, `+` for Add panel, overflow into a trailing button, maximize and collapse at the right end. Labels keep the code's names ("Diff", "Explorer").
+
+### States
+
+Each state restyles a component the app already has; none removes one.
+
+| State                 | Main column                                                                                                                                                                   | Sidebar row |
+| --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------- |
+| Running               | "Working for 1m 12s" with a spinner, then work rows; Stop replaces send in place; Commit disabled                                                                             | Spinner     |
+| Waiting for approval  | The approval card takes the composer's place: prompt and tool name, `1/N` counter, the command, four stacked choices with a description and keys 1–4                          | #fe9a00 dot |
+| Waiting for an answer | The question card docks above the composer: options with number chips, "Recommended", `‹ 1 of 2 ›`, key hints, Cancel; the composer stays with "Type your answer to continue" | #fe9a00 dot |
+| Interrupted           | Inline error banner "Task interrupted" with Show details, copy, Continue task, Change model and dismiss                                                                       | No dot      |
+
+### Open before building
+
+The mocks drew one thread in five states. These questions decide what the redesign keeps, and the Beat-the-Before Rule needs each answered before the matching part is built:
+
+- Where the controls the four-item top bar leaves out go: the open-thread tab strip (on by default), the Git menu (push, pull request, pull, branch), open in editor, project scripts, handoff, provider usage, design canvas, the environment, hub and library toggles, lineage breadcrumbs, find in thread.
+- Sidebar parts the mocks did not draw: the Spaces strip, Pinned, Snoozed, General chats, Hubs, remote computers, sort and expand controls, add project, and the thread row chips (pull request, worktree, fork, terminal, draft).
+- Back and forward, which no longer fit beside the window controls.
+- Whether the terminal strip replaces the terminal pane and overlay or sits beside them.
+- The done state assumes the outcome card ships; it is still behind the dev-only switch.
+- Light theme values.
 
 ## Inferred, not decided
 
