@@ -104,17 +104,48 @@ components:
 
 # Design System: SpaceVibe
 
-This file records the visual system the app already ships (the "SpaceVibe Preset A Tuned" theme and the Wave 2 base kit). It describes the incumbent design for refinement; it is not a redesign brief. The source of truth for values is the code: `apps/web/src/index.css` (`@theme` and `:root`), `apps/web/src/theme/theme.logic.ts` and `theme.seed.generated.ts`, and the primitives in `apps/web/src/components/ui/`. When code and this file disagree, fix this file in the same commit. Engineering rules for UI work (authorization, reuse, tests) stay in [AGENTS.md](AGENTS.md).
+Scope: the web app (`apps/web`, also shown inside the desktop app). This file records the visual system the app already ships (the "SpaceVibe Preset A Tuned" theme and the Wave 2 base kit); it describes the incumbent design for refinement, not a redesign brief. The source of truth for values is the code: `apps/web/src/index.css` (`@theme` and `:root`), `apps/web/src/theme/theme.logic.ts` and `theme.seed.generated.ts`, and the primitives in `apps/web/src/components/ui/`. When code and this file disagree, fix this file in the same commit. Users can change theme, accent, fonts and text size in Settings; every rule here is written against tokens so it holds for any theme, with SpaceVibe's own preset as the reference values. Engineering rules for UI work (authorization, reuse, tests) stay in [AGENTS.md](AGENTS.md).
 
-## Overview
+## Do / Don't
+
+Read this first. Each row points to the rule that explains it in full. "Check" names the test that fails when the rule is broken; "doc only" means nothing checks it by machine. Rows marked **inferred** come from current usage, not an owner decision (see [Inferred, not decided](#inferred-not-decided)).
+
+| When                          | Do                                                                                                       | Don't                                                                            | Why                                                                                                               | Check                                       |
+| ----------------------------- | -------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- | ------------------------------------------- |
+| Setting a UI text size        | Use `text-ui`, `text-ui-sm`, `text-ui-xs`, `text-ui-lg`, `text-chat*`                                    | Use `text-sm`, `text-xs`, `text-[11px]` outside dialog titles and large headings | Text follows the size the user picked in Settings (Settings-Size Rule)                                            | `uiFontSize.test.ts`                        |
+| Emphasizing text              | Use 400 for body and metadata, 500 for labels, titles and the selected item                              | Use `font-semibold`, `font-bold` or heavier                                      | A third weight was used differently on every screen (Two-Weight Rule)                                             | `uiTypeRules.test.ts`                       |
+| Setting letter-spacing        | Keep the font default; `tracking-tight` on 20px+ headings; space out `font-mono` codes only              | Add tracking to small text                                                       | The system font already tracks each size (Default-Tracking Rule), **inferred**                                    | `uiTypeRules.test.ts`                       |
+| Stepping down a page          | Make title, group label, row title and description differ by colour or size                              | Separate steps by weight alone, or set a group label in ink                      | The label reads as one more row and the page goes flat (Distinct-Steps Rule), **inferred**                        | doc only                                    |
+| Sizing a control or icon      | Controls 28px or 32px; icons 16px alone, 14px beside text, 20px for logos                                | Pick another size outside dense chrome or hero actions                           | One density scale; density is the user's setting                                                                  | doc only                                    |
+| Adding padding, margin or gap | Use 4, 8, 12, 16 or 24px                                                                                 | Use another value                                                                | One spacing scale                                                                                                 | doc only                                    |
+| Choosing a token              | Pick by the element's role (card padding 12px, 32px controls where a row has room)                       | Pick the smallest token that fits                                                | 4px padding and 28px controls pass every lint and still read cramped (Role-Not-Smallest Rule), **inferred**       | doc only                                    |
+| Choosing a button             | One solid per region, tint for the second action, neutral for the rest                                   | Pick a tier by taste                                                             | Tiers follow importance                                                                                           | doc only                                    |
+| Using the accent              | Mark the primary action, the selection and focus                                                         | Fill a panel, header, banner or large area                                       | The accent is a signal (Signal-Only Accent Rule)                                                                  | doc only                                    |
+| Colouring a component         | Read colour roles (`bg-primary`, `text-muted-foreground`, `--status-*`)                                  | Hard-code hex                                                                    | Theme and accent replace the palette at runtime (Token-Not-Hex Rule)                                              | doc only                                    |
+| Separating stacked regions    | Use spacing and fill; lift inner surfaces with the panel background                                      | Draw a divider, or drop a divider and shrink the padding in the same change      | Rows end up with nothing to separate them (No-Divider Rule)                                                       | doc only                                    |
+| Nesting surfaces              | Keep one bordered layer                                                                                  | Put a bordered card inside another bordered card                                 | Only the sidebar and right dock are cards in the frame                                                            | doc only                                    |
+| Adding depth                  | Add a variant or use the panel tone                                                                      | Put a shadow on a button or card                                                 | The system is flat with tonal layering (No-Button-Shadow Rule)                                                    | doc only                                    |
+| Rounding a corner             | Use the radius scale and named roles                                                                     | Hand-type `rounded-[14px]`, or put a full pill on icon rows and chips            | Concentric radii line up (Radius-Scale Rule)                                                                      | `uiRadius.test.ts`                          |
+| Showing focus                 | Use `focus-visible:` for rings and outlines                                                              | Put a ring or outline on plain `:focus`                                          | Keyboard users must see focus (WCAG 2.4.7); `:focus` flashes on every click (Keyboard-Focus Rule)                 | `uiTypeRules.test.ts`                       |
+| Adding an icon                | Import from `~/lib/icons` or `~/lib/namedIcons`; add new Lucide glyphs there                             | Import an icon library anywhere else or add a second set                         | One stroke, one place to swap a glyph (One-Icon-Set Rule)                                                         | `uiTypeRules.test.ts`, `namedIcons.test.ts` |
+| Showing a shortcut            | Render it with `ShortcutKbd`                                                                             | Type it as words ("Cmd F", "Cmd+Enter")                                          | Each platform shows its own keys                                                                                  | doc only                                    |
+| Writing product copy          | Sentence case, "…" as one character, a period or comma instead of a dash                                 | Title Case labels, "...", an em dash                                             | See [6. Copy](#6-copy)                                                                                            | `enCopy.test.ts`                            |
+| Writing a `:has()` selector   | Use a descendant subject (`[&:has(x)_input]:`), a CSS variable or a named variant                        | Use `group-has-*`, `peer-has-*`, or `has-*` stacked with `*:`/`**:`              | Chrome restyles the whole document when rows mount                                                                | `hasSelectorVariants.test.ts`               |
+| Building a control or surface | Reuse `apps/web/src/components/ui/`; extend it with a variant                                            | Write a new one when one almost fits                                             | One look per role ([AGENTS.md](AGENTS.md))                                                                        | doc only                                    |
+| Building a settings page      | Use `SettingsPanelPrimitives.tsx`; keep its row padding, 500 row titles and 32px controls                | Restyle a row, label or card locally                                             | Every page moves together                                                                                         | doc only                                    |
+| Borrowing an emphasis pattern | Scale it to the region it lands in; diff figures stay at the neighbouring text size, set apart by colour | Enlarge a figure in a small region                                               | A large figure overwhelms a small header                                                                          | doc only                                    |
+| Redesigning a screen          | List what the Before gets right; compare Before and After at the same size, theme and data               | Ship an After that is denser, flatter, dimmer or drops a control                 | See [7. Redesigning a screen](#7-redesigning-a-screen)                                                            | `mock-gate.mjs` (mocks)                     |
+| Showing location              | Keep group labels, status lines and the selected state                                                   | Add a breadcrumb beside a sidebar that already shows the page                    | Hidden location slows every visit (Keep-Wayfinding Rule), **inferred**                                            | doc only                                    |
+| Colouring readable text       | Keep entry labels, row titles and control values in `foreground`                                         | Mute them to make the screen look calmer                                         | Muted everywhere means no difference between "read this" and "ignore this" (Readable-Contrast Rule), **inferred** | doc only                                    |
+| Naming a page or setting      | Use the word a user searches for ("Appearance", "Theme")                                                 | Coin a word ("Look", "Space")                                                    | Search and wayfinding need the common word                                                                        | doc only                                    |
+
+## 1. Visual Theme & Atmosphere
 
 **Creative North Star: "Spore Floating"**
 
 SpaceVibe is a tool people keep open all day while several agents work at once. The chrome stays quiet so the agents' output, diffs and status lead. The window is a neutral field; the sidebar and the right dock float on it as two cards, and the main column sits directly on the window background. Nothing else is boxed.
 
 The mood is calm, precise and lightly decorated. Most of every screen (about 88% in the reference measurements) is neutral surface. The accent appears on well under 1% of a page: the one primary action of a region, the selected item, and focus. Regions separate by spacing and fill, not by lines. Type is small and dense (13px base) and always follows the size the user chose in Settings.
-
-Users can change theme, accent and fonts in Settings; every rule here is written against tokens so it holds for any theme, with SpaceVibe's own preset as the reference values.
 
 **Key Characteristics:**
 
@@ -124,27 +155,38 @@ Users can change theme, accent and fonts in Settings; every rule here is written
 - Two control heights (28px, 32px), three icon sizes (16, 14, 20px), one spacing scale (4/8/12/16/24px), two font weights (400, 500).
 - Concentric radii: 8px items inside 14px menus, 12px fields, 16px cards, 22px dialogs; only the primary text CTA is a pill.
 
-## Colors
+## 2. Color Palette & Roles
 
 A near-monochrome palette with a single pink accent that follows the user's chosen accent at runtime.
 
-### Primary
+### Primary Foundation
+
+| Name     | Light                | Dark                        | Role                                                                                                                                                                |
+| -------- | -------------------- | --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Canvas   | #f9f9f9              | #131313                     | Window background and the main column                                                                                                                               |
+| Panel    | #ffffff              | #1b1b1b                     | The floating cards (sidebar, right dock), menus, popovers, dialogs, and inner surfaces that must lift off the flat main column (composer, summary and notice cards) |
+| Control  | #f2f2f5              | #242426                     | Neutral button and input fills                                                                                                                                      |
+| Hairline | `--border`, 5% black | `--border`, about 10% white | Rings around cards, inputs, menus, popovers and toasts; `--app-surface-divider` is 60% of it for the vertical pane splits inside a route                            |
+
+### Accent & Interactive
 
 - **SpaceVibe Pink** (#e34998, dark theme) and **SpaceVibe Pink Deep** (#c42878, light theme): the accent. Used for the one primary action of a region, the tint tier (`--primary-tint*`, accent text on a 12% accent fill), the selected thread row's leading bar, and focus. Text on the solid accent follows the On-Fill Text Rule below; accent text on the tint fill is kept at AA by the clamp in `--primary-tint-foreground`.
 
-### Neutral
+### Typography & Text Hierarchy
 
-- **Canvas** (#131313 dark / #f9f9f9 light): the window background and the main column.
-- **Panel** (#1b1b1b dark / #ffffff light): the floating cards (sidebar, right dock), menus, popovers, dialogs, and inner surfaces that must lift off the flat main column (composer, summary and notice cards).
-- **Control** (#242426 dark / #f2f2f5 light): neutral button and input fills.
-- **Ink** (#fcfcfc dark / #0d0d0d light): body text. Secondary text uses `muted-foreground`, a neutral-500 mix; tertiary uses `--color-text-foreground-tertiary`.
-- **Hairline**: `--border` at 5% black (light) or about 10% white (dark); `--app-surface-divider` is 60% of it for the vertical pane splits inside a route.
+- **Ink** (#0d0d0d light / #fcfcfc dark): body text.
+- **Secondary:** `muted-foreground`, a neutral-500 mix.
+- **Tertiary:** `--color-text-foreground-tertiary`.
 
-### Status and semantic
+### Functional States
 
-- **Diff Added** (#00a240) and **Diff Removed** (#e02e2a): diff figures and decorations, coloured only, never enlarged.
-- Status tints (`--status-success`, `--status-failure`, `--status-open`, `--status-merged`, `--status-neutral`) are the one source of colour for PR state glyphs, check glyphs and the checks ring. `--destructive/success/warning-foreground` are on-fill ink only; text on a tint uses the role token itself.
-- **Beta Blue** (#2e7ff2, with `--beta-gradient`): the Beta brand pill and update pill only.
+| Role         | Value                                                                                          | Use                                                                            |
+| ------------ | ---------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| Diff Added   | #00a240                                                                                        | Diff figures and decorations, coloured only, never enlarged                    |
+| Diff Removed | #e02e2a                                                                                        | Diff figures and decorations, coloured only, never enlarged                    |
+| Status tints | `--status-success`, `--status-failure`, `--status-open`, `--status-merged`, `--status-neutral` | The one source of colour for PR state glyphs, check glyphs and the checks ring |
+| On-fill ink  | `--destructive-foreground`, `--success-foreground`, `--warning-foreground`                     | Ink on a solid fill only; text on a tint uses the role token itself            |
+| Beta Blue    | #2e7ff2, with `--beta-gradient`                                                                | The Beta brand pill and update pill only                                       |
 
 ### Named Rules
 
@@ -154,23 +196,24 @@ A near-monochrome palette with a single pink accent that follows the user's chos
 
 **The Token-Not-Hex Rule.** Components read colour roles (`bg-primary`, `text-muted-foreground`, `--status-*`), never a hex value, because the user's theme and accent replace the reference palette at runtime.
 
-## Typography
+## 3. Typography Rules
 
 **UI font:** the theme's UI family, falling back to the platform system stack (-apple-system, Segoe UI, system-ui). **Display font:** `--font-display` names Cal Sans (a single semibold-looking cut, set at normal weight). The app does not bundle it: `apps/web/index.html` loads it from Google Fonts without blocking first paint, so display text renders in the UI font until the sheet arrives, and stays in it offline. **Mono:** the theme's code family, falling back to JetBrains Mono.
 
 Every UI size derives from the base the user picks in Settings (default 13px) through `getAppTypographyScale` (`apps/web/src/lib/appTypography.ts`) and is applied with the `text-ui*` and `text-chat*` utilities. Line heights are Tailwind defaults. No new text size or line-height rule is added without a decision.
 
-### Hierarchy
+### Hierarchy & Weights
 
-- **Display** (`font-display`, fixed size): dialog titles and large headings only; the one place a fixed size is allowed.
-- **UI large** (`text-ui-lg`, base × 1.08, medium): emphasized lines and small panel titles.
-- **UI body** (`text-ui`, base): body copy, button labels, list rows.
-- **UI small** (`text-ui-sm`, base × 0.92) and **UI extra small** (`text-ui-xs`, base × 0.84): secondary text, metadata.
-- **Chat** (`text-chat*`): transcript content, scaled from the same base.
-- **Mono** (`font-mono`, `text-chat-code`): code, paths, diffs.
-- **Weight:** 400 (`font-normal`, the default) for body, secondary text and metadata; 500 (`font-medium`) for button labels, titles, the selected item and the one emphasized figure. The display font keeps its single cut at 400.
+| Use                                  | Token                         | Size                                         | Weight           |
+| ------------------------------------ | ----------------------------- | -------------------------------------------- | ---------------- |
+| Dialog titles and large headings     | `font-display`                | Fixed; the one place a fixed size is allowed | 400 (single cut) |
+| Emphasized lines, small panel titles | `text-ui-lg`                  | Base × 1.08                                  | 500              |
+| Body copy, button labels, list rows  | `text-ui`                     | Base (13px default)                          | 400; labels 500  |
+| Secondary text, metadata             | `text-ui-sm` / `text-ui-xs`   | Base × 0.92 / × 0.84                         | 400              |
+| Transcript content                   | `text-chat*`                  | Scaled from the same base                    | Chat defaults    |
+| Code, paths, diffs                   | `font-mono`, `text-chat-code` | Scaled from the same base                    | 400              |
 
-**The Distinct-Steps Rule.** On a page with a title, groups and rows, each step down differs from its neighbour by colour or size, never by weight alone: page title in `font-display`; group label muted at 400 (`SETTINGS_SECTION_LABEL_CLASS_NAME`, `SIDEBAR_SECTION_LABEL_CLASS_NAME`); row title in `foreground` at 500; description and metadata muted at 400. A group label is never ink, and a row title is never 400 next to a 500 label. Why: when the group label and the row title share one colour, the label reads as one more row and the page goes flat. Doc only.
+Weight 400 (`font-normal`, the default) is for body, secondary text and metadata; 500 (`font-medium`) is for button labels, titles, the selected item and the one emphasized figure.
 
 ### Named Rules
 
@@ -180,57 +223,26 @@ Every UI size derives from the base the user picks in Settings (default 13px) th
 
 **The Default-Tracking Rule.** Letter-spacing stays at the font's default. Only a large heading (20px and up) may tighten with `tracking-tight`, and a code set in `font-mono` (pairing codes, keycaps) may space out. Why: the system font already tracks each size, and hand-set tracking made one label read differently from its neighbours. `apps/web/src/uiTypeRules.test.ts` fails on `tracking-tighter`, `tracking-wide*` or an arbitrary `tracking-[…]` outside a `font-mono` line; legacy files are ratcheted.
 
-## Copy
+**The Distinct-Steps Rule.** On a page with a title, groups and rows, each step down differs from its neighbour by colour or size, never by weight alone: page title in `font-display`; group label muted at 400 (`SETTINGS_SECTION_LABEL_CLASS_NAME`, `SIDEBAR_SECTION_LABEL_CLASS_NAME`); row title in `foreground` at 500; description and metadata muted at 400. A group label is never ink, and a row title is never 400 next to a 500 label. Why: when the group label and the row title share one colour, the label reads as one more row and the page goes flat. Doc only.
 
-English UI strings live in `packages/shared/src/locales/en/`. `packages/shared/src/locales/enCopy.test.ts` checks the rules marked below; legacy strings are ratcheted per file and may only go down.
+## 4. Component Stylings
 
-**The Sentence-Case Rule.** Labels, buttons, menu items, titles and toasts capitalize the first word and names only ("Create branch", "Open in GitHub"). Do not set labels in all caps (`uppercase`) except codes, file-type badges and hex values. Why: about 3,460 of 3,580 short labels already do, and mixed case makes a menu look assembled from parts. Escape: `desktop.json` (the native macOS menu bar and system dialogs) keeps Title Case to match the system's own items; product and OS names keep their capitals (the `PROPER_NOUNS` list in the test). Title Case is tested; `uppercase` is doc only.
-
-**The No-Em-Dash Rule.** No em dash (—) in product copy; use a period, comma, colon or parentheses. Why: an em dash glues two thoughts that read better as two sentences, and agents overuse it. Tested; `chat.json` still holds 3.
-
-**The Ellipsis Rule.** Write "…" as one character, never "...". It ends three kinds of string: a pending state ("Saving…"), an input placeholder ("Search models…"), and a menu item or button that opens a dialog or picker asking for more input before the action runs ("Rename…", "Move to…"). An item that acts at once or only asks to confirm takes none ("Delete", "Archive"). Why: the dots promise one more step, as on macOS. The character is tested; the menu-item use is doc only.
-
-**The Toast Voice Rule.** A toast title is a short phrase with no final period ("Could not archive thread"); its description is one or two full sentences ending in a period, the last one saying what to do ("Check the chat."). No exclamation marks. Why: 246 of 272 titles and 91 of 95 descriptions already read this way. Doc only.
-
-## Layout
-
-- **Shell:** two floating cards, the sidebar (default 230px) and the right dock, with an 8px gap to the window edge and to the main column. A fresh right dock opens at 40% of the area right of the sidebar and never narrower than 360px, so the chat stays the wider column (about 457px of dock and 720px of chat at a 1440px window); below about 1200px it sits at the 360px minimum. Widths are defaults only; resizing, min/max limits and persisted widths are kept. Below 720px the sidebar becomes a drawer.
-- **Spacing scale:** padding, margin and gap use only 4, 8, 12, 16 and 24px. Default inner padding is 12px; icon-to-label gap is 8px. A border-compensated `calc(--spacing(n)-1px)` counts as step n; 1–2px optical nudges that align a glyph are exempt.
-- **Density:** controls are 28px (list rows, small controls; `--control-height-sm`) or 32px (main text buttons; `--control-height`). Smaller sizes (`xs`, `icon-xs`, chips) are opt-in for dense chrome only; larger sizes for hero actions only.
-- **Scroll edges:** scrolling content fades at its edges over `--scroll-edge-fade-size` (24px) instead of drawing a line.
-- **Truncation:** text that does not fit is cut at the end (`truncate` for one line, `line-clamp-N` for a bounded block) inside a bounded box; it never pushes the layout wider.
-- **Loading:** the first load of content whose shape is known (a list, a panel, a preview) shows `Skeleton` blocks in that shape; a wait the user started shows `Spinner` (`components/ui/spinner.tsx`) on the control or row that started it; agent work in progress uses the `shimmer` text class.
-
-### Named Rules
-
-**The End-Truncation Rule.** Truncate at the end, never the start or middle. Why: every one of the 561 truncations in the app already cuts at the end, so lists scan from the first word. Escape: a file path keeps its file name whole and lets the folder part truncate, because the name is what tells files apart. Doc only.
-
-**The Skeleton-or-Spinner Rule.** Use a skeleton where the layout is known before the data, and a spinner on the control where the user's own action is pending; never a page-level spinner over content the user already sees. Why: the skeleton keeps the layout still when data lands, and the spinner on the control answers "did my click register". Doc only.
-
-**The No-Divider Rule.** Do not draw a line between stacked regions of a surface: under a pane or chat header, above a terminal strip, under a file list, above an action bar, between settings rows. Separate them with spacing and fill. The 1px ring around cards, inputs, menus, popovers and toasts stays. A stack that loses its lines keeps at least the padding it had with them; dropping a divider and shrinking the padding in the same change leaves rows with nothing to separate them.
-
-## Elevation & Depth
-
-The system is flat with tonal layering. Panels sit one tone above the canvas; floating surfaces add a soft ambient shadow. Buttons and cards carry no shadow.
-
-**Shadow Vocabulary:**
-
-- `--shadow-elevated` (light `0 12px 32px -12px rgb(0 0 0 / 0.16), 0 2px 6px -2px rgb(0 0 0 / 0.06)`; dark `0 16px 40px -12px rgb(0 0 0 / 0.6), 0 2px 8px -2px rgb(0 0 0 / 0.32)`): menus, popovers.
-- `--shadow-dialog` (light `0 20px 44px -12px rgb(0 0 0 / 0.18), 0 2px 8px -2px rgb(0 0 0 / 0.06)`; dark `0 20px 50px -12px rgb(0 0 0 / 0.75), 0 2px 8px -2px rgb(0 0 0 / 0.36)`): dialogs and sheets.
-
-### Named Rules
-
-**The No-Button-Shadow Rule.** Depth for a control comes from a new variant, not from a shadow (`components/ui/button.tsx`).
-
-## Shapes
+### Shapes
 
 Radii are concentric so nested surfaces line up: 8px menu items and compact buttons inside 14px menus, 10px default buttons (the `--radius` base), 8px icon buttons, 12px text fields, 16px cards, 22px dialogs, and a full pill (`--radius-cta`) for the primary text CTA only. Small icon rows and chips never use a full pill. Borders are a 1px ring in the border colour, used only around cards, inputs, menus, popovers and toasts.
 
-### Named Rules
-
 **The Radius-Scale Rule.** Every corner radius comes from the scale: Tailwind's `rounded-sm` to `rounded-4xl` (driven by `--radius`), the named roles (`--radius-input`, `--radius-menu`, `--radius-menu-item`, `--radius-card`, `--radius-dialog`, `--radius-cta`), or a `calc()` offset of one of them for a concentric inset (`calc(var(--radius-menu)-1px)`). Never hand-type a px or rem radius (`rounded-[14px]`). `apps/web/src/uiRadius.test.ts` fails when one is added; legacy files are ratcheted there and may only go down.
 
-## Components
+### Elevation & Depth
+
+The system is flat with tonal layering. Panels sit one tone above the canvas; floating surfaces add a soft ambient shadow. Buttons and cards carry no shadow.
+
+| Token               | Light                                                                   | Dark                                                                    | Use                |
+| ------------------- | ----------------------------------------------------------------------- | ----------------------------------------------------------------------- | ------------------ |
+| `--shadow-elevated` | `0 12px 32px -12px rgb(0 0 0 / 0.16), 0 2px 6px -2px rgb(0 0 0 / 0.06)` | `0 16px 40px -12px rgb(0 0 0 / 0.6), 0 2px 8px -2px rgb(0 0 0 / 0.32)`  | Menus, popovers    |
+| `--shadow-dialog`   | `0 20px 44px -12px rgb(0 0 0 / 0.18), 0 2px 8px -2px rgb(0 0 0 / 0.06)` | `0 20px 50px -12px rgb(0 0 0 / 0.75), 0 2px 8px -2px rgb(0 0 0 / 0.36)` | Dialogs and sheets |
+
+**The No-Button-Shadow Rule.** Depth for a control comes from a new variant, not from a shadow (`components/ui/button.tsx`).
 
 ### Buttons
 
@@ -266,7 +278,19 @@ List rows (`TreeRow`, sidebar rows, menu and command items) are 28px high with a
 
 Cards are 16px-radius panels with a 1px ring. Dialogs are 22px-radius panels with `--shadow-dialog`; one-time announcements reuse `AnnouncementSheet`. Open/close motion comes from `lib/disclosureMotion.ts`, including reduced motion.
 
-### Composer
+### Data & Feedback
+
+The first load of content whose shape is known (a list, a panel, a preview) shows `Skeleton` blocks in that shape; a wait the user started shows `Spinner` (`components/ui/spinner.tsx`) on the control or row that started it; agent work in progress uses the `shimmer` text class.
+
+**The Skeleton-or-Spinner Rule.** Use a skeleton where the layout is known before the data, and a spinner on the control where the user's own action is pending; never a page-level spinner over content the user already sees. Why: the skeleton keeps the layout still when data lands, and the spinner on the control answers "did my click register". Doc only.
+
+### Domain-Specific Components
+
+#### Signature: the floating shell
+
+The sidebar and right dock are the only two cards in the frame: 16px radius, 1px ring, panel background, content clipped to the radius, 8px from the window edge. The sidebar header shows the logo only.
+
+#### Composer
 
 The prompt input of the chat column. It sits on the panel background so it lifts off the flat main column.
 
@@ -282,7 +306,7 @@ The prompt input of the chat column. It sits on the panel background so it lifts
 - **Long names truncate.** A long model or project name ends in "…" inside a bounded chip; it never widens the action row.
 - **Overflow by priority.** When the composer is narrow, the least important tools go first (context meter, account name, "1M"), then `+` and the permission button move below the card; send never does. Measure the composer's own width, not the window.
 
-### Chat transcript
+#### Chat transcript
 
 Outcome first: each agent turn says whether it worked and what changed before the story of how. Built behind the dev-only `chat-outcome-first` switch (`apps/web/src/featureFlags.ts`); the current transcript stays the default until cut-over.
 
@@ -296,7 +320,7 @@ Outcome first: each agent turn says whether it worked and what changed before th
 - **Prompt.** The user's prompt sits on the column's left edge in `--muted-foreground`, no bubble, clamped at 6 lines with Show more whenever the clamp cuts. Chat text keeps its sizes, line heights and weights.
 - **Header slots.** The diff badge and the labelled git button keep one 112px width each (`w-28`); counts of 1,000 or more shorten to "1.2k" (`lib/formatShortCount.ts`). Commit and Push stay in place, disabled, while a turn runs: tooltip "Wait for the agent to finish", a press shows "The agent is still working" with Stop.
 
-### Settings pages
+#### Settings pages
 
 Built from `components/settings/SettingsPanelPrimitives.tsx` and the classes in `apps/web/src/settingsPanelStyles.ts`. A page does not restyle a row, a label or a card locally; a change goes into those two files so every page moves together.
 
@@ -308,11 +332,48 @@ Built from `components/settings/SettingsPanelPrimitives.tsx` and the classes in 
 - **Sidebar.** Entry labels in `foreground`, icons muted, the selected entry on the hover fill. Once the list holds more than seven entries it keeps its group labels; blank gaps alone do not say why entries belong together. A count badge names what it counts in its tooltip and uses the warning colour only for items that need the user's action.
 - **Names.** Pages, groups and settings use the word a user would type into search: "Appearance", "Notifications", "Keyboard shortcuts", "Theme", not a coined word ("Look", "Space"). SpaceVibe's own voice belongs in descriptions and messages, not in navigation nouns. Renaming a page or a setting is an owner decision, and settings search keeps finding the old name.
 
-### Signature: the floating shell
+## 5. Layout Principles
 
-The sidebar and right dock are the only two cards in the frame: 16px radius, 1px ring, panel background, content clipped to the radius, 8px from the window edge. The sidebar header shows the logo only.
+### Grid & Structure
 
-## Redesigning a screen
+Two floating cards, the sidebar (default 230px) and the right dock, with an 8px gap to the window edge and to the main column. A fresh right dock opens at 40% of the area right of the sidebar and never narrower than 360px, so the chat stays the wider column (about 457px of dock and 720px of chat at a 1440px window); below about 1200px it sits at the 360px minimum. Widths are defaults only; resizing, min/max limits and persisted widths are kept. Below 720px the sidebar becomes a drawer.
+
+### Whitespace Strategy
+
+Padding, margin and gap use only 4, 8, 12, 16 and 24px. Default inner padding is 12px; icon-to-label gap is 8px. A border-compensated `calc(--spacing(n)-1px)` counts as step n; 1–2px optical nudges that align a glyph are exempt.
+
+### Density
+
+Controls are 28px (list rows, small controls; `--control-height-sm`) or 32px (main text buttons; `--control-height`). Smaller sizes (`xs`, `icon-xs`, chips) are opt-in for dense chrome only; larger sizes for hero actions only.
+
+### Overflow & Truncation
+
+- **Scroll edges:** scrolling content fades at its edges over `--scroll-edge-fade-size` (24px) instead of drawing a line.
+- **Truncation:** text that does not fit is cut at the end (`truncate` for one line, `line-clamp-N` for a bounded block) inside a bounded box; it never pushes the layout wider.
+
+**The End-Truncation Rule.** Truncate at the end, never the start or middle. Why: every one of the 561 truncations in the app already cuts at the end, so lists scan from the first word. Escape: a file path keeps its file name whole and lets the folder part truncate, because the name is what tells files apart. Doc only.
+
+### Motion
+
+Open/close transitions (disclosures, collapsible panels, width reveals, fades) share one timing from `apps/web/src/lib/disclosureMotion.ts`: 220ms `ease-out`, off under `motion-reduce`. Reuse its classes and components; do not add timing constants or bespoke toggle animations ([AGENTS.md](AGENTS.md)).
+
+### Named Rules
+
+**The No-Divider Rule.** Do not draw a line between stacked regions of a surface: under a pane or chat header, above a terminal strip, under a file list, above an action bar, between settings rows. Separate them with spacing and fill. The 1px ring around cards, inputs, menus, popovers and toasts stays. A stack that loses its lines keeps at least the padding it had with them; dropping a divider and shrinking the padding in the same change leaves rows with nothing to separate them.
+
+## 6. Copy
+
+English UI strings live in `packages/shared/src/locales/en/`. `packages/shared/src/locales/enCopy.test.ts` checks the rules marked below; legacy strings are ratcheted per file and may only go down.
+
+**The Sentence-Case Rule.** Labels, buttons, menu items, titles and toasts capitalize the first word and names only ("Create branch", "Open in GitHub"). Do not set labels in all caps (`uppercase`) except codes, file-type badges and hex values. Why: about 3,460 of 3,580 short labels already do, and mixed case makes a menu look assembled from parts. Escape: `desktop.json` (the native macOS menu bar and system dialogs) keeps Title Case to match the system's own items; product and OS names keep their capitals (the `PROPER_NOUNS` list in the test). Title Case is tested; `uppercase` is doc only.
+
+**The No-Em-Dash Rule.** No em dash (—) in product copy; use a period, comma, colon or parentheses. Why: an em dash glues two thoughts that read better as two sentences, and agents overuse it. Tested; `chat.json` still holds 3.
+
+**The Ellipsis Rule.** Write "…" as one character, never "...". It ends three kinds of string: a pending state ("Saving…"), an input placeholder ("Search models…"), and a menu item or button that opens a dialog or picker asking for more input before the action runs ("Rename…", "Move to…"). An item that acts at once or only asks to confirm takes none ("Delete", "Archive"). Why: the dots promise one more step, as on macOS. The character is tested; the menu-item use is doc only.
+
+**The Toast Voice Rule.** A toast title is a short phrase with no final period ("Could not archive thread"); its description is one or two full sentences ending in a period, the last one saying what to do ("Check the chat."). No exclamation marks. Why: 246 of 272 titles and 91 of 95 descriptions already read this way. Doc only.
+
+## 7. Redesigning a screen
 
 These rules apply to every mock and rebuild of an existing surface. They exist because a mock can use only allowed tokens and still look worse than the screen it replaces.
 
@@ -324,42 +385,27 @@ These rules apply to every mock and rebuild of an existing surface. They exist b
 
 **The Readable-Contrast Rule.** Text the user reads to act (entry labels, row titles, control values) stays in `foreground`; muted colour is for descriptions, group labels, metadata and placeholders only. Do not dim a whole list or an idle control to make the screen look calmer. Why: muted text everywhere leaves no difference between "read this" and "ignore this". Doc only.
 
-## Do's and Don'ts
+## 8. Design System Notes for Generation
 
-### Do:
+For prompting a design tool or drawing a mock. Every phrase below restates a rule above; it adds nothing.
 
-- **Do** use `text-ui`, `text-ui-sm`, `text-ui-xs`, `text-ui-lg` and `text-chat*` for every UI text size.
-- **Do** keep controls at 28px or 32px and icons at 16px (clickable alone), 14px (beside text) or 20px (logos).
-- **Do** use only 4, 8, 12, 16 and 24px for padding, margin and gap.
-- **Do** pick a button tier by importance: one solid per region, tint for the second action, neutral for the rest.
-- **Do** separate regions with spacing and fill, and lift inner surfaces with the panel background.
-- **Do** reuse the primitives in `apps/web/src/components/ui/` and extend them with a variant before writing a new one.
-- **Do** scale a borrowed emphasis pattern to the region it lands in; diff figures stay at the neighbouring text size, set apart by colour.
-- **Do** make each step of a page (title, group label, row title, description) differ by colour or size.
-- **Do** build settings pages from `SettingsPanelPrimitives.tsx` and keep its row padding, 500 row titles and 32px controls.
-- **Do** list what the Before screen gets right before redesigning it, and compare Before and After at the same size, theme and data.
-- **Do** render shortcuts with `ShortcutKbd`.
+### Language to Use
 
-### Don't:
+"Calm coding-agent workspace", "near-monochrome neutrals", "two floating cards on a flat window", "single pink accent for action, selection and focus", "no divider lines", "concentric radii", "13px dense type".
 
-- **Don't** draw a divider between stacked regions of a surface.
-- **Don't** put a bordered card inside another bordered card.
-- **Don't** fill a large area with the accent; it is for the primary action, selection and focus.
-- **Don't** use fixed text sizes (`text-sm`, `text-xs`, `text-[11px]`) outside dialog titles and large headings.
-- **Don't** hand-type a corner radius (`rounded-[14px]`); use the radius scale.
-- **Don't** add shadows to buttons or cards, or a full-pill radius to icon rows and chips.
-- **Don't** use Tailwind `group-has-*`, `peer-has-*` or `has-*` stacked with `*:`/`**:`.
-- **Don't** hard-code hex colours in components; read the theme's colour roles.
-- **Don't** use `font-semibold` or `font-bold`, or add letter-spacing to small text.
-- **Don't** write an em dash, "...", or Title Case labels in product copy.
-- **Don't** put a ring or outline on plain `:focus`; use `focus-visible:`.
-- **Don't** import an icon library outside the registry or add a second one; add a Lucide icon to `lib/icons.tsx`, or a named one to `lib/namedIcons.tsx`.
-- **Don't** pick the smallest token to fit more on screen; density is the user's setting.
-- **Don't** drop a divider and shrink the padding in the same change.
-- **Don't** remove group labels, status lines or the selected state, or add a breadcrumb beside a sidebar that already shows the page.
-- **Don't** rename a page or setting to a coined word; use the word users search for.
-- **Don't** mute entry labels, row titles or control values.
-- **Don't** type a shortcut as words ("Cmd F").
+### Color References
+
+SpaceVibe Pink #e34998 (dark) / #c42878 (light), Canvas #131313 / #f9f9f9, Panel #1b1b1b / #ffffff, Control #242426 / #f2f2f5, Ink #fcfcfc / #0d0d0d.
+
+### Component Prompts
+
+- "A 230px sidebar as a floating card: 16px radius, 1px ring, panel fill, 8px from the window edge, logo-only header, 28px rows with 8px radius, the selected thread with a pink bar on its leading edge."
+- "An empty landing: the heading 'What are we building?' and one centred composer card at most 560px wide on the panel fill; below it a centred row of project, branch, 'New worktree' and 'Don't save' chips."
+- "A settings card: rows with a 500-weight title and a muted description, a 32px control at the right edge, no lines between rows; a muted 400-weight group label above the card."
+
+### Incremental Iteration
+
+Change one thing per prompt. Keep the accent for the primary action, selection and focus. Do not add dividers, button or card shadows, a third font weight, or a full pill on anything but the primary text CTA.
 
 ## Inferred, not decided
 
@@ -370,4 +416,9 @@ Measured from current usage and adopted where one usage dominated; the owner has
 - Toast Voice Rule, and the three uses of "…" in the Ellipsis Rule.
 - End-Truncation Rule, including the file-path escape.
 - Skeleton-or-Spinner Rule and the `shimmer` class for agent work.
-- Distinct-Steps Rule, the Settings pages section (seven-entry threshold for group labels, one width for selects in a card, icons all or none on segmented controls, the badge line, the naming line), the shortcut line under Icon buttons, the padding clause of the No-Divider Rule, and the four rules under Redesigning a screen: taken from the shipped settings code and from what a 2026-12-12 settings mock lost against it.
+- Distinct-Steps Rule, the Settings pages section (seven-entry threshold for group labels, one width for selects in a card, icons all or none on segmented controls, the badge line, the naming line), the shortcut line under Icon buttons, the padding clause of the No-Divider Rule, and the four rules in 7. Redesigning a screen: taken from the shipped settings code and from what a 2026-12-12 settings mock lost against it.
+- Section 8 phrases and prompts, which only restate the rules above (2026-12-13).
+
+## For code changes
+
+Use the primitives in `apps/web/src/components/ui/` by `variant` and `size`, and extend them with a variant before writing a new one. Authorization, reuse and test rules for UI work live in [AGENTS.md](AGENTS.md).
