@@ -1074,7 +1074,7 @@ function applySpaceVibePresetTokens<T extends ReturnType<typeof buildLightDerive
   const accent = theme.theme.accent;
   const control = SPACEVIBE_PRESET_TONES[theme.variant].control;
   // The preset's own pink takes white text (3.7:1 in dark), as Uniswap does; the AA clamp only
-  // guards accents the user picks (DESIGN.md, Text on coloured fills).
+  // guards accents the user picks (DESIGN.md, The On-Fill Text Rule).
   const presetAccent = getCodeThemeSeed(SPACEVIBE_CODE_THEME_ID, theme.variant).accent;
   const textButtonPrimary =
     accent.trim().toLowerCase() === presetAccent.toLowerCase()
