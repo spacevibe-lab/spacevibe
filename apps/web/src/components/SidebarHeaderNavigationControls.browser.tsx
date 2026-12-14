@@ -419,6 +419,17 @@ describe("sidebar leading controls dock", () => {
   });
 });
 
+function inside(element: Element, container: Element) {
+  const rect = element.getBoundingClientRect();
+  const box = container.getBoundingClientRect();
+  return (
+    rect.left >= box.left - 0.5 &&
+    rect.right <= box.right + 0.5 &&
+    rect.top >= box.top - 0.5 &&
+    rect.bottom <= box.bottom + 0.5
+  );
+}
+
 describe("route arrows under the workspace top bar switch", () => {
   async function withTopBar(run: () => Promise<void>) {
     setFeatureFlagEnabled("workspace-top-bar", true);
@@ -428,17 +439,6 @@ describe("route arrows under the workspace top bar switch", () => {
       setFeatureFlagEnabled("workspace-top-bar", false);
       window.localStorage.removeItem("spacevibe:feature-flags");
     }
-  }
-
-  function inside(element: Element, container: Element) {
-    const rect = element.getBoundingClientRect();
-    const box = container.getBoundingClientRect();
-    return (
-      rect.left >= box.left - 0.5 &&
-      rect.right <= box.right + 0.5 &&
-      rect.top >= box.top - 0.5 &&
-      rect.bottom <= box.bottom + 0.5
-    );
   }
 
   it("shows the arrows in the route header and keeps only the toggle over the open panel", async () => {
