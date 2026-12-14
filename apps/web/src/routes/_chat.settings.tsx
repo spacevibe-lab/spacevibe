@@ -201,7 +201,8 @@ function SettingsRouteView() {
           lights instead of floating in the centered settings body. It renders nothing
           while the sidebar is open (SidebarHeaderNavigationControls returns null), so it
           adds no navigation chrome in the common (open) state and never shifts the centered
-          content (hence absolute, not a layout-occupying header row). The strip stays a
+          content (hence absolute, not a layout-occupying header row). Under the workspace
+          top bar switch the back and forward arrows show here with the sidebar open too. The strip stays a
           drag-region so the Windows frameless window can be moved by its top edge; the
           caption buttons themselves are a separate fixed cluster (see root route). */}
         <div

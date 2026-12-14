@@ -382,7 +382,7 @@ function CollapsibleToggleBox({
 /**
  * Route-header cluster under the workspace top bar: the reserved toggle box (open only while
  * the panel is collapsed, as before) followed by the arrows, which the leading header shows
- * whatever the panel state. A header that shows neither cancels the host row's gap.
+ * whatever the panel state.
  */
 function RouteHeaderLeadingControls({
   dock,
@@ -402,15 +402,24 @@ function RouteHeaderLeadingControls({
     () => (ref.current ? registerArrows(ref.current, setLeadsArrows) : undefined),
     [registerArrows],
   );
-  const visible = toggleShown || leadsArrows;
-
+  // A header that does not lead the arrows behaves exactly like the toggle box alone: the
+  // wrapper drops out of layout (`contents`), so the box is the host row's flex item again and
+  // its padding and gap-cancelling margin ride the box's own transition.
   return (
     <div
       ref={ref}
-      className={cn("flex shrink-0 items-center", visible ? className : collapsedGapClassName)}
+      className={leadsArrows ? cn("flex shrink-0 items-center", className) : "contents"}
     >
-      {/* The end padding inside the box keeps the cluster's gap-0.5 before the arrows. */}
-      <CollapsibleToggleBox shown={toggleShown} innerClassName="pe-0.5">
+      <CollapsibleToggleBox
+        shown={toggleShown}
+        // The end padding keeps the cluster's gap-0.5 before the arrows.
+        {...(leadsArrows
+          ? { innerClassName: "pe-0.5" }
+          : {
+              ...(className ? { innerClassName: className } : {}),
+              ...(collapsedGapClassName ? { collapsedGapClassName } : {}),
+            })}
+      >
         <SidebarLeadingControlsAnchor
           register={dock.registerAnchor}
           active={toggleShown}

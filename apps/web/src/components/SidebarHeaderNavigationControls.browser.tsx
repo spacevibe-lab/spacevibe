@@ -460,17 +460,24 @@ describe("route arrows under the workspace top bar switch", () => {
           expect(forward.all()).toHaveLength(1);
           expect(topBar.contains(back.element())).toBe(true);
           expect(topBar.contains(forward.element())).toBe(true);
-          await expect.poll(() => inside(toggle.element(), topBar)).toBe(collapsed);
+          // Geometry settles after the panel transition, so poll it.
           await expect
-            .poll(
-              () =>
-                back.element().getBoundingClientRect().left -
-                toggle.element().getBoundingClientRect().left,
-            )
-            .toSatisfy((offset: number) => (collapsed ? offset > 0 : offset > 200));
-          // The title follows the arrows on the same row.
-          const title = page.getByText("Inbox").element().getBoundingClientRect();
-          expect(title.left).toBeGreaterThan(forward.element().getBoundingClientRect().right);
+            .poll(() => {
+              const backLeft = back.element().getBoundingClientRect().left;
+              const toggleLeft = toggle.element().getBoundingClientRect().left;
+              const titleLeft = page.getByText("Inbox").element().getBoundingClientRect().left;
+              return {
+                toggleInTopBar: inside(toggle.element(), topBar),
+                toggleBeforeArrows: collapsed ? backLeft > toggleLeft : backLeft - toggleLeft > 200,
+                // The title follows the arrows on the same row.
+                titleAfterArrows: titleLeft > forward.element().getBoundingClientRect().right,
+              };
+            })
+            .toEqual({
+              toggleInTopBar: collapsed,
+              toggleBeforeArrows: true,
+              titleAfterArrows: true,
+            });
           await toggle.click();
           await expect
             .element(screen.container.querySelector<HTMLElement>('[data-slot="sidebar"]')!)
@@ -504,6 +511,52 @@ describe("route arrows under the workspace top bar switch", () => {
             ),
           ).toBe("no-drag");
         }
+      } finally {
+        await screen.unmount();
+      }
+    });
+  });
+
+  it("cancels the row gap in a trailing split header that shows neither toggle nor arrows", async () => {
+    await withTopBar(async () => {
+      await page.viewport(1280, 800);
+      function GapShell() {
+        const [rail, setRail] = useState<HTMLDivElement | null>(null);
+        const [route, setRoute] = useState<HTMLElement | null>(null);
+        return (
+          <SidebarLeadingControlsDock railSlot={rail} routeColumn={route}>
+            <div ref={setRail} style={{ width: 48, flexShrink: 0 }} />
+            <header style={{ position: "absolute", left: 60, top: 12 }}>
+              <SidebarLeadingControlsSlot />
+            </header>
+            <main ref={setRoute} style={{ display: "flex" }}>
+              {["Leading", "Other"].map((name) => (
+                <section key={name} aria-label={`${name} pane`} style={{ width: 400 }}>
+                  <header style={{ display: "flex", gap: 12, padding: 12 }}>
+                    <SidebarHeaderNavigationControls collapsedGapClassName="-me-3" />
+                    <span>{`${name} title`}</span>
+                  </header>
+                </section>
+              ))}
+            </main>
+          </SidebarLeadingControlsDock>
+        );
+      }
+      const screen = await render(
+        <SidebarProvider defaultOpen>
+          <GapShell />
+        </SidebarProvider>,
+      );
+      try {
+        const other = page.getByRole("region", { name: "Other pane" }).element();
+        await expect
+          .poll(
+            () =>
+              page.getByText("Other title").element().getBoundingClientRect().left -
+              other.getBoundingClientRect().left,
+          )
+          .toBeCloseTo(12, 0);
+        expect(page.getByRole("button", { name: "Back", exact: true }).all()).toHaveLength(1);
       } finally {
         await screen.unmount();
       }
