@@ -419,14 +419,20 @@ describe("sidebar leading controls dock", () => {
   });
 });
 
-async function withTopBar(run: () => Promise<void>) {
-  setFeatureFlagEnabled("workspace-top-bar", true);
+async function withFlags(flags: { topBar?: boolean; sidebar?: boolean }, run: () => Promise<void>) {
+  setFeatureFlagEnabled("workspace-top-bar", flags.topBar ?? false);
+  setFeatureFlagEnabled("workspace-sidebar", flags.sidebar ?? false);
   try {
     await run();
   } finally {
     setFeatureFlagEnabled("workspace-top-bar", false);
+    setFeatureFlagEnabled("workspace-sidebar", false);
     window.localStorage.removeItem("spacevibe:feature-flags");
   }
+}
+
+function withTopBar(run: () => Promise<void>) {
+  return withFlags({ topBar: true }, run);
 }
 
 function leftOf(name: string) {
@@ -481,18 +487,18 @@ describe("leading controls under the workspace top bar switch", () => {
       );
       try {
         for (const name of ["Toggle thread sidebar", "Back", "Forward"]) {
-          const rect = page
-            .getByRole("button", { name, exact: true })
-            .element()
-            .getBoundingClientRect();
           await expect
-            .poll(() =>
-              nativeDragRegionAt(
+            .poll(() => {
+              const rect = page
+                .getByRole("button", { name, exact: true })
+                .element()
+                .getBoundingClientRect();
+              return nativeDragRegionAt(
                 screen.container,
                 rect.left + rect.width / 2,
                 rect.top + rect.height / 2,
-              ),
-            )
+              );
+            })
             .toBe("no-drag");
         }
       } finally {
@@ -511,8 +517,18 @@ describe("leading controls under the workspace top bar switch", () => {
             .getByRole("region", { name: "Leading pane" })
             .element()
             .getBoundingClientRect();
-          await expect.poll(() => Math.abs(leftOf("Back") - (leading.left + 12))).toBeLessThan(1);
-          expect(page.getByRole("button", { name: "Back", exact: true }).all()).toHaveLength(1);
+          for (let count = 0; count < 3; count += 1) {
+            const collapsed = count % 2 === 0;
+            // Collapsed: over the leading pane's header (12px padding). Open: over the strip.
+            await expect
+              .poll(() => ({
+                back: Math.round(leftOf("Back")),
+                ordered: leftOf("Forward") < leftOf("Toggle thread sidebar"),
+              }))
+              .toEqual({ back: Math.round(collapsed ? leading.left + 12 : 60), ordered: true });
+            expect(page.getByRole("button", { name: "Back", exact: true }).all()).toHaveLength(1);
+            await page.getByRole("button", { name: "Toggle thread sidebar" }).click();
+          }
         } finally {
           await screen.unmount();
         }
@@ -535,15 +551,19 @@ function marks(container: HTMLElement) {
   return container.querySelectorAll('.app-shell-top-strip svg[viewBox="0 0 512 512"]');
 }
 
+async function renderStrip() {
+  await page.viewport(1280, 800);
+  return render(
+    <SidebarProvider defaultOpen data-sidebar-layout="rail">
+      <StripShell />
+    </SidebarProvider>,
+  );
+}
+
 describe("SpaceVibe mark in the strip", () => {
-  it("leads the strip before the arrows under the switch, icon only", async () => {
-    await withTopBar(async () => {
-      await page.viewport(1280, 800);
-      const screen = await render(
-        <SidebarProvider defaultOpen data-sidebar-layout="rail">
-          <StripShell />
-        </SidebarProvider>,
-      );
+  it("leads the strip before the arrows with both switches on, icon only", async () => {
+    await withFlags({ topBar: true, sidebar: true }, async () => {
+      const screen = await renderStrip();
       try {
         const strip = screen.container.querySelector<HTMLElement>(".app-shell-top-strip")!;
         expect(marks(screen.container)).toHaveLength(1);
@@ -557,18 +577,36 @@ describe("SpaceVibe mark in the strip", () => {
     });
   });
 
-  it("stays out of the strip with the switch off", async () => {
-    await page.viewport(1280, 800);
-    const screen = await render(
-      <SidebarProvider defaultOpen data-sidebar-layout="rail">
-        <StripShell />
-      </SidebarProvider>,
-    );
-    try {
-      expect(marks(screen.container)).toHaveLength(0);
-    } finally {
-      await screen.unmount();
-    }
+  it.each([
+    { topBar: false, sidebar: false },
+    { topBar: false, sidebar: true },
+    // The classic panel header already draws the mark in its surface picker.
+    { topBar: true, sidebar: false },
+  ])("stays out of the strip unless both switches are on (%o)", async (flags) => {
+    await withFlags(flags, async () => {
+      const screen = await renderStrip();
+      try {
+        expect(marks(screen.container)).toHaveLength(0);
+      } finally {
+        await screen.unmount();
+      }
+    });
+  });
+
+  it("moves the docked cluster off the mark when the switch turns on at runtime", async () => {
+    await withFlags({ sidebar: true }, async () => {
+      const screen = await renderStrip();
+      try {
+        expect(marks(screen.container)).toHaveLength(0);
+        setFeatureFlagEnabled("workspace-top-bar", true);
+        await expect.poll(() => marks(screen.container).length).toBe(1);
+        await expect
+          .poll(() => leftOf("Back") > marks(screen.container)[0]!.getBoundingClientRect().right)
+          .toBe(true);
+      } finally {
+        await screen.unmount();
+      }
+    });
   });
 });
 

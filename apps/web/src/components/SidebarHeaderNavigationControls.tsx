@@ -30,7 +30,8 @@ import { useTranslation } from "~/i18n";
 const LEADING_CONTROLS_CLASS = "flex shrink-0 items-center gap-0.5";
 
 /**
- * The leading chrome cluster: the sidebar toggle followed by the route nav arrows.
+ * The leading chrome cluster: the sidebar toggle followed by the route nav arrows, or under the
+ * workspace top bar switch the arrows followed by the toggle (spec D22).
  *
  * Keeping it in ONE component is what keeps every place it shows visually identical:
  * same trigger tone, icon size, and gap. The wrapper layout (hidden/md:flex, ml-auto, …)
@@ -155,6 +156,13 @@ export function SidebarLeadingControlsDock({
     };
     measure();
     window.addEventListener("resize", measure);
+    // The anchor can move without a resize: a sibling before it (the strip's SpaceVibe mark)
+    // appears or leaves when the workspace top bar switch flips.
+    const resizeObserver =
+      typeof ResizeObserver === "undefined" || !anchor.parentElement
+        ? undefined
+        : new ResizeObserver(measure);
+    if (anchor.parentElement) resizeObserver?.observe(anchor.parentElement);
 
     // The GNOME IPC reply can move the anchor through padding alone. The header class
     // and root gutter width are written separately, so either can change the offset.
@@ -181,6 +189,7 @@ export function SidebarLeadingControlsDock({
     }
     return () => {
       gutterObserver?.disconnect();
+      resizeObserver?.disconnect();
       window.removeEventListener("resize", measure);
     };
   }, [anchor, railSlot, routeColumn]);
@@ -242,8 +251,10 @@ function SidebarLeadingControlsAnchor({
       {/* Same condition as AppNavigationButtons: dev web builds show the arrows under the switch. */}
       {isDesktopPresentation || workspaceTopBar ? (
         <div className="flex shrink-0 items-center gap-0.5">
-          <div className="size-8 sm:size-7" />
-          <div className="size-8 sm:size-7" />
+          {/* The real buttons are always 32px. Under the switch the toggle follows them, so the
+              box must match or the toggle overhangs it; the switch-off size stays as shipped. */}
+          <div className={workspaceTopBar ? "size-8" : "size-8 sm:size-7"} />
+          <div className={workspaceTopBar ? "size-8" : "size-8 sm:size-7"} />
         </div>
       ) : null}
     </div>
@@ -272,6 +283,8 @@ export function SidebarLeadingControlsSlot() {
  * offset instead of jumping there on the toggle. `collapsedGapClassName` is the negative
  * end margin that cancels the host row's flex gap while the box is closed (a zero-width
  * flex item still takes a gap); `className` pads the open box.
+ *
+ * Under the workspace top bar switch the cluster it shows is back, forward, then the toggle.
  */
 export function SidebarHeaderNavigationControls({
   className,

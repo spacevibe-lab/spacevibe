@@ -12,7 +12,7 @@ import {
   DESKTOP_TOP_BAR_TRAFFIC_LIGHT_GUTTER_CLASS,
   useHasDesktopLeadingWindowControls,
 } from "~/hooks/useDesktopTopBarGutter";
-import { useWorkspaceTopBarEnabled } from "~/featureFlags";
+import { useWorkspaceSidebarEnabled, useWorkspaceTopBarEnabled } from "~/featureFlags";
 import { cn } from "~/lib/utils";
 import { CHAT_SURFACE_HEADER_HEIGHT_CLASS } from "./chat/chatHeaderControls";
 import { SidebarLeadingControlsSlot } from "./SidebarHeaderNavigationControls";
@@ -25,7 +25,10 @@ export function AppShellTopStrip() {
   // is painted once over either box by SidebarLeadingControlsDock.
   const { open } = useSidebar();
   const hasLeadingWindowControls = useHasDesktopLeadingWindowControls();
-  const showMark = useWorkspaceTopBarEnabled() && open;
+  // Only over the workspace sidebar card: the classic panel header already draws the mark in
+  // its surface picker.
+  const workspaceSidebar = useWorkspaceSidebarEnabled();
+  const showMark = useWorkspaceTopBarEnabled() && workspaceSidebar && open;
   return (
     // Zero intrinsic width: the column's width comes from the rail and panel only. The
     // padding (including the traffic-light gutter) lives on the inner row, because a box's
