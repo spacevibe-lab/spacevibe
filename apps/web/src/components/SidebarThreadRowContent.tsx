@@ -1,6 +1,6 @@
 // FILE: SidebarThreadRowContent.tsx
 // Purpose: Owns the shared identity and status content rendered by every Sidebar thread row.
-// Exports: SidebarThreadRowContent and its terminal-status presentation type.
+// Exports: SidebarThreadRowContent, its two-line redesign variant and the terminal-status type.
 
 import type { ReactNode } from "react";
 
@@ -35,10 +35,13 @@ function ProviderAvatarWithTerminal({
   thread,
   terminalStatus,
   terminalCount,
+  monochrome = false,
 }: {
   thread: SidebarThreadSummary;
   terminalStatus: SidebarThreadTerminalStatus | null;
   terminalCount: number;
+  /** The redesign's line-2 logo: one muted tone whatever the provider mark's own colours. */
+  monochrome?: boolean;
 }) {
   const { t } = useTranslation();
 
@@ -59,9 +62,12 @@ function ProviderAvatarWithTerminal({
     terminalStatus?.colorClass ?? "text-[var(--color-text-foreground-tertiary)]";
 
   const hasHandoff = Boolean(handoffSourceProvider);
-  const containerClass = hasHandoff
-    ? "relative inline-flex h-3 w-4.5 shrink-0 items-center"
-    : "relative inline-flex size-3 shrink-0 items-center justify-center";
+  const containerClass = cn(
+    hasHandoff
+      ? "relative inline-flex h-3 w-4.5 shrink-0 items-center"
+      : "relative inline-flex size-3 shrink-0 items-center justify-center",
+    monochrome && "text-muted-foreground grayscale [&_svg]:text-muted-foreground",
+  );
 
   const avatarNode = hasHandoff ? (
     <span className={containerClass}>
@@ -193,5 +199,85 @@ export function SidebarThreadRowContent({
       </div>
       {variant === "pinned" ? null : suffix}
     </>
+  );
+}
+
+/**
+ * The workspace redesign's two-line thread row (DESIGN.md section 9, `workspace-sidebar`
+ * switch). Line 1: the child-count chip, the title, the draft pencil and the trailing status
+ * slot at the right edge. Line 2: the monochrome agent logo, the branch (or another context
+ * label) and the row chips at the right end; the label truncates first, the chips never do.
+ */
+export function SidebarThreadRowTwoLineContent({
+  thread,
+  terminalEntryPoint,
+  terminalStatus,
+  terminalCount,
+  isActive,
+  leading,
+  titleAccessory,
+  statusSlot,
+  contextLabel,
+  chips,
+}: {
+  thread: SidebarThreadSummary;
+  terminalEntryPoint: boolean;
+  terminalStatus: SidebarThreadTerminalStatus | null;
+  terminalCount: number;
+  isActive: boolean;
+  /** In-flow control before the title (the child-thread count). */
+  leading?: ReactNode;
+  /** Quiet marker after the title (the temporary-chat glyph). */
+  titleAccessory?: ReactNode;
+  /** Line 1's right edge: status glyph, jump label or hover actions. */
+  statusSlot?: ReactNode;
+  /** Line 2's text after the logo: the branch, or the project where the row left its group. */
+  contextLabel?: string | null;
+  /** Line 2's right end: pull request, worktree, fork and automation chips. */
+  chips?: ReactNode;
+}) {
+  const hasPendingDraft = useThreadHasPendingDraft(thread.id);
+  const logo = terminalEntryPoint ? (
+    <SidebarGlyph icon={TerminalIcon} variant="meta" className="text-muted-foreground" />
+  ) : isGenericChatThreadTitle(thread.title) ? null : (
+    <ProviderAvatarWithTerminal
+      thread={thread}
+      terminalStatus={terminalStatus}
+      terminalCount={terminalCount}
+      monochrome
+    />
+  );
+
+  return (
+    <div className="flex min-w-0 flex-1 flex-col gap-0.5 text-left">
+      <div className="flex min-w-0 items-center gap-2">
+        {leading}
+        <span
+          className={cn(
+            "min-w-0 flex-1 truncate-fade text-ui leading-5",
+            isActive ? "text-foreground" : SIDEBAR_ROW_LABEL_TEXT_CLASS_NAME,
+          )}
+        >
+          {thread.title}
+        </span>
+        {titleAccessory}
+        {hasPendingDraft ? (
+          // D59: muted, so orange stays reserved for the needs-you glyphs.
+          <SidebarDraftGlyph className="text-muted-foreground dark:text-muted-foreground" />
+        ) : null}
+        {statusSlot}
+      </div>
+      <div className="flex h-4 min-w-0 items-center gap-1.5">
+        {logo}
+        {contextLabel ? (
+          <span className="min-w-0 flex-1 truncate text-ui-sm leading-4 text-muted-foreground">
+            {contextLabel}
+          </span>
+        ) : (
+          <span className="flex-1" />
+        )}
+        {chips}
+      </div>
+    </div>
   );
 }

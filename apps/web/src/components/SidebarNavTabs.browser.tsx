@@ -44,3 +44,31 @@ describe("SidebarNavTabs", () => {
     }
   });
 });
+
+describe("SidebarNavTabs footer", () => {
+  it("lays out Tasks and Code review on the left, Settings at the right end", async () => {
+    const items = [tab("tasks", false), tab("pullRequests", true)];
+    const settings = tab("settings", false);
+    const screen = await render(
+      <div style={{ width: 240 }}>
+        <SidebarNavTabs variant="footer" items={items} trailingItems={[settings]} />
+      </div>,
+    );
+    try {
+      const tasks = page.getByRole("button", { name: "Tasks" });
+      const review = page.getByRole("button", { name: "Code review" });
+      const settingsButton = page.getByRole("button", { name: "Settings" });
+      await expect.element(review).toHaveAttribute("aria-current", "page");
+      const tasksBox = tasks.element().getBoundingClientRect();
+      const reviewBox = review.element().getBoundingClientRect();
+      const settingsBox = settingsButton.element().getBoundingClientRect();
+      expect(tasksBox.width).toBe(28);
+      expect(reviewBox.left).toBeGreaterThan(tasksBox.left);
+      expect(settingsBox.right).toBeGreaterThan(200);
+      await settingsButton.click();
+      expect(settings.onSelect).toHaveBeenCalledOnce();
+    } finally {
+      await screen.unmount();
+    }
+  });
+});

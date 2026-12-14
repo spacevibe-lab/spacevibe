@@ -49,6 +49,7 @@ import {
   LucideCircleDot,
   LucideCircleQuestionMark,
   LucideCircleSlash,
+  LucideClipboardList,
   LucideClock,
   LucideCloudSync,
   LucideCloudUpload,
@@ -125,6 +126,7 @@ import {
   LucideMaximize,
   LucideMaximize2,
   LucideMessageCircle,
+  LucideMessageCircleQuestionMark,
   LucideMessageSquareDashed,
   LucideMessageSquareMore,
   LucideMessageSquarePlus,
@@ -178,6 +180,7 @@ import {
   LucideSeparatorVertical,
   LucideServer,
   LucideSettings,
+  LucideShield,
   LucideShrink,
   LucideSlidersHorizontal,
   LucideSmartphone,
@@ -492,6 +495,10 @@ export const HandoffIcon: LucideIcon = LucideArrowLeftRight;
 export const CheckboxCheckedIcon: LucideIcon = LucideSquareCheck;
 export const ComputerUseIcon: LucideIcon = LucideMousePointer2;
 export const ClockIcon: LucideIcon = LucideClock;
+/** Workspace redesign thread status glyphs (D21): one shape per state. */
+export const PendingApprovalStatusIcon: LucideIcon = LucideShield;
+export const AwaitingInputStatusIcon: LucideIcon = LucideMessageCircleQuestionMark;
+export const PlanReadyStatusIcon: LucideIcon = LucideClipboardList;
 export const PanelCollapseIcon: LucideIcon = LucideShrink;
 export const HubIcon: LucideIcon = LucideLayoutGridCircles;
 export const UpdateDownloadIcon: LucideIcon = LucideDownload;

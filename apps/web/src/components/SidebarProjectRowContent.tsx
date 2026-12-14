@@ -11,6 +11,7 @@ import { SidebarLeadingIcon } from "./SidebarLeadingIcon";
 export function SidebarProjectRowContent({
   icon,
   label,
+  labelClassName,
   labelAccessory,
   hostName,
   iconClassName,
@@ -19,6 +20,8 @@ export function SidebarProjectRowContent({
 }: {
   icon: ReactNode;
   label: string;
+  /** The workspace redesign sets the name at 500. */
+  labelClassName?: string;
   labelAccessory?: ReactNode;
   hostName?: string;
   iconClassName?: string;
@@ -40,7 +43,13 @@ export function SidebarProjectRowContent({
           reserveClassName,
         )}
       >
-        <span className={cn(SIDEBAR_PROJECT_NAME_CLASS_NAME, labelAccessory && "flex-initial")}>
+        <span
+          className={cn(
+            SIDEBAR_PROJECT_NAME_CLASS_NAME,
+            labelAccessory && "flex-initial",
+            labelClassName,
+          )}
+        >
           {label}
         </span>
         {labelAccessory}

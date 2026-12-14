@@ -93,6 +93,17 @@ export const SIDEBAR_THREAD_ROW_PADDING_PX = 32;
 export const SIDEBAR_THREAD_ROW_FIRST_LINE_CENTER_CLASS_NAME =
   "top-[calc(var(--app-density-row-height,1.75rem)/2)]";
 
+/**
+ * The workspace redesign's two-line thread row (`workspace-sidebar` switch): a 20px title line
+ * over a 16px meta line with 6px above and below (48px), flush with the project row. Overrides
+ * the one-line height and the `pl-8` indent of the base class.
+ */
+export const SIDEBAR_TWO_LINE_THREAD_ROW_CLASS_NAME =
+  "h-auto min-h-0 items-start py-1.5 pl-2 pr-2 text-ui";
+
+/** Line 1's centre on a two-line row (6px padding + half of its 20px line). */
+export const SIDEBAR_TWO_LINE_THREAD_ROW_FIRST_LINE_CENTER_CLASS_NAME = "top-4";
+
 /** A parent's stem: one hairline hung from the glyph centre, never covering row content. */
 export const SIDEBAR_CHILD_STEM_CLASS_NAME =
   "pointer-events-none absolute z-10 border-[color:var(--color-border-heavy)]";

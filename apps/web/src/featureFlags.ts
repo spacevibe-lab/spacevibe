@@ -22,7 +22,8 @@ export type ToggleFeatureFlagId =
   | "chat-outcome-first"
   | "workspace-tokens"
   | "workspace-top-bar"
-  | "workspace-right-panel";
+  | "workspace-right-panel"
+  | "workspace-sidebar";
 
 type FeatureFlagState = Record<ToggleFeatureFlagId, boolean>;
 
@@ -36,6 +37,7 @@ const DEFAULT_FEATURE_FLAG_STATE: FeatureFlagState = {
   "workspace-tokens": false,
   "workspace-top-bar": false,
   "workspace-right-panel": false,
+  "workspace-sidebar": false,
 };
 
 export const FEATURE_FLAGS: readonly FeatureFlag[] = [
@@ -97,6 +99,14 @@ export const FEATURE_FLAGS: readonly FeatureFlag[] = [
       "Environment, Design, Hub and Library as right panel tabs instead of header toggles. Dev builds only.",
     defaultEnabled: DEFAULT_FEATURE_FLAG_STATE["workspace-right-panel"],
   },
+  {
+    id: "workspace-sidebar",
+    kind: "toggle",
+    label: "Workspace redesign sidebar",
+    description:
+      "Search field, view row, two-line thread rows with status glyphs and footer navigation. Dev builds only.",
+    defaultEnabled: DEFAULT_FEATURE_FLAG_STATE["workspace-sidebar"],
+  },
 ];
 
 const listeners = new Set<() => void>();
@@ -143,6 +153,10 @@ function normalizeFeatureFlagState(value: unknown): FeatureFlagState {
       typeof record["workspace-right-panel"] === "boolean"
         ? record["workspace-right-panel"]
         : DEFAULT_FEATURE_FLAG_STATE["workspace-right-panel"],
+    "workspace-sidebar":
+      typeof record["workspace-sidebar"] === "boolean"
+        ? record["workspace-sidebar"]
+        : DEFAULT_FEATURE_FLAG_STATE["workspace-sidebar"],
   };
 }
 
@@ -306,4 +320,19 @@ export function useWorkspaceRightPanelEnabled(): boolean {
 /** Non-hook read for the dock store's rehydrate, which runs outside React render. */
 export function readWorkspaceRightPanelEnabled(): boolean {
   return isWorkspaceRightPanelEnabled(readFeatureFlagState());
+}
+
+/**
+ * The workspace redesign's sidebar (DESIGN.md section 9) is built behind this switch, off
+ * outside dev builds whatever the stored flag says.
+ */
+export function isWorkspaceSidebarEnabled(
+  values: Pick<FeatureFlagState, "workspace-sidebar">,
+  isDev: boolean = import.meta.env.DEV,
+): boolean {
+  return isDev && values["workspace-sidebar"];
+}
+
+export function useWorkspaceSidebarEnabled(): boolean {
+  return isWorkspaceSidebarEnabled(useFeatureFlags());
 }

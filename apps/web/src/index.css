@@ -3755,6 +3755,47 @@ diffs-container {
   translate: calc(100% + var(--app-rail-inset-gap)) 0;
 }
 
+/* Workspace redesign sidebar (`workspace-sidebar` dev switch): the panel card starts one gap
+   below the window's top edge, like the right dock, and carries the window-chrome strip as its
+   own header. The native traffic lights sit centred on the window's 44px top band, so the
+   header is that band minus the card's inset and ring on both sides: its centre (and the
+   sidebar toggle's) stays on the lights' centre line. */
+[data-workspace-sidebar="on"] {
+  --workspace-sidebar-header-height: calc(
+    var(--app-top-strip-height) - 2 *
+      (var(--app-rail-inset-gap) + var(--app-rail-inset-border-width))
+  );
+}
+
+[data-workspace-sidebar="on"] .app-rail-panel {
+  margin-top: var(--app-rail-inset-gap);
+}
+
+[data-workspace-sidebar="on"] .workspace-sidebar-header > header {
+  height: var(--workspace-sidebar-header-height);
+}
+
+/* The panel's content starts below the header. */
+[data-workspace-sidebar="on"]
+  .app-rail-panel
+  > [data-slot="sidebar"][data-side="left"]
+  > [data-slot="sidebar-container"] {
+  top: var(--workspace-sidebar-header-height);
+  height: auto;
+  bottom: 0;
+}
+
+/* Inside the card the traffic lights' reserve is measured from the window edge, minus the card's
+   own inset and ring, so the toggle lands where the strip over the card put it. */
+:root[data-runtime="electron"]
+  [data-workspace-sidebar="on"]
+  .app-shell-top-strip.desktop-top-bar-traffic-light-gutter {
+  padding-left: calc(
+    var(--desktop-top-bar-traffic-light-gutter, 90px) - var(--app-rail-inset-gap) -
+      var(--app-rail-inset-border-width)
+  ) !important;
+}
+
 /* Headers right of a collapsed panel clear the traffic lights from the rail's edge, not
    the window's (the strip over rail + panel keeps the full inset). */
 :root[data-runtime="electron"]

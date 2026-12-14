@@ -9,6 +9,7 @@ vi.mock("react", () => ({
 
 import {
   isWorkspaceRightPanelEnabled,
+  isWorkspaceSidebarEnabled,
   isWorkspaceTokensEnabled,
   isWorkspaceTopBarEnabled,
   setFeatureFlagEnabled,
@@ -68,5 +69,13 @@ describe("workspace right panel dev switch", () => {
     expect(isWorkspaceRightPanelEnabled({ "workspace-right-panel": true }, false)).toBe(false);
     expect(isWorkspaceRightPanelEnabled({ "workspace-right-panel": false }, true)).toBe(false);
     expect(isWorkspaceRightPanelEnabled({ "workspace-right-panel": true }, true)).toBe(true);
+  });
+});
+
+describe("workspace sidebar dev switch", () => {
+  it("is off outside dev builds whatever the stored flag says", () => {
+    expect(isWorkspaceSidebarEnabled({ "workspace-sidebar": true }, false)).toBe(false);
+    expect(isWorkspaceSidebarEnabled({ "workspace-sidebar": false }, true)).toBe(false);
+    expect(isWorkspaceSidebarEnabled({ "workspace-sidebar": true }, true)).toBe(true);
   });
 });
