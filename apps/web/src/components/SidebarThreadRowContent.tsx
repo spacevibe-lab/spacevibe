@@ -35,13 +35,10 @@ function ProviderAvatarWithTerminal({
   thread,
   terminalStatus,
   terminalCount,
-  monochrome = false,
 }: {
   thread: SidebarThreadSummary;
   terminalStatus: SidebarThreadTerminalStatus | null;
   terminalCount: number;
-  /** The redesign's line-2 logo: one muted tone whatever the provider mark's own colours. */
-  monochrome?: boolean;
 }) {
   const { t } = useTranslation();
 
@@ -62,12 +59,9 @@ function ProviderAvatarWithTerminal({
     terminalStatus?.colorClass ?? "text-[var(--color-text-foreground-tertiary)]";
 
   const hasHandoff = Boolean(handoffSourceProvider);
-  const containerClass = cn(
-    hasHandoff
-      ? "relative inline-flex h-3 w-4.5 shrink-0 items-center"
-      : "relative inline-flex size-3 shrink-0 items-center justify-center",
-    monochrome && "text-muted-foreground grayscale [&_svg]:text-muted-foreground",
-  );
+  const containerClass = hasHandoff
+    ? "relative inline-flex h-3 w-4.5 shrink-0 items-center"
+    : "relative inline-flex size-3 shrink-0 items-center justify-center";
 
   const avatarNode = hasHandoff ? (
     <span className={containerClass}>
@@ -205,7 +199,7 @@ export function SidebarThreadRowContent({
 /**
  * The workspace redesign's two-line thread row (DESIGN.md section 9, `workspace-sidebar`
  * switch). Line 1: the child-count chip, the title, the draft pencil and the trailing status
- * slot at the right edge. Line 2: the monochrome agent logo, the branch (or another context
+ * slot at the right edge. Line 2: the agent logo in its own colours, the branch (or another context
  * label) and the row chips at the right end; the label truncates first, the chips never do.
  */
 export function SidebarThreadRowTwoLineContent({
@@ -244,7 +238,6 @@ export function SidebarThreadRowTwoLineContent({
       thread={thread}
       terminalStatus={terminalStatus}
       terminalCount={terminalCount}
-      monochrome
     />
   );
 
