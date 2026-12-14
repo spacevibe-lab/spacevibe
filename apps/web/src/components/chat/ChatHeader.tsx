@@ -50,7 +50,8 @@ import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { SidebarHeaderNavigationControls } from "../SidebarHeaderNavigationControls";
 import ProjectScriptsControl, { type NewProjectScriptInput } from "../ProjectScriptsControl";
 import { Toggle } from "../ui/toggle";
-import { useChatOutcomeFirstEnabled } from "../../featureFlags";
+import { useChatOutcomeFirstEnabled, useWorkspaceTopBarEnabled } from "../../featureFlags";
+import { ShortcutKbd } from "../ui/kbd";
 import { useAppSettings } from "../../appSettings";
 import { useStore } from "../../store";
 import { createSidebarDisplayThreadsSelector } from "../../storeSelectors";
@@ -139,6 +140,12 @@ interface ChatHeaderProps {
   diffDisabledReason?: string | null;
   rightDockOpen?: boolean;
   onToggleRightDock?: () => void;
+  /** Top-bar terminal toggle (workspace redesign top bar, dev switch); mirrors ⌘J. */
+  terminalToggle?: {
+    open: boolean;
+    onToggle: () => void;
+    shortcutLabel: string | null;
+  } | null;
   surfaceMode?: "single" | "split";
   isSidechat?: boolean;
   // When provided, the header collapses the
@@ -488,6 +495,7 @@ export function ChatHeader({
   diffDisabledReason: diffDisabledReasonProp,
   rightDockOpen: rightDockOpenProp,
   onToggleRightDock,
+  terminalToggle: terminalToggleProp,
   surfaceMode: surfaceModeProp,
   isSidechat: isSidechatProp,
   environment: environmentProp,
@@ -531,7 +539,13 @@ export function ChatHeader({
   const isSidechat = isSidechatProp ?? false;
   const environment = environmentProp ?? null;
   const editorChatControls = editorChatControlsProp ?? null;
-  const projectCrumb = projectCrumbProp ?? null;
+  // Workspace redesign top bar (DESIGN.md section 9, dev switch): one row holding the title or
+  // the lineage row, the Git split button, the terminal toggle and the right-panel toggle.
+  // Applies where the Environment panel exists, which holds the editor, usage and project
+  // actions that leave the bar; the editor rail keeps its own header.
+  const workspaceTopBar = useWorkspaceTopBarEnabled() && environment !== null;
+  const terminalToggle = terminalToggleProp ?? null;
+  const projectCrumb = workspaceTopBar ? null : (projectCrumbProp ?? null);
   const headerRef = useRef<HTMLDivElement>(null);
   const [compact, setCompact] = useState(false);
   const { additions: diffAdditions, deletions: diffDeletions, hasChanges } = diffTotals;
@@ -632,15 +646,28 @@ export function ChatHeader({
   const inlineThreadBreadcrumbs = threadBreadcrumbs.filter(
     (breadcrumb) => !openTabThreadIdSet.has(breadcrumb.threadId),
   );
-  const renderBreadcrumbLinks = (breadcrumbs: typeof threadBreadcrumbs) =>
+  const renderBreadcrumbLinks = (breadcrumbs: typeof threadBreadcrumbs, inTitleRow = false) =>
     breadcrumbs.map((breadcrumb, index) => (
       <React.Fragment key={breadcrumb.threadId}>
         {index > 0 ? (
-          <span className="shrink-0 text-[var(--color-text-foreground-tertiary)]">/</span>
+          <span
+            aria-hidden={inTitleRow || undefined}
+            className={cn(
+              "shrink-0",
+              inTitleRow ? null : "text-[var(--color-text-foreground-tertiary)]",
+            )}
+          >
+            /
+          </span>
         ) : null}
         <button
           type="button"
-          className="min-w-0 truncate transition-colors hover:text-muted-foreground"
+          className={cn(
+            "truncate transition-colors [-webkit-app-region:no-drag]",
+            inTitleRow
+              ? "min-w-7 shrink-[1000] hover:text-foreground"
+              : "min-w-0 hover:text-muted-foreground",
+          )}
           title={breadcrumb.title}
           onClick={() => onNavigateToThread(breadcrumb.threadId)}
         >
@@ -696,7 +723,7 @@ export function ChatHeader({
                 editorChatControls && "h-full justify-center",
               )}
             >
-              {threadBreadcrumbs.length > 0 ? (
+              {threadBreadcrumbs.length > 0 && !workspaceTopBar ? (
                 <div className="flex min-w-0 items-center gap-1 overflow-hidden text-ui-sm text-[var(--color-text-foreground-tertiary)]">
                   {renderBreadcrumbLinks(threadBreadcrumbs)}
                 </div>
@@ -704,6 +731,17 @@ export function ChatHeader({
               <div
                 className={cn("flex min-w-0 items-center gap-2", editorChatControls && "h-full")}
               >
+                {workspaceTopBar && threadBreadcrumbs.length > 0 ? (
+                  // Lineage on the title row: muted parent links, each opening that thread.
+                  // `contents` makes each link a flex item of the row, so its huge shrink factor
+                  // truncates the parents before the title; each keeps a letter and "…".
+                  <div className="contents text-ui text-muted-foreground">
+                    {renderBreadcrumbLinks(threadBreadcrumbs, true)}
+                    <span aria-hidden className="shrink-0">
+                      /
+                    </span>
+                  </div>
+                ) : null}
                 {projectCrumb ? (
                   <>
                     <span
@@ -735,7 +773,7 @@ export function ChatHeader({
                       "rounded-lg bg-secondary py-1 pl-2 pr-1 text-secondary-foreground",
                   )}
                 >
-                  {threadIconKind === "none" ? null : (
+                  {threadIconKind === "none" || workspaceTopBar ? null : (
                     <span
                       className="inline-flex size-3.5 shrink-0 items-center justify-center"
                       title={
@@ -752,7 +790,12 @@ export function ChatHeader({
                     </span>
                   )}
                   <h2
-                    className="max-w-[clamp(12rem,42vw,36rem)] truncate font-system-ui text-ui font-normal text-foreground [-webkit-app-region:no-drag]"
+                    className={cn(
+                      "truncate font-system-ui text-ui text-foreground [-webkit-app-region:no-drag]",
+                      workspaceTopBar
+                        ? "min-w-0 font-medium"
+                        : "max-w-[clamp(12rem,42vw,36rem)] font-normal",
+                    )}
                     title={activeThreadTitle}
                     onDoubleClick={() => onRenameThread()}
                   >
@@ -796,10 +839,70 @@ export function ChatHeader({
         )}
       </div>
       <div className="flex shrink-0 items-center gap-2 [-webkit-app-region:no-drag]">
-        {!minimalChrome && !hideHandoffControls && !environment ? (
+        {workspaceTopBar ? (
+          <>
+            {/* Still in the top bar until the right-panel region turns them into pane kinds
+                (DESIGN.md section 9, Right panel). */}
+            {!minimalChrome && onOpenDesignCanvas ? (
+              <ChatHeaderIconButton
+                label={t("workspace:designCanvas")}
+                title={t("workspace:designCanvas")}
+                onClick={onOpenDesignCanvas}
+              >
+                <CanvasIcon className="size-4" />
+              </ChatHeaderIconButton>
+            ) : null}
+            {environment ? <EnvironmentToggle environment={environment} /> : null}
+            {projectPanel ? (
+              <SurfacePanelToggle
+                state={projectPanel}
+                icon={WorkflowIcon}
+                ariaLabel={t("chat:toggleHubPanel")}
+                tooltip={t("workspace:hub")}
+              />
+            ) : null}
+            {libraryPanel ? (
+              <SurfacePanelToggle
+                state={libraryPanel}
+                icon={FoldersIcon}
+                ariaLabel={t("chat:toggleLibraryPanel")}
+                tooltip={t("chat:library")}
+              />
+            ) : null}
+            {!minimalChrome && activeProjectName && showGitActions ? (
+              <GitActionsControl
+                gitCwd={gitCwd}
+                activeThreadId={activeThreadId}
+                hideQuickActionLabel={compact}
+                onRegisterCommitAndPushTrigger={onRegisterCommitAndPushTrigger}
+                {...gitAgentGate}
+              />
+            ) : null}
+            {!minimalChrome && terminalToggle ? (
+              <SurfacePanelToggle
+                state={{
+                  open: terminalToggle.open,
+                  onOpenChange: () => terminalToggle.onToggle(),
+                }}
+                icon={TerminalIcon}
+                ariaLabel={t("chat:toggleTerminal")}
+                tooltip={
+                  <span className="inline-flex items-center gap-2">
+                    {t("chat:toggleTerminal")}
+                    {terminalToggle.shortcutLabel ? (
+                      <ShortcutKbd shortcutLabel={terminalToggle.shortcutLabel} />
+                    ) : null}
+                  </span>
+                }
+              />
+            ) : null}
+            {rightPanelToggleControl}
+          </>
+        ) : null}
+        {!workspaceTopBar && !minimalChrome && !hideHandoffControls && !environment ? (
           <ProviderUsageMenuControl provider={activeProvider} />
         ) : null}
-        {!minimalChrome && !hideHandoffControls && showHandoffAction ? (
+        {!workspaceTopBar && !minimalChrome && !hideHandoffControls && showHandoffAction ? (
           <Menu modal={false}>
             <Tooltip>
               <TooltipTrigger
@@ -852,7 +955,8 @@ export function ChatHeader({
             </ComposerPickerMenuPopup>
           </Menu>
         ) : null}
-        {!minimalChrome &&
+        {!workspaceTopBar &&
+        !minimalChrome &&
         showHeaderActions &&
         activeProjectScripts &&
         activeProjectScripts.length > 0 ? (
@@ -867,7 +971,11 @@ export function ChatHeader({
           />
         ) : null}
 
-        {!minimalChrome && environment && activeProjectName && showGitActions ? (
+        {!workspaceTopBar &&
+        !minimalChrome &&
+        environment &&
+        activeProjectName &&
+        showGitActions ? (
           <GitActionsControl
             gitCwd={gitCwd}
             activeThreadId={activeThreadId}
@@ -877,7 +985,7 @@ export function ChatHeader({
           />
         ) : null}
 
-        {!minimalChrome && onOpenDesignCanvas ? (
+        {!workspaceTopBar && !minimalChrome && onOpenDesignCanvas ? (
           <ChatHeaderIconButton
             label={t("workspace:designCanvas")}
             title={t("workspace:designCanvas")}
@@ -892,7 +1000,7 @@ export function ChatHeader({
             branch is behind. The right-side panel control stays beside it, acting as the
             multi-pane dock toggle on single chats and the legacy diff toggle in split hosts.
             Falls back to the legacy controls when no environment is resolved. */}
-        {environment ? (
+        {workspaceTopBar ? null : environment ? (
           <>
             {/* Actions on the left, panel toggles on the right. */}
             {hasActionControls ? <ChatHeaderGroupDivider /> : null}

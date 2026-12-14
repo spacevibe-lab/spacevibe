@@ -20,7 +20,8 @@ export type ToggleFeatureFlagId =
   | "pin-git-progress-toast-preview"
   | "show-debug-task-banner"
   | "chat-outcome-first"
-  | "workspace-tokens";
+  | "workspace-tokens"
+  | "workspace-top-bar";
 
 type FeatureFlagState = Record<ToggleFeatureFlagId, boolean>;
 
@@ -32,6 +33,7 @@ const DEFAULT_FEATURE_FLAG_STATE: FeatureFlagState = {
   "show-debug-task-banner": false,
   "chat-outcome-first": false,
   "workspace-tokens": false,
+  "workspace-top-bar": false,
 };
 
 export const FEATURE_FLAGS: readonly FeatureFlag[] = [
@@ -77,6 +79,14 @@ export const FEATURE_FLAGS: readonly FeatureFlag[] = [
       "Dark colours and the 8, 12, 16 radius scale from the workspace redesign. Dev builds only.",
     defaultEnabled: DEFAULT_FEATURE_FLAG_STATE["workspace-tokens"],
   },
+  {
+    id: "workspace-top-bar",
+    kind: "toggle",
+    label: "Workspace redesign top bar",
+    description:
+      "Title or lineage row, Git split button, terminal and right panel toggles. Dev builds only.",
+    defaultEnabled: DEFAULT_FEATURE_FLAG_STATE["workspace-top-bar"],
+  },
 ];
 
 const listeners = new Set<() => void>();
@@ -115,6 +125,10 @@ function normalizeFeatureFlagState(value: unknown): FeatureFlagState {
       typeof record["workspace-tokens"] === "boolean"
         ? record["workspace-tokens"]
         : DEFAULT_FEATURE_FLAG_STATE["workspace-tokens"],
+    "workspace-top-bar":
+      typeof record["workspace-top-bar"] === "boolean"
+        ? record["workspace-top-bar"]
+        : DEFAULT_FEATURE_FLAG_STATE["workspace-top-bar"],
   };
 }
 
@@ -238,4 +252,24 @@ export function useWorkspaceTokensEnabled(): boolean {
 /** Non-hook read for the theme applier, which runs outside React render. */
 export function readWorkspaceTokensEnabled(): boolean {
   return isWorkspaceTokensEnabled(readFeatureFlagState());
+}
+
+/**
+ * The workspace redesign's top bar (DESIGN.md section 9) is built behind this switch, off
+ * outside dev builds whatever the stored flag says.
+ */
+export function isWorkspaceTopBarEnabled(
+  values: Pick<FeatureFlagState, "workspace-top-bar">,
+  isDev: boolean = import.meta.env.DEV,
+): boolean {
+  return isDev && values["workspace-top-bar"];
+}
+
+export function useWorkspaceTopBarEnabled(): boolean {
+  return isWorkspaceTopBarEnabled(useFeatureFlags());
+}
+
+/** Non-hook read for settings defaults, which resolve outside React render. */
+export function readWorkspaceTopBarEnabled(): boolean {
+  return isWorkspaceTopBarEnabled(readFeatureFlagState());
 }

@@ -7,7 +7,12 @@ vi.mock("react", () => ({
   ) => getSnapshot(),
 }));
 
-import { isWorkspaceTokensEnabled, setFeatureFlagEnabled, useFeatureFlags } from "./featureFlags";
+import {
+  isWorkspaceTokensEnabled,
+  isWorkspaceTopBarEnabled,
+  setFeatureFlagEnabled,
+  useFeatureFlags,
+} from "./featureFlags";
 
 const FEATURE_FLAG_STORAGE_KEY = "spacevibe:feature-flags";
 
@@ -46,5 +51,13 @@ describe("workspace tokens dev switch", () => {
     expect(isWorkspaceTokensEnabled({ "workspace-tokens": true }, false)).toBe(false);
     expect(isWorkspaceTokensEnabled({ "workspace-tokens": false }, true)).toBe(false);
     expect(isWorkspaceTokensEnabled({ "workspace-tokens": true }, true)).toBe(true);
+  });
+});
+
+describe("workspace top bar dev switch", () => {
+  it("is off outside dev builds whatever the stored flag says", () => {
+    expect(isWorkspaceTopBarEnabled({ "workspace-top-bar": true }, false)).toBe(false);
+    expect(isWorkspaceTopBarEnabled({ "workspace-top-bar": false }, true)).toBe(false);
+    expect(isWorkspaceTopBarEnabled({ "workspace-top-bar": true }, true)).toBe(true);
   });
 });
