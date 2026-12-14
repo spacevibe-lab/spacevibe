@@ -12,6 +12,7 @@ How to launch an isolated SpaceVibe instance (server + web) to observe UI change
 ```bash
 # 1. Server (from the directory you want as the workspace/project cwd):
 SPACEVIBE_HOME=<scratch>/spacevibe-home \
+SPACEVIBE_DOCUMENTS_DIR=<scratch>/spacevibe-home/Documents/SpaceVibe \
 SPACEVIBE_PORT=3899 SPACEVIBE_MODE=web SPACEVIBE_NO_BROWSER=1 \
 VITE_DEV_SERVER_URL=http://localhost:5899 \
 bun <repo>/apps/server/src/index.ts &
@@ -25,6 +26,7 @@ Then open http://localhost:5899/.
 ## Gotchas
 
 - Preflight the ports before launching: run `lsof -nP -iTCP:<port> -sTCP:LISTEN` on both the server and web ports (check IPv4 and IPv6 listeners — a `:::port` entry collides even when `127.0.0.1` looks free). If you use `scripts/dev-runner.ts dev`, read its dry-run output for the real port map first.
+- Set `SPACEVIBE_DOCUMENTS_DIR` with `SPACEVIBE_HOME`. Chats without a project, Studio and hub folders live in `~/Documents/SpaceVibe` by default, which `SPACEVIBE_HOME` does not move: an instance without it writes into the owner's real Documents folder. `start-instance.sh` sets it inside the scratch home.
 - `SPACEVIBE_AUTH_TOKEN` is inherited from the launching shell: a server started with it set requires auth the web client does not have, which produces a healthy-but-disconnected UI. Unset it in the isolated test process only — never strip it from production policy.
 - `VITE_DEV_SERVER_URL` on the **server** is required — without it the WS handshake from the vite origin is rejected with 403 (see `apps/server/src/trustedOrigins.ts`).
 - `VITE_WS_URL` on the **web** side tells the app where the WS server lives (`apps/web/src/wsTransport.ts`).
@@ -62,7 +64,7 @@ node $K/shot-mock.mjs --file <mock>/index.html --out <dir> --measure [--rows ".a
 - Keep every source of a mock in `specs/<mock>/`: `src/` (generated tokens, `icons.json`, the mock's own CSS and JS), a `build.sh` holding the `build-mock.mjs` line, `before/` and `index.html`. `specs/` is gitignored, so it stays local but survives a reboot; never keep mock sources in `/tmp`. Example: `specs/onboarding-agents-mock/`.
 - `base/` is shared by every mock: `alias.css` (short names for real tokens), `onboarding.css` (the onboarding dialog frame, button tiers `.btn.solid` / `.tint` / `.neutral` / `.ghost`, `.sm` = 28px), `helpers.js` (icon helper `I`, `ic`, the SpaceVibe mark, providers in app order, sample projects). Extend them rather than copying into a mock.
 - `shot-mock.mjs --measure` prints each button's size and edges, the height and right edge of each `--rows` match, and every box whose content overflows (`scrolls`, `ellipsis` or `CLIPS`). Any `CLIPS` is a bug. Reviewers reuse it instead of writing their own probe.
-- `start-instance.sh` picks the first free port pair in 3900-3999 / 5900-5999, uses a scratch `SPACEVIBE_HOME`, drops `SPACEVIBE_AUTH_TOKEN`, and refuses a name that is already running. `stop-instance.sh` kills only the ports recorded for that name.
+- `start-instance.sh` picks the first free port pair in 3900-3999 / 5900-5999, uses a scratch `SPACEVIBE_HOME` (with `SPACEVIBE_DOCUMENTS_DIR` inside it), drops `SPACEVIBE_AUTH_TOKEN`, and refuses a name that is already running. `stop-instance.sh` kills only the ports recorded for that name.
 - A steps file holds the surface-specific clicks; see `mock-kit/examples/onboarding-steps.mjs`. Follow what is on screen rather than a fixed list: the onboarding import step drops out before the user reaches it when the scan finds nothing. Set `ONBOARDING_IMPORT=skip` to press Not now instead of importing.
 - `capture.mjs` parks the pointer in the corner before each shot (no hover looks; `shot(name, wait, { hover: true })` keeps it for a tooltip), hides toasts and rewrites `/Users/<name>` and `/home/<name>` to `~`. Screens that list real projects still show real names unless `--provider-home` points at demo data; keep Before shots out of git.
 - `--provider-home` makes agent detection run the installed CLIs with a demo HOME. A CLI that is signed in only in the real HOME may open its own sign-in window; close it, do not sign in. Antigravity probes no longer do this: they use `agy models` and `agy usage`, which only report that sign-in is needed.

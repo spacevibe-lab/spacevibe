@@ -57,6 +57,7 @@ describe("resolveStaticDir", () => {
 const runResolveCanonicalWorkspaceRoots = (input: {
   readonly homeDir: string;
   readonly platform?: NodeJS.Platform;
+  readonly documentsDir?: string;
 }) =>
   Effect.runPromise(resolveCanonicalWorkspaceRoots(input).pipe(Effect.provide(NodeServices.layer)));
 
@@ -99,6 +100,37 @@ describe("resolveDefaultStudioWorkspaceRoot", () => {
 });
 
 describe("resolveCanonicalWorkspaceRoots", () => {
+  it("puts chats, Studio and hubs under SPACEVIBE_DOCUMENTS_DIR when an isolated instance sets it", async () => {
+    const root = makeTempDir();
+    const homeDir = path.join(root, "home");
+    fs.mkdirSync(homeDir, { recursive: true });
+    const scratchHome = fs.realpathSync(makeTempDir());
+    const documentsDir = path.join(scratchHome, "Documents", "SpaceVibe");
+
+    const result = await runResolveCanonicalWorkspaceRoots({
+      homeDir,
+      platform: "darwin",
+      documentsDir,
+    });
+
+    expect(result.homeDir).toBe(fs.realpathSync(homeDir));
+    expect(result.chatWorkspaceRoot).toBe(documentsDir);
+    expect(result.studioWorkspaceRoot).toBe(path.join(documentsDir, "Studio"));
+    expect(result.groupsWorkspaceRoot).toBe(path.join(documentsDir, "Groups"));
+  });
+
+  it("keeps ~/Documents/SpaceVibe when SPACEVIBE_DOCUMENTS_DIR is blank", async () => {
+    const homeDir = fs.realpathSync(makeTempDir());
+
+    const result = await runResolveCanonicalWorkspaceRoots({
+      homeDir,
+      platform: "darwin",
+      documentsDir: "  ",
+    });
+
+    expect(result.chatWorkspaceRoot).toBe(path.join(homeDir, "Documents", "SpaceVibe"));
+  });
+
   it("canonicalizes a symlinked home directory to match project row realpaths", async () => {
     const root = makeTempDir();
     const realHome = path.join(root, "real-home");

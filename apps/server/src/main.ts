@@ -207,6 +207,12 @@ const CliEnvConfig = Config.all({
     Config.option,
     Config.map(Option.getOrUndefined),
   ),
+  // Test-only: where chats without a project, Studio and hubs live instead of
+  // ~/Documents/SpaceVibe (see resolveCanonicalWorkspaceRoots).
+  documentsDir: Config.string("SPACEVIBE_DOCUMENTS_DIR").pipe(
+    Config.option,
+    Config.map(Option.getOrUndefined),
+  ),
   devUrl: Config.url("VITE_DEV_SERVER_URL").pipe(Config.option, Config.map(Option.getOrUndefined)),
   publicUrl: Config.url("SPACEVIBE_PUBLIC_URL").pipe(
     Config.option,
@@ -395,7 +401,10 @@ const ServerConfigLive = (input: CliInput) =>
       }
 
       const { homeDir, chatWorkspaceRoot, studioWorkspaceRoot, groupsWorkspaceRoot } =
-        yield* resolveCanonicalWorkspaceRoots({ homeDir: userHomeDir });
+        yield* resolveCanonicalWorkspaceRoots({
+          homeDir: userHomeDir,
+          documentsDir: env.documentsDir,
+        });
 
       const config: ServerConfigShape = {
         mode,

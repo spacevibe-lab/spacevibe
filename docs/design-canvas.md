@@ -1146,7 +1146,8 @@ Check free IPv4/IPv6 ports first and unset an inherited `SPACEVIBE_AUTH_TOKEN` o
 the isolated processes.
 
 ```sh
-SPACEVIBE_HOME=<scratch> SPACEVIBE_PORT=3911 SPACEVIBE_MODE=web SPACEVIBE_NO_BROWSER=1 \
+SPACEVIBE_HOME=<scratch> SPACEVIBE_DOCUMENTS_DIR=<scratch>/Documents/SpaceVibe \
+  SPACEVIBE_PORT=3911 SPACEVIBE_MODE=web SPACEVIBE_NO_BROWSER=1 \
   SPACEVIBE_DESIGN_CANVAS=1 \
   VITE_DEV_SERVER_URL=http://localhost:5911 DESIGN_CANVAS_FIXTURE_ROOT=<scratch> \
   bun apps/server/src/index.ts
