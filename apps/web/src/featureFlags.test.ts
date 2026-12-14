@@ -7,7 +7,7 @@ vi.mock("react", () => ({
   ) => getSnapshot(),
 }));
 
-import { setFeatureFlagEnabled, useFeatureFlags } from "./featureFlags";
+import { isWorkspaceTokensEnabled, setFeatureFlagEnabled, useFeatureFlags } from "./featureFlags";
 
 const FEATURE_FLAG_STORAGE_KEY = "spacevibe:feature-flags";
 
@@ -38,5 +38,13 @@ describe("feature flag storage recovery", () => {
 
     expect(useFeatureFlags()["show-debug-task-banner"]).toBe(false);
     expect(useFeatureFlags()["show-debug-task-banner"]).toBe(false);
+  });
+});
+
+describe("workspace tokens dev switch", () => {
+  it("is off outside dev builds whatever the stored flag says", () => {
+    expect(isWorkspaceTokensEnabled({ "workspace-tokens": true }, false)).toBe(false);
+    expect(isWorkspaceTokensEnabled({ "workspace-tokens": false }, true)).toBe(false);
+    expect(isWorkspaceTokensEnabled({ "workspace-tokens": true }, true)).toBe(true);
   });
 });

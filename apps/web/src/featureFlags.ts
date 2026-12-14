@@ -19,7 +19,8 @@ export type ToggleFeatureFlagId =
   | "persist-action-failed-debug-toasts"
   | "pin-git-progress-toast-preview"
   | "show-debug-task-banner"
-  | "chat-outcome-first";
+  | "chat-outcome-first"
+  | "workspace-tokens";
 
 type FeatureFlagState = Record<ToggleFeatureFlagId, boolean>;
 
@@ -30,6 +31,7 @@ const DEFAULT_FEATURE_FLAG_STATE: FeatureFlagState = {
   "pin-git-progress-toast-preview": false,
   "show-debug-task-banner": false,
   "chat-outcome-first": false,
+  "workspace-tokens": false,
 };
 
 export const FEATURE_FLAGS: readonly FeatureFlag[] = [
@@ -67,6 +69,14 @@ export const FEATURE_FLAGS: readonly FeatureFlag[] = [
     description: "Lead each turn with what changed and whether checks passed. Dev builds only.",
     defaultEnabled: DEFAULT_FEATURE_FLAG_STATE["chat-outcome-first"],
   },
+  {
+    id: "workspace-tokens",
+    kind: "toggle",
+    label: "Workspace redesign tokens",
+    description:
+      "Dark colours and the 8, 12, 16 radius scale from the workspace redesign. Dev builds only.",
+    defaultEnabled: DEFAULT_FEATURE_FLAG_STATE["workspace-tokens"],
+  },
 ];
 
 const listeners = new Set<() => void>();
@@ -101,6 +111,10 @@ function normalizeFeatureFlagState(value: unknown): FeatureFlagState {
       typeof record["chat-outcome-first"] === "boolean"
         ? record["chat-outcome-first"]
         : DEFAULT_FEATURE_FLAG_STATE["chat-outcome-first"],
+    "workspace-tokens":
+      typeof record["workspace-tokens"] === "boolean"
+        ? record["workspace-tokens"]
+        : DEFAULT_FEATURE_FLAG_STATE["workspace-tokens"],
   };
 }
 
@@ -147,7 +161,7 @@ function writeFeatureFlagState(state: FeatureFlagState): void {
   }
 }
 
-function subscribeFeatureFlags(listener: () => void): () => void {
+export function subscribeFeatureFlags(listener: () => void): () => void {
   listeners.add(listener);
 
   if (typeof window === "undefined") {
@@ -203,4 +217,21 @@ export function useChatOutcomeFirstEnabled(): boolean {
 /** Non-hook read for places outside React render (settings search filters). */
 export function readChatOutcomeFirstEnabled(): boolean {
   return isChatOutcomeFirstEnabled(readFeatureFlagState());
+}
+
+/**
+ * The workspace redesign's dark tokens and radius scale (DESIGN.md section 9) are built behind
+ * this switch. Like `chat-outcome-first`, it is off outside dev builds whatever the stored flag
+ * says, so Stable and Beta keep the shipped tokens until the cut-over removes the switch.
+ */
+export function isWorkspaceTokensEnabled(
+  values: Pick<FeatureFlagState, "workspace-tokens">,
+  isDev: boolean = import.meta.env.DEV,
+): boolean {
+  return isDev && values["workspace-tokens"];
+}
+
+/** Non-hook read for the theme applier, which runs outside React render. */
+export function readWorkspaceTokensEnabled(): boolean {
+  return isWorkspaceTokensEnabled(readFeatureFlagState());
 }

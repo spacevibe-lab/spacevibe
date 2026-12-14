@@ -824,3 +824,55 @@ describe("resolveProfileThemeAccent", () => {
     ).toEqual({ light: "#339cff", dark: "#339cff" });
   });
 });
+
+function redChannel(hex: string | undefined): number {
+  return Number.parseInt((hex ?? "#000000").slice(1, 3), 16);
+}
+
+describe("workspace redesign tokens", () => {
+  const build = (
+    variant: "dark" | "light",
+    workspaceTokens: boolean,
+    state: typeof DEFAULT_THEME_STATE = DEFAULT_THEME_STATE,
+  ) =>
+    buildThemeCssVariables(resolveThemePack(state, variant), variant, { workspaceTokens })
+      .variables;
+
+  it("sets the section 9 dark values on the SpaceVibe preset when the switch is on", () => {
+    const variables = build("dark", true);
+    expect(variables["--border"]).toBe("#262626");
+    expect(variables["--color-border"]).toBe("#262626");
+    expect(variables["--sidebar-border"]).toBe("#262626");
+    expect(variables["--muted-foreground"]).toBe("#8f8f8f");
+    expect(variables["--color-background-button-secondary-hover"]).toBe("#222224");
+    expect(variables["--sidebar-accent"]).toBe("#222224");
+    expect(variables["--sidebar-selected"]).toBe("#2c2c2e");
+    expect(variables["--row-hover"]).toBe("#222224");
+    expect(variables["--open-item"]).toBe("#2c2c2e");
+    expect(variables["--terminal-surface"]).toBe("#171717");
+  });
+
+  it("changes nothing with the switch off", () => {
+    const off = build("dark", false);
+    expect(off).toEqual(
+      buildThemeCssVariables(resolveThemePack(DEFAULT_THEME_STATE, "dark"), "dark").variables,
+    );
+    expect(off["--row-hover"]).toBe("");
+    expect(off["--open-item"]).toBe("");
+    expect(off["--terminal-surface"]).toBe("");
+  });
+
+  it("leaves the light theme unchanged", () => {
+    expect(build("light", true)).toEqual(build("light", false));
+  });
+
+  it("leaves other dark packs unchanged", () => {
+    const linear = setThemeCodeThemeId(DEFAULT_THEME_STATE, "dark", "linear");
+    expect(build("dark", true, linear)).toEqual(build("dark", false, linear));
+  });
+
+  it("keeps a hovered row fainter than the open one", () => {
+    const variables = build("dark", true);
+    expect(redChannel(variables["--row-hover"])).toBeLessThan(redChannel(variables["--open-item"]));
+  });
+});

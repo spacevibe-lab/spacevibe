@@ -4,6 +4,7 @@
 // Exports: useTheme for mode, resolved variant, theme-pack import/export, and active theme metadata.
 
 import { useEffect, useSyncExternalStore } from "react";
+import { readWorkspaceTokensEnabled, subscribeFeatureFlags } from "../featureFlags";
 import { readDesktopWindowTranslucency } from "../lib/desktopWindowTranslucency";
 import {
   DEFAULT_THEME_STATE,
@@ -182,10 +183,12 @@ function applyThemeState(state: ThemeState, suppressTransitions = false) {
   const variant = resolveThemeVariant(state.mode, getSystemDark());
   const activeTheme = resolveThemePack(state, variant);
   const translucency = state.translucency[variant];
+  const workspaceTokens = readWorkspaceTokensEnabled();
   const cssVariableBuild = buildThemeCssVariables(activeTheme, variant, {
     windowTranslucency: readDesktopWindowTranslucency(),
     systemUiFont: state.systemUiFont,
     translucency,
+    workspaceTokens,
   });
 
   root.classList.toggle("dark", variant === "dark");
@@ -194,6 +197,8 @@ function applyThemeState(state: ThemeState, suppressTransitions = false) {
   root.setAttribute("data-theme-variant", variant);
   root.setAttribute("data-window-material", cssVariableBuild.material);
   root.setAttribute("data-window-translucency", cssVariableBuild.translucencyScope);
+  // Scopes the workspace redesign's radius scale in index.css (dark only, dev-only switch).
+  root.setAttribute("data-workspace-tokens", workspaceTokens ? "on" : "off");
 
   for (const [name, value] of Object.entries(cssVariableBuild.variables)) {
     if (value.trim().length === 0) {
@@ -270,6 +275,8 @@ function syncDesktopWindowMaterial(cssMaterial: WindowMaterial, blur: number | n
 // Apply immediately on module load to minimize flash before React mounts.
 if (typeof document !== "undefined") {
   applyThemeState(readStoredThemeState());
+  // The dev-only `workspace-tokens` switch changes the projected tokens, so re-apply on a flip.
+  subscribeFeatureFlags(() => applyThemeState(readStoredThemeState(), true));
 }
 
 // ─── Public hook ──────────────────────────────────────────────────────────
