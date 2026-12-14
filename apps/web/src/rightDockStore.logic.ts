@@ -24,6 +24,9 @@ const RIGHT_DOCK_PANE_KINDS = [
   "subagents",
   "canvas",
   "backgroundTasks",
+  "environment",
+  "hub",
+  "library",
 ] as const;
 
 export type RightDockPaneKind = (typeof RIGHT_DOCK_PANE_KINDS)[number];
@@ -77,6 +80,24 @@ const SINGLETON_PANE_KINDS: ReadonlySet<RightDockPaneKind> = new Set(
   RIGHT_DOCK_PANE_KINDS.filter((kind) => !MULTI_INSTANCE_PANE_KINDS.has(kind)),
 );
 
+// Panes that exist only under the dev-only workspace right-panel switch (D34, D38). While the
+// switch is off they are dropped on rehydrate and closed on a live flip, so a dev profile that
+// tried the switch never leaves Stable-shaped state behind.
+const WORKSPACE_RIGHT_PANEL_PANE_KINDS: ReadonlySet<RightDockPaneKind> = new Set([
+  "environment",
+  "hub",
+  "library",
+]);
+
+export function isWorkspaceRightPanelPaneKind(kind: RightDockPaneKind): boolean {
+  return WORKSPACE_RIGHT_PANEL_PANE_KINDS.has(kind);
+}
+
+export interface RightDockSanitizeOptions {
+  /** Keep the workspace right-panel kinds (Environment, Hub, Library). */
+  readonly allowWorkspaceRightPanelPanes: boolean;
+}
+
 export function isSingletonPaneKind(kind: RightDockPaneKind): boolean {
   return SINGLETON_PANE_KINDS.has(kind);
 }
@@ -97,12 +118,18 @@ export function isRightDockPaneKind(value: unknown): value is RightDockPaneKind 
 // (e.g. a kind that was renamed or removed) can crash the dock during render.
 // Drop any pane we no longer understand and keep the active tab pointing at a
 // surviving pane.
-function sanitizePersistedPane(value: unknown): RightDockPane | null {
+function sanitizePersistedPane(
+  value: unknown,
+  options: RightDockSanitizeOptions,
+): RightDockPane | null {
   if (!isPlainObject(value)) {
     return null;
   }
   const candidate = value;
   if (typeof candidate.id !== "string" || !isRightDockPaneKind(candidate.kind)) {
+    return null;
+  }
+  if (!options.allowWorkspaceRightPanelPanes && isWorkspaceRightPanelPaneKind(candidate.kind)) {
     return null;
   }
   return {
@@ -135,14 +162,21 @@ function sanitizePersistedPane(value: unknown): RightDockPane | null {
   };
 }
 
-export function sanitizeRightDockThreadState(value: unknown): RightDockThreadState {
+const DEFAULT_SANITIZE_OPTIONS: RightDockSanitizeOptions = {
+  allowWorkspaceRightPanelPanes: false,
+};
+
+export function sanitizeRightDockThreadState(
+  value: unknown,
+  options: RightDockSanitizeOptions = DEFAULT_SANITIZE_OPTIONS,
+): RightDockThreadState {
   if (!isPlainObject(value)) {
     return createDefaultRightDockState();
   }
   const candidate = value;
   const sanitizedPanes = Array.isArray(candidate.panes)
     ? candidate.panes
-        .map(sanitizePersistedPane)
+        .map((pane) => sanitizePersistedPane(pane, options))
         .filter((pane): pane is RightDockPane => pane !== null)
     : [];
   const persistedActivePaneId =
@@ -173,10 +207,21 @@ export function sanitizeRightDockThreadState(value: unknown): RightDockThreadSta
 
 export function sanitizeRightDockStateByThreadId(
   value: unknown,
+  options: RightDockSanitizeOptions = DEFAULT_SANITIZE_OPTIONS,
 ): Record<string, RightDockThreadState> {
   return sanitizeStringKeyedRecord(value, (raw) =>
-    raw === undefined ? null : sanitizeRightDockThreadState(raw),
+    raw === undefined ? null : sanitizeRightDockThreadState(raw, options),
   );
+}
+
+/** Closes every workspace right-panel pane, keeping the active tab on a surviving pane. */
+export function removeWorkspaceRightPanelPanesInState(
+  state: RightDockThreadState,
+): RightDockThreadState {
+  if (!state.panes.some((pane) => isWorkspaceRightPanelPaneKind(pane.kind))) {
+    return state;
+  }
+  return sanitizeRightDockThreadState(state, { allowWorkspaceRightPanelPanes: false });
 }
 
 export interface OpenPaneInput {

@@ -682,6 +682,16 @@ export interface SurfacePanelToggleState {
 
 const SURFACE_PANEL_TOGGLE_CLASS_NAME = cn(CHAT_HEADER_TOGGLE_CLASS_NAME, "!size-7 [&_svg]:mx-0");
 
+/** The amber dot a header toggle carries while its panel needs the user (e.g. a rate limit). */
+export function HeaderAttentionDot() {
+  return (
+    <span
+      className="absolute right-0.5 top-0.5 size-1.5 rounded-full bg-amber-500 dark:bg-amber-300/90"
+      aria-hidden
+    />
+  );
+}
+
 /** Header chip that opens/closes a right-side surface panel — the shared form of
  *  what used to be identical ProjectToggle/LibraryToggle implementations. */
 export function SurfacePanelToggle({
@@ -712,12 +722,7 @@ export function SurfacePanelToggle({
             size="xs"
           >
             <SurfaceChipIcon icon={icon} className="size-4" />
-            {state.attention ? (
-              <span
-                className="absolute right-0.5 top-0.5 size-1.5 rounded-full bg-amber-500 dark:bg-amber-300/90"
-                aria-hidden
-              />
-            ) : null}
+            {state.attention ? <HeaderAttentionDot /> : null}
           </Toggle>
         }
       />

@@ -14,7 +14,7 @@ import { useComposerDraftStore } from "~/composerDraftStore";
 import { useTranslation } from "~/i18n";
 import { showUndoToast } from "~/lib/threadUndoToast";
 import { cn, randomUUID } from "~/lib/utils";
-import { ensureNativeApi } from "~/nativeApi";
+import { ensureNativeApi, readNativeApi } from "~/nativeApi";
 import { useRightDockStore } from "~/rightDockStore";
 import type { RightDockPane } from "~/rightDockStore.logic";
 import { routeSingleDockPaneOpenRequest } from "../chat/dockPaneOpenRequest";
@@ -35,6 +35,7 @@ import {
   canvasWritesInFlight,
   subscribeCanvasWrites,
 } from "./canvasWorkCache";
+import type { DesignCanvasAccessState } from "./designCanvasAccess";
 import { useCanvasLibrary } from "./useCanvasLibrary";
 
 /** Opens a work in a chat's right dock, next to that chat. */
@@ -42,6 +43,41 @@ export function openCanvasPane(threadId: ThreadId, workId: string, pageId?: stri
   useRightDockStore
     .getState()
     .openPane(threadId, { kind: "canvas", canvasWorkId: workId, canvasPageId: pageId ?? null });
+}
+
+/**
+ * What "open Design" does for a chat, wherever it is offered: without SpaceVibe Pro it goes to
+ * the locked canvas page; with it, the chat's latest canvas opens beside the chat, and with none
+ * linked yet it goes to the canvas page to pick or create one. Returns null while access is
+ * still unknown, so callers leave the entry out instead of offering a dead control.
+ */
+export function resolveOpenDesignCanvas(input: {
+  readonly access: DesignCanvasAccessState;
+  readonly threadId: ThreadId;
+  readonly navigateToCanvas: () => void;
+}): (() => void) | null {
+  const { access, threadId, navigateToCanvas } = input;
+  if (access === "locked") return navigateToCanvas;
+  if (access !== "granted") return null;
+  return () => {
+    const api = readNativeApi();
+    if (!api) return;
+    void api.canvas
+      .list({ threadId, limit: 1 })
+      .then(async (linked) => {
+        const work = linked.works[0];
+        if (!work) {
+          navigateToCanvas();
+          return;
+        }
+        const document = await api.canvas.get({ workId: work.id });
+        const page = document.chats.find((chat) => chat.threadId === threadId)?.pageId;
+        openCanvasPane(threadId, work.id, page);
+      })
+      .catch(() => {
+        navigateToCanvas();
+      });
+  };
 }
 
 /**

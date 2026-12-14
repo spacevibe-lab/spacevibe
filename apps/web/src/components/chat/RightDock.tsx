@@ -33,7 +33,7 @@ import type {
 import { resolveActivePane } from "~/rightDockStore.logic";
 import { Button } from "../ui/button";
 import { IconButton } from "../ui/icon-button";
-import { Menu, MenuItem, MenuTrigger } from "../ui/menu";
+import { Menu, MenuGroup, MenuGroupLabel, MenuItem, MenuTrigger } from "../ui/menu";
 import {
   probeSidebarWidth,
   Sidebar,
@@ -89,6 +89,11 @@ interface RightDockProps {
   // swapping the generic kind icon for its live state glyph.
   paneIconOverrides?: Record<string, ReactNode | undefined>;
   addMenuKinds: readonly RightDockPaneKind[];
+  /**
+   * Labelled `+` menu entries (workspace right-panel switch). When set they replace the
+   * kind-label entries built from `addMenuKinds`, and hub-only items sit under a group label.
+   */
+  addMenuItems?: readonly RightDockLauncherItem[] | undefined;
   launcherItems?: readonly RightDockLauncherItem[];
   /** A plain "+" for hosts whose only addable thing is one kind (no menu to choose from). */
   addAction?: { label: string; onClick: () => void };
@@ -146,6 +151,47 @@ function RightDockLauncher(props: {
   );
 }
 
+function RightDockAddMenuItem(props: {
+  item: RightDockLauncherItem;
+  onAddPane: (kind: RightDockPaneKind) => void;
+}) {
+  const { kind, Icon, label } = props.item;
+  return (
+    <MenuItem
+      disabled={remotePaneUnavailable(kind)}
+      title={remotePaneUnavailable(kind) ? REMOTE_NATIVE_UNAVAILABLE : undefined}
+      onClick={() => props.onAddPane(kind)}
+    >
+      <Icon className="size-3.5 shrink-0" />
+      <span>{label}</span>
+    </MenuItem>
+  );
+}
+
+function RightDockAddMenuItems(props: {
+  items: readonly RightDockLauncherItem[];
+  onAddPane: (kind: RightDockPaneKind) => void;
+}) {
+  const { t } = useTranslation();
+  const everyChat = props.items.filter((item) => item.group === undefined);
+  const hubOnly = props.items.filter((item) => item.group === "hub");
+  return (
+    <>
+      {everyChat.map((item) => (
+        <RightDockAddMenuItem key={item.kind} item={item} onAddPane={props.onAddPane} />
+      ))}
+      {hubOnly.length > 0 ? (
+        <MenuGroup>
+          <MenuGroupLabel>{t("chat:rightPanel_inAHub")}</MenuGroupLabel>
+          {hubOnly.map((item) => (
+            <RightDockAddMenuItem key={item.kind} item={item} onAddPane={props.onAddPane} />
+          ))}
+        </MenuGroup>
+      ) : null}
+    </>
+  );
+}
+
 // Persist which keep-mounted panes (e.g. terminals) have been activated so they
 // stay in the DOM while another tab is selected, pruned to live panes so closed
 // panes drop out and the set never leaks across thread switches. The set is
@@ -178,6 +224,10 @@ function useKeepMountedPaneIds(
 }
 
 export function RightDock(props: RightDockProps) {
+  // The labelled entries (workspace right-panel switch) or one per addable kind, by kind label.
+  const addMenuEntries: readonly RightDockLauncherItem[] =
+    props.addMenuItems ??
+    props.addMenuKinds.map((kind) => ({ kind, ...getRightDockPaneMeta(kind) }));
   const { t } = useTranslation();
 
   const activePane = resolveActivePane(props.state);
@@ -387,7 +437,7 @@ export function RightDock(props: RightDockProps) {
                 onClose: () => props.onClosePane(pane.id),
               }))}
               trailing={
-                props.state.panes.length === 0 ? null : props.addMenuKinds.length > 0 ? (
+                props.state.panes.length === 0 ? null : addMenuEntries.length > 0 ? (
                   <Menu modal={false}>
                     <MenuTrigger
                       render={
@@ -403,22 +453,7 @@ export function RightDock(props: RightDockProps) {
                       <PlusSignIcon className="size-4" />
                     </MenuTrigger>
                     <ComposerPickerMenuPopup align="end" side="bottom" className="w-44 min-w-44">
-                      {props.addMenuKinds.map((kind) => {
-                        const { Icon, label } = getRightDockPaneMeta(kind);
-                        return (
-                          <MenuItem
-                            key={kind}
-                            disabled={remotePaneUnavailable(kind)}
-                            title={
-                              remotePaneUnavailable(kind) ? REMOTE_NATIVE_UNAVAILABLE : undefined
-                            }
-                            onClick={() => props.onAddPane(kind)}
-                          >
-                            <Icon className="size-3.5 shrink-0" />
-                            <span>{label}</span>
-                          </MenuItem>
-                        );
-                      })}
+                      <RightDockAddMenuItems items={addMenuEntries} onAddPane={props.onAddPane} />
                     </ComposerPickerMenuPopup>
                   </Menu>
                 ) : props.addAction ? (

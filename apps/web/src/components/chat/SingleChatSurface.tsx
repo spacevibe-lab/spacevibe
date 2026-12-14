@@ -90,6 +90,9 @@ import { FloatingBrowserPanel } from "./FloatingBrowserPanel";
 import { shouldRenderFloatingBrowserPanel } from "./floatingBrowserPanel.logic";
 import { PanelStateMessage } from "./PanelStateMessage";
 import { RightDock } from "./RightDock";
+import { WorkspacePaneSlot } from "./WorkspacePaneSlot";
+import { selectWorkspacePaneAvailability, useWorkspacePaneSlotStore } from "./workspacePaneSlots";
+import { useWorkspaceRightPanelEnabled } from "~/featureFlags";
 import { SidechatDockPane, useSidechatDockPanePruning } from "./SidechatDockPane";
 import { SubagentsDockPane } from "./SubagentsDockPane";
 import { BackgroundTasksDockPane } from "./BackgroundTasksDockPane";
@@ -108,6 +111,7 @@ import { routeSingleDockPaneOpenRequest } from "./dockPaneOpenRequest";
 import {
   canvasDockPaneIcons,
   openCanvasPaneForAgent,
+  resolveOpenDesignCanvas,
   useCanvasPaneOpenRequests,
 } from "../canvas/canvasPane";
 import { CanvasDockPaneLocked } from "../canvas/CanvasProLocked";
@@ -247,12 +251,24 @@ export function SingleChatSurface(props: {
     isGitRepo: hasGitRepository,
   });
   const hasDeviceSupport = useDeviceSupport();
+  const canvasAccess = useDesignCanvasAccess();
+  const workspaceRightPanelEnabled = useWorkspaceRightPanelEnabled();
+  const workspacePaneAvailability = useWorkspacePaneSlotStore(
+    selectWorkspacePaneAvailability(props.threadId),
+  );
   const dockLauncherItems = resolveRightDockLauncherItems(
     {
       hasWorkspace: workspaceRoot !== null,
       hasGitRepository,
       hasReview: dockDiffTotals.fileCount > 0,
       hasDeviceSupport,
+      workspaceRightPanel: workspaceRightPanelEnabled
+        ? {
+            hasEnvironment: workspacePaneAvailability.environment,
+            hasDesign: canvasAccess !== "pending",
+            isHubChat: workspacePaneAvailability.hub,
+          }
+        : null,
     },
     t,
   );
@@ -766,7 +782,6 @@ export function SingleChatSurface(props: {
   });
   // An agent's canvas work opens the canvas beside its chat, like its browser and device work;
   // never without SpaceVibe Pro (the host sends no canvas activity then either).
-  const canvasAccess = useDesignCanvasAccess();
   useCanvasPaneOpenRequests({
     onOpenPaneRequested:
       canvasAccess === "granted"
@@ -895,6 +910,16 @@ export function SingleChatSurface(props: {
   const handleAddDockPane = (kind: RightDockPaneKind) => {
     if (kind === "sidechat") {
       void createDockSidechat();
+      return;
+    }
+    if (kind === "canvas") {
+      // Design lands where the former header button did (D37): the chat's latest canvas,
+      // the canvas page to pick one, or the locked page without Pro.
+      resolveOpenDesignCanvas({
+        access: canvasAccess,
+        threadId: props.threadId,
+        navigateToCanvas: () => void navigate({ to: "/canvas" }),
+      })?.();
       return;
     }
     requestImmediateDockHydration(kind);
@@ -1063,6 +1088,11 @@ export function SingleChatSurface(props: {
         );
       case "backgroundTasks":
         return <BackgroundTasksDockPane hostThreadId={props.threadId} />;
+      case "environment":
+      case "hub":
+      case "library":
+        // ChatView owns these panels and portals them into the slot.
+        return <WorkspacePaneSlot threadId={props.threadId} kind={pane.kind} />;
       case "sidechat":
         return (
           <SidechatDockPane
@@ -1282,6 +1312,7 @@ export function SingleChatSurface(props: {
           widthStorageKey={`chat_right_dock_width:${props.threadId}`}
           shouldAcceptWidth={shouldAcceptDockWidth}
           addMenuKinds={availableDockPaneKinds}
+          addMenuItems={workspaceRightPanelEnabled ? dockLauncherItems : undefined}
           launcherItems={dockLauncherItems}
           motionKey={props.threadId}
           activePaneRuntimeMode={

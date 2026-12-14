@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 
-import { resolveAuxiliarySurface, resolveProjectPanelEnabled } from "./auxiliaryPanel.logic";
+import {
+  resolveAuxiliarySurface,
+  resolveProjectPanelEnabled,
+  resolveWorkspacePaneDefault,
+} from "./auxiliaryPanel.logic";
 
 describe("auxiliary panel slot", () => {
   it("shows Project only for group containers", () => {
@@ -88,5 +92,48 @@ describe("resolveAuxiliarySurface", () => {
         choice: { projectId: "project-1", surface: "library" },
       }),
     ).toBeNull();
+  });
+});
+
+describe("resolveWorkspacePaneDefault", () => {
+  const settled = {
+    inputsSettled: true,
+    dockOpen: false,
+    hubDefaultOpen: false,
+    environmentDefaultOpen: false,
+  };
+
+  it("waits while the thread or the hub check is still loading", () => {
+    expect(
+      resolveWorkspacePaneDefault({
+        ...settled,
+        inputsSettled: false,
+        environmentDefaultOpen: true,
+      }),
+    ).toEqual({ settle: false, open: null });
+  });
+
+  it("leaves an open panel alone and settles", () => {
+    expect(
+      resolveWorkspacePaneDefault({ ...settled, dockOpen: true, hubDefaultOpen: true }),
+    ).toEqual({ settle: true, open: null });
+  });
+
+  it("prefers Hub in a hub chat, then Environment", () => {
+    expect(
+      resolveWorkspacePaneDefault({
+        ...settled,
+        hubDefaultOpen: true,
+        environmentDefaultOpen: true,
+      }),
+    ).toEqual({ settle: true, open: "hub" });
+    expect(resolveWorkspacePaneDefault({ ...settled, environmentDefaultOpen: true })).toEqual({
+      settle: true,
+      open: "environment",
+    });
+  });
+
+  it("keeps waiting while no tab is due", () => {
+    expect(resolveWorkspacePaneDefault(settled)).toEqual({ settle: false, open: null });
   });
 });

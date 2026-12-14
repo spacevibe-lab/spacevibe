@@ -8,6 +8,7 @@ import {
   isRightDockPaneKind,
   movePaneInState,
   openPaneInState,
+  removeWorkspaceRightPanelPanesInState,
   resolveVisibleDockSidechatThreadIds,
   sanitizeRightDockStateByThreadId,
   sanitizeRightDockThreadState,
@@ -470,5 +471,55 @@ describe("terminal panes", () => {
     });
     expect(state.panes.map((pane) => pane.id)).toEqual(["terminal-a", "terminal-b", "terminal-c"]);
     expect(state.activePaneId).toBe("terminal-b");
+  });
+});
+
+describe("workspace right-panel panes", () => {
+  const persisted = {
+    open: true,
+    activePaneId: "env",
+    panes: [
+      { id: "term", kind: "terminal" },
+      { id: "env", kind: "environment" },
+      { id: "hub", kind: "hub" },
+      { id: "lib", kind: "library" },
+    ],
+  };
+
+  it("drops Environment, Hub and Library on rehydrate while the switch is off", () => {
+    const state = sanitizeRightDockThreadState(persisted);
+    expect(state.panes.map((pane) => pane.id)).toEqual(["term"]);
+    expect(state.activePaneId).toBe("term");
+  });
+
+  it("keeps them while the switch is on", () => {
+    const state = sanitizeRightDockThreadState(persisted, { allowWorkspaceRightPanelPanes: true });
+    expect(state.panes.map((pane) => pane.kind)).toEqual([
+      "terminal",
+      "environment",
+      "hub",
+      "library",
+    ]);
+    expect(state.activePaneId).toBe("env");
+  });
+
+  it("closes them live and keeps other state untouched", () => {
+    const on = sanitizeRightDockThreadState(persisted, { allowWorkspaceRightPanelPanes: true });
+    const off = removeWorkspaceRightPanelPanesInState(on);
+    expect(off.panes.map((pane) => pane.id)).toEqual(["term"]);
+    expect(off.activePaneId).toBe("term");
+    expect(off.open).toBe(true);
+    const plain = sanitizeRightDockThreadState({
+      open: true,
+      panes: [{ id: "t", kind: "terminal" }],
+    });
+    expect(removeWorkspaceRightPanelPanesInState(plain)).toBe(plain);
+  });
+
+  it("treats each as a single tab", () => {
+    let state = createDefaultRightDockState();
+    state = openPaneInState(state, { paneId: "a", kind: "environment" });
+    state = openPaneInState(state, { paneId: "b", kind: "environment" });
+    expect(state.panes.map((pane) => pane.id)).toEqual(["a"]);
   });
 });

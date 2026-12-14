@@ -502,6 +502,8 @@
   "toggleLibraryPanel": "Toggle library panel",
   "toggleRightSidebar": "Toggle right sidebar",
   "toggleTerminal": "Toggle terminal",
+  "rightPanel_design": "Design",
+  "rightPanel_inAHub": "In a hub",
   "emptyState_whatToDoIn": "What should we do in",
   "pinned_messageUnavailable": "(message unavailable)",
   "activeContextLimit": "Active context limit:",

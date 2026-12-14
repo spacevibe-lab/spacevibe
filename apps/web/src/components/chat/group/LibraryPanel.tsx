@@ -7,7 +7,7 @@
 //          status pill.
 // Layer: Chat UI component
 
-import { SidePanelOverlay } from "~/components/chat/SidePanelOverlay";
+import { SidePanelOverlay, type SidePanelVariant } from "~/components/chat/SidePanelOverlay";
 import type { LibraryCommit, LibraryEntry, ProjectId } from "@spacevibe/contracts";
 import { formatBytes } from "@spacevibe/shared/formatBytes";
 import {
@@ -81,7 +81,7 @@ import { useTranslation } from "~/i18n";
 
 export interface LibraryPanelProps {
   open: boolean;
-  variant: "docked" | "floating";
+  variant: SidePanelVariant;
   projectId: ProjectId | null;
   onClose: () => void;
 }
@@ -359,26 +359,31 @@ export function LibraryPanel({ open, variant, projectId, onClose }: LibraryPanel
           >
             <HistoryIcon className="size-3.5" />
           </IconButton>
-          <IconButton
-            type="button"
-            label={fullHeight ? t("workspace:collapseLibrary") : t("workspace:expandLibrary")}
-            tooltip={fullHeight ? t("workspace:collapse") : t("chat:generatedImage_expand")}
-            onClick={() => setFullHeight((current) => !current)}
-          >
-            {fullHeight ? (
-              <PanelCollapseIcon className="size-3.5" />
-            ) : (
-              <PanelExpandIcon className="size-3.5" />
-            )}
-          </IconButton>
-          <IconButton
-            type="button"
-            label={t("workspace:closeLibrary")}
-            tooltip={t("common:app_close")}
-            onClick={onClose}
-          >
-            <XIcon className="size-3.5" />
-          </IconButton>
+          {/* As a right-panel tab, the dock's maximize and the tab's close replace these. */}
+          {variant === "pane" ? null : (
+            <>
+              <IconButton
+                type="button"
+                label={fullHeight ? t("workspace:collapseLibrary") : t("workspace:expandLibrary")}
+                tooltip={fullHeight ? t("workspace:collapse") : t("chat:generatedImage_expand")}
+                onClick={() => setFullHeight((current) => !current)}
+              >
+                {fullHeight ? (
+                  <PanelCollapseIcon className="size-3.5" />
+                ) : (
+                  <PanelExpandIcon className="size-3.5" />
+                )}
+              </IconButton>
+              <IconButton
+                type="button"
+                label={t("workspace:closeLibrary")}
+                tooltip={t("common:app_close")}
+                onClick={onClose}
+              >
+                <XIcon className="size-3.5" />
+              </IconButton>
+            </>
+          )}
         </div>
       </div>
 

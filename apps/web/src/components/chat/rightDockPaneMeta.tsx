@@ -20,8 +20,11 @@ import {
   GitPullRequestIcon,
   GlobeIcon,
   InfoIcon,
+  LibraryIcon,
+  PanelTopOpenIcon,
   SidechatIcon,
   TerminalIcon,
+  WorkflowIcon,
 } from "~/lib/icons";
 import { type RightDockPane, type RightDockPaneKind } from "~/rightDockStore.logic";
 import { CHAT_SURFACE_CHIP_ICON_CLASS_NAME, SurfaceChipIcon } from "./chatHeaderControls";
@@ -35,6 +38,8 @@ export interface RightDockPaneMeta {
 
 export interface RightDockLauncherItem extends RightDockPaneMeta {
   kind: RightDockPaneKind;
+  /** Items offered only in a hub chat sit under an "In a hub" label in the `+` menu. */
+  group?: "hub";
 }
 
 export const RIGHT_DOCK_PANE_META: Record<RightDockPaneKind, RightDockPaneMeta> = {
@@ -53,6 +58,9 @@ export const RIGHT_DOCK_PANE_META: Record<RightDockPaneKind, RightDockPaneMeta> 
   subagents: { label: "Subagents", Icon: BotIcon },
   canvas: { label: "SpaceVibe Design", Icon: CanvasIcon },
   backgroundTasks: { label: "Background tasks", Icon: BackgroundTrayIcon },
+  environment: { label: "Environment", Icon: PanelTopOpenIcon },
+  hub: { label: "Hub", Icon: WorkflowIcon },
+  library: { label: "Library", Icon: LibraryIcon },
 };
 
 const RIGHT_DOCK_PANE_LABEL_KEYS: Record<RightDockPaneKind, string> = {
@@ -68,6 +76,9 @@ const RIGHT_DOCK_PANE_LABEL_KEYS: Record<RightDockPaneKind, string> = {
   subagents: "chat:subagents",
   canvas: "workspace:canvasTitle",
   backgroundTasks: "chat:backgroundTasks",
+  environment: "chat:general_environmentPanel",
+  hub: "workspace:hub",
+  library: "chat:library",
 };
 
 // Neutral fallback for any pane kind we no longer recognize (e.g. stale
@@ -102,12 +113,32 @@ const RIGHT_DOCK_LAUNCHER_ORDER: readonly RightDockPaneKind[] = [
   "git",
 ];
 
+// Under the workspace right-panel switch the `+` menu also offers Environment and Design for
+// every chat, and Hub and Library in a hub chat (D34, D37, D38).
+const WORKSPACE_RIGHT_PANEL_LAUNCHER_ORDER: readonly RightDockPaneKind[] = [
+  ...RIGHT_DOCK_LAUNCHER_ORDER,
+  "environment",
+  "canvas",
+  "hub",
+  "library",
+];
+
 const RIGHT_DOCK_LAUNCHER_LABEL_KEYS: Partial<Record<RightDockPaneKind, string>> = {
   diff: "chat:review",
   explorer: "workspace:toolCallDetails_filesSection",
   sidechat: "chat:sideChats",
   git: "git:gitPanel_title",
+  canvas: "chat:rightPanel_design",
 };
+
+export interface WorkspaceRightPanelLauncherInput {
+  /** The chat shows Environment (it does outside the editor rail). */
+  readonly hasEnvironment: boolean;
+  /** Design canvas access is known; while it is still pending the item is left out. */
+  readonly hasDesign: boolean;
+  /** A hub (group) chat, which offers Hub and Library. */
+  readonly isHubChat: boolean;
+}
 
 export function resolveRightDockLauncherItems(
   input: {
@@ -120,10 +151,14 @@ export function resolveRightDockLauncherItems(
      * from this machine to make it work.
      */
     hasDeviceSupport?: boolean;
+    /** Set only while the dev-only workspace right-panel switch is on. */
+    workspaceRightPanel?: WorkspaceRightPanelLauncherInput | null;
   },
   translate: typeof t = t,
 ): readonly RightDockLauncherItem[] {
-  return RIGHT_DOCK_LAUNCHER_ORDER.flatMap((kind) => {
+  const workspace = input.workspaceRightPanel ?? null;
+  const order = workspace ? WORKSPACE_RIGHT_PANEL_LAUNCHER_ORDER : RIGHT_DOCK_LAUNCHER_ORDER;
+  return order.flatMap((kind) => {
     if (kind === "diff" && !input.hasReview) {
       return [];
     }
@@ -136,6 +171,15 @@ export function resolveRightDockLauncherItems(
     if (kind === "device" && input.hasDeviceSupport !== true) {
       return [];
     }
+    if (kind === "environment" && workspace?.hasEnvironment !== true) {
+      return [];
+    }
+    if (kind === "canvas" && workspace?.hasDesign !== true) {
+      return [];
+    }
+    if ((kind === "hub" || kind === "library") && workspace?.isHubChat !== true) {
+      return [];
+    }
     const meta = getRightDockPaneMeta(kind, translate);
     const launcherLabel = RIGHT_DOCK_LAUNCHER_LABEL_KEYS[kind];
     return [
@@ -143,6 +187,7 @@ export function resolveRightDockLauncherItems(
         kind,
         Icon: meta.Icon,
         label: launcherLabel ? translate(launcherLabel) : meta.label,
+        ...(kind === "hub" || kind === "library" ? { group: "hub" as const } : {}),
       },
     ];
   });

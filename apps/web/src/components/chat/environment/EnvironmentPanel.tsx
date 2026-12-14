@@ -8,7 +8,7 @@
 //          use floating overlay only. The card surface and content are identical either way.
 // Layer: Environment panel container
 
-import { SidePanelOverlay } from "~/components/chat/SidePanelOverlay";
+import { SidePanelOverlay, type SidePanelVariant } from "~/components/chat/SidePanelOverlay";
 import type {
   AutomationDefinition,
   EditorId,
@@ -106,7 +106,7 @@ export interface EnvironmentPanelProps {
    * `floating` is used when the column is narrow (split chat or right dock open) — overlay
    * only, no content inset.
    */
-  variant: "docked" | "floating";
+  variant: SidePanelVariant;
   gitCwd: string | null;
   openInTarget: string | null;
   githubRepository?: {

@@ -1,4 +1,4 @@
-import { openCanvasPane } from "./canvas/canvasPane";
+import { resolveOpenDesignCanvas } from "./canvas/canvasPane";
 import { CanvasSelectionCard, useCanvasSelectionCard } from "./canvas/CanvasSelectionChip";
 import { type LegendListRef } from "@legendapp/list/react";
 import {
@@ -139,7 +139,14 @@ import {
 } from "../composerSlashCommands";
 import { stripDiffSearchParams } from "../diffRouteSearch";
 import { isDesktopPresentation } from "~/lib/hosts/workspacePresentation";
-import { useFeatureFlags } from "../featureFlags";
+import {
+  useFeatureFlags,
+  useWorkspaceRightPanelEnabled,
+  useWorkspaceTopBarEnabled,
+} from "../featureFlags";
+import { useGroupPanelClosedStore } from "~/groupPanelClosedStore";
+import { createPortal } from "react-dom";
+import { selectWorkspacePaneSlot, useWorkspacePaneSlotStore } from "./chat/workspacePaneSlots";
 import {
   resolveThreadMentionForThreadId,
   useComposerCommandMenuItems,
@@ -430,7 +437,10 @@ import { useProjectAgentSummaries } from "./chat/project/useProjectAgentSummarie
 import { useProjectAgentSummariesStore } from "./chat/project/useProjectAgentSummaries";
 import { GroupPausedBanner } from "./chat/group/GroupPausedBanner";
 import { useProjectInstructionsSource } from "./chat/project/useProjectInstructionsSource";
-import { resolveProjectPanelEnabled } from "./chat/auxiliary/auxiliaryPanel.logic";
+import {
+  resolveProjectPanelEnabled,
+  resolveWorkspacePaneDefault,
+} from "./chat/auxiliary/auxiliaryPanel.logic";
 import { useAuxiliarySurface } from "./chat/auxiliary/useAuxiliarySurface";
 import {
   createGroupNeedsAttentionSelector,
@@ -460,6 +470,7 @@ import {
   COMPOSER_TOOLBAR_CAPSULE_HOVER_CLASS_NAME,
   COMPOSER_TOOLBAR_TRIGGER_TEXT_CLASS_NAME,
   ENVIRONMENT_CONTENT_INSET_MOTION_CLASS,
+  ENVIRONMENT_PANEL_OVERLAY_WRAPPER_CLASS_NAME,
   FILE_DROP_HIGHLIGHT_CLASS_NAME,
 } from "./chat/composerPickerStyles";
 import { getComposerTraitSelection } from "./chat/composerTraits";
@@ -654,6 +665,13 @@ function countTaskIdsOutside(
 // exchange. These never reach a provider and are not persisted; they render the
 // back-and-forth (user request, SpaceVibe's clarifying questions) inline like Codex.
 
+// Right-panel tabs close from their tab; the overlays closed themselves after actions.
+function noopPaneClose() {}
+
+// Threads whose right panel already got its default tab this session (D38, D42), so a closed
+// Environment or Hub tab is not reopened when the thread is visited again.
+const workspacePaneDefaultsAppliedThreadIds = new Set<string>();
+
 export default function ChatView({
   threadId,
   hideHeader: hideHeaderProp,
@@ -724,6 +742,12 @@ export default function ChatView({
   );
   const isEditorRail = presentationMode === "editor";
   const environmentEnabled = !isEditorRail && !hideHeader;
+  const workspaceRightPanelEnabled = useWorkspaceRightPanelEnabled();
+  const workspaceTopBarEnabled = useWorkspaceTopBarEnabled();
+  // Environment, Hub and Library open as right-panel tabs (D34, D38) only where a right panel
+  // exists: the single chat surface. Split panes and the editor rail keep the overlays.
+  const workspacePanes =
+    workspaceRightPanelEnabled && environmentEnabled && surfaceMode === "single";
   const isInactiveSplitPane = surfaceMode === "split" && !isFocusedPane;
   const {
     composerDraft,
@@ -3333,6 +3357,21 @@ export default function ChatView({
   // The terminal's panel toggle mirrors the right dock's collapse control: it shows
   // or hides the side panel only when this thread already has a pane to show.
   const rightDockOpen = useRightDockStore((store) => selectRightDockState(threadId)(store).open);
+  // The tab the right panel shows while it is open; null when it is closed or empty.
+  const visibleDockPaneKind = useRightDockStore((store) => {
+    const dock = selectRightDockState(threadId)(store);
+    if (!dock.open) return null;
+    return dock.panes.find((pane) => pane.id === dock.activePaneId)?.kind ?? null;
+  });
+  const hasHubDockPane = useRightDockStore((store) =>
+    selectRightDockState(threadId)(store).panes.some((pane) => pane.kind === "hub"),
+  );
+  const environmentPaneSlot = useWorkspacePaneSlotStore(
+    selectWorkspacePaneSlot(threadId, "environment"),
+  );
+  const hubPaneSlot = useWorkspacePaneSlotStore(selectWorkspacePaneSlot(threadId, "hub"));
+  const libraryPaneSlot = useWorkspacePaneSlotStore(selectWorkspacePaneSlot(threadId, "library"));
+  const setWorkspacePaneAvailability = useWorkspacePaneSlotStore((store) => store.setAvailability);
   const isMobileViewport = useIsMobile();
   const [mainContentElement, setMainContentElement] = useState<HTMLDivElement | null>(null);
   const [isNarrowChatColumn, setIsNarrowChatColumn] = useState(false);
@@ -3393,10 +3432,12 @@ export default function ChatView({
     defaultOpen: environmentDefaultOpen,
     userPreferenceOpen: environmentPanelPreferenceOpen,
   });
-  const environmentPanelVisible = resolveEnvironmentPanelVisible({
-    environmentEnabled,
-    environmentPanelOpen,
-  });
+  const environmentPanelVisible = workspacePanes
+    ? visibleDockPaneKind === "environment"
+    : resolveEnvironmentPanelVisible({
+        environmentEnabled,
+        environmentPanelOpen,
+      });
   const projectPanelEnabled = resolveProjectPanelEnabled({
     environmentEnabled,
     isGroupContainer,
@@ -3442,6 +3483,60 @@ export default function ChatView({
     },
     [chooseAuxiliarySurface, closeEnvironmentPanelAfterAction],
   );
+  // Right-panel tabs (workspace right-panel switch). The `+` menu offers the tabs this thread
+  // can show; a thread opens on Hub in a hub chat not closed before, else on Environment when
+  // the Environment default setting is on, as the overlays opened (D38, D42).
+  // The tabs have content only once ChatView renders the thread (after its empty-state return).
+  const workspacePanesReady = workspacePanes && activeThread !== undefined;
+  useEffect(() => {
+    if (!workspacePanesReady) return;
+    setWorkspacePaneAvailability(threadId, { environment: true, hub: projectPanelEnabled });
+    return () => setWorkspacePaneAvailability(threadId, null);
+  }, [workspacePanesReady, threadId, projectPanelEnabled, setWorkspacePaneAvailability]);
+  const groupPanelClosedForProject = useGroupPanelClosedStore(
+    (state) => activeProjectId !== null && state.closedProjectIds.includes(activeProjectId),
+  );
+  const hubTabDefaultOpen = projectPanelEnabled && !groupPanelClosedForProject;
+  const environmentTabDefaultOpen =
+    settings.environmentPanelDefaultOpen &&
+    !isCenteredEmptyLanding &&
+    !isTerminalPrimarySurface &&
+    !isMobileViewport;
+  // A loading thread is neither a landing nor a hub yet; the server paths say whether the
+  // hub check can be trusted.
+  const workspacePaneDefaultInputsSettled =
+    workspacePanesReady && threadDetailHydration === "ready" && Boolean(homeDir);
+  useEffect(() => {
+    if (!workspacePanes || workspacePaneDefaultsAppliedThreadIds.has(threadId)) return;
+    const decision = resolveWorkspacePaneDefault({
+      inputsSettled: workspacePaneDefaultInputsSettled,
+      dockOpen: selectRightDockState(threadId)(useRightDockStore.getState()).open,
+      hubDefaultOpen: hubTabDefaultOpen,
+      environmentDefaultOpen: environmentTabDefaultOpen,
+    });
+    if (decision.settle) workspacePaneDefaultsAppliedThreadIds.add(threadId);
+    if (decision.open !== null) openRightDockPane(threadId, { kind: decision.open });
+  }, [
+    workspacePanes,
+    workspacePaneDefaultInputsSettled,
+    threadId,
+    hubTabDefaultOpen,
+    environmentTabDefaultOpen,
+    openRightDockPane,
+  ]);
+  // Closing the Hub tab is remembered per hub, and opening it clears that, as the overlay did.
+  const hubPaneTrackRef = useRef<{ threadId: string; present: boolean } | null>(null);
+  useEffect(() => {
+    if (!workspacePanes || !projectPanelEnabled) {
+      hubPaneTrackRef.current = null;
+      return;
+    }
+    const previous = hubPaneTrackRef.current;
+    hubPaneTrackRef.current = { threadId, present: hasHubDockPane };
+    if (previous === null || previous.threadId !== threadId) return;
+    if (previous.present === hasHubDockPane) return;
+    setGroupPanelClosed(!hasHubDockPane);
+  }, [workspacePanes, projectPanelEnabled, threadId, hasHubDockPane, setGroupPanelClosed]);
   const githubRepositoryQuery = useQuery(
     gitGithubRepositoryQueryOptions(gitBranchSourceCwd, environmentPanelVisible),
   );
@@ -5788,14 +5883,21 @@ export default function ChatView({
   // Full-width single chat: overlay plus transcript/composer inset. Floating overlay when the
   // column is already narrow — right dock open or a split pane (same as header compact mode).
   // Terminal surfaces always float so opening Environment never resizes the terminal workspace.
-  const projectPanelVisible = projectPanelEnabled && auxiliarySurface === "project";
-  const libraryPanelVisible = projectPanelEnabled && auxiliarySurface === "library";
+  const projectPanelVisible =
+    projectPanelEnabled &&
+    (workspacePanes ? visibleDockPaneKind === "hub" : auxiliarySurface === "project");
+  const libraryPanelVisible =
+    projectPanelEnabled &&
+    (workspacePanes ? visibleDockPaneKind === "library" : auxiliarySurface === "library");
   const [hasOpenedLibrary, setHasOpenedLibrary] = useState(false);
   // Latched during render: once the library has been visible, keep it mounted.
   if (libraryPanelVisible && !hasOpenedLibrary) setHasOpenedLibrary(true);
-  const environmentPanelVisibleEffective =
-    environmentPanelVisible && auxiliarySurface !== "project" && auxiliarySurface !== "library";
+  const environmentPanelVisibleEffective = workspacePanes
+    ? environmentPanelVisible
+    : environmentPanelVisible && auxiliarySurface !== "project" && auxiliarySurface !== "library";
+  // As right-panel tabs the panels take no room from the transcript.
   const environmentAppliesContentInset =
+    !workspacePanes &&
     (environmentPanelVisibleEffective || projectPanelVisible || libraryPanelVisible) &&
     !environmentUsesFloatingOverlay;
   const environmentOverlayVariant = environmentUsesFloatingOverlay ? "floating" : "docked";
@@ -6267,7 +6369,8 @@ export default function ChatView({
         })),
     isGroupChat: isGroupContainer,
     groupFolderPath: isGroupContainer ? resolvedThreadWorkingDirectory : null,
-    showGitActions,
+    // Commit and Push leave the Environment tab once the top bar's split button owns them (D34).
+    showGitActions: showGitActions && !(workspacePanes && workspaceTopBarEnabled),
     diffOpen: resolvedDiffOpen,
     threadAutomations: threadAutomationItems,
     sidechats: environmentSidechats,
@@ -6307,7 +6410,8 @@ export default function ChatView({
           },
         }
       : {}),
-    onClose: closeEnvironmentPanelAfterAction,
+    // A tab stays open after its actions; only the overlay closes itself.
+    onClose: workspacePanes ? noopPaneClose : closeEnvironmentPanelAfterAction,
     onRegisterCommitAndPushTrigger,
   };
   // Ambient preview rail: the live card sits below the Environment card and
@@ -6978,32 +7082,13 @@ export default function ChatView({
       >
         <ChatHeader
           onOpenDesignCanvas={
-            designCanvasAccess === "locked"
-              ? () => void navigate({ to: "/canvas" })
-              : designCanvasAccess === "granted"
-                ? () => {
-                    const api = readNativeApi();
-                    if (!api) return;
-                    // The chat's latest canvas opens beside it; with none, pick or create one.
-                    void api.canvas
-                      .list({ threadId: activeThread.id, limit: 1 })
-                      .then(async (linked) => {
-                        const work = linked.works[0];
-                        if (!work) {
-                          await navigate({ to: "/canvas" });
-                          return;
-                        }
-                        const document = await api.canvas.get({ workId: work.id });
-                        const page = document.chats.find(
-                          (chat) => chat.threadId === activeThread.id,
-                        )?.pageId;
-                        openCanvasPane(activeThread.id, work.id, page);
-                      })
-                      .catch(() => {
-                        void navigate({ to: "/canvas" });
-                      });
-                  }
-                : undefined
+            workspacePanes
+              ? undefined
+              : (resolveOpenDesignCanvas({
+                  access: designCanvasAccess,
+                  threadId: activeThread.id,
+                  navigateToCanvas: () => void navigate({ to: "/canvas" }),
+                }) ?? undefined)
           }
           activeThreadId={activeThread.id}
           activeThreadTitle={activeThreadDisplayTitle}
@@ -7081,6 +7166,7 @@ export default function ChatView({
           environment={isEditorRail ? null : environmentHeaderState}
           projectPanel={isEditorRail ? null : projectHeaderState}
           libraryPanel={isEditorRail ? null : libraryHeaderState}
+          panelsInRightDock={workspacePanes}
           surfaceMode={surfaceMode}
           editorChatControls={
             isEditorRail && activeProject
@@ -7381,6 +7467,8 @@ export default function ChatView({
                       onOpenSettings={(section) => {
                         setCoordinatorSettingsSection(section);
                         setCoordinatorSettingsOpen(true);
+                        // The settings dialog lives in the Hub panel; as a tab it must be open.
+                        if (workspacePanes) openRightDockPane(threadId, { kind: "hub" });
                       }}
                     />
                   ) : null}
@@ -7447,7 +7535,7 @@ export default function ChatView({
           ) : null}
 
           {/* Environment overlay — always mounted so open/close can transition in lockstep with inset. */}
-          {environmentEnabled ? (
+          {environmentEnabled && !workspacePanes ? (
             <EnvironmentPanel
               {...environmentPanelProps}
               open={environmentPanelVisibleEffective}
@@ -7466,7 +7554,7 @@ export default function ChatView({
               }
             />
           ) : null}
-          {projectPanelEnabled ? (
+          {projectPanelEnabled && !workspacePanes ? (
             <ProjectPanel
               open={projectPanelVisible}
               variant={environmentOverlayVariant}
@@ -7491,7 +7579,7 @@ export default function ChatView({
             />
           ) : null}
           {/* Load on first open and retain the panel's state and close transition. */}
-          {projectPanelEnabled && (libraryPanelVisible || hasOpenedLibrary) ? (
+          {projectPanelEnabled && !workspacePanes && (libraryPanelVisible || hasOpenedLibrary) ? (
             <Suspense fallback={null}>
               <LibraryPanel
                 open={libraryPanelVisible}
@@ -7500,6 +7588,66 @@ export default function ChatView({
                 onClose={() => setLibraryFromAuxiliary(false)}
               />
             </Suspense>
+          ) : null}
+          {/* Right-panel tabs: the same panels, portaled into the dock's Environment, Hub and
+              Library slots (WorkspacePaneSlot). The computer preview keeps its corner rail. */}
+          {workspacePanes && environmentPaneSlot
+            ? createPortal(
+                <EnvironmentPanel
+                  {...environmentPanelProps}
+                  open={environmentPanelVisibleEffective}
+                  variant="pane"
+                />,
+                environmentPaneSlot,
+              )
+            : null}
+          {workspacePanes && projectPanelEnabled && hubPaneSlot
+            ? createPortal(
+                <ProjectPanel
+                  open={projectPanelVisible}
+                  variant="pane"
+                  projectId={activeProjectId}
+                  projectName={activeProjectDisplayName ?? activeProject?.name ?? "Project"}
+                  workspacePath={activeProject?.cwd ?? ""}
+                  defaultModelSelection={groupPanelDefaultModelSelection}
+                  importedInstructions={projectInstructions}
+                  onOpenCoordinator={(threadId) => onNavigateToThread(threadId)}
+                  onOpenThread={(threadId) => onNavigateToThread(threadId)}
+                  onOpenThreadSplit={onOpenThreadSplit}
+                  onOpenAutomation={onOpenAutomation}
+                  onClose={noopPaneClose}
+                  settingsDialogOpen={coordinatorSettingsOpen}
+                  settingsInitialSection={coordinatorSettingsSection}
+                  onSettingsDialogOpenChange={(open) => {
+                    setCoordinatorSettingsOpen(open);
+                    if (!open) setCoordinatorSettingsSection(undefined);
+                  }}
+                />,
+                hubPaneSlot,
+              )
+            : null}
+          {workspacePanes && projectPanelEnabled && libraryPaneSlot
+            ? createPortal(
+                <Suspense fallback={null}>
+                  <LibraryPanel
+                    open={libraryPanelVisible}
+                    variant="pane"
+                    projectId={activeProjectId}
+                    onClose={noopPaneClose}
+                  />
+                </Suspense>,
+                libraryPaneSlot,
+              )
+            : null}
+          {workspacePanes && previewSession ? (
+            <div className={cn(ENVIRONMENT_PANEL_OVERLAY_WRAPPER_CLASS_NAME, "items-end")}>
+              <ComputerPreviewPopover
+                key={threadId}
+                threadId={threadId}
+                maxWidthPx={previewBudgetPx}
+                size={settings.computerPreviewSize === "large" ? "large" : "compact"}
+              />
+            </div>
           ) : null}
         </div>
         {/* end chat column */}

@@ -78,6 +78,54 @@ describe("resolveRightDockLauncherItems", () => {
   });
 });
 
+describe("resolveRightDockLauncherItems under the workspace right-panel switch", () => {
+  const base = { hasWorkspace: true, hasGitRepository: true, hasReview: true } as const;
+
+  it("adds Environment and Design after the everyday tools", () => {
+    const items = resolveRightDockLauncherItems({
+      ...base,
+      workspaceRightPanel: { hasEnvironment: true, hasDesign: true, isHubChat: false },
+    });
+    expect(items.map(({ kind }) => kind)).toEqual([
+      "diff",
+      "terminal",
+      "browser",
+      "explorer",
+      "sidechat",
+      "git",
+      "environment",
+      "canvas",
+    ]);
+    expect(items.find((item) => item.kind === "canvas")?.label).toBe("Design");
+    expect(items.some((item) => item.group === "hub")).toBe(false);
+  });
+
+  it("offers Hub and Library only in a hub chat, grouped apart", () => {
+    const items = resolveRightDockLauncherItems({
+      ...base,
+      workspaceRightPanel: { hasEnvironment: true, hasDesign: true, isHubChat: true },
+    });
+    expect(items.filter((item) => item.group === "hub").map(({ kind }) => kind)).toEqual([
+      "hub",
+      "library",
+    ]);
+  });
+
+  it("leaves Design out while canvas access is unknown", () => {
+    const items = resolveRightDockLauncherItems({
+      ...base,
+      workspaceRightPanel: { hasEnvironment: true, hasDesign: false, isHubChat: false },
+    });
+    expect(items.some((item) => item.kind === "canvas")).toBe(false);
+  });
+
+  it("keeps the current list when the switch is off", () => {
+    expect(
+      resolveRightDockLauncherItems({ ...base, workspaceRightPanel: null }).map(({ kind }) => kind),
+    ).toEqual(["diff", "terminal", "browser", "explorer", "sidechat", "git"]);
+  });
+});
+
 describe("buildRightDockPaneLabelOverrides", () => {
   it("uses the embedded sidechat thread title for its hidden-header tab", () => {
     const pane = makePane({
