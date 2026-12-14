@@ -397,7 +397,9 @@ export const AppSettingsSchema = Schema.Struct({
   // open-thread tab strip.
   // Off by default under the workspace redesign top bar (dev-only switch), where the title
   // takes the row; on everywhere else until the cut-over. Profiles store the whole settings
-  // object, so a stored value (including the old default) is kept either way.
+  // object, so a stored value (including the old default) is kept either way, and a dev
+  // profile that saves any setting with the switch on stores `false` (Settings › Layout turns
+  // the tabs back on). Read once at load: flipping the switch needs a reload.
   showOpenThreadTabs: Schema.Boolean.pipe(withDefaults(() => !readWorkspaceTopBarEnabled())),
   confirmThreadDelete: Schema.Boolean.pipe(withDefaults(() => true)),
   // Opt-in: archiving a task also releases its worktree when nothing else uses it.
