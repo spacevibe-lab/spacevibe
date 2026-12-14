@@ -64,10 +64,10 @@ export function SidebarLeadingControls({
 /**
  * The workspace top bar puts the route arrows before the title on every route header at all
  * times (spec D22), so the cluster docked over the strip or a collapsed header is the toggle
- * alone. Web builds have no arrows, so there the cluster stays as it is.
+ * alone. The switch is dev-only; dev web builds show the arrows too (AppNavigationButtons).
  */
 function useArrowsInRouteHeader(): boolean {
-  return useWorkspaceTopBarEnabled() && isDesktopPresentation;
+  return useWorkspaceTopBarEnabled();
 }
 
 // A route top bar eases its leading padding along with the panel (see `.app-top-bar` in
