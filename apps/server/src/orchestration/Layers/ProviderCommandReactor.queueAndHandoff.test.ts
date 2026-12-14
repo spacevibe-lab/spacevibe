@@ -41,6 +41,13 @@ import {
   useProviderCommandReactorHarness,
 } from "../testing/providerCommandReactorHarness.ts";
 
+// Hubs are hidden on every host (HIDDEN_FEATURES); these tests cover the kept Hub code
+// with the feature on.
+vi.mock(import("../../projectAgent/groupsBetaGate.ts"), async (importOriginal) => ({
+  ...(await importOriginal()),
+  isServerGroupsEnabled: () => true,
+}));
+
 describe("ProviderCommandReactor", () => {
   const {
     createHarness,

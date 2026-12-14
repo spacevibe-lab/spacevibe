@@ -1631,6 +1631,7 @@ export function partitionSidebarThreadsByProjectIds<
     ProjectId,
     Pick<ProjectAgentSummary, "memberThreadIds">
   > = new Map(),
+  hiddenHubThreadIds: ReadonlySet<ThreadId> = new Set(),
 ): {
   readonly groupThreads: T[];
   readonly nonGroupThreads: T[];
@@ -1644,6 +1645,7 @@ export function partitionSidebarThreadsByProjectIds<
         projectId: thread.projectId,
         groupProjectIds,
         summariesByProjectId,
+        hiddenHubThreadIds,
       })
     ) {
       groupThreads.push(thread);

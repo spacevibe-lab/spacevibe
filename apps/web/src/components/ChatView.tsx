@@ -150,10 +150,11 @@ import {
   resolveThreadMentionForThreadId,
   useComposerCommandMenuItems,
 } from "../hooks/useComposerCommandMenuItems";
-import { MCP_CONNECTORS_ON } from "../betaFeatures";
+import { GROUPS_ON, MCP_CONNECTORS_ON } from "../betaFeatures";
 import { useDesignCanvasAccess } from "./canvas/designCanvasAccess";
 import { mcpConnectorsQueryOptions } from "../lib/mcpConnectorsReactQuery";
 import { providerSupportsMcpConnectors } from "@spacevibe/shared/mcpConnectors";
+import { useHiddenHubThreadIds } from "../hooks/useActivityThreads";
 import { useComposerThreadMentionDrop } from "../hooks/useComposerThreadMentionDrop";
 import { splitComposerDropzoneFiles, useComposerDropzone } from "../hooks/useComposerDropzone";
 import { useComposerImageIntake } from "../hooks/useComposerImageIntake";
@@ -843,8 +844,17 @@ export default function ChatView({
   const threadDetailSyncState = useStore((state) =>
     threadId ? (state.threadDetailSyncById?.[threadId] ?? null) : null,
   );
-  const composerThreadSummaries = useStore(
+  const allComposerThreadSummaries = useStore(
     useMemo(() => createComposerThreadMentionSourcesSelector(), []),
+  );
+  // A hidden Hub's threads (D48) cannot be mentioned.
+  const hiddenHubThreadIds = useHiddenHubThreadIds();
+  const composerThreadSummaries = useMemo(
+    () =>
+      hiddenHubThreadIds.size === 0
+        ? allComposerThreadSummaries
+        : allComposerThreadSummaries.filter((thread) => !hiddenHubThreadIds.has(thread.id)),
+    [allComposerThreadSummaries, hiddenHubThreadIds],
   );
   const composerThreadProjects = useStore((state) => state.projects);
   const crossTaskSourceThreadId =
@@ -3433,6 +3443,7 @@ export default function ChatView({
         environmentPanelOpen,
       });
   const projectPanelEnabled = resolveProjectPanelEnabled({
+    hubsEnabled: GROUPS_ON,
     environmentEnabled,
     isGroupContainer,
   });

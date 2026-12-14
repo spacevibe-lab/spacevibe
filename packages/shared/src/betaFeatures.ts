@@ -19,7 +19,10 @@ import {
  */
 export type BetaOnlyFeature = string;
 
-/** Hubs (Stable and Beta): the coordinator, its threads, the Hub panel and Library. */
+/**
+ * Hubs: the coordinator, its threads, the Hub panel and Library. Hidden on every host
+ * (see HIDDEN_FEATURES).
+ */
 export const GROUPS_BETA_FEATURE = "groups";
 
 /** Inbox (Stable and Beta): the Inbox page and its `stats.getRecap` RPC. */
@@ -71,14 +74,23 @@ export const SSH_HOSTS_BETA_FEATURE = "ssh-hosts";
 export const BETA_ONLY_FEATURES: readonly BetaOnlyFeature[] = [];
 
 /**
- * Whether a Beta-only feature is on for this host. Only the Stable
- * (production) desktop build turns them off: Beta, Remote, Cua, Canary, development
- * and non-desktop hosts (flavor "unknown") keep them.
+ * Features turned off on every host, Stable and Beta alike, while their code, migrations and
+ * stored data stay so they can return. Each consumer's disabled path applies: the server
+ * refuses the feature's APIs and background work, and the web hides its entry points and
+ * the data it owns. There is no per-user switch. Hubs were hidden on 2026-12-14.
+ */
+export const HIDDEN_FEATURES: readonly BetaOnlyFeature[] = [GROUPS_BETA_FEATURE];
+
+/**
+ * Whether a Beta-only feature is on for this host. A hidden feature is off everywhere.
+ * Otherwise only the Stable (production) desktop build turns Beta-only features off: Beta,
+ * Remote, Cua, Canary, development and non-desktop hosts (flavor "unknown") keep them.
  */
 export function isBetaFeatureEnabled(
   feature: BetaOnlyFeature,
   flavor: SpaceVibeDesktopFlavor | "unknown",
 ): boolean {
+  if (HIDDEN_FEATURES.includes(feature)) return false;
   return !BETA_ONLY_FEATURES.includes(feature) || flavor !== "production";
 }
 

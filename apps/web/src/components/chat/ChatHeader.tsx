@@ -61,6 +61,7 @@ import {
   useReadRouteThreadId,
   useRecordOpenThreadTab,
 } from "../../hooks/useOpenThreadTabs";
+import { useHiddenHubThreadIds } from "../../hooks/useActivityThreads";
 import { useOptimisticTabSelection } from "../../hooks/useOptimisticTabSelection";
 import { closeOpenThreadTab, createOpenThreadTabCloseQueue } from "../../openThreadTabs.logic";
 import { useOpenThreadTabsStore } from "../../openThreadTabsStore";
@@ -207,8 +208,12 @@ function EditorChatHistoryMenu(props: {
     hideAutomationRunThreads: !settings.showAutomationRunThreads,
   });
   const displayThreads = useStore(selectDisplayThreads);
+  // A hidden Hub's workers (D48) run in this repository but are not listed.
+  const hiddenHubThreadIds = useHiddenHubThreadIds();
   const historyThreads = sortThreadsForSidebar(
-    displayThreads.filter((thread) => thread.projectId === props.projectId),
+    displayThreads.filter(
+      (thread) => thread.projectId === props.projectId && !hiddenHubThreadIds.has(thread.id),
+    ),
     settings.sidebarThreadSortOrder,
     { attentionFirst: settings.sidebarThreadAttentionFirst },
   ).slice(0, EDITOR_CHAT_HISTORY_LIMIT);

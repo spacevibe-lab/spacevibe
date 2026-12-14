@@ -81,6 +81,13 @@ import { ProjectAgentService } from "../Services/ProjectAgentService.ts";
 import { ProjectAgentReactorLive } from "./ProjectAgentReactor.ts";
 import { ProjectAgentServiceLive } from "./ProjectAgentService.ts";
 
+// Hubs are hidden on every host (HIDDEN_FEATURES); these tests cover the kept Hub code
+// with the feature on.
+vi.mock(import("../groupsBetaGate.ts"), async (importOriginal) => ({
+  ...(await importOriginal()),
+  isServerGroupsEnabled: () => true,
+}));
+
 const groupId = ProjectId.makeUnsafe("project-group-1");
 const groupId2 = ProjectId.makeUnsafe("project-group-2");
 const ordinaryId = ProjectId.makeUnsafe("project-ordinary-1");

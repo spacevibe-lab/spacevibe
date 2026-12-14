@@ -29,8 +29,9 @@ export const isBetaFeatureOn = (feature: string): boolean =>
   isBetaFeatureEnabled(feature, DESKTOP_FLAVOR);
 
 /**
- * Hubs is available in Stable and Beta. The shared feature policy also controls
- * server APIs, background work, and whether saved hub folders act as containers.
+ * Hubs are hidden on every host (HIDDEN_FEATURES). The shared feature policy also turns off
+ * the server APIs and background work; saved hubs and their threads stay hidden, not shown as
+ * ordinary projects.
  */
 export const GROUPS_ON = isBetaFeatureOn(GROUPS_BETA_FEATURE);
 

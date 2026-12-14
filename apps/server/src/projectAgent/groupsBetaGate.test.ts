@@ -6,6 +6,7 @@ import {
   GROUPS_BETA_ONLY_MESSAGE,
   gateProjectAgentServiceForStable,
   isGroupProjectCommand,
+  isServerGroupsEnabled,
 } from "./groupsBetaGate";
 import type { ProjectAgentServiceShape } from "./Services/ProjectAgentService";
 
@@ -17,6 +18,12 @@ function gatedService() {
   const service = { onProjectDeleted } as unknown as ProjectAgentServiceShape;
   return { gated: gateProjectAgentServiceForStable(service), onProjectDeleted };
 }
+
+describe("isServerGroupsEnabled", () => {
+  it("is off on this host because Hubs are hidden on every host", () => {
+    expect(isServerGroupsEnabled()).toBe(false);
+  });
+});
 
 describe("gateProjectAgentServiceForStable", () => {
   it("refuses hub APIs when the feature is disabled", async () => {

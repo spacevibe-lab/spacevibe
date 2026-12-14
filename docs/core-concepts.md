@@ -34,7 +34,7 @@ decoration pauses while its chat is hidden.
 ## The main surfaces
 
 - **Sidebar** — projects, spaces, tasks, and activity requiring attention. The rail
-  is a fixed column of icon tabs for Home, Spaces, Tasks, Code review, Canvas, Automations, Hubs, and
+  is a fixed column of icon tabs for Home, Spaces, Tasks, Code review, Canvas, Automations, and
   Settings, with the thread panel beside it and the route shown as a card inset from the window.
   The Activity view (the bell, `mod+alt+u`) leads with **Priority**: every chat waiting on an
   answer, then unseen finished or failed work, then running chats, with no cap. Rows keep their
@@ -628,6 +628,9 @@ link without closing or changing the PR on GitHub. An unlinked PR is not re-adde
 by branch discovery or command recognition.
 
 ## Hubs
+
+Hubs are hidden in Stable and Beta: the app neither creates nor shows them, and existing hub data
+stays on disk. The rest of this section describes the feature as it worked before.
 
 A hub is a coordinated home for related work. You talk to one coordinator conversation, and it
 answers directly or starts threads (tasks) that run in parallel — in the hub's own folder or in

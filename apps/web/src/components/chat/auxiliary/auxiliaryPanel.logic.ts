@@ -1,10 +1,12 @@
 export type ChatAuxiliarySurface = "environment" | "project" | "library";
 
+/** The Hub and Library panels exist only in a hub chat, and only while Hubs are on (D48). */
 export function resolveProjectPanelEnabled(input: {
+  readonly hubsEnabled: boolean;
   readonly environmentEnabled: boolean;
   readonly isGroupContainer: boolean;
 }): boolean {
-  return input.environmentEnabled && input.isGroupContainer;
+  return input.hubsEnabled && input.environmentEnabled && input.isGroupContainer;
 }
 
 /**

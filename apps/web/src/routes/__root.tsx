@@ -192,7 +192,7 @@ import {
 import { useProviderStatusRefresh } from "../hooks/useProviderStatusRefresh";
 import { resolveSplitViewThreadIds, selectSplitView, useSplitViewStore } from "../splitViewStore";
 import { useProjectAgentSummariesStore } from "../components/chat/project/useProjectAgentSummaries";
-import { collectGroupProjectIds } from "../lib/groupProjects";
+import { collectGroupProjectIds, collectHiddenHubThreadIds } from "../lib/groupProjects";
 import { resolveChatIndexRestoreRoute } from "./-chatIndexRoute.logic";
 import { useRightDockStore } from "../rightDockStore";
 import {
@@ -2534,6 +2534,10 @@ function EventRouter() {
               sidebarThreadSummaryById: storeState.sidebarThreadSummaryById,
               groupProjectIds,
               summariesByProjectId: useProjectAgentSummariesStore.getState().summariesByProjectId,
+              hiddenHubThreadIds: collectHiddenHubThreadIds(
+                Object.values(storeState.sidebarThreadSummaryById),
+                groupProjectIds,
+              ),
               draftProjectIdByThreadId,
               rememberedSplitViewThreadIds: rememberedSplitView
                 ? resolveSplitViewThreadIds(rememberedSplitView)

@@ -12,6 +12,7 @@ import { useEffect, useLayoutEffect, useRef, useSyncExternalStore } from "react"
 import { useShallow } from "zustand/react/shallow";
 
 import { useComposerDraftStore } from "../composerDraftStore";
+import { useHiddenHubThreadIds } from "./useActivityThreads";
 import { stripDiffSearchParams } from "../diffRouteSearch";
 import {
   getActiveComposerSendThreadIds,
@@ -91,23 +92,29 @@ export function useOpenThreadTabs(input: {
     );
   }, [activeThreadId, pruneThreadTabs, threadsHydrated]);
 
-  const sources = threadIds.map((threadId, index): OpenThreadTabSource => {
+  // A hidden Hub's threads (D48) get no tab. The stored list keeps them, so nothing the user
+  // saved is rewritten while Hubs are hidden.
+  const hiddenHubThreadIds = useHiddenHubThreadIds();
+  const sources = threadIds.flatMap((threadId, index): OpenThreadTabSource[] => {
+    if (hiddenHubThreadIds.has(threadId)) return [];
     const summary = summaries[index];
     const activities = parentActivities[index];
-    return {
-      threadId,
-      summary,
-      parentThread:
-        summary?.parentThreadId && activities
-          ? { id: summary.parentThreadId, activities }
-          : undefined,
-      terminalEntryPoint: terminalEntryPoints[index] ?? false,
-      isPreparingWorktree:
-        activeComposerSendThreadIds.has(threadId) &&
-        summary?.envMode === "worktree" &&
-        summary.latestTurn === null &&
-        summary.session === null,
-    };
+    return [
+      {
+        threadId,
+        summary,
+        parentThread:
+          summary?.parentThreadId && activities
+            ? { id: summary.parentThreadId, activities }
+            : undefined,
+        terminalEntryPoint: terminalEntryPoints[index] ?? false,
+        isPreparingWorktree:
+          activeComposerSendThreadIds.has(threadId) &&
+          summary?.envMode === "worktree" &&
+          summary.latestTurn === null &&
+          summary.session === null,
+      },
+    ];
   });
 
   return buildOpenThreadTabs({ sources, activeThreadId, projectId: input.projectId });

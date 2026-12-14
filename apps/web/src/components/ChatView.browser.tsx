@@ -129,6 +129,12 @@ import {
 } from "../lib/hosts/workspaceSessions";
 import { WorkspacePanels } from "./hosts/WorkspacePanels";
 
+// Hubs are hidden on every host (HIDDEN_FEATURES); the hub tests here cover the kept Hub code
+// with the feature on. The hidden path is covered by groupProjects.disabled.test.ts.
+vi.mock(import("../betaFeatures"), async (importOriginal) => ({
+  ...(await importOriginal()),
+  GROUPS_ON: true,
+}));
 vi.mock("../lib/hosts/executionContext", { spy: true });
 vi.mock("./hosts/WorkspacePanels", { spy: true });
 import { getWorkspaceEditorSession } from "../lib/workspaceEditorSession";

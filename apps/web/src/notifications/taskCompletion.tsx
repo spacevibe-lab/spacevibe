@@ -22,6 +22,7 @@ import {
 } from "../storeSelectors";
 import { useTerminalStateStore } from "../terminalStateStore";
 import type { Thread } from "../types";
+import { useHiddenHubThreadIds } from "../hooks/useActivityThreads";
 import {
   buildTerminalAttentionCopy,
   buildTerminalCompletionCopy,
@@ -180,10 +181,13 @@ export function TaskCompletionNotifications() {
   const threads = useStore(notificationThreadsSelector);
   const [sidebarSummariesSelector] = useState(() => createSidebarThreadSummariesSelector());
   const sidebarSummaries = useStore(sidebarSummariesSelector);
-  const snoozedThreadIds = useMemo(
-    () => collectSnoozedThreadIds(sidebarSummaries),
-    [sidebarSummaries],
-  );
+  // Snoozed threads stay quiet, and so do a hidden Hub's threads (D48): they have no row to
+  // open, so a toast for one would lead nowhere.
+  const hiddenHubThreadIds = useHiddenHubThreadIds();
+  const silencedThreadIds = useMemo(() => {
+    const snoozed = collectSnoozedThreadIds(sidebarSummaries);
+    return hiddenHubThreadIds.size === 0 ? snoozed : new Set([...snoozed, ...hiddenHubThreadIds]);
+  }, [hiddenHubThreadIds, sidebarSummaries]);
   const threadsHydrated = useStore((store) => store.threadsHydrated);
   const terminalStateByThreadId = useTerminalStateStore((store) => store.terminalStateByThreadId);
   const visibleThreadIds = resolveVisibleToastThreadIds({
@@ -286,25 +290,25 @@ export function TaskCompletionNotifications() {
     }).filter(
       (candidate) =>
         isNotificationRuntimeFreshTimestamp(candidate.completedAt, runtimeStartedAtMs) &&
-        !snoozedThreadIds.has(candidate.threadId) &&
+        !silencedThreadIds.has(candidate.threadId) &&
         !notifiedCompletionKeysRef.current.has(completedThreadNotificationKey(candidate)),
     );
     const terminalCompletions = collectCompletedTerminalCandidates(
       previousTerminalStateRef.current,
       terminalStateByThreadId,
-    ).filter((candidate) => !snoozedThreadIds.has(candidate.threadId));
+    ).filter((candidate) => !silencedThreadIds.has(candidate.threadId));
     const inputNeededCandidates = collectInputNeededThreadCandidates(
       previousThreadsRef.current,
       threads,
     ).filter(
       (candidate) =>
         isNotificationRuntimeFreshTimestamp(candidate.createdAt, runtimeStartedAtMs) &&
-        !snoozedThreadIds.has(candidate.threadId),
+        !silencedThreadIds.has(candidate.threadId),
     );
     const terminalAttentionCandidates = collectTerminalAttentionCandidates(
       previousTerminalStateRef.current,
       terminalStateByThreadId,
-    ).filter((candidate) => !snoozedThreadIds.has(candidate.threadId));
+    ).filter((candidate) => !silencedThreadIds.has(candidate.threadId));
     previousThreadsRef.current = threads;
     previousTerminalStateRef.current = terminalStateByThreadId;
 
@@ -397,7 +401,7 @@ export function TaskCompletionNotifications() {
     settings.notifyAfterSubagentsFinish,
     runtimeStartedAtMs,
     terminalStateByThreadId,
-    snoozedThreadIds,
+    silencedThreadIds,
     threads,
     threadsHydrated,
     visibleThreadIds,

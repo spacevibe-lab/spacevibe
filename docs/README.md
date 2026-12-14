@@ -5,7 +5,7 @@ folder keeps a small set of focused guides that stay in sync with the repository
 
 - [Quickstart](./quickstart.md) — from installation to your first reviewed change in about five minutes.
 - [Core concepts](./core-concepts.md) — projects, tasks, environments, provider sessions, and Git ownership.
-- [Hubs](./hubs.md) — a coordinator that runs parallel threads with shared instructions, memory, and a Library.
+- [Hubs](./hubs.md) — hidden in Stable and Beta; a coordinator that ran parallel threads with shared instructions, memory, and a Library.
 - [Providers](./providers.md) — what SpaceVibe manages and what stays provider-owned.
 - [External MCP integrations](./external-mcp.md) — pair another local app with a scoped SpaceVibe task surface.
 - [Connectors](./mcp-connectors.md) — sign in to remote MCP servers (Supabase, Linear, ...) for agents in SpaceVibe.

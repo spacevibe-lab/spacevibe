@@ -2,11 +2,11 @@
 // Purpose: The thread lists the sidebar's Activity view, its unread bell, and the Inbox
 //          read, so every surface agrees on which threads count.
 // Layer: Web hook over the normalized store
-// Exports: useActivityThreads
+// Exports: useActivityThreads, useHiddenHubThreadIds
 
 import { useMemo } from "react";
 
-import type { ProjectAgentSummary, ProjectId } from "@spacevibe/contracts";
+import type { ProjectAgentSummary, ProjectId, ThreadId } from "@spacevibe/contracts";
 
 import {
   useCoordinatorThreadIds,
@@ -16,7 +16,7 @@ import {
   excludeHiddenProjectAgentCoordinatorThreads,
   partitionSidebarThreadsByProjectIds,
 } from "../components/Sidebar.logic";
-import { collectGroupProjectIds } from "../lib/groupProjects";
+import { collectGroupProjectIds, collectHiddenHubThreadIds } from "../lib/groupProjects";
 import { useStore, type AppState } from "../store";
 import { createSidebarThreadSummariesSelector, isSidebarThreadVisible } from "../storeSelectors";
 import type { SidebarThreadSummary } from "../types";
@@ -27,6 +27,8 @@ interface ActivityThreads {
   /** Every thread except hidden Group coordinators. */
   readonly displaySidebarThreads: readonly SidebarThreadSummary[];
   readonly groupProjectIdSet: ReturnType<typeof collectGroupProjectIds>;
+  /** Threads a hidden Hub owns (D48); they count as group threads and show nowhere. */
+  readonly hiddenHubThreadIds: ReadonlySet<ThreadId>;
   readonly groupThreads: readonly SidebarThreadSummary[];
   /** Activity, its unread bell, and the Inbox read this list, so a badge can never point
    *  at a row the lists are hiding. */
@@ -81,15 +83,25 @@ function deriveActivityThreads(inputs: ActivityThreadInputs): ActivityThreads {
     studioWorkspaceRoot,
     groupsWorkspaceRoot,
   });
+  const hiddenHubThreadIds = deriveHiddenHubThreadIds([
+    sidebarThreads,
+    projects,
+    homeDir,
+    chatWorkspaceRoot,
+    studioWorkspaceRoot,
+    groupsWorkspaceRoot,
+  ]);
   const { nonGroupThreads, groupThreads } = partitionSidebarThreadsByProjectIds(
     displaySidebarThreads,
     groupProjectIdSet,
     summariesByProjectId,
+    hiddenHubThreadIds,
   );
   const result: ActivityThreads = {
     sidebarThreads,
     displaySidebarThreads,
     groupProjectIdSet,
+    hiddenHubThreadIds,
     groupThreads,
     visibleNonGroupThreads: nonGroupThreads.filter((thread) =>
       isSidebarThreadVisible(thread, { hideAutomationRunThreads }),
@@ -141,4 +153,67 @@ export function useActivityThreads({
       studioWorkspaceRoot,
     ],
   );
+}
+
+/**
+ * The threads a hidden Hub owns (D48), for surfaces outside the sidebar lists: the thread
+ * route, the search palette and the "/" restore. Empty while Hubs are on.
+ */
+export function useHiddenHubThreadIds(): ReadonlySet<ThreadId> {
+  const projects = useStore((store) => store.projects);
+  const homeDir = useWorkspacePathsStore((store) => store.homeDir);
+  const chatWorkspaceRoot = useWorkspacePathsStore((store) => store.chatWorkspaceRoot);
+  const studioWorkspaceRoot = useWorkspacePathsStore((store) => store.studioWorkspaceRoot);
+  const groupsWorkspaceRoot = useWorkspacePathsStore((store) => store.groupsWorkspaceRoot);
+  const sidebarThreads = useStore(selectSidebarThreads);
+  return deriveHiddenHubThreadIds([
+    sidebarThreads,
+    projects,
+    homeDir,
+    chatWorkspaceRoot,
+    studioWorkspaceRoot,
+    groupsWorkspaceRoot,
+  ]);
+}
+
+type HiddenHubThreadInputs = readonly [
+  sidebarThreads: readonly SidebarThreadSummary[],
+  projects: AppState["projects"],
+  homeDir: string | null,
+  chatWorkspaceRoot: string | null,
+  studioWorkspaceRoot: string | null,
+  groupsWorkspaceRoot: string | null,
+];
+
+// One derivation for every caller (tab strips, the thread route, Kanban, the palette, the
+// lists above): they read the same selector, so the scan runs once per change.
+let lastHiddenHubThreadIds: {
+  readonly inputs: HiddenHubThreadInputs;
+  readonly result: ReadonlySet<ThreadId>;
+} | null = null;
+
+function deriveHiddenHubThreadIds(inputs: HiddenHubThreadInputs): ReadonlySet<ThreadId> {
+  const last = lastHiddenHubThreadIds;
+  if (last && inputs.every((input, index) => input === last.inputs[index])) {
+    return last.result;
+  }
+  const [
+    sidebarThreads,
+    projects,
+    homeDir,
+    chatWorkspaceRoot,
+    studioWorkspaceRoot,
+    groupsWorkspaceRoot,
+  ] = inputs;
+  const result = collectHiddenHubThreadIds(
+    sidebarThreads,
+    collectGroupProjectIds(projects, {
+      homeDir,
+      chatWorkspaceRoot,
+      studioWorkspaceRoot,
+      groupsWorkspaceRoot,
+    }),
+  );
+  lastHiddenHubThreadIds = { inputs, result };
+  return result;
 }

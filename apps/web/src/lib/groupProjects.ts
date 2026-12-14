@@ -13,7 +13,7 @@ import type { DraftThreadState } from "../composerDraftStore";
 import { readNativeApi } from "../nativeApi";
 import { useStore } from "../store";
 import { useWorkspacePathsStore } from "../workspacePathsStore";
-import type { Project } from "../types";
+import type { Project, SidebarThreadSummary } from "../types";
 import { slugifyGroupTitle } from "@spacevibe/shared/groupSlug";
 import {
   extractDuplicateProjectCreateProjectId,
@@ -43,8 +43,9 @@ export function isGroupContainerProject(
   project: Pick<Project, "cwd" | "kind"> | null | undefined,
   paths: ServerWorkspacePaths,
 ): boolean {
-  // Without Groups (Stable) a group folder is an ordinary project.
-  if (!project || !GROUPS_ON) {
+  // Hubs are classified whether or not the feature is on: while Hubs are hidden (D48) this
+  // is what keeps a saved hub out of every ordinary list, instead of showing it as a project.
+  if (!project) {
     return false;
   }
   if (project.kind === "group") {
@@ -81,6 +82,65 @@ export function collectGroupProjectIds<T extends Pick<Project, "id" | "cwd" | "k
       .filter((project) => isGroupContainerProject(project, paths))
       .map((project) => project.id),
   );
+}
+
+type HubProvenanceThread = Pick<
+  SidebarThreadSummary,
+  | "id"
+  | "projectId"
+  | "creationSource"
+  | "sourceThreadId"
+  | "parentThreadId"
+  | "sidechatSourceThreadId"
+>;
+
+const NO_HIDDEN_HUB_THREADS: ReadonlySet<ThreadId> = new Set();
+
+/**
+ * The threads a hidden Hub owns (D48). With Hubs off the server sends no hub member lists, so
+ * ownership comes from the store alone: every thread in a hub project, every thread a hub
+ * thread started over the SpaceVibe MCP (a worker, also one in a linked repository), and the
+ * subagents and side chats of those. Empty while Hubs are on, where the Hubs surface lists them.
+ */
+export function collectHiddenHubThreadIds(
+  threads: Iterable<HubProvenanceThread>,
+  groupProjectIds: ReadonlySet<ProjectId>,
+  groupsOn: boolean = GROUPS_ON,
+): ReadonlySet<ThreadId> {
+  if (groupsOn || groupProjectIds.size === 0) {
+    return NO_HIDDEN_HUB_THREADS;
+  }
+  const candidates: HubProvenanceThread[] = [];
+  const hidden = new Set<ThreadId>();
+  for (const thread of threads) {
+    if (groupProjectIds.has(thread.projectId)) {
+      hidden.add(thread.id);
+    } else {
+      candidates.push(thread);
+    }
+  }
+  if (hidden.size === 0) {
+    return NO_HIDDEN_HUB_THREADS;
+  }
+  // Repeat until nothing joins, so a worker's own workers and subagents follow it.
+  let grew = true;
+  while (grew) {
+    grew = false;
+    for (const thread of candidates) {
+      if (hidden.has(thread.id)) continue;
+      const ownedByHiddenThread =
+        (thread.creationSource === "spacevibe_mcp" &&
+          !!thread.sourceThreadId &&
+          hidden.has(thread.sourceThreadId)) ||
+        (!!thread.parentThreadId && hidden.has(thread.parentThreadId)) ||
+        (!!thread.sidechatSourceThreadId && hidden.has(thread.sidechatSourceThreadId));
+      if (ownedByHiddenThread) {
+        hidden.add(thread.id);
+        grew = true;
+      }
+    }
+  }
+  return hidden;
 }
 
 // The pre-Groups Studio container is adopted as a group in place: retitling it

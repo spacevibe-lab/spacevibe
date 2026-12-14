@@ -94,8 +94,13 @@ import {
 import { recoverBeforeLocalEscape } from "../../lib/hosts/executionSwitch";
 import { reconnectWorkspaceComputer } from "../../lib/hosts/workspaceReconnect";
 import { isHomeChatContainerProject } from "../../lib/chatProjects";
-import { isGroupContainerProject } from "../../lib/groupProjects";
+import {
+  collectGroupProjectIds,
+  collectHiddenHubThreadIds,
+  isGroupContainerProject,
+} from "../../lib/groupProjects";
 import { useWorkspacePathsStore } from "../../workspacePathsStore";
+import { GROUPS_ON } from "../../betaFeatures";
 import { useTerminalStateStore } from "../../terminalStateStore";
 import { useSidebar } from "../ui/sidebar";
 import { modelPickerShortcutRowIndex } from "../chat/ComposerModelPicker.logic";
@@ -773,10 +778,23 @@ export function WorkspaceFrameNavigation() {
         options?.signal.throwIfAborted();
         if (!available()) throw new Error(t("git:cloneConnectionChanged"));
         const store = useStore.getState();
-        if (!store.projects.some((project) => project.id === projectId))
+        // A hidden Hub (D48) and its threads cannot be opened from a frame either.
+        const hubProjectIds = collectGroupProjectIds(
+          store.projects,
+          useWorkspacePathsStore.getState(),
+        );
+        const summaries = Object.values(store.sidebarThreadSummaryById);
+        const hiddenHubThreadIds = collectHiddenHubThreadIds(summaries, hubProjectIds);
+        if (
+          !store.projects.some((project) => project.id === projectId) ||
+          (hiddenHubThreadIds.size > 0 && hubProjectIds.has(ProjectId.makeUnsafe(projectId)))
+        )
           throw new Error("This checkout is no longer available on this computer.");
-        const thread = Object.values(store.sidebarThreadSummaryById)
-          .filter((item) => item.projectId === projectId && !item.archivedAt)
+        const thread = summaries
+          .filter(
+            (item) =>
+              item.projectId === projectId && !item.archivedAt && !hiddenHubThreadIds.has(item.id),
+          )
           .toSorted((a, b) =>
             (b.updatedAt ?? b.createdAt).localeCompare(a.updatedAt ?? a.createdAt),
           )[0];
@@ -793,7 +811,20 @@ export function WorkspaceFrameNavigation() {
   }, [folderCreationAvailable, frame, githubProvisioningAvailable, hydrated]);
   useEffect(() => {
     if (!frame || !hydrated) return;
-    const allThreads = Object.values(shell ?? {});
+    // A hidden Hub (D48) is not published: neither its project nor any thread it owns.
+    const hubProjectIds = GROUPS_ON
+      ? new Set<ProjectId>()
+      : collectGroupProjectIds(projects, paths);
+    const shellThreads = Object.values(shell ?? {});
+    const hiddenHubThreadIds = collectHiddenHubThreadIds(shellThreads, hubProjectIds);
+    const allThreads =
+      hiddenHubThreadIds.size === 0
+        ? shellThreads
+        : shellThreads.filter((thread) => !hiddenHubThreadIds.has(thread.id));
+    const visibleProjects =
+      hubProjectIds.size === 0
+        ? projects
+        : projects.filter((project) => !hubProjectIds.has(project.id));
     const projectsWithThreads = new Set(allThreads.map((thread) => thread.projectId));
     const threads = allThreads
       .filter((thread) => !thread.archivedAt)
@@ -819,7 +850,7 @@ export function WorkspaceFrameNavigation() {
     const pinnedProjectIdSet = new Set(pinnedProjectIds);
     frame.publish({
       ...(automations ? { automations } : {}),
-      projects: projects.map((project) => ({
+      projects: visibleProjects.map((project) => ({
         id: project.id,
         kind: project.kind,
         name: project.name,

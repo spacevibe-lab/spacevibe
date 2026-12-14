@@ -6,6 +6,7 @@ import {
   desktopFlavorFromBundleId,
   desktopFlavorFromProtocol,
   GROUPS_BETA_FEATURE,
+  HIDDEN_FEATURES,
   INLINE_VISUALS_BETA_FEATURE,
   isBetaFeatureEnabled,
   MCP_CONNECTORS_BETA_FEATURE,
@@ -42,7 +43,7 @@ describe("isBetaFeatureEnabled", () => {
     }
   });
 
-  it("offers Hubs in Stable and all other flavors", () => {
+  it("hides Hubs in Stable and all other flavors", () => {
     for (const flavor of [
       "production",
       "development",
@@ -51,8 +52,13 @@ describe("isBetaFeatureEnabled", () => {
       "beta",
       "unknown",
     ] as const) {
-      expect(isBetaFeatureEnabled(GROUPS_BETA_FEATURE, flavor)).toBe(true);
+      expect(isBetaFeatureEnabled(GROUPS_BETA_FEATURE, flavor)).toBe(false);
     }
+  });
+
+  it("keeps hidden features out of the Beta-only list", () => {
+    expect(HIDDEN_FEATURES).toContain(GROUPS_BETA_FEATURE);
+    for (const feature of HIDDEN_FEATURES) expect(BETA_ONLY_FEATURES).not.toContain(feature);
   });
 
   it("ships Canvas in Stable and every other flavor (SpaceVibe Pro gates it, not the flavor)", () => {
