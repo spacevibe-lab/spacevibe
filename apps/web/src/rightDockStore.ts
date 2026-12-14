@@ -9,6 +9,7 @@ import type { ThreadId } from "@spacevibe/contracts";
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 
+import { readWorkspaceRightPanelEnabled, subscribeFeatureFlags } from "./featureFlags";
 import { randomUUID } from "./lib/utils";
 import {
   type OpenPaneInput,
@@ -19,6 +20,7 @@ import {
   createDefaultRightDockState,
   movePaneInState,
   openPaneInState,
+  removeWorkspaceRightPanelPanesInState,
   sanitizeRightDockStateByThreadId,
   setActivePaneInState,
   setDockOpenInState,
@@ -62,6 +64,8 @@ interface RightDockStore {
   ) => void;
   setSidechatPaneThread: (hostId: RightDockHostId, threadId: ThreadId | null) => void;
   clearThreadDockState: (threadId: ThreadId) => void;
+  /** Drops Environment, Hub and Library panes from every host (workspace switch turned off). */
+  removeWorkspaceRightPanelPanes: () => void;
 }
 
 // Frozen shared snapshot: it is handed back from `selectRightDockState` for any
@@ -116,6 +120,17 @@ export const useRightDockStore = create<RightDockStore>()(
         commit(set, get, hostId, (state) =>
           setSidechatPaneThreadInState(state, { paneId: randomUUID(), threadId }),
         ),
+      removeWorkspaceRightPanelPanes: () => {
+        const current = get().dockStateByThreadId;
+        let changed = false;
+        const next: Record<string, RightDockThreadState | undefined> = {};
+        for (const [hostId, state] of Object.entries(current)) {
+          const pruned = state ? removeWorkspaceRightPanelPanesInState(state) : state;
+          if (pruned !== state) changed = true;
+          next[hostId] = pruned;
+        }
+        if (changed) set({ dockStateByThreadId: next });
+      },
       clearThreadDockState: (threadId) => {
         if (!Object.hasOwn(get().dockStateByThreadId, threadId)) {
           return;
@@ -139,11 +154,22 @@ export const useRightDockStore = create<RightDockStore>()(
         ...current,
         dockStateByThreadId: sanitizeRightDockStateByThreadId(
           (persisted as { dockStateByThreadId?: unknown } | undefined)?.dockStateByThreadId,
+          { allowWorkspaceRightPanelPanes: readWorkspaceRightPanelEnabled() },
         ),
       }),
     },
   ),
 );
+
+// The workspace right-panel switch is dev-only; flipping it off closes its panes live.
+if (import.meta.env.DEV) {
+  const unsubscribe = subscribeFeatureFlags(() => {
+    if (!readWorkspaceRightPanelEnabled()) {
+      useRightDockStore.getState().removeWorkspaceRightPanelPanes();
+    }
+  });
+  import.meta.hot?.dispose(unsubscribe);
+}
 
 export function selectRightDockState(threadId: RightDockHostId | null) {
   // Keep the fallback snapshot stable so React does not observe phantom store

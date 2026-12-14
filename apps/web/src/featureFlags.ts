@@ -21,7 +21,8 @@ export type ToggleFeatureFlagId =
   | "show-debug-task-banner"
   | "chat-outcome-first"
   | "workspace-tokens"
-  | "workspace-top-bar";
+  | "workspace-top-bar"
+  | "workspace-right-panel";
 
 type FeatureFlagState = Record<ToggleFeatureFlagId, boolean>;
 
@@ -34,6 +35,7 @@ const DEFAULT_FEATURE_FLAG_STATE: FeatureFlagState = {
   "chat-outcome-first": false,
   "workspace-tokens": false,
   "workspace-top-bar": false,
+  "workspace-right-panel": false,
 };
 
 export const FEATURE_FLAGS: readonly FeatureFlag[] = [
@@ -87,6 +89,14 @@ export const FEATURE_FLAGS: readonly FeatureFlag[] = [
       "Title or lineage row, Git split button, terminal and right panel toggles. Dev builds only.",
     defaultEnabled: DEFAULT_FEATURE_FLAG_STATE["workspace-top-bar"],
   },
+  {
+    id: "workspace-right-panel",
+    kind: "toggle",
+    label: "Workspace redesign right panel",
+    description:
+      "Environment, Design, Hub and Library as right panel tabs instead of header toggles. Dev builds only.",
+    defaultEnabled: DEFAULT_FEATURE_FLAG_STATE["workspace-right-panel"],
+  },
 ];
 
 const listeners = new Set<() => void>();
@@ -129,6 +139,10 @@ function normalizeFeatureFlagState(value: unknown): FeatureFlagState {
       typeof record["workspace-top-bar"] === "boolean"
         ? record["workspace-top-bar"]
         : DEFAULT_FEATURE_FLAG_STATE["workspace-top-bar"],
+    "workspace-right-panel":
+      typeof record["workspace-right-panel"] === "boolean"
+        ? record["workspace-right-panel"]
+        : DEFAULT_FEATURE_FLAG_STATE["workspace-right-panel"],
   };
 }
 
@@ -272,4 +286,24 @@ export function useWorkspaceTopBarEnabled(): boolean {
 /** Non-hook read for settings defaults, which resolve outside React render. */
 export function readWorkspaceTopBarEnabled(): boolean {
   return isWorkspaceTopBarEnabled(readFeatureFlagState());
+}
+
+/**
+ * The workspace redesign's right panel tabs (DESIGN.md section 9) are built behind this switch,
+ * off outside dev builds whatever the stored flag says.
+ */
+export function isWorkspaceRightPanelEnabled(
+  values: Pick<FeatureFlagState, "workspace-right-panel">,
+  isDev: boolean = import.meta.env.DEV,
+): boolean {
+  return isDev && values["workspace-right-panel"];
+}
+
+export function useWorkspaceRightPanelEnabled(): boolean {
+  return isWorkspaceRightPanelEnabled(useFeatureFlags());
+}
+
+/** Non-hook read for the dock store's rehydrate, which runs outside React render. */
+export function readWorkspaceRightPanelEnabled(): boolean {
+  return isWorkspaceRightPanelEnabled(readFeatureFlagState());
 }

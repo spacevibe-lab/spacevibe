@@ -80,6 +80,7 @@ import {
   LucideFolderOpen,
   LucideFolderPlus,
   LucideFolders,
+  LucideLibraryBig,
   LucideFrame,
   LucideFunnel,
   LucideGauge,
@@ -512,6 +513,8 @@ export const GiftIcon: LucideIcon = LucideGift;
 export const FeedbackIcon: LucideIcon = LucideMessageSquareMore;
 export const CustomizeIcon: LucideIcon = LucideSlidersHorizontal;
 export const FoldersIcon: LucideIcon = LucideFolders;
+// A hub's Library: books, so it reads apart from Files (a folder) in the same menu (D41).
+export const LibraryIcon: LucideIcon = LucideLibraryBig;
 export const GitMergeConflictIcon: LucideIcon = LucideGitMergeConflict;
 export const GitPullRequestIcon: LucideIcon = LucideGitPullRequestArrow;
 export const GitPullRequestClosedIcon: LucideIcon = LucideGitPullRequestClosed;

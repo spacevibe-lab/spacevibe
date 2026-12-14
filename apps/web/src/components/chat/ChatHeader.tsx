@@ -71,7 +71,11 @@ import type { RepoDiffTotals } from "~/hooks/useRepoDiffTotals";
 import { ProviderIcon } from "../ProviderIcon";
 import { ProviderUsageMenuControl } from "../ProviderUsageMenuControl";
 import { EnvironmentToggle, type EnvironmentToggleState } from "./environment/EnvironmentToggle";
-import { SurfacePanelToggle, type SurfacePanelToggleState } from "./chatHeaderControls";
+import {
+  HeaderAttentionDot,
+  SurfacePanelToggle,
+  type SurfacePanelToggleState,
+} from "./chatHeaderControls";
 import type { ThreadHandoffTarget } from "~/lib/threadHandoff";
 import type { ProjectAppearance } from "~/lib/projectAppearance";
 import { useTranslation } from "~/i18n";
@@ -154,6 +158,12 @@ interface ChatHeaderProps {
   environment?: EnvironmentToggleState | null;
   projectPanel?: SurfacePanelToggleState | null;
   libraryPanel?: SurfacePanelToggleState | null;
+  /**
+   * Environment, Hub and Library open as right-panel tabs (dev-only workspace right-panel
+   * switch): their header toggles leave, and their attention dot moves to the right-panel
+   * toggle (D34, D38).
+   */
+  panelsInRightDock?: boolean;
   // Editor-rail chat controls rendered beside the title: a "new chat" button and
   // a project chat-history menu. Provided only by the editor workspace chat pane.
   editorChatControls?: {
@@ -501,6 +511,7 @@ export function ChatHeader({
   environment: environmentProp,
   projectPanel = null,
   libraryPanel = null,
+  panelsInRightDock = false,
   editorChatControls: editorChatControlsProp,
   onRunProjectScript,
   onAddProjectScript,
@@ -581,6 +592,11 @@ export function ChatHeader({
   const togglesRightDock = onToggleRightDock !== undefined;
   const hasActionControls =
     !minimalChrome && (!hideHandoffControls || activeProjectScripts !== undefined);
+  const rightPanelAttention =
+    panelsInRightDock && (environment?.attention === true || projectPanel?.attention === true);
+  const rightPanelToggleLabel = togglesRightDock
+    ? t("chat:toggleRightSidebar")
+    : t("chat:header_toggleDiffPanel");
   const rightPanelToggleControl = showDiffToggle ? (
     <Tooltip>
       <TooltipTrigger
@@ -593,7 +609,9 @@ export function ChatHeader({
             pressed={togglesRightDock ? rightDockOpen : diffOpen}
             onPressedChange={togglesRightDock ? onToggleRightDock : onToggleDiff}
             aria-label={
-              togglesRightDock ? t("chat:toggleRightSidebar") : t("chat:header_toggleDiffPanel")
+              rightPanelAttention
+                ? t("chat:needsAttention", { value0: rightPanelToggleLabel })
+                : rightPanelToggleLabel
             }
             variant="default"
             size="xs"
@@ -620,6 +638,7 @@ export function ChatHeader({
               }
               className="size-4"
             />
+            {rightPanelAttention ? <HeaderAttentionDot /> : null}
           </Toggle>
         }
       />
@@ -841,8 +860,8 @@ export function ChatHeader({
       <div className="flex shrink-0 items-center gap-2 [-webkit-app-region:no-drag]">
         {workspaceTopBar ? (
           <>
-            {/* Still in the top bar until the right-panel region turns them into pane kinds
-                (DESIGN.md section 9, Right panel). */}
+            {/* Under the right-panel switch these open from the right panel's `+` menu instead
+                (DESIGN.md section 9, Right panel): ChatView passes no canvas handler then. */}
             {!minimalChrome && onOpenDesignCanvas ? (
               <ChatHeaderIconButton
                 label={t("workspace:designCanvas")}
@@ -852,8 +871,10 @@ export function ChatHeader({
                 <CanvasIcon className="size-4" />
               </ChatHeaderIconButton>
             ) : null}
-            {environment ? <EnvironmentToggle environment={environment} /> : null}
-            {projectPanel ? (
+            {environment && !panelsInRightDock ? (
+              <EnvironmentToggle environment={environment} />
+            ) : null}
+            {projectPanel && !panelsInRightDock ? (
               <SurfacePanelToggle
                 state={projectPanel}
                 icon={WorkflowIcon}
@@ -861,7 +882,7 @@ export function ChatHeader({
                 tooltip={t("workspace:hub")}
               />
             ) : null}
-            {libraryPanel ? (
+            {libraryPanel && !panelsInRightDock ? (
               <SurfacePanelToggle
                 state={libraryPanel}
                 icon={FoldersIcon}
@@ -1004,8 +1025,8 @@ export function ChatHeader({
           <>
             {/* Actions on the left, panel toggles on the right. */}
             {hasActionControls ? <ChatHeaderGroupDivider /> : null}
-            <EnvironmentToggle environment={environment} />
-            {projectPanel ? (
+            {panelsInRightDock ? null : <EnvironmentToggle environment={environment} />}
+            {projectPanel && !panelsInRightDock ? (
               <SurfacePanelToggle
                 state={projectPanel}
                 icon={WorkflowIcon}
@@ -1013,7 +1034,7 @@ export function ChatHeader({
                 tooltip={t("workspace:hub")}
               />
             ) : null}
-            {libraryPanel ? (
+            {libraryPanel && !panelsInRightDock ? (
               <SurfacePanelToggle
                 state={libraryPanel}
                 icon={FoldersIcon}
