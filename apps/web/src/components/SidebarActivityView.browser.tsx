@@ -173,6 +173,8 @@ function renderActivity(input: {
   threadsHydrated?: boolean;
   /** Turns on agent-created child nesting, with the fold state kept in the harness. */
   nestChildThreads?: boolean;
+  /** One of the redesign's flat views (`workspace-sidebar` switch) instead of the feed. */
+  workspaceView?: "recent" | "done" | "snoozed";
   /** Controlled scope (the sidebar's role); omitted, the harness keeps it in local state. */
   scope?: {
     selection: ActivityScopeSelection;
@@ -223,6 +225,7 @@ function ActivityHarness(input: Parameters<typeof renderActivity>[0]) {
       renderThreadHoverCard={input.renderThreadHoverCard ?? (() => null)}
       onCreateChat={() => {}}
       onAddProject={() => {}}
+      workspaceView={input.workspaceView}
       childThreadNesting={
         input.nestChildThreads
           ? {
@@ -1842,6 +1845,97 @@ describe("SidebarActivityView", () => {
     await mounted.rerender(renderActivity({ ...input, activeThreadId: recent.id }));
     await vi.waitFor(() => expect(oldRows()).toHaveLength(0));
     await vi.waitFor(() => expect(onVisibleThreadIdsChange).toHaveBeenLastCalledWith([recent.id]));
+    await mounted.unmount();
+  });
+});
+
+describe("SidebarActivityView workspace flat views", () => {
+  beforeEach(() => {
+    vi.spyOn(Date, "now").mockReturnValue(Date.parse("2026-08-02T12:00:00.000Z"));
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+    document.body.innerHTML = "";
+  });
+
+  it("lists Recent as Today then Earlier, without done, snoozed, pinned or feed controls", async () => {
+    const chatProject: Project = { ...makeProject(PROJECT_B, "Chats"), kind: "chat" };
+    const today = makeThread(1);
+    const todayChat = makeThread(2, { projectId: PROJECT_B });
+    const earlier = makeThread(3, {
+      latestHumanMessageAt: "2026-07-30T10:00:00.000Z",
+      latestTurn: null,
+      createdAt: "2026-07-30T10:00:00.000Z",
+    });
+    const done = makeThread(4, { settledAt: "2026-08-02T11:00:00.000Z" });
+    const snoozed = makeThread(5, { snoozedUntil: "2026-08-02T15:00:00.000Z" });
+    const pinned = makeThread(6);
+    const mounted = await render(
+      renderActivity({
+        workspaceView: "recent",
+        projects: [makeProject(PROJECT_A, "Project A"), chatProject],
+        threads: [today, todayChat, earlier, done, snoozed, pinned],
+        pinnedThreadIdSet: new Set([pinned.id]),
+      }),
+    );
+
+    await expect
+      .poll(activityLayout)
+      .toEqual(["# Today", todayChat.id, today.id, "# Earlier", earlier.id]);
+    // Line 2 names the project (D58); a chat reads "No project" (D47).
+    await expect
+      .element(mounted.getByTestId(`activity-thread-${today.id}`).element().parentElement!)
+      .toHaveTextContent("Project A");
+    await expect
+      .element(mounted.getByTestId(`activity-thread-${todayChat.id}`).element().parentElement!)
+      .toHaveTextContent("No project");
+    await expect
+      .element(page.getByRole("button", { name: "Filter activity by project" }))
+      .not.toBeInTheDocument();
+    await mounted.unmount();
+  });
+
+  it("lists Done threads with an Undo action that reopens them", async () => {
+    const open = makeThread(1);
+    const done = makeThread(2, { settledAt: "2026-08-02T11:00:00.000Z" });
+    const onSetThreadSettled = vi.fn();
+    const mounted = await render(
+      renderActivity({ workspaceView: "done", threads: [open, done], onSetThreadSettled }),
+    );
+
+    await expect.poll(activityLayout).toEqual([done.id]);
+    await mounted.getByRole("button", { name: "Undo", exact: true }).click();
+    expect(onSetThreadSettled).toHaveBeenCalledWith(done.id, false);
+    await mounted.unmount();
+  });
+
+  it("lists Snoozed threads with the time left and Return now", async () => {
+    const open = makeThread(1);
+    const snoozed = makeThread(2, { snoozedUntil: "2026-08-02T15:00:00.000Z" });
+    const onReturnSnoozedThread = vi.fn();
+    const mounted = await render(
+      renderActivity({
+        workspaceView: "snoozed",
+        threads: [open, snoozed],
+        onReturnSnoozedThread,
+      }),
+    );
+
+    await expect.poll(activityLayout).toEqual([snoozed.id]);
+    const row = mounted.getByTestId(`activity-thread-${snoozed.id}`).element().parentElement!;
+    await expect.element(row).toHaveTextContent("Project A");
+    await expect.element(row).toHaveTextContent(/left/u);
+    await expect.element(row).not.toHaveTextContent(/Returns/u);
+    await mounted.getByRole("button", { name: "Return now", exact: true }).click();
+    expect(onReturnSnoozedThread).toHaveBeenCalledWith(snoozed.id);
+    await mounted.unmount();
+  });
+
+  it("shows an empty state that names the view", async () => {
+    const mounted = await render(
+      renderActivity({ workspaceView: "done", threads: [makeThread(1)] }),
+    );
+    await expect.element(mounted.getByText("No threads marked done")).toBeVisible();
     await mounted.unmount();
   });
 });

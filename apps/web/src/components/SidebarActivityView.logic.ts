@@ -146,6 +146,11 @@ export function buildActivityViewModel(input: {
   settledOverrideByThreadId?: ReadonlyMap<ThreadId, boolean>;
   /** Project scope as a set so merged scopes (all project-less chats) filter as one. */
   projectFilterIds?: ReadonlySet<ProjectId> | null;
+  /**
+   * The redesign's flat views (D45) list every thread, including one with no turn yet, so a
+   * new or idle thread never drops out of all four views.
+   */
+  includeIdleThreads?: boolean;
 }): ActivityViewModel {
   const projectFilterIds = input.projectFilterIds ?? null;
   const draftOptions = {
@@ -161,7 +166,13 @@ export function buildActivityViewModel(input: {
   const snoozed: SidebarThreadSummary[] = [];
 
   for (const thread of input.threads) {
-    if (!isActivityThread(thread, input.preparingThreadIdSet?.has(thread.id))) continue;
+    if (
+      input.includeIdleThreads
+        ? thread.archivedAt != null || thread.parentThreadId
+        : !isActivityThread(thread, input.preparingThreadIdSet?.has(thread.id))
+    ) {
+      continue;
+    }
     if (projectFilterIds !== null && !projectFilterIds.has(thread.projectId)) continue;
     // The server clears snooze on expiry. Client clocks must not surface a thread
     // before that durable update, and pins cannot bypass the user's snooze.

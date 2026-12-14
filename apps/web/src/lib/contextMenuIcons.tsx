@@ -11,6 +11,7 @@ import type { ReactElement } from "react";
 import { THREAD_ARCHIVE_ICON } from "~/components/ThreadArchiveActionButton";
 import {
   BELL_ICON_NAME,
+  CircleCheckIcon,
   ClockIcon,
   COPY_ICON_NAME,
   DeviceLaptopIcon,
@@ -41,6 +42,7 @@ const getForkLocalIcon = lazyIconMarkup(() => <DeviceLaptopIcon />);
 const getForkWorktreeIcon = lazyIconMarkup(() => <WorktreeIcon />);
 const getGroupIcon = lazyIconMarkup(() => <FolderOpenIcon />);
 const getSnoozeIcon = lazyIconMarkup(() => <ClockIcon />);
+const getDoneIcon = lazyIconMarkup(() => <CircleCheckIcon />);
 const getOpenInTerminalIcon = lazyIconMarkup(() => <TerminalIcon />);
 const getArchiveIcon = lazyIconMarkup(() => <THREAD_ARCHIVE_ICON />);
 const getDeleteIcon = lazyIconMarkup(() => <Trash2 />);
@@ -71,6 +73,10 @@ export const THREAD_CONTEXT_MENU_ICONS = {
   // Same glyph as the composer's snooze notice.
   get snooze(): string {
     return getSnoozeIcon();
+  },
+  // Same glyph as the row's hover Done button.
+  get done(): string {
+    return getDoneIcon();
   },
   copy: COPY_ICON_NAME,
   get openInTerminal(): string {
