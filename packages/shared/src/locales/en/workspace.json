@@ -1724,5 +1724,11 @@
   "projectImport_independentCopy": "Becomes an independent copy. The original stays untouched.",
   "projectImport_alreadyInSpaceVibe": "This conversation is already in SpaceVibe.",
   "projectImport_importChat": "Import chat",
-  "projectImport_openChat": "Open chat"
+  "projectImport_openChat": "Open chat",
+  "sidebar_searchThreads": "Search threads…",
+  "sidebar_addProjectShortcut": "Add project ({{value0}})",
+  "sidebar_views": "Views",
+  "sidebar_viewProjects": "Projects",
+  "sidebar_noProject": "No project",
+  "sidebar_backToThreads": "Back to threads"
 }

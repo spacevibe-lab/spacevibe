@@ -34,9 +34,12 @@ import { useTranslation } from "~/i18n";
 export function RailAutomationsPanel({
   createOpen,
   onCreateOpenChange,
+  onBack,
 }: {
   createOpen: boolean;
   onCreateOpenChange: (open: boolean) => void;
+  /** Workspace redesign: leads back to the thread list, which has no Home tab there. */
+  onBack?: (() => void) | undefined;
 }) {
   const { t, formatLocale } = useTranslation();
 
@@ -149,7 +152,7 @@ export function RailAutomationsPanel({
 
   return (
     <>
-      <SidebarPanelTitle title={t("automation:detail_breadcrumb")} />
+      <SidebarPanelTitle title={t("automation:detail_breadcrumb")} onBack={onBack} />
       <SidebarGroup className="px-1.5 pt-1 pb-1.5">
         <SidebarMenu className="gap-0.5">
           <SidebarPrimaryAction
