@@ -54,7 +54,9 @@ export function EnvironmentPanelTitle({ children }: { children: ReactNode }) {
  * leaves a doubled or dangling rule.
  */
 export function EnvironmentSectionDivider() {
-  return <div className="my-1 border-t border-[color:var(--color-border-light)]" />;
+  return (
+    <div className="environment-section-divider my-1 border-t border-[color:var(--color-border-light)]" />
+  );
 }
 
 /** Small muted label that introduces a group of rows (e.g. "Editor", "Recap"). */

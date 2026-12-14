@@ -126,3 +126,42 @@ describe("SurfaceContentTabs overflow", () => {
     }
   });
 });
+
+describe("SurfaceContentTabs workspace style", () => {
+  it("draws 28px chips without hairlines, fills idle and active tabs, and holds width on hover", async () => {
+    const screen = await render(
+      <div style={{ width: "900px", display: "flex" }}>
+        <SurfaceContentTabs
+          ariaLabel="Open panels"
+          activeKey="env"
+          workspaceStyle="chips"
+          tabs={[
+            { key: "env", title: "Environment", icon: <span aria-hidden />, onSelect: () => {} },
+            { key: "diff", title: "Diff", icon: <span aria-hidden />, onSelect: () => {} },
+          ].map((tab) => ({ ...tab, onClose: () => {} }))}
+        />
+      </div>,
+    );
+    try {
+      await expect.element(page.getByRole("navigation", { name: "Open panels" })).toBeVisible();
+      expect(document.querySelectorAll(".surface-tab-dividers")).toHaveLength(0);
+      const chips = Array.from(document.querySelectorAll<HTMLElement>("[data-surface-tab]"));
+      expect(chips.map((chip) => Math.round(chip.getBoundingClientRect().height))).toEqual([
+        28, 28,
+      ]);
+      expect(chips[0]!.className).toContain("bg-open-item");
+      expect(chips[1]!.className).toContain("bg-(--color-background-control)");
+      // A short title sizes its tab instead of taking the shipped 18em basis.
+      const fontSizePx = Number.parseFloat(getComputedStyle(chips[0]!).fontSize);
+      expect(chips[1]!.getBoundingClientRect().width).toBeLessThan(fontSizePx * 12);
+
+      // Revealing the X on hover must not resize a title-wide tab.
+      const idle = chips[1]!;
+      const before = idle.getBoundingClientRect().width;
+      await page.getByRole("button", { name: "Diff", exact: true }).hover();
+      expect(idle.getBoundingClientRect().width).toBe(before);
+    } finally {
+      await screen.unmount();
+    }
+  });
+});

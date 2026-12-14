@@ -88,6 +88,11 @@ import { ProjectSidebarIcon } from "../ProjectSidebarIcon";
  * for any layout that narrows the chat column (split chat, right dock, small window).
  */
 const HEADER_COMPACT_BREAKPOINT = 700;
+/**
+ * The workspace top bar holds only the title, the Git split button and two toggles, so
+ * the Git label fits down to a narrower header (1280px window with the right panel open).
+ */
+const WORKSPACE_TOP_BAR_COMPACT_BREAKPOINT = 480;
 
 interface ChatHeaderProps {
   activeThreadId: ThreadId;
@@ -584,12 +589,15 @@ export function ChatHeader({
   useEffect(() => {
     const el = headerRef.current;
     if (!el) return;
-    const measure = () => setCompact(isSplitPane || el.clientWidth < HEADER_COMPACT_BREAKPOINT);
+    const breakpoint = workspaceTopBar
+      ? WORKSPACE_TOP_BAR_COMPACT_BREAKPOINT
+      : HEADER_COMPACT_BREAKPOINT;
+    const measure = () => setCompact(isSplitPane || el.clientWidth < breakpoint);
     measure();
     const observer = new ResizeObserver(() => measure());
     observer.observe(el);
     return () => observer.disconnect();
-  }, [isSplitPane]);
+  }, [isSplitPane, workspaceTopBar]);
 
   // Single-chat surfaces use this as a true right-dock visibility toggle. Hosts
   // without a multi-pane dock (split/editor surfaces) keep the legacy diff-only
