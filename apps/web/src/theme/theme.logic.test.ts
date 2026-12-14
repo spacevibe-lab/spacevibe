@@ -844,6 +844,7 @@ describe("workspace redesign tokens", () => {
     expect(variables["--color-border"]).toBe("#262626");
     expect(variables["--sidebar-border"]).toBe("#262626");
     expect(variables["--muted-foreground"]).toBe("#8f8f8f");
+    expect(variables["--color-text-secondary"]).toBe("#8f8f8f");
     expect(variables["--color-background-button-secondary-hover"]).toBe("#222224");
     expect(variables["--sidebar-accent"]).toBe("#222224");
     expect(variables["--sidebar-selected"]).toBe("#2c2c2e");
@@ -860,6 +861,18 @@ describe("workspace redesign tokens", () => {
     expect(off["--row-hover"]).toBe("");
     expect(off["--open-item"]).toBe("");
     expect(off["--terminal-surface"]).toBe("");
+  });
+
+  it("reports whether the redesign values applied, which scopes the radius scale", () => {
+    const flag = (variant: "dark" | "light", on: boolean, state = DEFAULT_THEME_STATE) =>
+      buildThemeCssVariables(resolveThemePack(state, variant), variant, { workspaceTokens: on })
+        .workspaceTokens;
+    expect(flag("dark", true)).toBe(true);
+    expect(flag("dark", false)).toBe(false);
+    expect(flag("light", true)).toBe(false);
+    expect(flag("dark", true, setThemeCodeThemeId(DEFAULT_THEME_STATE, "dark", "linear"))).toBe(
+      false,
+    );
   });
 
   it("leaves the light theme unchanged", () => {

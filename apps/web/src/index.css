@@ -882,9 +882,9 @@
   --row-hover: var(--sidebar-accent);
   --open-item: var(--sidebar-selected);
   --terminal-surface: var(--background);
-  --thread-status-needs-you: var(--color-amber-500);
-  --thread-status-working: var(--color-blue-500);
-  --thread-status-done: var(--color-emerald-500);
+  --thread-status-needs-you: #fe9a00;
+  --thread-status-working: #2b7fff;
+  --thread-status-done: #00bc7d;
   --font-ui-family: var(
     --theme-font-ui-family,
     -apple-system,
@@ -1085,8 +1085,8 @@
 
 /* Workspace redesign radius scale (DESIGN.md section 9): 8px for buttons, fields, rows, chips,
    tabs and icon buttons; 12px for menus, popovers and toasts; 16px for cards, the composer and
-   dialogs; the pill stays. Dark only (light values are not decided), and only while the
-   dev-only `workspace-tokens` switch is on; `useTheme` sets the attribute. */
+   dialogs; the pill stays. Dark SpaceVibe preset only (light values are not decided), and only
+   while the dev-only `workspace-tokens` switch is on; `useTheme` sets the attribute. */
 :root.dark[data-workspace-tokens="on"] {
   --radius-step-lg: 0.5rem;
   --radius-step-xl: 0.75rem;

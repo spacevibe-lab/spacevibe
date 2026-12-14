@@ -91,6 +91,8 @@ export interface ThemeCssVariableBuild {
   material: WindowMaterial;
   translucencyScope: WindowTranslucencyScope;
   variables: Record<string, string>;
+  /** The workspace redesign values applied (dark SpaceVibe preset with the switch on). */
+  workspaceTokens: boolean;
 }
 
 export interface ThemeDerivedTokens {
@@ -1041,6 +1043,7 @@ export function buildThemeCssVariables(
     ...(workspaceTones
       ? {
           "--muted-foreground": workspaceTones.mutedText,
+          "--color-text-secondary": workspaceTones.mutedText,
           // The open thread row takes the open-item fill so it stays brighter than a hovered row.
           "--sidebar-selected": workspaceTones.openItem,
         }
@@ -1050,6 +1053,7 @@ export function buildThemeCssVariables(
   return {
     material,
     translucencyScope,
+    workspaceTokens: workspaceTones !== null,
     variables: {
       ...codexVariables,
       ...resolvedTokens.aliases,

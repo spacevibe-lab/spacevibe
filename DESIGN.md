@@ -433,7 +433,7 @@ Hover is fainter than the open item so the open thread stays the brightest row w
 
 ### Radii
 
-Built behind the same switch, dark theme only: `[data-workspace-tokens="on"]` in `apps/web/src/index.css` moves the Tailwind steps (`rounded-lg` 8px, `rounded-xl` 12px, `rounded-2xl` to `rounded-4xl` 16px) and the named roles (`--radius-input`, `--radius-menu`, `--radius-toast`, `--radius-dialog`, `--composer-radius`). `rounded-sm` (6px) and `rounded-md` (8px) keep their values.
+Built behind the same switch, for the dark SpaceVibe preset only: `[data-workspace-tokens="on"]` in `apps/web/src/index.css` moves the Tailwind steps (`rounded-lg` 8px, `rounded-xl` 12px, `rounded-2xl` to `rounded-4xl` 16px) and the named roles (`--radius-input`, `--radius-menu`, `--radius-toast`, `--radius-dialog`, `--composer-radius`). `rounded-sm` (6px) and `rounded-md` (8px) keep their values.
 
 | Radius | Roles                                                              | Replaces                  |
 | ------ | ------------------------------------------------------------------ | ------------------------- |

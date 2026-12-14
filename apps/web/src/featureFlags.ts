@@ -231,6 +231,10 @@ export function isWorkspaceTokensEnabled(
   return isDev && values["workspace-tokens"];
 }
 
+export function useWorkspaceTokensEnabled(): boolean {
+  return isWorkspaceTokensEnabled(useFeatureFlags());
+}
+
 /** Non-hook read for the theme applier, which runs outside React render. */
 export function readWorkspaceTokensEnabled(): boolean {
   return isWorkspaceTokensEnabled(readFeatureFlagState());
