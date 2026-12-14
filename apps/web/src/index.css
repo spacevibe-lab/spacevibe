@@ -2553,7 +2553,8 @@ label:has(> select#reasoning-effort) select {
 
 /* Empty Home welcome band: a faint 16px dot grid from the top of the container that fades out by
    about 60% of its height. No fill, no animation, ignores pointer events; dots follow the
-   foreground colour so it works in light and dark. Not applied anywhere yet. */
+   foreground colour so it works in light and dark. Applied to the whole chat pane on the empty
+   landing (ChatView), so the dots run behind the transparent header too. */
 @utility welcome-dot-band {
   position: relative;
   isolation: isolate;
