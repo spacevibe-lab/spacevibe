@@ -481,32 +481,26 @@ describe("workspace right-panel panes", () => {
     panes: [
       { id: "term", kind: "terminal" },
       { id: "env", kind: "environment" },
-      { id: "hub", kind: "hub" },
-      { id: "lib", kind: "library" },
+      { id: "files", kind: "explorer" },
     ],
   };
 
-  it("drops Environment, Hub and Library on rehydrate while the switch is off", () => {
+  it("drops Environment on rehydrate while the switch is off", () => {
     const state = sanitizeRightDockThreadState(persisted);
-    expect(state.panes.map((pane) => pane.id)).toEqual(["term"]);
+    expect(state.panes.map((pane) => pane.id)).toEqual(["term", "files"]);
     expect(state.activePaneId).toBe("term");
   });
 
   it("keeps them while the switch is on", () => {
     const state = sanitizeRightDockThreadState(persisted, { allowWorkspaceRightPanelPanes: true });
-    expect(state.panes.map((pane) => pane.kind)).toEqual([
-      "terminal",
-      "environment",
-      "hub",
-      "library",
-    ]);
+    expect(state.panes.map((pane) => pane.kind)).toEqual(["terminal", "environment", "explorer"]);
     expect(state.activePaneId).toBe("env");
   });
 
   it("closes them live and keeps other state untouched", () => {
     const on = sanitizeRightDockThreadState(persisted, { allowWorkspaceRightPanelPanes: true });
     const off = removeWorkspaceRightPanelPanesInState(on);
-    expect(off.panes.map((pane) => pane.id)).toEqual(["term"]);
+    expect(off.panes.map((pane) => pane.id)).toEqual(["term", "files"]);
     expect(off.activePaneId).toBe("term");
     expect(off.open).toBe(true);
     const plain = sanitizeRightDockThreadState({

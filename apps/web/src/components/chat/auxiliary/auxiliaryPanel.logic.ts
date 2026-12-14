@@ -46,24 +46,23 @@ export function resolveAuxiliarySurface(input: {
   return input.environmentPanelVisible ? "environment" : null;
 }
 
-export type WorkspacePaneDefaultKind = "hub" | "environment";
+export type WorkspacePaneDefaultKind = "environment";
 
 /**
  * The tab a thread's right panel opens on the first time it is shown this session, under the
- * workspace right-panel switch (D38, D42). `settle` says the choice is final for the thread, so
- * a tab the user closes later is not reopened. Nothing settles until the thread and the hub
- * check have loaded: a thread still loading looks like a non-empty, non-hub chat.
+ * workspace right-panel switch (D42). `settle` says the choice is final for the thread, so a
+ * tab the user closes later is not reopened. Nothing settles until the thread has loaded: a
+ * thread still loading does not look like the centered landing yet.
  */
 export function resolveWorkspacePaneDefault(input: {
   readonly inputsSettled: boolean;
   readonly dockOpen: boolean;
-  readonly hubDefaultOpen: boolean;
   readonly environmentDefaultOpen: boolean;
 }): { readonly settle: boolean; readonly open: WorkspacePaneDefaultKind | null } {
   if (!input.inputsSettled) return { settle: false, open: null };
   // A panel the user already has open is left as it is.
   if (input.dockOpen) return { settle: true, open: null };
-  const open = input.hubDefaultOpen ? "hub" : input.environmentDefaultOpen ? "environment" : null;
+  const open = input.environmentDefaultOpen ? "environment" : null;
   // With no default yet (say, the centered landing), wait: the first message may bring one.
   return { settle: open !== null, open };
 }

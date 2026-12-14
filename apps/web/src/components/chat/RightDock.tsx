@@ -33,7 +33,7 @@ import type {
 import { resolveActivePane } from "~/rightDockStore.logic";
 import { Button } from "../ui/button";
 import { IconButton } from "../ui/icon-button";
-import { Menu, MenuGroup, MenuGroupLabel, MenuItem, MenuTrigger } from "../ui/menu";
+import { Menu, MenuItem, MenuTrigger } from "../ui/menu";
 import {
   probeSidebarWidth,
   Sidebar,
@@ -91,7 +91,7 @@ interface RightDockProps {
   addMenuKinds: readonly RightDockPaneKind[];
   /**
    * Labelled `+` menu entries (workspace right-panel switch). When set they replace the
-   * kind-label entries built from `addMenuKinds`, and hub-only items sit under a group label.
+   * kind-label entries built from `addMenuKinds`.
    */
   addMenuItems?: readonly RightDockLauncherItem[] | undefined;
   launcherItems?: readonly RightDockLauncherItem[];
@@ -172,24 +172,9 @@ function RightDockAddMenuItems(props: {
   items: readonly RightDockLauncherItem[];
   onAddPane: (kind: RightDockPaneKind) => void;
 }) {
-  const { t } = useTranslation();
-  const everyChat = props.items.filter((item) => item.group === undefined);
-  const hubOnly = props.items.filter((item) => item.group === "hub");
-  return (
-    <>
-      {everyChat.map((item) => (
-        <RightDockAddMenuItem key={item.kind} item={item} onAddPane={props.onAddPane} />
-      ))}
-      {hubOnly.length > 0 ? (
-        <MenuGroup>
-          <MenuGroupLabel>{t("chat:rightPanel_inAHub")}</MenuGroupLabel>
-          {hubOnly.map((item) => (
-            <RightDockAddMenuItem key={item.kind} item={item} onAddPane={props.onAddPane} />
-          ))}
-        </MenuGroup>
-      ) : null}
-    </>
-  );
+  return props.items.map((item) => (
+    <RightDockAddMenuItem key={item.kind} item={item} onAddPane={props.onAddPane} />
+  ));
 }
 
 // Persist which keep-mounted panes (e.g. terminals) have been activated so they

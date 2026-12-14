@@ -96,14 +96,9 @@ describe("resolveAuxiliarySurface", () => {
 });
 
 describe("resolveWorkspacePaneDefault", () => {
-  const settled = {
-    inputsSettled: true,
-    dockOpen: false,
-    hubDefaultOpen: false,
-    environmentDefaultOpen: false,
-  };
+  const settled = { inputsSettled: true, dockOpen: false, environmentDefaultOpen: false };
 
-  it("waits while the thread or the hub check is still loading", () => {
+  it("waits while the thread is still loading", () => {
     expect(
       resolveWorkspacePaneDefault({
         ...settled,
@@ -115,18 +110,11 @@ describe("resolveWorkspacePaneDefault", () => {
 
   it("leaves an open panel alone and settles", () => {
     expect(
-      resolveWorkspacePaneDefault({ ...settled, dockOpen: true, hubDefaultOpen: true }),
+      resolveWorkspacePaneDefault({ ...settled, dockOpen: true, environmentDefaultOpen: true }),
     ).toEqual({ settle: true, open: null });
   });
 
-  it("prefers Hub in a hub chat, then Environment", () => {
-    expect(
-      resolveWorkspacePaneDefault({
-        ...settled,
-        hubDefaultOpen: true,
-        environmentDefaultOpen: true,
-      }),
-    ).toEqual({ settle: true, open: "hub" });
+  it("opens Environment when the default setting is on", () => {
     expect(resolveWorkspacePaneDefault({ ...settled, environmentDefaultOpen: true })).toEqual({
       settle: true,
       open: "environment",

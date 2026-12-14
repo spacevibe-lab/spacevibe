@@ -5,7 +5,7 @@ import {
   type ProjectTask,
   type ThreadId,
 } from "@spacevibe/contracts";
-import { SidePanelOverlay, type SidePanelVariant } from "~/components/chat/SidePanelOverlay";
+import { SidePanelOverlay } from "~/components/chat/SidePanelOverlay";
 import { PROJECT_CONTEXT_PREVIEW_DOCUMENTS } from "@spacevibe/shared/projectAgent";
 import { resolveGroupCoordinatorStatus } from "@spacevibe/shared/groupThreadState";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
@@ -96,7 +96,7 @@ const GROUP_PANEL_STATUS_DOT: Record<
 
 export interface ProjectPanelProps {
   open: boolean;
-  variant: SidePanelVariant;
+  variant: "docked" | "floating";
   projectId: ProjectId | null;
   projectName: string;
   workspacePath: string;
@@ -379,17 +379,14 @@ export function ProjectPanel({
               </IconButton>
             </>
           ) : null}
-          {/* As a right-panel tab, the tab's own close button closes it. */}
-          {variant === "pane" ? null : (
-            <IconButton
-              type="button"
-              label={t("workspace:closeHubPanel")}
-              tooltip={t("common:app_close")}
-              onClick={onClose}
-            >
-              <XIcon className="size-3.5" />
-            </IconButton>
-          )}
+          <IconButton
+            type="button"
+            label={t("workspace:closeHubPanel")}
+            tooltip={t("common:app_close")}
+            onClick={onClose}
+          >
+            <XIcon className="size-3.5" />
+          </IconButton>
         </div>
       </div>
 

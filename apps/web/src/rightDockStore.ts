@@ -64,7 +64,7 @@ interface RightDockStore {
   ) => void;
   setSidechatPaneThread: (hostId: RightDockHostId, threadId: ThreadId | null) => void;
   clearThreadDockState: (threadId: ThreadId) => void;
-  /** Drops Environment, Hub and Library panes from every host (workspace switch turned off). */
+  /** Drops Environment panes from every host (workspace switch turned off). */
   removeWorkspaceRightPanelPanes: () => void;
 }
 
