@@ -1,7 +1,6 @@
 // FILE: SidebarHeaderNavigationControls.tsx
 // Purpose: Single source for the leading chrome cluster (sidebar toggle + route arrows).
-//          Under the workspace top bar switch the arrows leave the cluster for the route
-//          header, where they show at all times; the cluster keeps only the toggle.
+//          Under the workspace top bar switch the arrows come first, then the toggle.
 // Layer: Shared web shell chrome
 // Depends on: Sidebar state plus AppNavigationButtons
 
@@ -31,43 +30,31 @@ import { useTranslation } from "~/i18n";
 const LEADING_CONTROLS_CLASS = "flex shrink-0 items-center gap-0.5";
 
 /**
- * The leading chrome cluster: the sidebar toggle followed by the route nav arrows.
+ * The leading chrome cluster: the sidebar toggle followed by the route nav arrows, or under the
+ * workspace top bar switch the arrows followed by the toggle (spec D22).
  *
  * Keeping it in ONE component is what keeps every place it shows visually identical:
  * same trigger tone, icon size, and gap. The wrapper layout (hidden/md:flex, ml-auto, …)
  * varies per host, so it is passed in via `className`; the inner controls stay constant.
  */
-export function SidebarLeadingControls({
-  className,
-  showToggle = true,
-  showArrows = true,
-}: {
-  className?: string;
-  showToggle?: boolean;
-  showArrows?: boolean;
-}) {
+export function SidebarLeadingControls({ className }: { className?: string }) {
   const { t } = useTranslation();
+  // Workspace redesign: back and forward come first, then the toggle (owner, 2026-12-14).
+  const arrowsFirst = useWorkspaceTopBarEnabled();
+  const toggle = (
+    <SidebarTrigger
+      className="size-7 shrink-0 text-[var(--color-text-foreground-tertiary)] hover:text-foreground"
+      aria-label={t("workspace:sidebar_toggleThreadSidebar")}
+    />
+  );
+  const arrows = <AppNavigationButtons className="ms-0" />;
 
   return (
     <div className={cn(LEADING_CONTROLS_CLASS, className)}>
-      {showToggle ? (
-        <SidebarTrigger
-          className="size-7 shrink-0 text-[var(--color-text-foreground-tertiary)] hover:text-foreground"
-          aria-label={t("workspace:sidebar_toggleThreadSidebar")}
-        />
-      ) : null}
-      {showArrows ? <AppNavigationButtons className="ms-0" /> : null}
+      {arrowsFirst ? arrows : toggle}
+      {arrowsFirst ? toggle : arrows}
     </div>
   );
-}
-
-/**
- * The workspace top bar puts the route arrows before the title on every route header at all
- * times (spec D22), so the cluster docked over the strip or a collapsed header is the toggle
- * alone. The switch is dev-only; dev web builds show the arrows too (AppNavigationButtons).
- */
-function useArrowsInRouteHeader(): boolean {
-  return useWorkspaceTopBarEnabled();
 }
 
 // A route top bar eases its leading padding along with the panel (see `.app-top-bar` in
@@ -100,25 +87,8 @@ function pendingLeadingPaddingShift(anchor: HTMLElement, boundary: HTMLElement):
 }
 
 type RegisterLeadingControlsAnchor = (element: HTMLElement) => () => void;
-type RegisterRouteArrows = (element: HTMLElement, setLeads: (leads: boolean) => void) => () => void;
 
-interface LeadingControlsDockValue {
-  registerAnchor: RegisterLeadingControlsAnchor;
-  registerArrows: RegisterRouteArrows;
-}
-
-const LeadingControlsDockContext = createContext<LeadingControlsDockValue | null>(null);
-
-// Split panes mount several route headers; shell chrome belongs to the first in document order.
-function firstInDocument(elements: Iterable<HTMLElement>): HTMLElement | null {
-  let leading: HTMLElement | null = null;
-  for (const candidate of elements) {
-    if (!leading || candidate.compareDocumentPosition(leading) & Node.DOCUMENT_POSITION_FOLLOWING) {
-      leading = candidate;
-    }
-  }
-  return leading;
-}
+const LeadingControlsDockContext = createContext<RegisterLeadingControlsAnchor | null>(null);
 
 /**
  * Desktop shell owner of the cluster. The strip over the open panel and the route header
@@ -143,31 +113,25 @@ export function SidebarLeadingControlsDock({
   const anchors = useRef(new Set<HTMLElement>());
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   const [position, setPosition] = useState<{ x: number; y: number; animate: boolean } | null>(null);
-  const arrowHosts = useRef(new Map<HTMLElement, (leads: boolean) => void>());
-  const arrowsInRouteHeader = useArrowsInRouteHeader();
   const registerAnchor = useCallback<RegisterLeadingControlsAnchor>((element) => {
+    const selectLeadingAnchor = () => {
+      // Split panes reserve several boxes; shell chrome belongs to the first header.
+      let leading: HTMLElement | null = null;
+      for (const candidate of anchors.current) {
+        if (
+          !leading ||
+          candidate.compareDocumentPosition(leading) & Node.DOCUMENT_POSITION_FOLLOWING
+        ) {
+          leading = candidate;
+        }
+      }
+      setAnchor(leading);
+    };
     anchors.current.add(element);
-    setAnchor(firstInDocument(anchors.current));
+    selectLeadingAnchor();
     return () => {
       anchors.current.delete(element);
-      setAnchor(firstInDocument(anchors.current));
-    };
-  }, []);
-  // The arrows render inline in the leading route header (they never leave it, so they ride
-  // the route column like the title); every other header leaves them out.
-  const registerArrows = useCallback<RegisterRouteArrows>((element, setLeads) => {
-    const selectLeadingHost = () => {
-      const leading = firstInDocument(arrowHosts.current.keys());
-      for (const [host, setHostLeads] of arrowHosts.current) {
-        setHostLeads(host === leading);
-      }
-    };
-    arrowHosts.current.set(element, setLeads);
-    selectLeadingHost();
-    return () => {
-      arrowHosts.current.delete(element);
-      setLeads(false);
-      selectLeadingHost();
+      selectLeadingAnchor();
     };
   }, []);
 
@@ -192,6 +156,13 @@ export function SidebarLeadingControlsDock({
     };
     measure();
     window.addEventListener("resize", measure);
+    // The anchor can move without a resize: a sibling before it (the strip's SpaceVibe mark)
+    // appears or leaves when the workspace top bar switch flips.
+    const resizeObserver =
+      typeof ResizeObserver === "undefined" || !anchor.parentElement
+        ? undefined
+        : new ResizeObserver(measure);
+    if (anchor.parentElement) resizeObserver?.observe(anchor.parentElement);
 
     // The GNOME IPC reply can move the anchor through padding alone. The header class
     // and root gutter width are written separately, so either can change the offset.
@@ -218,14 +189,15 @@ export function SidebarLeadingControlsDock({
     }
     return () => {
       gutterObserver?.disconnect();
+      resizeObserver?.disconnect();
       window.removeEventListener("resize", measure);
     };
   }, [anchor, railSlot, routeColumn]);
 
   // Phones keep the cluster inside the host header (the drawer floats over content).
   const contextValue = useMemo(
-    () => (isMobile ? null : { registerAnchor, registerArrows }),
-    [isMobile, registerAnchor, registerArrows],
+    () => (isMobile ? null : registerAnchor),
+    [isMobile, registerAnchor],
   );
 
   return (
@@ -244,7 +216,7 @@ export function SidebarLeadingControlsDock({
           )}
           style={{ transform: `translate3d(${position.x}px, ${position.y}px, 0)` }}
         >
-          <SidebarLeadingControls showArrows={!arrowsInRouteHeader} />
+          <SidebarLeadingControls />
         </div>
       ) : null}
       {children}
@@ -258,13 +230,12 @@ export function SidebarLeadingControlsDock({
 function SidebarLeadingControlsAnchor({
   register,
   active = true,
-  showArrows = true,
 }: {
   register: RegisterLeadingControlsAnchor;
   active?: boolean;
-  showArrows?: boolean;
 }) {
   const ref = useRef<HTMLDivElement>(null);
+  const workspaceTopBar = useWorkspaceTopBarEnabled();
   useLayoutEffect(
     () => (active && ref.current ? register(ref.current) : undefined),
     [active, register],
@@ -277,10 +248,13 @@ function SidebarLeadingControlsAnchor({
       className={cn(LEADING_CONTROLS_CLASS, active && "[-webkit-app-region:no-drag]")}
     >
       <div className="size-7 shrink-0 sm:size-6" />
-      {isDesktopPresentation && showArrows ? (
+      {/* Same condition as AppNavigationButtons: dev web builds show the arrows under the switch. */}
+      {isDesktopPresentation || workspaceTopBar ? (
         <div className="flex shrink-0 items-center gap-0.5">
-          <div className="size-8 sm:size-7" />
-          <div className="size-8 sm:size-7" />
+          {/* The real buttons are always 32px. Under the switch the toggle follows them, so the
+              box must match or the toggle overhangs it; the switch-off size stays as shipped. */}
+          <div className={workspaceTopBar ? "size-8" : "size-8 sm:size-7"} />
+          <div className={workspaceTopBar ? "size-8" : "size-8 sm:size-7"} />
         </div>
       ) : null}
     </div>
@@ -292,12 +266,11 @@ function SidebarLeadingControlsAnchor({
  * {@link SidebarLeadingControlsDock}, the cluster itself anywhere else.
  */
 export function SidebarLeadingControlsSlot() {
-  const dock = useContext(LeadingControlsDockContext);
-  const showArrows = !useArrowsInRouteHeader();
-  return dock ? (
-    <SidebarLeadingControlsAnchor register={dock.registerAnchor} showArrows={showArrows} />
+  const register = useContext(LeadingControlsDockContext);
+  return register ? (
+    <SidebarLeadingControlsAnchor register={register} />
   ) : (
-    <SidebarLeadingControls showArrows={showArrows} />
+    <SidebarLeadingControls />
   );
 }
 
@@ -310,6 +283,8 @@ export function SidebarLeadingControlsSlot() {
  * offset instead of jumping there on the toggle. `collapsedGapClassName` is the negative
  * end margin that cancels the host row's flex gap while the box is closed (a zero-width
  * flex item still takes a gap); `className` pads the open box.
+ *
+ * Under the workspace top bar switch the cluster it shows is back, forward, then the toggle.
  */
 export function SidebarHeaderNavigationControls({
   className,
@@ -319,50 +294,13 @@ export function SidebarHeaderNavigationControls({
   collapsedGapClassName?: string;
 }) {
   const { isMobile, open } = useSidebar();
-  const dock = useContext(LeadingControlsDockContext);
-  const arrowsInRouteHeader = useArrowsInRouteHeader();
+  const register = useContext(LeadingControlsDockContext);
   const shown = isMobile || !open;
 
-  if (arrowsInRouteHeader) {
-    return dock ? (
-      <RouteHeaderLeadingControls
-        dock={dock}
-        toggleShown={shown}
-        {...(className ? { className } : {})}
-        {...(collapsedGapClassName ? { collapsedGapClassName } : {})}
-      />
-    ) : (
-      <SidebarLeadingControls showToggle={shown} {...(className ? { className } : {})} />
-    );
-  }
-
-  if (!dock) {
+  if (!register) {
     return shown ? <SidebarLeadingControls {...(className ? { className } : {})} /> : null;
   }
 
-  return (
-    <CollapsibleToggleBox
-      shown={shown}
-      {...(collapsedGapClassName ? { collapsedGapClassName } : {})}
-      {...(className ? { innerClassName: className } : {})}
-    >
-      <SidebarLeadingControlsAnchor register={dock.registerAnchor} active={shown} />
-    </CollapsibleToggleBox>
-  );
-}
-
-// Opens along the inline axis in step with the panel's slide (see SidebarHeaderNavigationControls).
-function CollapsibleToggleBox({
-  shown,
-  collapsedGapClassName,
-  innerClassName,
-  children,
-}: {
-  shown: boolean;
-  collapsedGapClassName?: string;
-  innerClassName?: string;
-  children: ReactNode;
-}) {
   return (
     <div
       aria-hidden
@@ -373,60 +311,10 @@ function CollapsibleToggleBox({
       )}
     >
       <div className="min-w-0 overflow-hidden">
-        <div className={cn("w-max", innerClassName)}>{children}</div>
+        <div className={cn("w-max", className)}>
+          <SidebarLeadingControlsAnchor register={register} active={shown} />
+        </div>
       </div>
-    </div>
-  );
-}
-
-/**
- * Route-header cluster under the workspace top bar: the reserved toggle box (open only while
- * the panel is collapsed, as before) followed by the arrows, which the leading header shows
- * whatever the panel state.
- */
-function RouteHeaderLeadingControls({
-  dock,
-  toggleShown,
-  className,
-  collapsedGapClassName,
-}: {
-  dock: LeadingControlsDockValue;
-  toggleShown: boolean;
-  className?: string;
-  collapsedGapClassName?: string;
-}) {
-  const ref = useRef<HTMLDivElement>(null);
-  const [leadsArrows, setLeadsArrows] = useState(false);
-  const { registerArrows } = dock;
-  useLayoutEffect(
-    () => (ref.current ? registerArrows(ref.current, setLeadsArrows) : undefined),
-    [registerArrows],
-  );
-  // A header that does not lead the arrows behaves exactly like the toggle box alone: the
-  // wrapper drops out of layout (`contents`), so the box is the host row's flex item again and
-  // its padding and gap-cancelling margin ride the box's own transition.
-  return (
-    <div
-      ref={ref}
-      className={leadsArrows ? cn("flex shrink-0 items-center", className) : "contents"}
-    >
-      <CollapsibleToggleBox
-        shown={toggleShown}
-        // The end padding keeps the cluster's gap-0.5 before the arrows.
-        {...(leadsArrows
-          ? { innerClassName: "pe-0.5" }
-          : {
-              ...(className ? { innerClassName: className } : {}),
-              ...(collapsedGapClassName ? { collapsedGapClassName } : {}),
-            })}
-      >
-        <SidebarLeadingControlsAnchor
-          register={dock.registerAnchor}
-          active={toggleShown}
-          showArrows={false}
-        />
-      </CollapsibleToggleBox>
-      {leadsArrows ? <AppNavigationButtons className="ms-0" /> : null}
     </div>
   );
 }
