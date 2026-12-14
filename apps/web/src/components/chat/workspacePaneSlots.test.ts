@@ -33,25 +33,22 @@ describe("workspace pane slots", () => {
     ).toBeNull();
   });
 
-  it("keeps slots per thread and kind", () => {
+  it("keeps slots per thread", () => {
     const store = useWorkspacePaneSlotStore.getState();
-    store.setSlot(workspacePaneSlotKey("thread-a", "hub"), element("hub-a"));
-    const state = useWorkspacePaneSlotStore.getState();
-    expect(selectWorkspacePaneSlot("thread-b", "hub")(state)).toBeNull();
-    expect(selectWorkspacePaneSlot("thread-a", "library")(state)).toBeNull();
+    store.setSlot(workspacePaneSlotKey("thread-a", "environment"), element("env-a"));
+    expect(
+      selectWorkspacePaneSlot("thread-b", "environment")(useWorkspacePaneSlotStore.getState()),
+    ).toBeNull();
   });
 
   it("publishes and clears what a thread can offer, without churn on equal values", () => {
     const store = useWorkspacePaneSlotStore.getState();
     expect(
       selectWorkspacePaneAvailability("thread-a")(useWorkspacePaneSlotStore.getState()),
-    ).toEqual({
-      environment: false,
-      hub: false,
-    });
-    store.setAvailability("thread-a", { environment: true, hub: true });
+    ).toEqual({ environment: false });
+    store.setAvailability("thread-a", { environment: true });
     const published = useWorkspacePaneSlotStore.getState().availabilityByThreadId;
-    store.setAvailability("thread-a", { environment: true, hub: true });
+    store.setAvailability("thread-a", { environment: true });
     expect(useWorkspacePaneSlotStore.getState().availabilityByThreadId).toBe(published);
     store.setAvailability("thread-a", null);
     expect(useWorkspacePaneSlotStore.getState().availabilityByThreadId["thread-a"]).toBeUndefined();

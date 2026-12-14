@@ -266,7 +266,6 @@ export function SingleChatSurface(props: {
         ? {
             hasEnvironment: workspacePaneAvailability.environment,
             hasDesign: canvasAccess !== "pending",
-            isHubChat: workspacePaneAvailability.hub,
           }
         : null,
     },
@@ -1089,9 +1088,7 @@ export function SingleChatSurface(props: {
       case "backgroundTasks":
         return <BackgroundTasksDockPane hostThreadId={props.threadId} />;
       case "environment":
-      case "hub":
-      case "library":
-        // ChatView owns these panels and portals them into the slot.
+        // ChatView owns the panel and portals it into the slot.
         return <WorkspacePaneSlot threadId={props.threadId} kind={pane.kind} />;
       case "sidechat":
         return (

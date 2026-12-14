@@ -159,11 +159,11 @@ interface ChatHeaderProps {
   projectPanel?: SurfacePanelToggleState | null;
   libraryPanel?: SurfacePanelToggleState | null;
   /**
-   * Environment, Hub and Library open as right-panel tabs (dev-only workspace right-panel
-   * switch): their header toggles leave, and their attention dot moves to the right-panel
-   * toggle (D34, D38).
+   * Environment opens as a right-panel tab (dev-only workspace right-panel switch): its header
+   * toggle leaves and its rate-limit dot moves to the right-panel toggle (D34). Hub and Library
+   * keep their toggles while the Hubs question is open.
    */
-  panelsInRightDock?: boolean;
+  environmentInRightDock?: boolean;
   // Editor-rail chat controls rendered beside the title: a "new chat" button and
   // a project chat-history menu. Provided only by the editor workspace chat pane.
   editorChatControls?: {
@@ -511,7 +511,7 @@ export function ChatHeader({
   environment: environmentProp,
   projectPanel = null,
   libraryPanel = null,
-  panelsInRightDock = false,
+  environmentInRightDock = false,
   editorChatControls: editorChatControlsProp,
   onRunProjectScript,
   onAddProjectScript,
@@ -592,8 +592,7 @@ export function ChatHeader({
   const togglesRightDock = onToggleRightDock !== undefined;
   const hasActionControls =
     !minimalChrome && (!hideHandoffControls || activeProjectScripts !== undefined);
-  const rightPanelAttention =
-    panelsInRightDock && (environment?.attention === true || projectPanel?.attention === true);
+  const rightPanelAttention = environmentInRightDock && environment?.attention === true;
   const rightPanelToggleLabel = togglesRightDock
     ? t("chat:toggleRightSidebar")
     : t("chat:header_toggleDiffPanel");
@@ -860,8 +859,9 @@ export function ChatHeader({
       <div className="flex shrink-0 items-center gap-2 [-webkit-app-region:no-drag]">
         {workspaceTopBar ? (
           <>
-            {/* Under the right-panel switch these open from the right panel's `+` menu instead
-                (DESIGN.md section 9, Right panel): ChatView passes no canvas handler then. */}
+            {/* Under the right-panel switch Design and Environment open from the right panel's
+                `+` menu instead (DESIGN.md section 9, Right panel): ChatView passes no canvas
+                handler then. */}
             {!minimalChrome && onOpenDesignCanvas ? (
               <ChatHeaderIconButton
                 label={t("workspace:designCanvas")}
@@ -871,10 +871,10 @@ export function ChatHeader({
                 <CanvasIcon className="size-4" />
               </ChatHeaderIconButton>
             ) : null}
-            {environment && !panelsInRightDock ? (
+            {environment && !environmentInRightDock ? (
               <EnvironmentToggle environment={environment} />
             ) : null}
-            {projectPanel && !panelsInRightDock ? (
+            {projectPanel ? (
               <SurfacePanelToggle
                 state={projectPanel}
                 icon={WorkflowIcon}
@@ -882,7 +882,7 @@ export function ChatHeader({
                 tooltip={t("workspace:hub")}
               />
             ) : null}
-            {libraryPanel && !panelsInRightDock ? (
+            {libraryPanel ? (
               <SurfacePanelToggle
                 state={libraryPanel}
                 icon={FoldersIcon}
@@ -1025,8 +1025,8 @@ export function ChatHeader({
           <>
             {/* Actions on the left, panel toggles on the right. */}
             {hasActionControls ? <ChatHeaderGroupDivider /> : null}
-            {panelsInRightDock ? null : <EnvironmentToggle environment={environment} />}
-            {projectPanel && !panelsInRightDock ? (
+            {environmentInRightDock ? null : <EnvironmentToggle environment={environment} />}
+            {projectPanel ? (
               <SurfacePanelToggle
                 state={projectPanel}
                 icon={WorkflowIcon}
@@ -1034,7 +1034,7 @@ export function ChatHeader({
                 tooltip={t("workspace:hub")}
               />
             ) : null}
-            {libraryPanel && !panelsInRightDock ? (
+            {libraryPanel ? (
               <SurfacePanelToggle
                 state={libraryPanel}
                 icon={FoldersIcon}

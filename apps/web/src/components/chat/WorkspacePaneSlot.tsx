@@ -1,7 +1,7 @@
 // FILE: WorkspacePaneSlot.tsx
-// Purpose: The right dock's Environment, Hub and Library tab bodies. Each is an empty element
-//          that ChatView fills with the existing panel through a portal (workspacePaneSlots.ts),
-//          so the panels keep their single owner instead of being rebuilt for the dock.
+// Purpose: The right dock's Environment tab body: an empty element that ChatView fills with the
+//          existing panel through a portal (workspacePaneSlots.ts), so the panel keeps its single
+//          owner instead of being rebuilt for the dock.
 // Layer: Chat right-dock UI (dev-only workspace right-panel switch)
 // Exports: WorkspacePaneSlot
 

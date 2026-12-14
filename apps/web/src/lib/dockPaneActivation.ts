@@ -107,15 +107,13 @@ const DEFERRED_RUNTIME_PANE_KINDS: ReadonlySet<RightDockPaneKind> = new Set<Righ
 // re-list flash and preserves the tree's DOM scroll position on tab switches.
 // File panes keep their reading scroll position in the DOM, so unmounting on a
 // tab switch resets the reader to the top when the file is selected again.
-// Environment, Hub and Library tabs host ChatView's portaled panels; unmounting
-// their slot would drop open disclosures, drafts and the Library's selection.
+// The Environment tab hosts ChatView's portaled panel; unmounting its slot would
+// drop open disclosures and unsaved notes.
 const KEEP_MOUNTED_PANE_KINDS: ReadonlySet<RightDockPaneKind> = new Set<RightDockPaneKind>([
   "terminal",
   "explorer",
   "file",
   "environment",
-  "hub",
-  "library",
 ]);
 
 export function dockPaneActivationKey(input: {

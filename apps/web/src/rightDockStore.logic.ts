@@ -25,8 +25,6 @@ const RIGHT_DOCK_PANE_KINDS = [
   "canvas",
   "backgroundTasks",
   "environment",
-  "hub",
-  "library",
 ] as const;
 
 export type RightDockPaneKind = (typeof RIGHT_DOCK_PANE_KINDS)[number];
@@ -80,21 +78,17 @@ const SINGLETON_PANE_KINDS: ReadonlySet<RightDockPaneKind> = new Set(
   RIGHT_DOCK_PANE_KINDS.filter((kind) => !MULTI_INSTANCE_PANE_KINDS.has(kind)),
 );
 
-// Panes that exist only under the dev-only workspace right-panel switch (D34, D38). While the
+// Panes that exist only under the dev-only workspace right-panel switch (D34). While the
 // switch is off they are dropped on rehydrate and closed on a live flip, so a dev profile that
 // tried the switch never leaves Stable-shaped state behind.
-const WORKSPACE_RIGHT_PANEL_PANE_KINDS: ReadonlySet<RightDockPaneKind> = new Set([
-  "environment",
-  "hub",
-  "library",
-]);
+const WORKSPACE_RIGHT_PANEL_PANE_KINDS: ReadonlySet<RightDockPaneKind> = new Set(["environment"]);
 
 export function isWorkspaceRightPanelPaneKind(kind: RightDockPaneKind): boolean {
   return WORKSPACE_RIGHT_PANEL_PANE_KINDS.has(kind);
 }
 
 export interface RightDockSanitizeOptions {
-  /** Keep the workspace right-panel kinds (Environment, Hub, Library). */
+  /** Keep the workspace right-panel kinds (Environment). */
   readonly allowWorkspaceRightPanelPanes: boolean;
 }
 

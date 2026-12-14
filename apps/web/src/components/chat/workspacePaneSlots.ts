@@ -1,20 +1,18 @@
 // FILE: workspacePaneSlots.ts
-// Purpose: Hands the right dock's Environment, Hub and Library tabs to ChatView, which owns
-//          their state. The dock renders an empty slot element per tab; ChatView portals the
-//          existing panel into it. ChatView also publishes which of these tabs a thread can
-//          offer, so the dock's `+` menu lists only those.
+// Purpose: Hands the right dock's Environment tab to ChatView, which owns its state. The dock
+//          renders an empty slot element per tab; ChatView portals the existing panel into it.
+//          ChatView also publishes whether a thread can offer the tab, so the dock's `+` menu
+//          lists it only then.
 // Layer: Chat right-dock UI state (dev-only workspace right-panel switch)
 // Exports: slot store, slot key helper, availability selector
 
 import { create } from "zustand";
 
-export type WorkspacePaneSlotKind = "environment" | "hub" | "library";
+export type WorkspacePaneSlotKind = "environment";
 
 export interface WorkspacePaneAvailability {
   /** The thread shows Environment (not the editor rail or a hidden header). */
   readonly environment: boolean;
-  /** A hub (group) chat: Hub and Library are offered. */
-  readonly hub: boolean;
 }
 
 interface WorkspacePaneSlotStore {
@@ -51,8 +49,7 @@ export const useWorkspacePaneSlotStore = create<WorkspacePaneSlotStore>()((set, 
       current === availability ||
       (current !== null &&
         availability !== null &&
-        current.environment === availability.environment &&
-        current.hub === availability.hub)
+        current.environment === availability.environment)
     ) {
       return;
     }
@@ -65,7 +62,7 @@ export const useWorkspacePaneSlotStore = create<WorkspacePaneSlotStore>()((set, 
   },
 }));
 
-const NO_AVAILABILITY: WorkspacePaneAvailability = { environment: false, hub: false };
+const NO_AVAILABILITY: WorkspacePaneAvailability = { environment: false };
 
 export function selectWorkspacePaneAvailability(threadId: string) {
   return (store: WorkspacePaneSlotStore): WorkspacePaneAvailability =>

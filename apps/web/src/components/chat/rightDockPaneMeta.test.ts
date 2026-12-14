@@ -84,7 +84,7 @@ describe("resolveRightDockLauncherItems under the workspace right-panel switch",
   it("adds Environment and Design after the everyday tools", () => {
     const items = resolveRightDockLauncherItems({
       ...base,
-      workspaceRightPanel: { hasEnvironment: true, hasDesign: true, isHubChat: false },
+      workspaceRightPanel: { hasEnvironment: true, hasDesign: true },
     });
     expect(items.map(({ kind }) => kind)).toEqual([
       "diff",
@@ -97,24 +97,12 @@ describe("resolveRightDockLauncherItems under the workspace right-panel switch",
       "canvas",
     ]);
     expect(items.find((item) => item.kind === "canvas")?.label).toBe("Design");
-    expect(items.some((item) => item.group === "hub")).toBe(false);
-  });
-
-  it("offers Hub and Library only in a hub chat, grouped apart", () => {
-    const items = resolveRightDockLauncherItems({
-      ...base,
-      workspaceRightPanel: { hasEnvironment: true, hasDesign: true, isHubChat: true },
-    });
-    expect(items.filter((item) => item.group === "hub").map(({ kind }) => kind)).toEqual([
-      "hub",
-      "library",
-    ]);
   });
 
   it("leaves Design out while canvas access is unknown", () => {
     const items = resolveRightDockLauncherItems({
       ...base,
-      workspaceRightPanel: { hasEnvironment: true, hasDesign: false, isHubChat: false },
+      workspaceRightPanel: { hasEnvironment: true, hasDesign: false },
     });
     expect(items.some((item) => item.kind === "canvas")).toBe(false);
   });
