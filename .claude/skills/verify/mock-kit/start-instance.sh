@@ -39,7 +39,10 @@ done
 [ -n "$server_port" ] || { echo "no free port pair in 3900-3999 / 5900-5999" >&2; exit 1; }
 web_port="$((server_port + 2000))"
 
-server_env=(SPACEVIBE_HOME="$root/home" SPACEVIBE_PORT="$server_port" SPACEVIBE_MODE=web
+# SPACEVIBE_DOCUMENTS_DIR keeps chats without a project, Studio and hub folders in the scratch
+# home; without it they land in the owner's real ~/Documents/SpaceVibe.
+server_env=(SPACEVIBE_HOME="$root/home" SPACEVIBE_DOCUMENTS_DIR="$root/home/Documents/SpaceVibe"
+  SPACEVIBE_PORT="$server_port" SPACEVIBE_MODE=web
   SPACEVIBE_NO_BROWSER=1 VITE_DEV_SERVER_URL="http://localhost:$web_port")
 [ -z "$provider_home" ] || server_env+=(HOME="$provider_home")
 

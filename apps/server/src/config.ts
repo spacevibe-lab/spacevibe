@@ -18,6 +18,8 @@ import {
   ensurePrivateFileSync,
   repairPrivateTreeSync,
 } from "./privatePathPermissions";
+import { expandHomePath } from "@spacevibe/shared/spacevibeHome";
+
 import { realpathNearestExisting } from "./realpathNearestExisting";
 import { isLoopbackHost } from "./startupAccess";
 
@@ -225,18 +227,23 @@ export interface ResolvedWorkspaceRoots {
 export const resolveCanonicalWorkspaceRoots = Effect.fn(function* (input: {
   readonly homeDir: string;
   readonly platform?: NodeJS.Platform;
+  /**
+   * Replaces `~/Documents/SpaceVibe` (and with it `Studio/` and `Groups/` inside it). Set from
+   * `SPACEVIBE_DOCUMENTS_DIR` by isolated test instances so their chats, Studio and hub folders
+   * stay inside their own scratch home; installed apps leave it unset.
+   */
+  readonly documentsDir?: string | undefined;
 }): Effect.fn.Return<ResolvedWorkspaceRoots, never, FileSystem.FileSystem | Path.Path> {
   const platform = input.platform ?? process.platform;
+  const pathApi = platform === "win32" ? pathWin32 : pathPosix;
   const homeDir = yield* realpathNearestExisting(input.homeDir);
-  const chatWorkspaceRoot = yield* realpathNearestExisting(
-    resolveDefaultChatWorkspaceRoot({ homeDir, platform }),
-  );
-  const studioWorkspaceRoot = yield* realpathNearestExisting(
-    resolveDefaultStudioWorkspaceRoot({ homeDir, platform }),
-  );
-  const groupsWorkspaceRoot = yield* realpathNearestExisting(
-    resolveDefaultGroupsWorkspaceRoot({ homeDir, platform }),
-  );
+  const documentsDir = input.documentsDir?.trim();
+  const chatRoot = documentsDir
+    ? pathApi.resolve(expandHomePath(documentsDir, homeDir))
+    : resolveDefaultChatWorkspaceRoot({ homeDir, platform });
+  const chatWorkspaceRoot = yield* realpathNearestExisting(chatRoot);
+  const studioWorkspaceRoot = yield* realpathNearestExisting(pathApi.join(chatRoot, "Studio"));
+  const groupsWorkspaceRoot = yield* realpathNearestExisting(pathApi.join(chatRoot, "Groups"));
   return { homeDir, chatWorkspaceRoot, studioWorkspaceRoot, groupsWorkspaceRoot };
 });
 

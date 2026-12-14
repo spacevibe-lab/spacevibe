@@ -422,7 +422,8 @@ like the composer.
 | Library (custom)                | The folder you chose in **Library hosting** → **Location**              |
 
 SpaceVibe's database is the source of truth; the Markdown files are a mirror. `~/.spacevibe` moves if you
-set `SPACEVIBE_HOME`.
+set `SPACEVIBE_HOME`. The hub folders under `~/Documents/SpaceVibe` do not; isolated test instances move
+them with `SPACEVIBE_DOCUMENTS_DIR`.
 
 ## Limits and troubleshooting
 
