@@ -75,6 +75,41 @@ describe("SidebarThreadRowTwoLineContent", () => {
     document.body.innerHTML = "";
   });
 
+  it("keeps the agent logo in its own colours on line 2 (D26)", async () => {
+    const thread = makeThread({
+      branch: "fix/reconnect",
+      modelSelection: { provider: "claudeAgent", model: "claude-sonnet-4-5" },
+    });
+    const screen = await render(
+      <div style={{ width: 224 }}>
+        <SidebarThreadRowTwoLineContent
+          thread={thread}
+          terminalEntryPoint={false}
+          terminalStatus={null}
+          terminalCount={0}
+          isActive={false}
+          contextLabel={thread.branch}
+        />
+      </div>,
+    );
+    try {
+      await expect.element(screen.getByText("fix/reconnect")).toBeVisible();
+      const logo = screen.container.querySelector("svg");
+      expect(logo).not.toBeNull();
+      for (
+        let node: Element | null = logo;
+        node && node !== screen.container;
+        node = node.parentElement
+      ) {
+        expect(getComputedStyle(node).filter).toBe("none");
+      }
+      const muted = getComputedStyle(screen.getByText("fix/reconnect").element()).color;
+      expect(getComputedStyle(logo!).color).not.toBe(muted);
+    } finally {
+      await screen.unmount();
+    }
+  });
+
   it("draws the unsent-draft pencil in the muted colour, not orange (D59)", async () => {
     const thread = makeThread();
     useComposerDraftStore.getState().setPrompt(thread.id, "half-written prompt");
