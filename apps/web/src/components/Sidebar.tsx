@@ -207,7 +207,7 @@ import {
   isSidebarThreadVisible,
 } from "../storeSelectors";
 import { derivePendingApprovals, derivePendingUserInputs } from "../session-logic";
-import { useActivityThreads } from "../hooks/useActivityThreads";
+import { useActivityThreads, useHiddenHubThreadIds } from "../hooks/useActivityThreads";
 import { useCommittedPathname } from "../hooks/useCommittedPathname";
 import { countNeedsYouActions } from "./inbox/inbox.logic";
 import {
@@ -1939,6 +1939,7 @@ export default function Sidebar() {
     sidebarThreads,
     displaySidebarThreads,
     groupProjectIdSet,
+    hiddenHubThreadIds,
     groupThreads: groupSidebarThreads,
     visibleNonGroupThreads: visibleNonGroupSidebarThreads,
     activityNonGroupThreads: activityNonGroupSidebarThreads,
@@ -1978,8 +1979,9 @@ export default function Sidebar() {
           displaySidebarTreeThreads,
           groupProjectIdSet,
           summariesByProjectId,
+          hiddenHubThreadIds,
         ),
-      [displaySidebarTreeThreads, groupProjectIdSet, summariesByProjectId],
+      [displaySidebarTreeThreads, groupProjectIdSet, hiddenHubThreadIds, summariesByProjectId],
     );
   // Inbox is available in both Stable and Beta.
   const inboxAvailable = INBOX_ON;
@@ -2304,16 +2306,18 @@ export default function Sidebar() {
     );
   }, [pathname, activeWorkspaceSearch, workspaceSessions]);
   // Use the list's validated containers and member index: a hub worker's projectId
-  // points at its execution repo, which must not move its chat out of Hubs.
+  // points at its execution repo, which must not move its chat out of Hubs. While Hubs are
+  // hidden (D48) there is no Hubs surface to switch to.
   const isOnGroups =
-    remoteGroupActive ||
-    isOnGroupsRoute ||
-    isGroupThreadRoute({
-      threadId: routeThreadId,
-      projectId: activeRouteProjectId,
-      groupProjectIds: groupProjectIdSet,
-      summariesByProjectId,
-    });
+    GROUPS_ON &&
+    (remoteGroupActive ||
+      isOnGroupsRoute ||
+      isGroupThreadRoute({
+        threadId: routeThreadId,
+        projectId: activeRouteProjectId,
+        groupProjectIds: groupProjectIdSet,
+        summariesByProjectId,
+      }));
   useEffect(() => {
     reconcileRailShell({
       pathname,
@@ -7551,26 +7555,38 @@ export default function Sidebar() {
       : null;
   const searchPaletteProjects = useMemo<SidebarSearchProject[]>(
     () =>
-      projects.map((project) => ({
-        id: project.id,
-        name: project.name,
-        remoteName: project.remoteName,
-        folderName: project.folderName,
-        localName: project.localName,
-        appearance: project.appearance ?? null,
-        cwd: project.cwd,
-        // Containers (Chats, Groups) are reachable from every Space, so they search as "Global".
-        spaceName: isOrdinarySpaceProject(project, {
-          homeDir,
-          chatWorkspaceRoot,
-          studioWorkspaceRoot,
-        })
-          ? spaceDisplayName(project.spaceId, spaces, voidSpace, t)
-          : "Global",
-        createdAt: project.createdAt,
-        updatedAt: project.updatedAt,
-      })),
-    [chatWorkspaceRoot, homeDir, projects, spaces, studioWorkspaceRoot, voidSpace, t],
+      // A hidden Hub (D48) is not searchable; with Hubs on it searches as "Global".
+      (GROUPS_ON ? projects : projects.filter((project) => !groupProjectIdSet.has(project.id))).map(
+        (project) => ({
+          id: project.id,
+          name: project.name,
+          remoteName: project.remoteName,
+          folderName: project.folderName,
+          localName: project.localName,
+          appearance: project.appearance ?? null,
+          cwd: project.cwd,
+          // Containers (Chats, Groups) are reachable from every Space, so they search as "Global".
+          spaceName: isOrdinarySpaceProject(project, {
+            homeDir,
+            chatWorkspaceRoot,
+            studioWorkspaceRoot,
+          })
+            ? spaceDisplayName(project.spaceId, spaces, voidSpace, t)
+            : "Global",
+          createdAt: project.createdAt,
+          updatedAt: project.updatedAt,
+        }),
+      ),
+    [
+      chatWorkspaceRoot,
+      groupProjectIdSet,
+      homeDir,
+      projects,
+      spaces,
+      studioWorkspaceRoot,
+      voidSpace,
+      t,
+    ],
   );
   const searchPaletteActions = useMemo<SidebarSearchAction[]>(
     () => [
@@ -9449,6 +9465,7 @@ function SidebarSearchPaletteController(props: {
   });
   const threads = useStore(selectAllThreads);
   const sidebarDisplayThreads = useStore(selectSidebarDisplayThreads);
+  const hiddenHubThreadIds = useHiddenHubThreadIds();
   const importTargets = filterThreadImportTargetsByCapabilities(
     importCandidates,
     importProviderCapabilityQueries.map((query) => query.data),
@@ -9464,7 +9481,8 @@ function SidebarSearchPaletteController(props: {
     );
     return sidebarDisplayThreads.flatMap((threadSummary) => {
       const thread = threadById.get(threadSummary.id);
-      if (!thread) {
+      // A hidden Hub's threads (D48) are not searchable.
+      if (!thread || hiddenHubThreadIds.has(thread.id)) {
         return [];
       }
 
@@ -9484,7 +9502,7 @@ function SidebarSearchPaletteController(props: {
         },
       ];
     });
-  }, [props.projectById, props.projects, sidebarDisplayThreads, threads]);
+  }, [hiddenHubThreadIds, props.projectById, props.projects, sidebarDisplayThreads, threads]);
   const searchPaletteThreadData = useStableValue(
     {
       threads: [...rebuiltSearchPaletteThreads, ...remoteSearch.threads],

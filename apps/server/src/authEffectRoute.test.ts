@@ -49,6 +49,13 @@ import {
 } from "./provider/Services/ProviderAdapterRegistry";
 import { ServerSettingsService } from "./serverSettings";
 
+// Hubs are hidden on every host (HIDDEN_FEATURES); these tests cover the kept Hub code
+// with the feature on.
+vi.mock(import("./projectAgent/groupsBetaGate.ts"), async (importOriginal) => ({
+  ...(await importOriginal()),
+  isServerGroupsEnabled: () => true,
+}));
+
 const currentSessionId = AuthSessionId.makeUnsafe("11111111-1111-4111-8111-111111111111");
 const otherSessionId = AuthSessionId.makeUnsafe("22222222-2222-4222-8222-222222222222");
 

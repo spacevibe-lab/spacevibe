@@ -17,6 +17,7 @@ import { useComposerDraftStore } from "../composerDraftStore";
 import { useHandleNewChat } from "../hooks/useHandleNewChat";
 import { VOID_SPACE_KEY } from "../lib/spaceGrouping";
 import { collectGroupProjectIds } from "../lib/groupProjects";
+import { useHiddenHubThreadIds } from "../hooks/useActivityThreads";
 import { resolveSplitViewThreadIds, useSplitViewStore } from "../splitViewStore";
 import { EMPTY_THREAD_IDS, useStore } from "../store";
 import { useWorkspacePathsStore } from "../workspacePathsStore";
@@ -55,6 +56,7 @@ function ChatIndexRouteView() {
   // /groups surface, and restoring one from "/" would silently switch the user into the Groups
   // segment. A group lastThreadRoute falls through to a fresh home-chat draft instead.
   const groupProjectIds = collectGroupProjectIds(projects, workspacePaths);
+  const hiddenHubThreadIds = useHiddenHubThreadIds();
   // Only plain, still-unsent chat drafts qualify as restore targets: a non-"chat" entry point
   // isn't a home-chat draft, and `promotedTo` means the draft already became a real thread, so
   // its stale id is no longer valid (matches the filtering findGroupDraftThreadId applies).
@@ -86,6 +88,7 @@ function ChatIndexRouteView() {
       sidebarThreadSummaryById,
       groupProjectIds,
       summariesByProjectId,
+      hiddenHubThreadIds,
       draftProjectIdByThreadId,
       rememberedSplitViewThreadIds: rememberedSplitView
         ? resolveSplitViewThreadIds(rememberedSplitView)

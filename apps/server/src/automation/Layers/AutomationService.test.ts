@@ -51,6 +51,13 @@ import {
   resolveAutomationCompletionTextGenerationInputForSettings,
 } from "./AutomationService.ts";
 
+// Hubs are hidden on every host (HIDDEN_FEATURES); these tests cover the kept Hub code
+// with the feature on.
+vi.mock(import("../../projectAgent/groupsBetaGate.ts"), async (importOriginal) => ({
+  ...(await importOriginal()),
+  isServerGroupsEnabled: () => true,
+}));
+
 const now = "2026-06-16T10:00:00.000Z";
 const projectId = ProjectId.makeUnsafe("automation-project");
 const project: OrchestrationProjectShell = {

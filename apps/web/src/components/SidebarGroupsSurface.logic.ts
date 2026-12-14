@@ -19,12 +19,17 @@ export function isGroupThreadRoute(input: {
     ProjectId,
     Pick<ProjectAgentSummary, "memberThreadIds">
   >;
+  /** Threads a hidden Hub owns (D48), found without member lists. */
+  readonly hiddenHubThreadIds?: ReadonlySet<ThreadId> | undefined;
 }): boolean {
   if (input.projectId !== null && input.groupProjectIds.has(input.projectId)) {
     return true;
   }
   if (input.threadId === null) {
     return false;
+  }
+  if (input.hiddenHubThreadIds?.has(input.threadId)) {
+    return true;
   }
   for (const projectId of input.groupProjectIds) {
     if (input.summariesByProjectId.get(projectId)?.memberThreadIds?.includes(input.threadId)) {

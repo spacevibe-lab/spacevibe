@@ -15,15 +15,19 @@ import {
   refreshEmptyRouteRestoreSnapshot,
   waitForEmptyRouteRestoreFallbackDelay,
 } from "../chatRouteRecovery";
+import { GROUPS_ON } from "../betaFeatures";
 import { useComposerDraftStore } from "../composerDraftStore";
+import { useHiddenHubThreadIds } from "../hooks/useActivityThreads";
+import { isGroupContainerProject } from "../lib/groupProjects";
 import { parseDiffRouteSearch, stripDiffSearchParams } from "../diffRouteSearch";
 import { readNativeApi } from "../nativeApi";
 import { isSplitRoute } from "../splitViewRoute";
-import { selectSplitView, useSplitViewStore } from "../splitViewStore";
+import { resolveSplitViewThreadIds, selectSplitView, useSplitViewStore } from "../splitViewStore";
 import { useStore } from "../store";
 import { createThreadExistsSelector, createThreadProjectIdSelector } from "../storeSelectors";
 import { ChatPaneKeepAliveProvider } from "../components/chat/ChatPaneKeepAlive";
 import { SingleChatSurface } from "../components/chat/SingleChatSurface";
+import { useWorkspacePathsStore } from "../workspacePathsStore";
 import { resolveSingleProjectId } from "./-chatThreadRoute.logic";
 
 // Split views are opt-in; lazy-load the multi-pane surface so single-chat cold
@@ -60,9 +64,34 @@ function ChatThreadRouteContent() {
   );
   const draftThreadExists = draftThreadState !== null;
   const routeThreadExists = threadExists || draftThreadExists;
-  const splitView = useSplitViewStore(
+  // A hidden Hub's thread or unsent draft (D48) has no page: a saved link, a restored route
+  // or a lineage link to it lands on "/" instead.
+  const hiddenHubThreadIds = useHiddenHubThreadIds();
+  const draftProjectId = draftThreadState?.projectId ?? null;
+  const homeDir = useWorkspacePathsStore((store) => store.homeDir);
+  const studioWorkspaceRoot = useWorkspacePathsStore((store) => store.studioWorkspaceRoot);
+  const groupsWorkspaceRoot = useWorkspacePathsStore((store) => store.groupsWorkspaceRoot);
+  const draftInHiddenHub = useStore(
+    (store) =>
+      !GROUPS_ON &&
+      draftProjectId !== null &&
+      isGroupContainerProject(
+        store.projects.find((project) => project.id === draftProjectId),
+        { homeDir, studioWorkspaceRoot, groupsWorkspaceRoot },
+      ),
+  );
+  const routeThreadHidden = hiddenHubThreadIds.has(threadId) || draftInHiddenHub;
+  const storedSplitView = useSplitViewStore(
     useMemo(() => selectSplitView(search.splitViewId ?? null), [search.splitViewId]),
   );
+  // A saved split that holds a hidden Hub's thread opens as the route's thread alone: the
+  // split is treated as missing, and the stored split is left untouched.
+  const splitView =
+    storedSplitView &&
+    hiddenHubThreadIds.size > 0 &&
+    resolveSplitViewThreadIds(storedSplitView).some((id) => hiddenHubThreadIds.has(id))
+      ? null
+      : storedSplitView;
   const splitViewsHydrated = useSplitViewStore((store) => store.hasHydrated);
   const activeProjectId = resolveSingleProjectId({
     threadProjectId,
@@ -107,6 +136,11 @@ function ChatThreadRouteContent() {
 
   useEffect(() => {
     if (!threadsHydrated || !splitViewsHydrated) {
+      return;
+    }
+
+    if (routeThreadHidden) {
+      void navigate({ to: "/", replace: true });
       return;
     }
 
@@ -176,6 +210,7 @@ function ChatThreadRouteContent() {
     missingThreadRecoveryState,
     navigate,
     routeThreadExists,
+    routeThreadHidden,
     search,
     splitView,
     splitViewsHydrated,
@@ -186,6 +221,7 @@ function ChatThreadRouteContent() {
   if (
     !threadsHydrated ||
     !splitViewsHydrated ||
+    routeThreadHidden ||
     shouldHoldMissingThreadRouteFallback({
       hasKnownServerThreads,
       recoveryState: missingThreadRecoveryState,

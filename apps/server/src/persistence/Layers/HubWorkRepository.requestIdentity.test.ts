@@ -8,6 +8,14 @@ import { ProjectAgentRepository } from "../Services/ProjectAgentRepository";
 import { HubWorkRepositoryLive } from "./HubWorkRepository";
 import { ProjectAgentRepositoryLive } from "./ProjectAgentRepository";
 import { SqlitePersistenceMemory } from "./Sqlite";
+import { vi } from "vitest";
+
+// Hubs are hidden on every host (HIDDEN_FEATURES); these tests cover the kept Hub code
+// with the feature on.
+vi.mock(import("../../projectAgent/groupsBetaGate.ts"), async (importOriginal) => ({
+  ...(await importOriginal()),
+  isServerGroupsEnabled: () => true,
+}));
 
 const now = "2026-10-02T10:00:00.000Z";
 const layer = it.layer(

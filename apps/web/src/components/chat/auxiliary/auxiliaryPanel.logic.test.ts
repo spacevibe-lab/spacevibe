@@ -8,15 +8,37 @@ import {
 
 describe("auxiliary panel slot", () => {
   it("shows Project only for group containers", () => {
-    expect(resolveProjectPanelEnabled({ environmentEnabled: true, isGroupContainer: true })).toBe(
-      true,
-    );
-    expect(resolveProjectPanelEnabled({ environmentEnabled: true, isGroupContainer: false })).toBe(
-      false,
-    );
-    expect(resolveProjectPanelEnabled({ environmentEnabled: false, isGroupContainer: true })).toBe(
-      false,
-    );
+    expect(
+      resolveProjectPanelEnabled({
+        hubsEnabled: true,
+        environmentEnabled: true,
+        isGroupContainer: true,
+      }),
+    ).toBe(true);
+    expect(
+      resolveProjectPanelEnabled({
+        hubsEnabled: true,
+        environmentEnabled: true,
+        isGroupContainer: false,
+      }),
+    ).toBe(false);
+    expect(
+      resolveProjectPanelEnabled({
+        hubsEnabled: true,
+        environmentEnabled: false,
+        isGroupContainer: true,
+      }),
+    ).toBe(false);
+  });
+
+  it("shows no Hub or Library panel while Hubs are hidden", () => {
+    expect(
+      resolveProjectPanelEnabled({
+        hubsEnabled: false,
+        environmentEnabled: true,
+        isGroupContainer: true,
+      }),
+    ).toBe(false);
   });
 });
 

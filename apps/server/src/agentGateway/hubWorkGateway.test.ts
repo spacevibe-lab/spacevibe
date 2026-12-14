@@ -22,6 +22,14 @@ import type { ProjectAgentServiceShape } from "../projectAgent/Services/ProjectA
 import { makeHubWorkGateway } from "./hubWorkGateway";
 import { mcpToolResultError, mcpToolResultJson } from "./protocol";
 import type { ToolContext } from "./toolRuntime";
+import { vi } from "vitest";
+
+// Hubs are hidden on every host (HIDDEN_FEATURES); these tests cover the kept Hub code
+// with the feature on.
+vi.mock(import("../projectAgent/groupsBetaGate.ts"), async (importOriginal) => ({
+  ...(await importOriginal()),
+  isServerGroupsEnabled: () => true,
+}));
 
 const tests = it.layer(
   Layer.mergeAll(HubWorkRepositoryLive, ProjectAgentRepositoryLive).pipe(

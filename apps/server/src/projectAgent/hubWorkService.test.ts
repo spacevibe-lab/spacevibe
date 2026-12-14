@@ -22,6 +22,14 @@ import { SqlitePersistenceMemory } from "../persistence/Layers/Sqlite";
 import { HubWorkRepository } from "../persistence/Services/HubWorkRepository";
 import { ProjectAgentRepository } from "../persistence/Services/ProjectAgentRepository";
 import { makeHubWorkService } from "./hubWorkService";
+import { vi } from "vitest";
+
+// Hubs are hidden on every host (HIDDEN_FEATURES); these tests cover the kept Hub code
+// with the feature on.
+vi.mock(import("./groupsBetaGate.ts"), async (importOriginal) => ({
+  ...(await importOriginal()),
+  isServerGroupsEnabled: () => true,
+}));
 
 const tests = it.layer(
   Layer.mergeAll(

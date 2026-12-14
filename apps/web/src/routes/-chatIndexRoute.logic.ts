@@ -52,6 +52,8 @@ export function resolveChatIndexRestoreRoute(input: {
     ProjectId,
     Pick<ProjectAgentSummary, "memberThreadIds">
   >;
+  /** Threads a hidden Hub owns (D48); like members, they are never restored from "/". */
+  readonly hiddenHubThreadIds?: ReadonlySet<ThreadId>;
   /**
    * Still-unsent chat drafts. They have a route id but no sidebar summary yet, so the summary
    * lookup below never matches them — mirrors the /groups landing's draft handling so a cold
@@ -87,6 +89,7 @@ export function resolveChatIndexRestoreRoute(input: {
         projectId,
         groupProjectIds,
         summariesByProjectId,
+        hiddenHubThreadIds: input.hiddenHubThreadIds,
       })
     )
       continue;

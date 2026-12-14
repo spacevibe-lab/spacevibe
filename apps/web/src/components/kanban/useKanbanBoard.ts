@@ -14,6 +14,7 @@ import { toastManager } from "~/components/ui/toast";
 import { useComposerDraftStore } from "../../composerDraftStore";
 import { useKanbanUiStore } from "../../kanbanUiStore";
 import { isHomeChatContainerProject } from "../../lib/chatProjects";
+import { useHiddenHubThreadIds } from "../../hooks/useActivityThreads";
 import { isGroupContainerProject } from "../../lib/groupProjects";
 import { useStore } from "../../store";
 import {
@@ -52,7 +53,16 @@ export function useKanbanBoard(): KanbanBoard {
     () => createSidebarDisplayThreadsSelector({ hideAutomationRunThreads }),
     [hideAutomationRunThreads],
   );
-  const threads = useStore(selectDisplayThreads);
+  const displayThreads = useStore(selectDisplayThreads);
+  // A hidden Hub's workers (D48) run in ordinary repositories; they get no card either.
+  const hiddenHubThreadIds = useHiddenHubThreadIds();
+  const threads = useMemo(
+    () =>
+      hiddenHubThreadIds.size === 0
+        ? displayThreads
+        : displayThreads.filter((thread) => !hiddenHubThreadIds.has(thread.id)),
+    [displayThreads, hiddenHubThreadIds],
+  );
   const allProjects = useStore((state) => state.projects);
   const threadsHydrated = useStore((state) => state.threadsHydrated);
   // Referential stability comes from the selector itself: it returns the

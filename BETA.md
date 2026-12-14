@@ -401,7 +401,7 @@ read all use the shared policy. Both native component specs and sandboxed HTML r
 existing rendering and interactions. Nothing is migrated; each app keeps visual documents
 under its own attachments directory, without importing Beta data into Stable.
 
-Hubs, Tasks, Inbox, Auto-fix CI, Oh My Pi, the rail sidebar layout, and message
+Tasks, Inbox, Auto-fix CI, Oh My Pi, the rail sidebar layout, and message
 trail sound are available in both apps.
 
 SpaceVibe Design (the canvas, `design-canvas`) ships in Stable and Beta and is no longer on the
@@ -411,12 +411,12 @@ keeps the SpaceVibe Design entry and shows Upgrade to Alto (Pro). Development an
 may opt in with `SPACEVIBE_DESIGN_CANVAS=1`. Each app keeps its canvases in its own data home. See
 [SpaceVibe Design](docs/design-canvas.md#access-spacevibe-alto-pro).
 
-Hubs became available in Stable 1.0.2. The same shared policy enables the Hub
-APIs, Library, coordinator wakes, monitoring, check-ins, completion evaluations,
-and web entry points in Stable and Beta. Existing saved Hubs in the current
-app's data home remain Hubs; this promotion does not import Beta data into
-Stable. Each app retains its own identity, data home, and update feed. Diagnostics
-remain limited to Beta and Remote and are independent of this feature list.
+Hubs became available in Stable 1.0.2 and are hidden in both apps since 2026-12-14:
+`HIDDEN_FEATURES` in `packages/shared/src/betaFeatures.ts` turns the feature off on every host.
+The server refuses the Hub APIs and Library and skips coordinator wakes, monitoring, check-ins
+and completion evaluations; the web shows no Hub entry point, hub or hub thread. Saved Hubs,
+their chats and Library files stay in each app's data home untouched, so removing the key brings
+them back. Diagnostics remain limited to Beta and Remote and are independent of this feature list.
 
 Tasks and its delegation APIs are available in Stable and Beta. Tasks takes
 Kanban's navigation slot and preserves its saved order and visibility; its

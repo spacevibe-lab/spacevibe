@@ -7766,7 +7766,7 @@ export const makeProjectAgentService = Effect.gen(function* () {
   return impl satisfies ProjectAgentServiceShape;
 });
 
-// A disabled feature gets the inert face; Stable and Beta currently get the service.
+// A disabled feature gets the inert face. Hubs are hidden on every host, so Stable and Beta get it.
 export const ProjectAgentServiceLive = Layer.effect(
   ProjectAgentService,
   makeProjectAgentService.pipe(
