@@ -6,6 +6,7 @@ import { describe, expect, it, vi } from "vitest";
 import { cdp, page, userEvent } from "vitest/browser";
 import { render } from "vitest-browser-react";
 
+import { setFeatureFlagEnabled } from "~/featureFlags";
 import { useSyncDesktopTopBarTrafficLightGutterZoom } from "~/hooks/useDesktopTopBarGutter";
 import { deferred } from "~/lib/pullRequestReactQuery.testUtils";
 import { AppShellTopStrip } from "./AppShellTopStrip";
@@ -416,6 +417,174 @@ describe("sidebar leading controls dock", () => {
       await screen.unmount();
     }
   });
+});
+
+function inside(element: Element, container: Element) {
+  const rect = element.getBoundingClientRect();
+  const box = container.getBoundingClientRect();
+  return (
+    rect.left >= box.left - 0.5 &&
+    rect.right <= box.right + 0.5 &&
+    rect.top >= box.top - 0.5 &&
+    rect.bottom <= box.bottom + 0.5
+  );
+}
+
+describe("route arrows under the workspace top bar switch", () => {
+  async function withTopBar(run: () => Promise<void>) {
+    setFeatureFlagEnabled("workspace-top-bar", true);
+    try {
+      await run();
+    } finally {
+      setFeatureFlagEnabled("workspace-top-bar", false);
+      window.localStorage.removeItem("spacevibe:feature-flags");
+    }
+  }
+
+  it("shows the arrows in the route header and keeps only the toggle over the open panel", async () => {
+    await withTopBar(async () => {
+      await page.viewport(1280, 800);
+      const screen = await render(
+        <SidebarProvider defaultOpen data-sidebar-layout="rail">
+          <RailShell />
+        </SidebarProvider>,
+      );
+      try {
+        const topBar = screen.container.querySelector<HTMLElement>(".app-top-bar")!;
+        const toggle = page.getByRole("button", { name: "Toggle thread sidebar" });
+        for (let count = 0; count < 3; count += 1) {
+          const collapsed = count % 2 === 1;
+          const back = page.getByRole("button", { name: "Back", exact: true });
+          const forward = page.getByRole("button", { name: "Forward", exact: true });
+          expect(back.all()).toHaveLength(1);
+          expect(forward.all()).toHaveLength(1);
+          expect(topBar.contains(back.element())).toBe(true);
+          expect(topBar.contains(forward.element())).toBe(true);
+          // Geometry settles after the panel transition, so poll it.
+          await expect
+            .poll(() => {
+              const backLeft = back.element().getBoundingClientRect().left;
+              const toggleLeft = toggle.element().getBoundingClientRect().left;
+              const titleLeft = page.getByText("Inbox").element().getBoundingClientRect().left;
+              return {
+                toggleInTopBar: inside(toggle.element(), topBar),
+                toggleBeforeArrows: collapsed ? backLeft > toggleLeft : backLeft - toggleLeft > 200,
+                // The title follows the arrows on the same row.
+                titleAfterArrows: titleLeft > forward.element().getBoundingClientRect().right,
+              };
+            })
+            .toEqual({
+              toggleInTopBar: collapsed,
+              toggleBeforeArrows: true,
+              titleAfterArrows: true,
+            });
+          await toggle.click();
+          await expect
+            .element(screen.container.querySelector<HTMLElement>('[data-slot="sidebar"]')!)
+            .toHaveAttribute("data-state", collapsed ? "expanded" : "collapsed");
+        }
+      } finally {
+        await screen.unmount();
+      }
+    });
+  });
+
+  it("keeps the arrows clickable outside the native drag region", async () => {
+    await withTopBar(async () => {
+      await page.viewport(1280, 800);
+      const screen = await render(
+        <SidebarProvider defaultOpen data-sidebar-layout="rail">
+          <RailShell />
+        </SidebarProvider>,
+      );
+      try {
+        for (const name of ["Toggle thread sidebar", "Back", "Forward"]) {
+          const rect = page
+            .getByRole("button", { name, exact: true })
+            .element()
+            .getBoundingClientRect();
+          expect(
+            nativeDragRegionAt(
+              screen.container,
+              rect.left + rect.width / 2,
+              rect.top + rect.height / 2,
+            ),
+          ).toBe("no-drag");
+        }
+      } finally {
+        await screen.unmount();
+      }
+    });
+  });
+
+  it("cancels the row gap in a trailing split header that shows neither toggle nor arrows", async () => {
+    await withTopBar(async () => {
+      await page.viewport(1280, 800);
+      function GapShell() {
+        const [rail, setRail] = useState<HTMLDivElement | null>(null);
+        const [route, setRoute] = useState<HTMLElement | null>(null);
+        return (
+          <SidebarLeadingControlsDock railSlot={rail} routeColumn={route}>
+            <div ref={setRail} style={{ width: 48, flexShrink: 0 }} />
+            <header style={{ position: "absolute", left: 60, top: 12 }}>
+              <SidebarLeadingControlsSlot />
+            </header>
+            <main ref={setRoute} style={{ display: "flex" }}>
+              {["Leading", "Other"].map((name) => (
+                <section key={name} aria-label={`${name} pane`} style={{ width: 400 }}>
+                  <header style={{ display: "flex", gap: 12, padding: 12 }}>
+                    <SidebarHeaderNavigationControls collapsedGapClassName="-me-3" />
+                    <span>{`${name} title`}</span>
+                  </header>
+                </section>
+              ))}
+            </main>
+          </SidebarLeadingControlsDock>
+        );
+      }
+      const screen = await render(
+        <SidebarProvider defaultOpen>
+          <GapShell />
+        </SidebarProvider>,
+      );
+      try {
+        const other = page.getByRole("region", { name: "Other pane" }).element();
+        await expect
+          .poll(
+            () =>
+              page.getByText("Other title").element().getBoundingClientRect().left -
+              other.getBoundingClientRect().left,
+          )
+          .toBeCloseTo(12, 0);
+        expect(page.getByRole("button", { name: "Back", exact: true }).all()).toHaveLength(1);
+      } finally {
+        await screen.unmount();
+      }
+    });
+  });
+
+  it.each([false, true])(
+    "shows one pair of arrows, in the leading split header (vertical=%s)",
+    async (vertical) => {
+      await withTopBar(async () => {
+        const screen = await renderShell(vertical);
+        try {
+          const leading = page.getByRole("region", { name: "Leading pane" }).element();
+          for (let count = 0; count < 2; count += 1) {
+            await expect
+              .poll(() => page.getByRole("button", { name: "Back", exact: true }).all().length)
+              .toBe(1);
+            expect(
+              leading.contains(page.getByRole("button", { name: "Back", exact: true }).element()),
+            ).toBe(true);
+            await page.getByRole("button", { name: "Toggle thread sidebar" }).click();
+          }
+        } finally {
+          await screen.unmount();
+        }
+      });
+    },
+  );
 });
 
 // Drive the real root gutter writer and strip while the desktop bridge reply is pending.
