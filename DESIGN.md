@@ -415,6 +415,8 @@ Approved by the owner on 2026-12-13 from mocks of the workspace screen in five s
 
 New values become role tokens under the Token-Not-Hex Rule; the hex values are the SpaceVibe preset.
 
+Built behind the dev-only `workspace-tokens` switch (`apps/web/src/featureFlags.ts`), which Stable and Beta never turn on. With it on, the dark SpaceVibe preset takes the values below (`WORKSPACE_REDESIGN_DARK_TONES` in `apps/web/src/theme/theme.logic.ts`); other theme packs and the light theme keep their own. The new roles are `--row-hover`, `--open-item`, `--terminal-surface` and `--thread-status-needs-you`, `-working`, `-done` (Tailwind `bg-row-hover` and so on); each defaults to the fill that plays the role today, and nothing reads the terminal and status tokens until their regions are built.
+
 | Role                | Value                                                                     | Replaces                                        |
 | ------------------- | ------------------------------------------------------------------------- | ----------------------------------------------- |
 | Window, Card, Field | #131313, #1b1b1b, #242426                                                 | Canvas, Panel, Control (same values)            |
@@ -430,6 +432,8 @@ Hover is fainter than the open item so the open thread stays the brightest row w
 **The No-Name-Clash Rule.** A colour token never shares its name with a text-size token. Why: Tailwind builds `text-<name>` from both `--color-*` and `--text-*`, so one class sets both the size and the colour; in the 2026-12-13 mocks a colour named `control` next to a `control` type style turned every neutral button label the colour of its own fill. No clash exists in `apps/web/src/index.css` today. Doc only.
 
 ### Radii
+
+Built behind the same switch, for the dark SpaceVibe preset only: `[data-workspace-tokens="on"]` in `apps/web/src/index.css` moves the Tailwind steps (`rounded-lg` 8px, `rounded-xl` 12px, `rounded-2xl` to `rounded-4xl` 16px) and the named roles (`--radius-input`, `--radius-menu`, `--radius-toast`, `--radius-dialog`, `--composer-radius`). `rounded-sm` (6px) and `rounded-md` (8px) keep their values.
 
 | Radius | Roles                                                              | Replaces                  |
 | ------ | ------------------------------------------------------------------ | ------------------------- |

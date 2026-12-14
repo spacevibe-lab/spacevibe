@@ -91,6 +91,8 @@ export interface ThemeCssVariableBuild {
   material: WindowMaterial;
   translucencyScope: WindowTranslucencyScope;
   variables: Record<string, string>;
+  /** The workspace redesign values applied (dark SpaceVibe preset with the switch on). */
+  workspaceTokens: boolean;
 }
 
 export interface ThemeDerivedTokens {
@@ -211,6 +213,16 @@ const SPACEVIBE_PRESET_TONES: Record<
   light: { canvas: "#f9f9f9", card: "#ffffff", control: "#f2f2f5", sidebar: "#f9f9f9" },
 };
 const SPACEVIBE_PRESET_BORDER_ALPHA = 0.1;
+// Workspace redesign (DESIGN.md section 9), dark SpaceVibe preset only, behind the dev-only
+// `workspace-tokens` switch. Other packs and the light theme keep their own tones until light
+// values are decided.
+const WORKSPACE_REDESIGN_DARK_TONES = {
+  ring: "#262626",
+  rowHover: "#222224",
+  openItem: "#2c2c2e",
+  terminal: "#171717",
+  mutedText: "#8f8f8f",
+} as const;
 
 const CODE_THEME_SEED_PATCH_METADATA: Partial<
   Record<string, Partial<Record<ThemeVariant, CodeThemeSeedPatchMetadata>>>
@@ -849,9 +861,13 @@ export function buildThemeCssVariables(
     windowTranslucency?: DesktopWindowTranslucency | null;
     systemUiFont?: boolean;
     translucency?: WindowTranslucency;
+    /** The dev-only `workspace-tokens` switch (see `isWorkspaceTokensEnabled`). */
+    workspaceTokens?: boolean;
   },
 ): ThemeCssVariableBuild {
-  const resolvedTokens = buildResolvedThemeTokens(pack, variant);
+  const resolvedTokens = buildResolvedThemeTokens(pack, variant, {
+    workspaceTokens: options?.workspaceTokens === true,
+  });
   const codexVariables = resolvedTokens.codexVariables;
   const readCodexVariable = (name: string) => getRequiredVariable(codexVariables, name);
   // The translucent shell needs something blurring the desktop behind the window: macOS
@@ -867,6 +883,10 @@ export function buildThemeCssVariables(
     material === "opaque" ? "none" : translucency.sidebarOnly ? "sidebar" : "window";
   const wholeWindowGlass = translucencyScope === "window";
   const spaceVibePreset = isSpaceVibePresetPack(pack, variant);
+  const workspaceTones =
+    options?.workspaceTokens === true && spaceVibePreset && variant === "dark"
+      ? WORKSPACE_REDESIGN_DARK_TONES
+      : null;
   // Codex paints the app sidebar with the PRIMARY surface (--color-background-surface,
   // mapped through --color-token-side-bar-background), not the darker "under" surface.
   // The under-surface is reserved for the window body behind the content (see
@@ -1015,11 +1035,25 @@ export function buildThemeCssVariables(
       : (normalizeFontFamilyCssValue(pack.theme.fonts.ui) ?? ""),
     "--warning": warningColor,
     "--warning-foreground": pack.theme.surface,
+    // Workspace redesign role tokens. Empty → the applier removes the property, so the
+    // index.css defaults (today's hover, selected and surface fills) take over.
+    "--row-hover": workspaceTones?.rowHover ?? "",
+    "--open-item": workspaceTones?.openItem ?? "",
+    "--terminal-surface": workspaceTones?.terminal ?? "",
+    ...(workspaceTones
+      ? {
+          "--muted-foreground": workspaceTones.mutedText,
+          "--color-text-secondary": workspaceTones.mutedText,
+          // The open thread row takes the open-item fill so it stays brighter than a hovered row.
+          "--sidebar-selected": workspaceTones.openItem,
+        }
+      : {}),
   };
 
   return {
     material,
     translucencyScope,
+    workspaceTokens: workspaceTones !== null,
     variables: {
       ...codexVariables,
       ...resolvedTokens.aliases,
@@ -1031,6 +1065,7 @@ export function buildThemeCssVariables(
 export function buildResolvedThemeTokens(
   pack: ThemePack,
   variant: ThemeVariant,
+  options?: { workspaceTokens?: boolean },
 ): ResolvedThemeTokens {
   const spaceVibePreset = isSpaceVibePresetPack(pack, variant);
   const computedTheme = buildComputedTheme(pack.theme, variant, spaceVibePreset);
@@ -1039,7 +1074,7 @@ export function buildResolvedThemeTokens(
       ? buildLightDerivedTokens(computedTheme)
       : buildDarkDerivedTokens(computedTheme);
   const derived = spaceVibePreset
-    ? applySpaceVibePresetTokens(baseDerived, computedTheme)
+    ? applySpaceVibePresetTokens(baseDerived, computedTheme, options?.workspaceTokens === true)
     : baseDerived;
   const panel = spaceVibePreset
     ? SPACEVIBE_PRESET_TONES[variant].card
@@ -1070,6 +1105,7 @@ function isSpaceVibePresetPack(pack: ThemePack, variant: ThemeVariant): boolean 
 function applySpaceVibePresetTokens<T extends ReturnType<typeof buildLightDerivedTokens>>(
   derived: T,
   theme: ReturnType<typeof buildComputedTheme>,
+  workspaceTokens: boolean,
 ): T {
   const accent = theme.theme.accent;
   const control = SPACEVIBE_PRESET_TONES[theme.variant].control;
@@ -1095,6 +1131,14 @@ function applySpaceVibePresetTokens<T extends ReturnType<typeof buildLightDerive
     controlBackground: control,
     controlBackgroundOpaque: control,
     textButtonPrimary,
+    // Workspace redesign: an opaque ring and row-hover fill replace the ink-alpha hairline and
+    // hover (DESIGN.md section 9). The hover feeds the sidebar and list hover tokens too.
+    ...(workspaceTokens && theme.variant === "dark"
+      ? {
+          border: WORKSPACE_REDESIGN_DARK_TONES.ring,
+          buttonSecondaryBackgroundHover: WORKSPACE_REDESIGN_DARK_TONES.rowHover,
+        }
+      : {}),
   };
 }
 

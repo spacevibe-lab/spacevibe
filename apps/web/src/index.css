@@ -88,11 +88,21 @@
   --color-chart-5: var(--chart-5);
   --radius-sm: calc(var(--radius) * 0.6);
   --radius-md: calc(var(--radius) * 0.8);
-  --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) * 1.4);
-  --radius-2xl: calc(var(--radius) * 1.8);
-  --radius-3xl: calc(var(--radius) * 2.2);
-  --radius-4xl: calc(var(--radius) * 2.6);
+  /* `--radius-step-*` is set only by the workspace redesign switch (see
+     `[data-workspace-tokens="on"]` below); unset, each step keeps its `--radius` multiple. */
+  --radius-lg: var(--radius-step-lg, var(--radius));
+  --radius-xl: var(--radius-step-xl, calc(var(--radius) * 1.4));
+  --radius-2xl: var(--radius-step-2xl, calc(var(--radius) * 1.8));
+  --radius-3xl: var(--radius-step-3xl, calc(var(--radius) * 2.2));
+  --radius-4xl: var(--radius-step-4xl, calc(var(--radius) * 2.6));
+  /* Workspace redesign role colours (DESIGN.md section 9). Named so no `--text-*` size shares
+     the name (The No-Name-Clash Rule). */
+  --color-row-hover: var(--row-hover);
+  --color-open-item: var(--open-item);
+  --color-terminal-surface: var(--terminal-surface);
+  --color-thread-status-needs-you: var(--thread-status-needs-you);
+  --color-thread-status-working: var(--thread-status-working);
+  --color-thread-status-done: var(--thread-status-done);
   @keyframes skeleton {
     to {
       background-position: -200% 0;
@@ -848,6 +858,7 @@
   --radius-menu-item: 0.5rem;
   --radius-card: 1rem;
   --radius-dialog: 1.375rem;
+  --radius-toast: var(--radius-card);
   /* Base-kit sizes (wave 2). Two control heights: 28px for list rows and small controls, 32px
      for main text buttons. Icons: 16px when clickable on its own, 14px beside text, 20px for
      provider logos and empty-state illustrations. */
@@ -865,6 +876,15 @@
      panel, ScrollArea `scrollFade`). */
   --scroll-edge-fade-size: 1.5rem;
   --radius-user-message: 1rem;
+  /* Workspace redesign role colours (DESIGN.md section 9). Each defaults to the fill that plays
+     the role today; the runtime theme sets the redesign values for the dark SpaceVibe preset
+     only while the dev-only `workspace-tokens` switch is on. */
+  --row-hover: var(--sidebar-accent);
+  --open-item: var(--sidebar-selected);
+  --terminal-surface: var(--background);
+  --thread-status-needs-you: #fe9a00;
+  --thread-status-working: #2b7fff;
+  --thread-status-done: #00bc7d;
   --font-ui-family: var(
     --theme-font-ui-family,
     -apple-system,
@@ -1061,6 +1081,23 @@
     --warning: var(--color-amber-500);
     --warning-foreground: var(--color-amber-400);
   }
+}
+
+/* Workspace redesign radius scale (DESIGN.md section 9): 8px for buttons, fields, rows, chips,
+   tabs and icon buttons; 12px for menus, popovers and toasts; 16px for cards, the composer and
+   dialogs; the pill stays. Dark SpaceVibe preset only (light values are not decided), and only
+   while the dev-only `workspace-tokens` switch is on; `useTheme` sets the attribute. */
+:root.dark[data-workspace-tokens="on"] {
+  --radius-step-lg: 0.5rem;
+  --radius-step-xl: 0.75rem;
+  --radius-step-2xl: 1rem;
+  --radius-step-3xl: 1rem;
+  --radius-step-4xl: 1rem;
+  --radius-input: 0.5rem;
+  --radius-menu: 0.75rem;
+  --radius-toast: 0.75rem;
+  --radius-dialog: 1rem;
+  --composer-radius: 1rem;
 }
 
 body {
