@@ -444,11 +444,20 @@ Hover is fainter than the open item so the open thread stays the brightest row w
 - **Sidebar footer.** Icon buttons: Activity (switches the sidebar to the activity feed; carries the needs-you count as a 14px #fe9a00 badge), Tasks and Code review (open their page in the main column; return by picking a thread or the same icon), Settings at the right end (swaps the sidebar for the section list with a `← Settings` back row). Kanban is a view inside Tasks; Inbox has no entry because the activity feed covers what needs the user.
 - **Project row.** Favicon, name at 500, an aggregate dot (#fe9a00 when any thread needs the user), the chevron at the right edge with the hidden-thread count left of it when collapsed.
 - **Thread row.** Two lines. Line 1: the title, and the status at the right edge: a 12px spinner while the agent works, connects or prepares a worktree, otherwise a 6px dot; the state name lives in the tooltip and screen-reader text. Line 2: a 12px monochrome agent logo and the branch. No timestamp (it stays in the hover card), no agent name, no status word, no diff figures. On hover, pin and archive take the status slot. There is no failed thread state, so no red dot.
-- **Top bar.** The thread title, Commit, the terminal toggle and the right-panel toggle. Commit keeps the rule in [Chat transcript](#chat-transcript): in place and disabled while a turn runs.
+- **Top bar.** One 44px row: the title (or the lineage row), the Git split button, the terminal toggle and the right-panel toggle.
+  - **Git split button.** The existing `GitActionsControl`. Its label follows the repo state (Commit, Commit & push, Commit, push & PR, Pull, Push, View PR, Create branch, Sync branch); its chevron opens the Git menu (Commit on new branch, Commit, Commit & push or Push, Create PR or View PR). It keeps the rule in [Chat transcript](#chat-transcript): in place and disabled while a turn runs.
+  - **Lineage row.** In a child thread the parent chain sits before the title on the same row: muted links separated by `/`, each opening that thread; the title stays ink. Never a second line; when space runs out, parents truncate before the title. A thread without parents shows the title alone.
+  - **Thread tabs.** The open-thread tab strip is the `showOpenThreadTabs` setting, off by default. When on, its tabs take the title's place and keep ⌘W, Ctrl+←/→, close left, right and others, and drag reorder.
+  - **Right-panel toggle.** Carries the rate-limit attention dot that the Environment toggle carries today.
+  - **Leaves the top bar.** Project scripts (they run from Environment › Actions and their keybindings), handoff (the composer model picker switches the agent on the next send; the thread context menu keeps both handoff kinds), open in editor and provider usage (Environment › Editor and Usage), the design canvas, and the Environment, Hub and Library toggles (all four become right-panel tabs). Find in thread keeps its ⌘F bar; it was never a top-bar control.
 - **User prompt.** A right-aligned bubble (#242426, 16px radius, at most 80% of the lane). Replaces the outcome-first "no bubble" prompt line.
 - **Composer.** As in [Composer](#composer), with a context strip under it: branch and worktree controls.
 - **Terminal.** A 240px strip across the bottom of the main column, #171717, no line above it, a row of terminal tabs with new and close. The app has no such strip today: a terminal is a header chip, a right-dock pane or a full-column overlay.
-- **Right panel.** Tabs are the open panes, as the code already works: icon and label each, the active tab on the open-item fill with a close button, `+` for Add panel, overflow into a trailing button, maximize and collapse at the right end. Labels keep the code's names ("Diff", "Explorer").
+- **Right panel.** Tabs are the open panes, as the code already works: icon and label each, the active tab on the open-item fill with a close button, `+` for Add panel, overflow into a trailing button, maximize and collapse at the right end. Labels keep the code's names ("Diff", "Explorer"). The `+` menu adds these pane kinds:
+  - **Environment.** Every section and section setting of today's overlay (branch and worktree, Changes, Actions, local servers, side chats, subagents, background tasks, Usage, Repository and pull request, Editor, recap, pinned, project instructions, notes), without the Commit and Push buttons, which the top bar's split button owns.
+  - **Design.** The existing `canvas` pane: opens this thread's latest canvas, goes to `/canvas` to pick or create one when there is none, and to the locked page without Pro.
+  - **Hub and Library.** Offered only in a hub (group) chat, with every section and action of today's panels. A new hub's coordinator chat opens on the Hub tab; closing it is remembered per hub.
+  - The header Environment, Hub and Library toggles and their floating overlays go away, and the transcript no longer reserves inset for them.
 
 ### States
 
@@ -465,7 +474,6 @@ Each state restyles a component the app already has; none removes one.
 
 The mocks drew one thread in five states. These questions decide what the redesign keeps, and the Beat-the-Before Rule needs each answered before the matching part is built:
 
-- Where the controls the four-item top bar leaves out go: the open-thread tab strip (on by default), the Git menu (push, pull request, pull, branch), open in editor, project scripts, handoff, provider usage, design canvas, the environment, hub and library toggles, lineage breadcrumbs, find in thread.
 - Sidebar parts the mocks did not draw: the Spaces strip, Pinned, Snoozed, General chats, Hubs, remote computers, sort and expand controls, add project, and the thread row chips (pull request, worktree, fork, terminal, draft).
 - Back and forward, which no longer fit beside the window controls.
 - Whether the terminal strip replaces the terminal pane and overlay or sits beside them.
