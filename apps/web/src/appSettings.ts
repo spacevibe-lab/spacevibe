@@ -49,6 +49,7 @@ import type { SpaceVibeDesktopFlavor } from "@spacevibe/shared/desktopIdentity";
 import { codexAccountInstanceId } from "@spacevibe/shared/providerInstances";
 import { useLocalStorage } from "./hooks/useLocalStorage";
 import { APP_SETTINGS_STORAGE_KEY } from "./appSettingsStorage";
+import { readWorkspaceTopBarEnabled } from "./featureFlags";
 import { EnvMode } from "./components/BranchToolbar.logic";
 import { normalizeCursorModelVariantBaseId } from "./cursorModelVariants";
 import { formatProviderModelOptionName, type ProviderModelOption } from "./providerModelOptions";
@@ -394,7 +395,10 @@ export const AppSettingsSchema = Schema.Struct({
   anchorSentMessagesToTop: Schema.Boolean.pipe(withDefaults(() => true)),
   // When false, the desktop chat header shows the plain thread title instead of the
   // open-thread tab strip.
-  showOpenThreadTabs: Schema.Boolean.pipe(withDefaults(() => true)),
+  // Off by default under the workspace redesign top bar (dev-only switch), where the title
+  // takes the row; on everywhere else until the cut-over. Profiles store the whole settings
+  // object, so a stored value (including the old default) is kept either way.
+  showOpenThreadTabs: Schema.Boolean.pipe(withDefaults(() => !readWorkspaceTopBarEnabled())),
   confirmThreadDelete: Schema.Boolean.pipe(withDefaults(() => true)),
   // Opt-in: archiving a task also releases its worktree when nothing else uses it.
   archiveDeletesOrphanedWorktree: Schema.Boolean.pipe(withDefaults(() => false)),

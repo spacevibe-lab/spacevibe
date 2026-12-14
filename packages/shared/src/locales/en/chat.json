@@ -501,6 +501,7 @@
   "spacevibeReadAThread": "SpaceVibe read a thread",
   "toggleLibraryPanel": "Toggle library panel",
   "toggleRightSidebar": "Toggle right sidebar",
+  "toggleTerminal": "Toggle terminal",
   "emptyState_whatToDoIn": "What should we do in",
   "pinned_messageUnavailable": "(message unavailable)",
   "activeContextLimit": "Active context limit:",
