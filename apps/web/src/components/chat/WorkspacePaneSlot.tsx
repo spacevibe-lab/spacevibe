@@ -7,11 +7,22 @@
 
 import { useCallback } from "react";
 
+import { cn } from "~/lib/utils";
+
 import {
   type WorkspacePaneSlotKind,
   useWorkspacePaneSlotStore,
   workspacePaneSlotKey,
 } from "./workspacePaneSlots";
+
+// The Environment tab as drawn for the workspace redesign (DESIGN.md section 9): sections part by
+// space rather than hairlines, section labels take the muted tone and the panel title is ink.
+// Scoped to the slot so the floating overlay, which the switch-off path still uses, is unchanged.
+const ENVIRONMENT_TAB_CLASS_NAME = cn(
+  "[&_.environment-section-divider]:my-1.5 [&_.environment-section-divider]:border-transparent",
+  "[&_.environment-panel-label]:text-muted-foreground",
+  "[&_.environment-panel-title]:!font-medium [&_.environment-panel-title]:!text-foreground",
+);
 
 export function WorkspacePaneSlot(props: { threadId: string; kind: WorkspacePaneSlotKind }) {
   const key = workspacePaneSlotKey(props.threadId, props.kind);
@@ -27,7 +38,10 @@ export function WorkspacePaneSlot(props: { threadId: string; kind: WorkspacePane
   return (
     <div
       ref={ref}
-      className="flex h-full min-h-0 w-full min-w-0"
+      className={cn(
+        "flex h-full min-h-0 w-full min-w-0",
+        props.kind === "environment" && ENVIRONMENT_TAB_CLASS_NAME,
+      )}
       data-workspace-pane-slot={props.kind}
     />
   );

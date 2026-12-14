@@ -44,6 +44,7 @@ import { toastManager } from "../ui/toast";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { DOCK_HEADER_ICON_BUTTON_CLASS } from "./chatHeaderControls";
 import { SurfaceContentTabs } from "./SurfaceContentTabs";
+import { useWorkspaceTopBarEnabled } from "../../featureFlags";
 import { useTranslation } from "~/i18n";
 
 const CLOSE_TABS_MENU_ID_PREFIX = "close-tabs:";
@@ -65,6 +66,7 @@ export function OpenThreadTabStrip(props: {
   onNewThread: (() => void) | null;
 }) {
   const { t } = useTranslation();
+  const workspaceTopBar = useWorkspaceTopBarEnabled();
 
   const { activeThreadId, keybindings } = props;
   useRecordOpenThreadTab(activeThreadId);
@@ -239,6 +241,7 @@ export function OpenThreadTabStrip(props: {
     <SurfaceContentTabs
       ariaLabel={t("chat:openThreads")}
       activeKey={shownThreadId}
+      workspaceStyle={workspaceTopBar ? "chips" : undefined}
       selectionAria="current"
       onMove={moveThreadTab}
       tabs={tabs.map((tab) => {

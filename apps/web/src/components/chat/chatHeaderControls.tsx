@@ -314,7 +314,12 @@ export function SurfaceTabChip({
   };
   // `relative` lets a call site overlay a second glyph on the slot (the reorder grip).
   const glyph = (
-    <span className="relative flex size-4 shrink-0 items-center justify-center">{icon}</span>
+    <span
+      data-surface-tab-glyph=""
+      className="relative flex size-4 shrink-0 items-center justify-center"
+    >
+      {icon}
+    </span>
   );
   const labelClassNames = cn(
     "flex min-w-0 items-center gap-1.5 text-left",

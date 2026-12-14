@@ -55,6 +55,24 @@ const CONTENT_TAB_FROZEN_SIZE_CLASS_NAME =
 const CONTENT_TAB_ACTIVE_CLASS_NAME =
   "bg-[var(--app-rail-tab-active-surface,var(--color-background-surface))] hover:bg-[var(--app-rail-tab-active-surface,var(--color-background-surface))] shadow-[inset_0_0_0_0.5px_var(--app-rail-inset-border)]";
 
+// Workspace redesign (DESIGN.md section 9), behind the dev-only top-bar and right-panel
+// switches: a 28px chip as wide as its title up to a cap, 13px label and 16px glyph, no
+// hairline between tabs, and the active tab on the open-item fill. `chips` also fills the
+// idle tabs with the control tone, as the thread tabs in the top bar are drawn.
+const WORKSPACE_TAB_SIZE_CLASS_NAME =
+  "w-auto max-w-[16em] min-w-[min(8em,100%)] grow-0 shrink basis-auto";
+const WORKSPACE_TAB_CHIP_CLASS_NAME =
+  "!h-7 rounded-lg text-ui [&_[data-surface-tab-glyph]_svg]:!size-4 [&_.truncate-fade]:pe-4";
+// The label's end fade always covers its last 16px, so a tab sized to its title keeps that
+// much empty room after the text (`pe-4` above). A fixed 28px end padding clears the overlaid
+// X (24px at 4px from the edge) even when a long title runs into the fade, and keeps the
+// width still when hover reveals the X on an idle tab.
+const WORKSPACE_TAB_LABEL_CLASS_NAME = "!pr-7";
+const WORKSPACE_TAB_IDLE_FILL_CLASS_NAME = "bg-(--color-background-control)";
+const WORKSPACE_TAB_ACTIVE_CLASS_NAME = "bg-open-item hover:bg-open-item";
+
+export type SurfaceContentTabsWorkspaceStyle = "panel" | "chips";
+
 export interface SurfaceContentTab<Key extends string> {
   key: Key;
   /** The tab's label, also its tooltip and the name its close button announces. */
@@ -137,8 +155,11 @@ export function SurfaceContentTabs<Key extends string>(props: {
    * with the tabs and is not a drop target or a tab. Omitted, the strip ends at the last tab.
    */
   trailing?: ReactNode;
+  /** The workspace redesign look; omitted, the shipped look. */
+  workspaceStyle?: SurfaceContentTabsWorkspaceStyle | undefined;
 }) {
   const { t } = useTranslation();
+  const { workspaceStyle } = props;
 
   const { tabs, activeKey, onMove } = props;
   // A press that travels becomes a drag; a still one stays a click on the tab or its X.
@@ -201,7 +222,7 @@ export function SurfaceContentTabs<Key extends string>(props: {
   const strip = (
     <SurfaceTabStrip
       activeKey={activeKey}
-      dividers
+      dividers={workspaceStyle === undefined}
       className="surface-content-tabs w-max max-w-full"
     >
       {tabs.map((tab) => {
@@ -212,11 +233,17 @@ export function SurfaceContentTabs<Key extends string>(props: {
           closePlacement: "trailing",
           selectionAria: props.selectionAria,
           className: cn(
-            frozenTabWidthPx === null
-              ? CONTENT_TAB_SIZE_CLASS_NAME
-              : CONTENT_TAB_FROZEN_SIZE_CLASS_NAME,
-            active && CONTENT_TAB_ACTIVE_CLASS_NAME,
+            frozenTabWidthPx !== null
+              ? CONTENT_TAB_FROZEN_SIZE_CLASS_NAME
+              : workspaceStyle
+                ? WORKSPACE_TAB_SIZE_CLASS_NAME
+                : CONTENT_TAB_SIZE_CLASS_NAME,
+            workspaceStyle && WORKSPACE_TAB_CHIP_CLASS_NAME,
+            workspaceStyle === "chips" && !active && WORKSPACE_TAB_IDLE_FILL_CLASS_NAME,
+            active &&
+              (workspaceStyle ? WORKSPACE_TAB_ACTIVE_CLASS_NAME : CONTENT_TAB_ACTIVE_CLASS_NAME),
           ),
+          labelClassName: workspaceStyle ? WORKSPACE_TAB_LABEL_CLASS_NAME : undefined,
           title: tab.title,
           label: tab.title,
           icon: tab.icon,

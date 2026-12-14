@@ -49,6 +49,7 @@ import {
   DOCK_HEADER_ICON_BUTTON_CLASS,
 } from "./chatHeaderControls";
 import { SurfaceContentTabs } from "./SurfaceContentTabs";
+import { useWorkspaceRightPanelEnabled } from "../../featureFlags";
 import {
   getRightDockPaneMeta,
   type RightDockLauncherItem,
@@ -214,6 +215,7 @@ export function RightDock(props: RightDockProps) {
     props.addMenuItems ??
     props.addMenuKinds.map((kind) => ({ kind, ...getRightDockPaneMeta(kind) }));
   const { t } = useTranslation();
+  const workspaceRightPanel = useWorkspaceRightPanelEnabled();
 
   const activePane = resolveActivePane(props.state);
   const onSelectPane = props.onSelectPane;
@@ -413,6 +415,7 @@ export function RightDock(props: RightDockProps) {
             <SurfaceContentTabs
               ariaLabel={t("chat:openPanels")}
               activeKey={props.state.activePaneId}
+              workspaceStyle={workspaceRightPanel ? "panel" : undefined}
               onMove={props.onMovePane}
               tabs={props.state.panes.map((pane) => ({
                 key: pane.id,

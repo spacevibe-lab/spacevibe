@@ -10,11 +10,20 @@ import { COMPOSER_EDITOR_TYPOGRAPHY_CLASS_NAME } from "~/components/chat/compose
 import { cn } from "~/lib/utils";
 import { MUTED_LABEL_TEXT_CLASS_NAME } from "~/surfaceStyles";
 
-/** Panel title ("Environment") and section labels ("Editor", "Recap"). */
-export const ENVIRONMENT_PANEL_LABEL_CLASS_NAME = cn("font-normal", MUTED_LABEL_TEXT_CLASS_NAME);
+/**
+ * Panel title ("Environment") and section labels ("Editor", "Recap"). The marker class lets
+ * the workspace right-panel tab restyle them (`WorkspacePaneSlot`) without touching the overlay.
+ */
+export const ENVIRONMENT_PANEL_LABEL_CLASS_NAME = cn(
+  "environment-panel-label font-normal",
+  MUTED_LABEL_TEXT_CLASS_NAME,
+);
 
 /** Top-of-card title row. */
-export const ENVIRONMENT_PANEL_TITLE_CLASS_NAME = cn(ENVIRONMENT_PANEL_LABEL_CLASS_NAME, "text-ui");
+export const ENVIRONMENT_PANEL_TITLE_CLASS_NAME = cn(
+  ENVIRONMENT_PANEL_LABEL_CLASS_NAME,
+  "environment-panel-title text-ui",
+);
 
 /**
  * Section-heading typography without row padding — used inline inside the collapsible
