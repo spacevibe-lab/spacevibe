@@ -110,8 +110,18 @@ import {
   SidebarShowMoreRow,
 } from "./SidebarListSection";
 import { SidebarSectionToolbar } from "./SidebarSectionToolbar";
-import { SidebarDraftGlyph, SidebarStatusTrailingGlyph } from "./SidebarStatusTrailingGlyph";
+import {
+  SidebarDraftGlyph,
+  SidebarStatusShapeGlyph,
+  SidebarStatusTrailingGlyph,
+} from "./SidebarStatusTrailingGlyph";
+import { SidebarThreadRowTwoLineContent } from "./SidebarThreadRowContent";
 import { ThreadRowQuickActions } from "./ThreadRowQuickActions";
+import {
+  buildWorkspaceDoneThreads,
+  buildWorkspaceRecentSections,
+  type WorkspaceSidebarFlatView,
+} from "./workspaceSidebarViews.logic";
 import { ShortcutKbd } from "./ui/kbd";
 import { DisclosureChevron } from "./ui/DisclosureChevron";
 import {
@@ -128,6 +138,8 @@ import { useTranslation } from "~/i18n";
 
 // The status glyph and hover actions sit at the right of the title line, the row's first.
 const ACTIVITY_ROW_TITLE_SLOT_CLASS_NAME = "absolute top-2 right-1";
+// The two-line row's first line is centred 16px down (6px padding, 20px line).
+const ACTIVITY_TWO_LINE_ROW_TITLE_SLOT_CLASS_NAME = "absolute top-1.5 right-1";
 const ACTIVITY_ROW_ACTIONS_REVEAL_CLASS_NAME =
   "inline-flex opacity-0 transition-opacity group-hover/activity-row:opacity-100 group-focus-within/activity-row:opacity-100";
 // The project line's PR, its own press target above the row's.
@@ -179,6 +191,7 @@ export function ActivityThreadRow({
   renderHoverCard,
   rowRef,
   childThreads,
+  layout,
 }: {
   thread: SidebarThreadSummary;
   project: Project | undefined;
@@ -207,9 +220,15 @@ export function ActivityThreadRow({
    * provider glyph, and the family's stem drops from it while unfolded.
    */
   childThreads?: ActivityRowChildThreads | undefined;
+  /**
+   * "two-line": the workspace redesign's row (`workspace-sidebar` switch): title and status
+   * glyph, then the agent logo, the project (and computer) and the chips (D44, D49, D58).
+   */
+  layout?: "feed" | "two-line";
 }) {
   const { t } = useTranslation();
 
+  const twoLine = layout === "two-line";
   const provider = thread.session?.provider ?? thread.modelSelection.provider;
   const hoverAnchorId = createSidebarThreadHoverAnchorId({
     scope: "activity",
@@ -241,7 +260,7 @@ export function ActivityThreadRow({
       });
   // Done rows fade their fill and their content together; the hover actions keep full ink.
   const settledClassName =
-    isSettled && "opacity-55 transition-opacity group-hover/activity-row:opacity-85";
+    isSettled && !twoLine && "opacity-55 transition-opacity group-hover/activity-row:opacity-85";
   const reply = replyPreview ? (
     <p
       className={cn(
@@ -338,39 +357,139 @@ export function ActivityThreadRow({
     </span>
   );
 
-  const rowContent = (
-    <>
-      {/* The whole row is one press target, so the PR chip is the only other one. Its content
-          is drawn above it and lets presses through everywhere but the chip. Top to bottom:
-          who and what, the latest reply, then the project line. */}
-      <button
-        ref={rowRef}
-        aria-current={isActive ? "page" : undefined}
-        type="button"
-        onClick={onOpen}
-        title={external ? `${thread.title} — ${external.hostName}` : undefined}
-        aria-label={external ? `${thread.title}, ${external.hostName}` : thread.title}
-        // Same native drag as the classic thread rows: drop on a chat pane to
-        // split, or on a composer to @mention the chat. The visible row is the image.
-        draggable={!external}
-        onDragStart={
-          external
-            ? undefined
-            : (event) =>
-                beginThreadDrag(event, thread.id, event.currentTarget.closest("[data-thread-item]"))
-        }
-        onDragEnd={external ? undefined : endThreadDrag}
-        data-testid={`activity-thread-${thread.id}`}
-        className={cn(
-          "absolute inset-0 cursor-pointer rounded-lg select-none",
-          SIDEBAR_ROW_FOCUS_CLASS_NAME,
-          isActive ? SIDEBAR_ROW_ACTIVE_CLASS_NAME : SIDEBAR_ROW_HOVER_CLASS_NAME,
-          settledClassName,
-          // Snoozed rows carry a tint on top of the clock line so they read apart at a glance.
-          thread.snoozedUntil != null && !isActive && "bg-info/6",
-          status?.label === "Reminder" && !isActive && SIDEBAR_ROW_SNOOZE_REMINDER_CLASS_NAME,
-        )}
+  // The whole row is one press target, so the PR chip is the only other one. Its content
+  // is drawn above it and lets presses through everywhere but the chip.
+  const rowButton = (
+    <button
+      ref={rowRef}
+      aria-current={isActive ? "page" : undefined}
+      type="button"
+      onClick={onOpen}
+      title={external ? `${thread.title} — ${external.hostName}` : undefined}
+      aria-label={external ? `${thread.title}, ${external.hostName}` : thread.title}
+      // Same native drag as the classic thread rows: drop on a chat pane to
+      // split, or on a composer to @mention the chat. The visible row is the image.
+      draggable={!external}
+      onDragStart={
+        external
+          ? undefined
+          : (event) =>
+              beginThreadDrag(event, thread.id, event.currentTarget.closest("[data-thread-item]"))
+      }
+      onDragEnd={external ? undefined : endThreadDrag}
+      data-testid={`activity-thread-${thread.id}`}
+      className={cn(
+        "absolute inset-0 cursor-pointer rounded-lg select-none",
+        SIDEBAR_ROW_FOCUS_CLASS_NAME,
+        isActive ? SIDEBAR_ROW_ACTIVE_CLASS_NAME : SIDEBAR_ROW_HOVER_CLASS_NAME,
+        settledClassName,
+        // Snoozed rows carry a tint on top of the clock line so they read apart at a glance.
+        thread.snoozedUntil != null && !isActive && !twoLine && "bg-info/6",
+        status?.label === "Reminder" && !isActive && SIDEBAR_ROW_SNOOZE_REMINDER_CLASS_NAME,
+      )}
+    />
+  );
+  const titleSlotClassName = twoLine
+    ? ACTIVITY_TWO_LINE_ROW_TITLE_SLOT_CLASS_NAME
+    : ACTIVITY_ROW_TITLE_SLOT_CLASS_NAME;
+  const localQuickActions = !external ? (
+    <span className={cn(titleSlotClassName, ACTIVITY_ROW_ACTIONS_REVEAL_CLASS_NAME)}>
+      <ThreadRowQuickActions
+        threadId={thread.id}
+        isPinned={isPinned}
+        isSettled={isSettled}
+        isSnoozed={thread.snoozedUntil != null}
+        toneClassName={actionToneClassName}
+        onTogglePinned={onTogglePinned}
+        onArchive={onArchive}
+        onDone={() => {
+          if (thread.snoozedUntil != null) onReturnSnoozed();
+          else onSetSettled(!isSettled);
+        }}
       />
+    </span>
+  ) : null;
+  // A row outside its project names it on line 2; a remote one adds its computer (D49, D58).
+  const projectLabel =
+    project?.kind === "chat"
+      ? t("workspace:sidebar_noProject")
+      : resolveThreadProjectLabel(project);
+  const hasRowActions = !external || Boolean(external.entry);
+  const twoLineRowContent = (
+    <>
+      {rowButton}
+      <div className="pointer-events-none relative flex min-w-0 px-2 py-1.5 select-none">
+        <SidebarThreadRowTwoLineContent
+          thread={thread}
+          terminalEntryPoint={false}
+          terminalStatus={null}
+          terminalCount={0}
+          isActive={isActive}
+          statusSlot={
+            <span
+              className={cn(
+                "flex min-w-3 shrink-0 items-center justify-end",
+                hasRowActions &&
+                  "group-hover/activity-row:min-w-[4.25rem] group-focus-within/activity-row:min-w-[4.25rem]",
+              )}
+            >
+              {threadJumpLabel ? (
+                <ShortcutKbd
+                  shortcutLabel={threadJumpLabel}
+                  title={threadJumpLabel}
+                  groupClassName={sidebarHoverRevealHideClassName("activity-row")}
+                />
+              ) : trailingStatus ? (
+                <span
+                  className={cn(
+                    "inline-flex",
+                    hasRowActions && sidebarHoverRevealHideClassName("activity-row"),
+                  )}
+                >
+                  <SidebarStatusShapeGlyph status={trailingStatus} />
+                </span>
+              ) : null}
+            </span>
+          }
+          contextLabel={external ? `${projectLabel} · ${external.hostName}` : projectLabel}
+          chips={
+            <>
+              {thread.snoozedUntil != null ? (
+                <span className="shrink-0 text-ui-sm leading-4 text-muted-foreground tabular-nums">
+                  <SnoozeCountdown snoozedUntil={thread.snoozedUntil} variant="remaining" />
+                </span>
+              ) : null}
+              {worktreeBadgeLabel ? (
+                <WorktreeIcon
+                  className={sidebarGlyphClass("meta", "shrink-0 text-muted-foreground")}
+                  aria-label={worktreeBadgeLabel}
+                />
+              ) : null}
+              {rowPullRequest && otherPullRequests.length > 0 ? (
+                <PrStateCountChip
+                  pullRequests={[rowPullRequest, ...otherPullRequests]}
+                  className={ACTIVITY_ROW_PULL_REQUEST_CLASS_NAME}
+                  onOpen={onOpenPullRequest}
+                />
+              ) : rowPullRequest ? (
+                <PrStateChip
+                  pr={rowPullRequest}
+                  className={ACTIVITY_ROW_PULL_REQUEST_CLASS_NAME}
+                  onOpen={(event) => onOpenPullRequest(event, rowPullRequest)}
+                />
+              ) : null}
+            </>
+          }
+        />
+      </div>
+      {localQuickActions}
+    </>
+  );
+
+  const feedRowContent = (
+    <>
+      {/* Top to bottom: who and what, the latest reply, then the project line. */}
+      {rowButton}
       <div
         className={cn(
           "pointer-events-none relative flex min-w-0 flex-col gap-1 px-2.5 py-2 select-none",
@@ -493,27 +612,10 @@ export function ActivityThreadRow({
           <SidebarStatusTrailingGlyph status={trailingStatus} />
         </span>
       ) : null}
-      {!external ? (
-        <span
-          className={cn(ACTIVITY_ROW_TITLE_SLOT_CLASS_NAME, ACTIVITY_ROW_ACTIONS_REVEAL_CLASS_NAME)}
-        >
-          <ThreadRowQuickActions
-            threadId={thread.id}
-            isPinned={isPinned}
-            isSettled={isSettled}
-            isSnoozed={thread.snoozedUntil != null}
-            toneClassName={actionToneClassName}
-            onTogglePinned={onTogglePinned}
-            onArchive={onArchive}
-            onDone={() => {
-              if (thread.snoozedUntil != null) onReturnSnoozed();
-              else onSetSettled(!isSettled);
-            }}
-          />
-        </span>
-      ) : null}
+      {localQuickActions}
     </>
   );
+  const rowContent = twoLine ? twoLineRowContent : feedRowContent;
   // Every row, local or on another computer, opens the same hover card.
   const withHoverCard = (children: ReactNode, rowProps?: SidebarThreadRowGestureProps) => (
     <Tooltip>
@@ -540,12 +642,7 @@ export function ActivityThreadRow({
           withHoverCard(
             <>
               {rowContent}
-              <span
-                className={cn(
-                  ACTIVITY_ROW_TITLE_SLOT_CLASS_NAME,
-                  ACTIVITY_ROW_ACTIONS_REVEAL_CLASS_NAME,
-                )}
-              >
+              <span className={cn(titleSlotClassName, ACTIVITY_ROW_ACTIONS_REVEAL_CLASS_NAME)}>
                 {quickActions}
               </span>
             </>,
@@ -919,6 +1016,7 @@ export function SidebarActivityView({
   onCreateChat,
   onAddProject,
   childThreadNesting = null,
+  workspaceView,
 }: {
   threads: readonly SidebarThreadSummary[];
   projectById: ReadonlyMap<ProjectId, Project>;
@@ -973,6 +1071,12 @@ export function SidebarActivityView({
     collapsedParentIds: ReadonlySet<ThreadId>;
     onToggleCollapsed: (threadId: ThreadId) => void;
   } | null;
+  /**
+   * One of the workspace redesign's flat views (D45, `workspace-sidebar` switch) in place of
+   * the Activity feed: no scope, grouping or Priority, two-line rows, and only the threads
+   * that view lists. The sidebar's view row owns the controls.
+   */
+  workspaceView?: WorkspaceSidebarFlatView | undefined;
 }) {
   const { t } = useTranslation();
 
@@ -1077,15 +1181,16 @@ export function SidebarActivityView({
   );
   const unreadThreads = useMemo(() => collectUnreadActivityThreads(threads), [threads]);
 
-  const { scope: activeScope, projectFilterIds } = resolveActivityScope(
-    scopeSelection,
-    scopeOptions,
-  );
+  // The flat views always span every project and leave the remembered Activity scope alone.
+  const { scope: activeScope, projectFilterIds } = workspaceView
+    ? { scope: null, projectFilterIds: null }
+    : resolveActivityScope(scopeSelection, scopeOptions);
   // Before threads hydrate every option is missing, so dropping the selection
   // then would wipe the remembered scope on every remount.
   useEffect(() => {
+    if (workspaceView) return;
     if (threadsHydrated && scopeSelection !== activeScope) onScopeSelectionChange(activeScope);
-  }, [activeScope, onScopeSelectionChange, scopeSelection, threadsHydrated]);
+  }, [activeScope, onScopeSelectionChange, scopeSelection, threadsHydrated, workspaceView]);
 
   const model = useMemo(
     () =>
@@ -1097,6 +1202,7 @@ export function SidebarActivityView({
         activeThreadId,
         settledOverrideByThreadId,
         projectFilterIds,
+        includeIdleThreads: Boolean(workspaceView),
       }),
     [
       activeThreadId,
@@ -1106,6 +1212,7 @@ export function SidebarActivityView({
       pinnedThreadIdSet,
       projectFilterIds,
       settledOverrideByThreadId,
+      workspaceView,
     ],
   );
   const priorityKey = `${groupMode}:${activeScope ?? "all"}:${priorityGeneration}`;
@@ -1113,7 +1220,7 @@ export function SidebarActivityView({
   // Priority leads the time-grouped feed; the project grouping keeps its own blocks.
   const priority = useMemo(
     () =>
-      groupMode === "time"
+      groupMode === "time" && !workspaceView
         ? resolveActivityPriority({
             candidates: [
               ...model.pinned.filter(
@@ -1129,7 +1236,7 @@ export function SidebarActivityView({
             nowMs: 0,
           })
         : null,
-    [groupMode, model, previousPriority, resolveRowTier, settledOverrideByThreadId],
+    [groupMode, model, previousPriority, resolveRowTier, settledOverrideByThreadId, workspaceView],
   );
   useEffect(() => {
     // Before hydration every thread is missing; storing that would sort later rows as
@@ -1170,6 +1277,50 @@ export function SidebarActivityView({
   const dateBuckets = useMemo(
     () => splitActivityThreadsByDateBucket(remainingActiveThreads, nowMs),
     [nowMs, remainingActiveThreads],
+  );
+  const workspaceRecent = useMemo(
+    () =>
+      workspaceView === "recent"
+        ? buildWorkspaceRecentSections(
+            model,
+            (thread) => isThreadSettledForActivity(thread, settledOverrideByThreadId),
+            nowMs,
+          )
+        : null,
+    [model, nowMs, settledOverrideByThreadId, workspaceView],
+  );
+  const workspaceDoneThreads = useMemo(
+    () =>
+      workspaceView === "done"
+        ? buildWorkspaceDoneThreads(model, (thread) =>
+            isThreadSettledForActivity(thread, settledOverrideByThreadId),
+          )
+        : EMPTY_THREADS,
+    [model, settledOverrideByThreadId, workspaceView],
+  );
+  const workspaceListThreads =
+    workspaceView === "recent"
+      ? (workspaceRecent?.earlier ?? EMPTY_THREADS)
+      : workspaceView === "done"
+        ? workspaceDoneThreads
+        : workspaceView === "snoozed"
+          ? model.snoozed
+          : EMPTY_THREADS;
+  // Recent pages its Earlier section; Done and Snoozed page their one list.
+  const workspaceListPaging = resolveSidebarThreadListPaging({
+    totalCount: workspaceListThreads.length,
+    baseLimit: ACTIVITY_LIST_BASE_LIMIT,
+    pageSize: ACTIVITY_LIST_PAGE_SIZE,
+    requestedExtraPages: earlierExtraPages,
+  });
+  const workspaceListRows = useMemo(
+    () =>
+      resolveActivitySectionRows(workspaceListThreads, {
+        open: true,
+        previewLimit: workspaceListPaging.previewLimit,
+        activeThreadId: activeSectionThreadId,
+      }).visible,
+    [activeSectionThreadId, workspaceListPaging.previewLimit, workspaceListThreads],
   );
   const projectGroups = useMemo(
     () =>
@@ -1272,7 +1423,7 @@ export function SidebarActivityView({
     resolveOwnTier,
     visualActiveThreadId,
   ]);
-  const visibleThreadIds = useMemo(
+  const feedVisibleThreadIds = useMemo(
     () => [
       ...expandActivityFamilyThreadIds(
         collectVisibleActivityThreadIds({
@@ -1317,6 +1468,16 @@ export function SidebarActivityView({
       snoozedVisibleThreadIds,
     ],
   );
+  const workspaceVisibleThreadIds = useMemo(
+    () =>
+      workspaceView
+        ? [...(workspaceRecent?.today ?? EMPTY_THREADS), ...workspaceListRows].map(
+            (thread) => thread.id,
+          )
+        : null,
+    [workspaceListRows, workspaceRecent, workspaceView],
+  );
+  const visibleThreadIds = workspaceVisibleThreadIds ?? feedVisibleThreadIds;
   const visibleThreadIdsFingerprint = visibleThreadIds.join("\0");
   const activeRowRef = useRef<HTMLButtonElement | null>(null);
   const lastActiveRevealKeyRef = useRef<string | null>(null);
@@ -1498,6 +1659,7 @@ export function SidebarActivityView({
         onContextMenu={onThreadContextMenu}
         renderHoverCard={(anchorId) => renderThreadHoverCard(thread, anchorId)}
         childThreads={childThreads}
+        layout={workspaceView ? "two-line" : "feed"}
       />
     );
     if (!childThreads) return row;
@@ -1526,6 +1688,57 @@ export function SidebarActivityView({
       : activeScope === "chats"
         ? t("workspace:noActivityInSpaceVibeChats")
         : t("workspace:noActivityForThisProject");
+
+  if (workspaceView) {
+    const workspaceEmpty =
+      workspaceView === "recent"
+        ? (workspaceRecent?.today.length ?? 0) === 0 && workspaceListThreads.length === 0
+        : workspaceListThreads.length === 0;
+    const workspaceEmptyLabel =
+      workspaceView === "recent"
+        ? t("workspace:noThreadsYet")
+        : workspaceView === "done"
+          ? t("workspace:sidebar_doneEmpty")
+          : t("workspace:sidebar_snoozedEmpty");
+    const listRows = (
+      <div className="flex flex-col">
+        {workspaceListRows.map(renderActiveRow)}
+        <SidebarShowMoreRow
+          canShowMore={workspaceListPaging.canShowMore}
+          canShowLess={workspaceListPaging.canShowLess}
+          onShowMore={() => setEarlierExtraPages(workspaceListPaging.effectiveExtraPages + 1)}
+          onShowLess={() =>
+            setEarlierExtraPages(Math.max(0, workspaceListPaging.effectiveExtraPages - 1))
+          }
+        />
+      </div>
+    );
+    if (workspaceEmpty) {
+      return (
+        <div className={SIDEBAR_EMPTY_STATE_CLASS_NAME}>
+          {threadsHydrated ? workspaceEmptyLabel : t("workspace:sidebar_loadingThreads")}
+        </div>
+      );
+    }
+    if (workspaceView !== "recent") return listRows;
+    // Pinned threads head Recent from the sidebar's own Pinned section, above the view row.
+    return (
+      <div className="flex flex-col gap-3">
+        {workspaceRecent && workspaceRecent.today.length > 0 ? (
+          <div>
+            <SidebarSectionLabel label={t("workspace:today")} />
+            <div className="flex flex-col">{workspaceRecent.today.map(renderActiveRow)}</div>
+          </div>
+        ) : null}
+        {workspaceListThreads.length > 0 ? (
+          <div>
+            <SidebarSectionLabel label={t("workspace:earlier")} />
+            {listRows}
+          </div>
+        ) : null}
+      </div>
+    );
+  }
 
   return (
     <div className="flex flex-col gap-3">

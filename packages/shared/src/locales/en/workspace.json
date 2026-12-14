@@ -1729,6 +1729,12 @@
   "sidebar_addProjectShortcut": "Add project ({{value0}})",
   "sidebar_views": "Views",
   "sidebar_viewProjects": "Projects",
+  "sidebar_viewRecent": "Recent",
+  "sidebar_viewDone": "Done",
+  "sidebar_viewSnoozed": "Snoozed",
+  "sidebar_doneEmpty": "No threads marked done",
+  "sidebar_snoozedEmpty": "No snoozed threads",
+  "sidebar_loadingThreads": "Loading threads…",
   "sidebar_noProject": "No project",
   "sidebar_backToThreads": "Back to threads"
 }
