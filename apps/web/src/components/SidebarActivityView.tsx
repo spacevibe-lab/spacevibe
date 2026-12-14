@@ -411,7 +411,7 @@ export function ActivityThreadRow({
   ) : null;
   // A row outside its project names it on line 2; a remote one adds its computer (D49, D58).
   const projectLabel =
-    project && project.kind !== "project"
+    project?.kind === "chat"
       ? t("workspace:sidebar_noProject")
       : resolveThreadProjectLabel(project);
   const hasRowActions = !external || Boolean(external.entry);
@@ -1279,8 +1279,15 @@ export function SidebarActivityView({
     [nowMs, remainingActiveThreads],
   );
   const workspaceRecent = useMemo(
-    () => (workspaceView === "recent" ? buildWorkspaceRecentSections(model, nowMs) : null),
-    [model, nowMs, workspaceView],
+    () =>
+      workspaceView === "recent"
+        ? buildWorkspaceRecentSections(
+            model,
+            (thread) => isThreadSettledForActivity(thread, settledOverrideByThreadId),
+            nowMs,
+          )
+        : null,
+    [model, nowMs, settledOverrideByThreadId, workspaceView],
   );
   const workspaceDoneThreads = useMemo(
     () =>

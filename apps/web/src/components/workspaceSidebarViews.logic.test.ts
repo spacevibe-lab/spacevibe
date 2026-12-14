@@ -71,7 +71,11 @@ describe("buildWorkspaceRecentSections", () => {
       pinnedThreadIdSet: new Set([ThreadId.makeUnsafe("pinned")]),
     });
 
-    const sections = buildWorkspaceRecentSections(model, NOW_MS);
+    const sections = buildWorkspaceRecentSections(
+      model,
+      (thread) => isThreadSettledForActivity(thread),
+      NOW_MS,
+    );
 
     expect(ids(sections.today)).toEqual(["today-new", "today-old"]);
     expect(ids(sections.earlier)).toEqual(["yesterday", "last-week"]);
@@ -87,7 +91,12 @@ describe("buildWorkspaceRecentSections", () => {
     });
     expect(ids(model.drafts)).toEqual(["draft"]);
 
-    expect(ids(buildWorkspaceRecentSections(model, NOW_MS).today)).toEqual(["newer", "draft"]);
+    expect(
+      ids(
+        buildWorkspaceRecentSections(model, (thread) => isThreadSettledForActivity(thread), NOW_MS)
+          .today,
+      ),
+    ).toEqual(["newer", "draft"]);
   });
 });
 
@@ -113,7 +122,12 @@ describe("flat views include idle threads", () => {
       includeIdleThreads: true,
     });
 
-    expect(ids(buildWorkspaceRecentSections(model, NOW_MS).today)).toEqual(["fresh"]);
+    expect(
+      ids(
+        buildWorkspaceRecentSections(model, (thread) => isThreadSettledForActivity(thread), NOW_MS)
+          .today,
+      ),
+    ).toEqual(["fresh"]);
     expect(
       ids(buildWorkspaceDoneThreads(model, (thread) => isThreadSettledForActivity(thread))),
     ).toEqual(["fresh-done"]);
@@ -121,6 +135,25 @@ describe("flat views include idle threads", () => {
 });
 
 describe("buildWorkspaceDoneThreads", () => {
+  it("sends a done thread with a parked draft to Done, not Recent", () => {
+    const draftDone = makeThread({
+      id: "draft-done",
+      latestHumanMessageAt: "2026-08-02T10:00:00.000",
+      settledAt: "2026-08-02T10:30:00.000",
+    });
+    const model = buildActivityViewModel({
+      threads: [draftDone],
+      pinnedThreadIdSet: new Set(),
+      draftThreadIdSet: new Set([draftDone.id]),
+      includeIdleThreads: true,
+    });
+    expect(ids(model.drafts)).toEqual(["draft-done"]);
+    const isSettled = (thread: SidebarThreadSummary) => isThreadSettledForActivity(thread);
+
+    expect(ids(buildWorkspaceRecentSections(model, isSettled, NOW_MS).today)).toEqual([]);
+    expect(ids(buildWorkspaceDoneThreads(model, isSettled))).toEqual(["draft-done"]);
+  });
+
   it("lists every done thread, pinned ones included, most recently marked first", () => {
     const threads = [
       makeThread({

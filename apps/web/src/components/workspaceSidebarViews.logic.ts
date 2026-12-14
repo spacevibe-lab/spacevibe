@@ -38,15 +38,17 @@ function parseTimestampMs(value: string | null | undefined): number {
 /**
  * Recent (D45): every unpinned thread that is not done or snoozed, newest activity first,
  * in two sections. Parked drafts rejoin their place by time (the view has no Drafts
- * section) and yesterday folds into Earlier.
+ * section), unless marked done, and yesterday folds into Earlier.
  */
 export function buildWorkspaceRecentSections(
   model: Pick<ActivityViewModel, "drafts" | "active">,
+  isSettled: (thread: SidebarThreadSummary) => boolean,
   nowMs: number,
 ): { today: SidebarThreadSummary[]; earlier: SidebarThreadSummary[] } {
   const today: SidebarThreadSummary[] = [];
   const earlier: SidebarThreadSummary[] = [];
-  for (const thread of [...model.drafts, ...model.active].toSorted(compareRecency)) {
+  const open = [...model.drafts.filter((thread) => !isSettled(thread)), ...model.active];
+  for (const thread of open.toSorted(compareRecency)) {
     if (resolveActivityDateBucket(thread, nowMs) === "today") today.push(thread);
     else earlier.push(thread);
   }
@@ -54,16 +56,21 @@ export function buildWorkspaceRecentSections(
 }
 
 /**
- * Done (D45): every thread marked done, pinned ones included, most recently marked first.
- * Optimistically settled threads have no `settledAt` yet; their latest activity stands in.
+ * Done (D45): every thread marked done, pinned ones and ones holding a parked draft included,
+ * most recently marked first. Optimistically settled threads have no `settledAt` yet; their
+ * latest activity stands in.
  */
 export function buildWorkspaceDoneThreads(
-  model: Pick<ActivityViewModel, "pinned" | "settled">,
+  model: Pick<ActivityViewModel, "pinned" | "settled" | "drafts">,
   isSettled: (thread: SidebarThreadSummary) => boolean,
 ): SidebarThreadSummary[] {
   const settledMs = (thread: SidebarThreadSummary) =>
     parseTimestampMs(thread.settledAt) || resolveActivityRecencyMs(thread);
-  return [...model.settled, ...model.pinned.filter(isSettled)].toSorted(
+  return [
+    ...model.settled,
+    ...model.pinned.filter(isSettled),
+    ...model.drafts.filter(isSettled),
+  ].toSorted(
     (left, right) => settledMs(right) - settledMs(left) || left.id.localeCompare(right.id),
   );
 }

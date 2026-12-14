@@ -3826,7 +3826,9 @@ export default function Sidebar() {
       const threadSummary = sidebarThreadSummaryById[threadId];
       const isPinned = pinnedThreadIdSet.has(threadId);
       // The redesign offers Done in the menu as well as on hover (D45).
-      const offersDone = workspaceSidebar && threadSummary !== undefined;
+      // A snoozed thread offers Return now instead, as its hover action does.
+      const offersDone =
+        workspaceSidebar && threadSummary !== undefined && threadSummary.snoozedUntil == null;
       const isSettled =
         threadSummary !== undefined &&
         isThreadSettledForActivity(threadSummary, settledOverrideByThreadId);
@@ -5010,9 +5012,13 @@ export default function Sidebar() {
     () =>
       groupSidebarThreadsByProjectId(
         // Under the redesign a thread marked done leaves its project for the Done view (D45).
+        // Nested threads stay: Done lists only top-level threads, so hiding one here would
+        // leave it in no view at all.
         workspaceSidebar
           ? displaySidebarTreeThreads.filter(
-              (thread) => !isThreadSettledForActivity(thread, settledOverrideByThreadId),
+              (thread) =>
+                Boolean(thread.parentThreadId) ||
+                !isThreadSettledForActivity(thread, settledOverrideByThreadId),
             )
           : displaySidebarTreeThreads,
       ),
@@ -5384,6 +5390,26 @@ export default function Sidebar() {
         ]),
       ),
     [workspaceActivity],
+  );
+  // Recent, Done and Snoozed follow the active space like Projects and the Snoozed section
+  // they replace; remote threads have no local project and stay.
+  const workspaceFlatViewThreads = useMemo(
+    () =>
+      filterSidebarThreadsBySpace({
+        threads: activityThreads,
+        projectById,
+        spaceId: activeSpaceId,
+        paths: { homeDir, chatWorkspaceRoot, studioWorkspaceRoot, groupsWorkspaceRoot },
+      }),
+    [
+      activeSpaceId,
+      activityThreads,
+      chatWorkspaceRoot,
+      groupsWorkspaceRoot,
+      homeDir,
+      projectById,
+      studioWorkspaceRoot,
+    ],
   );
   // The view menu's Mark all as read (D46): every local thread with an unseen result.
   const unreadLocalActivityThreads = useMemo(
@@ -6036,7 +6062,10 @@ export default function Sidebar() {
         }
       }
     }
-    for (const threadId of classicSnoozedVisibleThreadIds) add(threadId, null);
+    // The redesign has no Snoozed section; its last reported rows are not on screen.
+    if (!workspaceSidebar) {
+      for (const threadId of classicSnoozedVisibleThreadIds) add(threadId, null);
+    }
     if (chatsSectionVisible && chatSectionExpanded) {
       for (const entry of renderedChatEntries)
         add(entry.row.thread.id, entry.row.workspaceEntry.session);
@@ -6045,6 +6074,7 @@ export default function Sidebar() {
   }, [
     localEnvironmentId,
     classicSnoozedVisibleThreadIds,
+    workspaceSidebar,
     isOnSettings,
     showRailAutomationsPanel,
     activitySurfaceShown,
@@ -8970,7 +9000,7 @@ export default function Sidebar() {
                       {workspaceViewRow}
                       <SidebarActivityView
                         workspaceView={workspaceFlatView}
-                        threads={activityThreads}
+                        threads={workspaceFlatViewThreads}
                         projectById={activityProjectById}
                         externalRows={externalActivityRows}
                         activeThreadId={activityActiveThreadId}
