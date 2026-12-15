@@ -243,6 +243,17 @@ export function resolveThreadProjectLabel(
 }
 
 /**
+ * Line 2 text for a thread drawn outside its project (Pinned, Recent, Done, Snoozed): the
+ * project name, "No project" for a chat, and the app name for other containers (D44, D47, D58).
+ */
+export function resolveThreadContextProjectLabel(
+  project: Pick<Project, "kind" | "name" | "folderName"> | null | undefined,
+  noProjectLabel: string,
+): string {
+  return project?.kind === "chat" ? noProjectLabel : resolveThreadProjectLabel(project);
+}
+
+/**
  * Primary label for a project row in the Threads sidebar.
  *
  * Always prefer the configured display name (`project.name`, which already

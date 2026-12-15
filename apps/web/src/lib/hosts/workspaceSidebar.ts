@@ -1,6 +1,7 @@
 import type { SidebarProjectSortOrder, SidebarThreadSortOrder } from "../../appSettings";
 import {
   resolveSidebarRootThreadId,
+  resolveThreadContextProjectLabel,
   getProjectSortTimestamp,
   getUnpinnedThreadsForSidebar,
   getVisibleSidebarEntriesForPreview,
@@ -209,6 +210,25 @@ export function mergeSidebarChats(input: {
     input.sortOrder,
     input.sortOptions,
   ).map(({ entry }) => entry);
+}
+
+/**
+ * Line 2 of a remote thread shown outside its project (Pinned): `project · computer` (D49).
+ * The project part follows `resolveThreadContextProjectLabel`, like the Activity rows.
+ */
+export function workspaceThreadContextLabel(
+  entry: WorkspaceThreadEntry,
+  noProjectLabel: string,
+): string {
+  const project = entry.session?.summary?.projects.find(
+    (candidate) => candidate.id === entry.thread.projectId,
+  );
+  const projectLabel = resolveThreadContextProjectLabel(
+    project ? { kind: project.kind, name: project.name, folderName: project.name } : undefined,
+    noProjectLabel,
+  );
+  const hostName = entry.session?.host.hostName;
+  return hostName ? `${projectLabel} · ${hostName}` : projectLabel;
 }
 
 /** Activity presentation uses scoped keys; mutations still belong to the original runtime. */

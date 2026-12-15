@@ -16,6 +16,7 @@ import {
 } from "../lib/hosts/workspaceSessions";
 import {
   workspaceActivityRows,
+  workspaceThreadContextLabel,
   workspaceThreadKey,
   deriveWorkspaceProjectThreadRows,
   mergeSidebarProjects,
@@ -505,6 +506,7 @@ import {
   resolveSidebarNewThreadEnvMode,
   resolveSidebarProjectRowLabel,
   resolveThreadHoverCardMetadata,
+  resolveThreadContextProjectLabel,
   resolveThreadProjectLabel,
   resolveThreadRowAriaLabel,
   resolveThreadRowClassName,
@@ -6241,6 +6243,14 @@ export default function Sidebar() {
     return resolveThreadProjectLabel(projectById.get(projectId));
   }
 
+  // The redesign's pinned row names the project on line 2; a chat reads "No project" (D44, D47).
+  function resolvePinnedThreadContextLabel(projectId: ProjectId): string {
+    return resolveThreadContextProjectLabel(
+      projectById.get(projectId),
+      t("workspace:sidebar_noProject"),
+    );
+  }
+
   // Keep hover actions in the same trailing slot used by the timestamp they replace.
   function renderThreadArchiveAction(threadId: ThreadId, toneClassName: string) {
     return (
@@ -6396,23 +6406,53 @@ export default function Sidebar() {
     if (visiblePinnedEntries.length === 0 && remotePinnedThreads.length === 0) {
       return null;
     }
+    // The redesign draws pinned rows as the two-line thread row, with the project (and the
+    // computer, for a remote thread) on line 2 in place of the branch (D44, D49).
+    const pinnedRows = workspaceSidebar ? (
+      <SidebarMenu className="gap-0.5">
+        {visiblePinnedEntries.map((entry) =>
+          renderThreadRow(
+            entry.thread,
+            visiblePinnedEntries.map((pinned) => pinned.thread.id),
+            true,
+            resolvePinnedThreadContextLabel(entry.thread.projectId),
+            entry,
+            "pinned",
+          ),
+        )}
+        {remotePinnedThreads.map((entry) => (
+          <SidebarMenuItem key={entry.key}>
+            <WorkspaceThreadRow
+              entry={entry}
+              topLevel
+              twoLine
+              contextLabel={workspaceThreadContextLabel(entry, t("workspace:sidebar_noProject"))}
+              threadJumpLabel={visibleThreadJumpLabelByKey.get(entry.key) ?? null}
+              renderHoverCard={renderRemoteThreadHoverCard(entry)}
+            />
+          </SidebarMenuItem>
+        ))}
+      </SidebarMenu>
+    ) : (
+      <div className="flex flex-col gap-0.5">
+        {visiblePinnedEntries.map((entry) => renderPinnedThreadRow(entry.thread, entry))}
+        {remotePinnedThreads.map((entry) => (
+          <WorkspaceThreadRow
+            key={entry.key}
+            entry={entry}
+            topLevel
+            threadJumpLabel={visibleThreadJumpLabelByKey.get(entry.key) ?? null}
+            renderHoverCard={renderRemoteThreadHoverCard(entry)}
+          />
+        ))}
+      </div>
+    );
     return (
       <div className="mb-3">
         <div className="my-1 flex items-center justify-between px-2 py-1">
           <span className={SIDEBAR_SECTION_LABEL_CLASS_NAME}>{t("common:app_pinned")}</span>
         </div>
-        <div className="flex flex-col gap-0.5">
-          {visiblePinnedEntries.map((entry) => renderPinnedThreadRow(entry.thread, entry))}
-          {remotePinnedThreads.map((entry) => (
-            <WorkspaceThreadRow
-              key={entry.key}
-              entry={entry}
-              topLevel
-              threadJumpLabel={visibleThreadJumpLabelByKey.get(entry.key) ?? null}
-              renderHoverCard={renderRemoteThreadHoverCard(entry)}
-            />
-          ))}
-        </div>
+        {pinnedRows}
       </div>
     );
   }
@@ -6765,6 +6805,8 @@ export default function Sidebar() {
       SidebarProjectEntry,
       "depth" | "childCount" | "childrenCollapsed" | "isLastChild" | "guideContinues"
     >,
+    // The Pinned section keeps its own hover-card anchor scope.
+    hoverScope?: "pinned",
   ) {
     const nestDepth = nesting?.depth ?? 0;
     const threadTerminalState = selectThreadTerminalState(terminalStateByThreadId, thread.id);
@@ -6798,7 +6840,7 @@ export default function Sidebar() {
     const prChip = !thread.forkSourceThreadId && pr ? resolveThreadRowPrChip(pr) : null;
     const threadJumpLabel = visibleThreadJumpLabelByThreadId.get(thread.id) ?? null;
     const hoverAnchorId = createSidebarThreadHoverAnchorId({
-      scope: topLevel ? "chat" : "project",
+      scope: hoverScope ?? (topLevel ? "chat" : "project"),
       threadId: thread.id,
     });
 
@@ -7389,6 +7431,7 @@ export default function Sidebar() {
         threadJumpLabels={visibleThreadJumpLabelByKey}
         dragHandleProps={dragHandleProps}
         manualSorting={isManualProjectSorting}
+        redesign={workspaceSidebar}
       />
     );
   }
@@ -9280,6 +9323,12 @@ export default function Sidebar() {
                                     visibleThreadJumpLabelByKey.get(entry.rowId) ?? null
                                   }
                                   topLevel
+                                  twoLine={workspaceSidebar}
+                                  contextLabel={
+                                    workspaceSidebar
+                                      ? (entry.row.workspaceEntry.session?.host.hostName ?? null)
+                                      : null
+                                  }
                                   renderHoverCard={renderRemoteThreadHoverCard(
                                     entry.row.workspaceEntry,
                                   )}

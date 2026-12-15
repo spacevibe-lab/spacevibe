@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  resolveThreadContextProjectLabel,
   derivePinnedProjectIdsForSidebar,
   derivePinnedThreadIdsForSidebar,
   deriveSidebarProjectData,
@@ -368,6 +369,29 @@ describe("resolveSidebarProjectRowLabel", () => {
     expect(
       resolveSidebarProjectRowLabel({ name, folderName: "hubspot-support-send-email-extension" }),
     ).toBe(expected);
+  });
+});
+
+describe("resolveThreadContextProjectLabel", () => {
+  it.each([
+    {
+      name: "a project",
+      project: { kind: "project", name: "Billing", folderName: "billing-api" },
+      expected: "Billing",
+    },
+    {
+      name: "a chat",
+      project: { kind: "chat", name: "Home", folderName: "home" },
+      expected: "No project",
+    },
+    {
+      name: "a studio container",
+      project: { kind: "studio", name: "Studio", folderName: "studio" },
+      expected: "SpaceVibe",
+    },
+    { name: "a missing project", project: undefined, expected: "SpaceVibe" },
+  ] as const)("labels line 2 for $name", ({ project, expected }) => {
+    expect(resolveThreadContextProjectLabel(project, "No project")).toBe(expected);
   });
 });
 
