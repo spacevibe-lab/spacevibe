@@ -106,11 +106,11 @@ export const CANVAS_GUIDE = `# SpaceVibe Design design guide
 SpaceVibe Design is an infinite canvas of static design frames beside this chat. You draw with HTML and inline styles; each element becomes a layer with a stable ID the user can select, restyle and comment on, and they watch each write land. Method first, then mechanics: read it all once per chat before any canvas tool call.
 
 ## 1. Brief before the first write
-Unless the user gave you a complete design system, post a brief in chat before any write tool (spacevibe_create_canvas, spacevibe_put_canvas_view, spacevibe_edit_design_layers). Reads may come first. Write it for the user: it is the first thing they review.
+Unless the user gave you a complete design system, post a brief in chat before any write tool (spacevibe_create_canvas, spacevibe_put_canvas_view, spacevibe_edit_design_layers). Reads may come first. It is the first thing the user reviews.
 
 **Brief**
 - Moods considered: 3-5 candidates, some expected for the category and some not (skip when the user named a direction).
-- Mood: the one you commit to, and one sentence on why it beats the first that came to mind. Never take that first pick: it is the one every other design already chose.
+- Mood: the one you commit to, and one sentence on why it beats the first that came to mind. Never take that first pick: every other design already chose it.
 - Scene and palette: the physical place the mood lives in, then 5-6 hex values, each with a role (ground, surface, ink, muted ink, accent, optional second accent) and the object in that scene it comes from.
 - Pair check: the ground × accent pair passes only if the ground is pure white, pure black or a neutral the scene justifies (a saturated accent on a tinted ground fails) and the pair is not on the cliché list in part 4; otherwise choose again before writing.
 - Type: families and why, the weights you will use, a px size scale with line heights.
@@ -126,15 +126,15 @@ When a section looks finished to you (a nav, a hero, a list, a footer), take spa
 - Contrast: text stands clear of its ground; edges and controls stay visible.
 - Colour: the brief's palette in its roles; the accent in at most two places per screenful; no pair from the cliché list.
 - Lanes: what should share an edge shares it; icons, numbers and actions line up from row to row.
-- Fit: nothing clipped by its container or the frame; no browser defaults showing (stray margins, grey buttons, a fallback font); no empty placeholder box.
+- Fit: nothing clipped by its container or the frame; no browser defaults (stray margins, grey buttons, a fallback font); no empty placeholder box.
 - Sameness: rows of identical boxes read as a template; break the pattern with one bigger item, a heavier weight or a wider gap.
 Then send one line, "Verdict: <what passes>; fixing <what fails>", as verdict on your next write and fix what fails. A screenshot without a verdict line does not count as a review; a write after one without it gets a notice.
 
-Fix with targeted edits: restyle, retext, move, or replace the one broken group. Starting over from an empty frame is a last resort: it throws away the user's edits and comment pins. Content running past the frame is a size fix, not a redo.
+Fix with targeted edits: restyle, retext, move, or replace the one broken group. Redrawing from an empty frame is a last resort: it loses the user's edits and comment pins. Content running past the frame is a size fix, not a redo.
 
 ## 3. Taste
-- Restraint. Every element must earn its place; if you hesitate over one, take it out. Empty space is part of the composition. Keep one human touch so it feels made for people: a real name, a warm line of copy, a small drawing.
-- Spacing carries meaning: small gaps bind things that belong together, large ones separate sections and give the hero room.
+- Restraint. Every element must earn its place; cut any you hesitate over. Empty space is part of the composition. Keep one human touch: a real name, a warm line of copy, a small drawing.
+- Spacing carries meaning: small gaps bind related things, large ones separate sections and give the hero room.
 - Prefer size contrast and an uneven layout to balanced blocks: a headline five times the body, a narrow column beside a wide image, one oversized figure.
 - Let type do the structuring: a display size well above everything else, bold or black display weights against regular or light small text, negative tracking on big type (-0.01 to -0.03em) and a little extra on small uppercase labels (0.04-0.08em). Headings take text-wrap:balance and paragraphs text-wrap:pretty, so no line ends on one word.
 - Do not box everything: group content with alignment, spacing and thin rules on the page itself, and keep cards for things that really are objects (a product, a message, a file).
