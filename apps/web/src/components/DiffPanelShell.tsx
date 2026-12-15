@@ -9,8 +9,12 @@ import { Skeleton } from "./ui/skeleton";
 
 export type DiffPanelMode = "inline" | "sheet" | "sidebar" | "floating";
 
-function getDiffPanelHeaderRowClassName(mode: DiffPanelMode) {
+function getDiffPanelHeaderRowClassName(mode: DiffPanelMode, workspaceLayout: boolean) {
   const shouldUseDragRegion = isDesktopPresentation && mode !== "sheet" && mode !== "floating";
+  // The workspace header brings its own two rows and 12px inset; the shell only hosts it.
+  if (workspaceLayout) {
+    return cn("flex w-full min-w-0 flex-col", shouldUseDragRegion && "drag-region");
+  }
   // Match RightDock tab strip inset (`px-1.5`) so picker triggers line up under dock tabs.
   return cn(
     "flex w-full min-w-0 items-center gap-1.5 px-1.5",
@@ -22,8 +26,11 @@ function getDiffPanelHeaderRowClassName(mode: DiffPanelMode) {
 export function DiffPanelShell(props: {
   mode: DiffPanelMode;
   header?: ReactNode;
+  /** Workspace Diff pane: the right-panel card fill and a header that sizes itself. */
+  workspaceLayout?: boolean;
   children: ReactNode;
 }) {
+  const workspaceLayout = props.workspaceLayout === true;
   const shouldUseDragRegion =
     isDesktopPresentation && props.mode !== "sheet" && props.mode !== "floating";
   const hasHeader = props.header !== null && props.header !== undefined;
@@ -32,7 +39,11 @@ export function DiffPanelShell(props: {
     <div
       className={cn(
         "flex h-full min-w-0 flex-col",
-        props.mode === "floating" ? "bg-transparent" : CHAT_BACKGROUND_CLASS_NAME,
+        props.mode === "floating"
+          ? "bg-transparent"
+          : workspaceLayout
+            ? "bg-card"
+            : CHAT_BACKGROUND_CLASS_NAME,
         props.mode === "inline"
           ? "w-[42vw] min-w-[360px] max-w-[560px] shrink-0 border-l border-border"
           : "w-full",
@@ -40,9 +51,13 @@ export function DiffPanelShell(props: {
     >
       {hasHeader ? (
         shouldUseDragRegion ? (
-          <div className={getDiffPanelHeaderRowClassName(props.mode)}>{props.header}</div>
+          <div className={getDiffPanelHeaderRowClassName(props.mode, workspaceLayout)}>
+            {props.header}
+          </div>
         ) : (
-          <div className={getDiffPanelHeaderRowClassName(props.mode)}>{props.header}</div>
+          <div className={getDiffPanelHeaderRowClassName(props.mode, workspaceLayout)}>
+            {props.header}
+          </div>
         )
       ) : null}
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">{props.children}</div>

@@ -73,7 +73,7 @@ export const FileDiffHeader = function FileDiffHeader(props: {
               </span>
             </>
           ) : null}
-          <span className="shrink-0 truncate text-ui-sm font-medium text-foreground">{name}</span>
+          <span className="shrink-0 truncate text-ui font-medium text-foreground">{name}</span>
           {dir ? (
             <span className="min-w-0 truncate text-ui-sm text-muted-foreground">{dir}</span>
           ) : null}
@@ -84,9 +84,9 @@ export const FileDiffHeader = function FileDiffHeader(props: {
           ) : null}
         </div>
         {stat.additions > 0 || stat.deletions > 0 ? (
-          <span className="inline-flex shrink-0 items-baseline gap-2 text-ui-xs tabular-nums">
-            <span className="text-[var(--diff-added-text)]">+{stat.additions}</span>
-            <span className="text-[var(--diff-removed-text)]">-{stat.deletions}</span>
+          <span className="inline-flex shrink-0 items-baseline gap-2 text-ui-sm tabular-nums">
+            <span className="text-[color:var(--diff-added-text)]">+{stat.additions}</span>
+            <span className="text-[color:var(--diff-removed-text)]">−{stat.deletions}</span>
           </span>
         ) : null}
         {props.trailing ? (
