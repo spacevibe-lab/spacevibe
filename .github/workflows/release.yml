@@ -916,8 +916,9 @@ jobs:
             release-assets/*.exe
             release-assets/*.blockmap
           )
-          # The pinned compatibility release predates ARM64 Linux and stays on
-          # the x64 trio; its ARM64 feed ships only with the versioned release.
+          # Unused while the policy keeps the clean lane (no compatibility
+          # release exists). The mirror would stay on the x64 trio; the ARM64
+          # feed ships only with the versioned release.
           pinned_payloads=()
           for payload in "${payloads[@]}"; do
             [[ "$payload" == *-arm64.AppImage* ]] && continue

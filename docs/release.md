@@ -53,9 +53,9 @@ version, release notes and lockfile are final.
   - Versions with a suffix after `X.Y.Z` (for example `1.2.3-alpha.1`) are published as GitHub prereleases.
   - A `beta` prerelease identifier (`vX.Y.Z-beta.N`) selects the beta lane: the desktop artifact builds with `--flavor beta`, updater manifests publish under the `beta` channel, and the release never becomes Latest, never bumps `main` versions, and never touches the npm `latest` dist-tag. See [Beta channel](../BETA.md).
   - A `remote` prerelease identifier (`vX.Y.Z-remote.N`) selects **SpaceVibe Remote**, a separate early-access app and `remote` update lane. From Remote .14, publication requires macOS ARM64, Windows x64 and Linux x64 artifacts and the three `remote` manifests, with no `latest` aliases. Windows has a dedicated NSIS GUID and Linux a dedicated executable/window class. These releases never become Latest, publish the CLI or alter Stable/Beta data. See [Remote identity](../BETA.md#spacevibe-remote-early-access).
-  - Stable clean-lane releases are GitHub Latest; the 0.4.x compatibility release remains historical.
+  - Stable clean-lane releases are GitHub Latest.
+  - Every clean-lane version, Stable or prerelease, must be newer than `bridgeVersion` in `scripts/release-update-policy.json`. It is `0.1.0`, the first SpaceVibe tag, which has no GitHub Release; `scripts/lib/release-update-policy.ts` refuses `v0.1.0` and anything older.
 - Publishes default `latest*.yml` metadata plus byte-identical `spacevibe*.yml` aliases on every stable release so existing packaged binaries keep working.
-- Keeps the historical 0.4.x compatibility release unchanged; current stable payloads stay on their own GitHub Latest release.
 - Publishes prerelease installers only on their versioned GitHub prerelease; prereleases never replace the stable `spacevibe` update manifests.
 - Publishes the CLI package (`apps/server`, npm package `@spacevibe/cli`) with OIDC trusted publishing.
 - Attaches `spacevibe-ssh-runtime-<version>-<linux|darwin>-<x64|arm64>.tar.gz` and `.sha256` to every release that builds the server tarball, Beta included. `scripts/build-ssh-runtime.ts` ships the official Node binary for the runner's exact Node version (checked against nodejs.org's SHASUMS256) and installs the packed CLI's production dependencies on native macOS runners or inside `node:<major>-bullseye` on each architecture's runner. The image only compiles; its frozen Node is never shipped. SpaceVibe Remote releases build no server tarball, so they publish no SSH runtime, and Remote hides SSH hosts. Desktop-managed SSH hosts copy this archive; a release without it cannot set up SSH hosts.
@@ -93,15 +93,13 @@ Backup validation and interrupted-migration recovery apply to both paths.
     `-linux-arm64`), so each Linux architecture owns exactly one feed
   - every clean-lane stable release includes the `spacevibe*` manifests and the
     default `latest*` manifests: `latest-mac.yml`, `latest.yml`,
-    `latest-linux.yml`, and `latest-linux-arm64.yml`. The pinned 0.4.x
-    compatibility release stays on the x64 trio because it predates arm64.
+    `latest-linux.yml`, and `latest-linux-arm64.yml`.
     electron-builder writes the arm64 name itself; the `latest-linux-arm64.yml`
     fallback is kept beside the channel copy.
   - `*.blockmap` files, except the macOS update ZIP, which uses a full-archive payload
 - Enforced upgrade path:
   - Stable clean SpaceVibe releases are created with `make_latest=true` and carry the default `latest*` manifests and the dedicated `spacevibe*` aliases, including the architecture-suffixed arm64 Linux manifest, in the versioned release.
-  - The historical 0.4.x compatibility release remains available for predecessor migration and is never overwritten by a clean-lane release.
-  - Clean releases do not mirror payloads onto the historical compatibility release, so the 0.4.x line remains immutable.
+  - Clean releases never mirror payloads onto the `bridgeVersion` release.
   - Clean-release publication fails closed if either the default Latest manifests or the dedicated `spacevibe` aliases are missing.
 - Production desktop builds omit web/server/desktop source maps by default to keep update payloads small. Set `SPACEVIBE_WEB_SOURCEMAP=1`, `SPACEVIBE_SERVER_SOURCEMAP=1`, or `SPACEVIBE_DESKTOP_SOURCEMAP=1` only for a diagnostic release that needs them.
 - macOS metadata note:
@@ -603,7 +601,7 @@ full subject distinguished name.
    and provenance. Stable must be GitHub Latest and carry all four `latest`
    manifests, including `latest-linux-arm64.yml`, plus byte-identical `spacevibe`
    aliases; Beta must remain a prerelease
-   with its own feed. Verify the historical compatibility release is unchanged.
+   with its own feed.
 8. Verify public downloads and the authorized website deployment. Report packaged
    startup proof separately from manual installation, installed-app updates and
    live-provider behavior; do not claim checks that were not performed.
