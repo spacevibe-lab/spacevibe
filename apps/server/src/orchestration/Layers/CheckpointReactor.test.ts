@@ -6353,16 +6353,17 @@ describe("CheckpointReactor", () => {
   );
 
   it("throttles live turn-diff captures per thread and ends a burst with its last edit", async () => {
-    // The throttle reads a pinned clock, so every edit below lands inside the
-    // window however long a loaded machine takes to run the inline git
-    // captures. The window is still the real delay before a trailing capture.
+    // The throttle reads a test clock that moves only when the test says so, so
+    // edits land inside or past the window however long a loaded machine takes
+    // to run the inline git captures. The window is still the real delay before
+    // a trailing capture.
     const throttleWindowMs = 500;
-    const pinnedNow = Date.now();
+    let throttleNow = Date.now();
     const harness = await createHarness({
       seedFilesystemCheckpoints: false,
       providerName: "claudeAgent",
       liveTurnDiffThrottleWindowMs: throttleWindowMs,
-      liveTurnDiffNow: () => pinnedNow,
+      liveTurnDiffNow: () => throttleNow,
     });
     const threadId = ThreadId.makeUnsafe("thread-1");
     const turnId = asTurnId("turn-claude-burst");
@@ -6437,6 +6438,13 @@ describe("CheckpointReactor", () => {
         .filter((ref) => ref.startsWith(`${liveRef}_`) && gitRefExists(harness.cwd, ref));
     await vi.waitFor(() => expect(retainedLiveRefs()).toHaveLength(1));
 
+    // Once the window has passed, the next edit captures inline.
+    throttleNow += throttleWindowMs;
+    emitFileChange(8);
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    await harness.drain();
+    expect(liveCaptures()).toBe(3);
+
     // A stale completion for another turn must not cancel this turn's pending
     // capture or replace its journal watermark with a terminal fence.
     emitFileChange(6);
@@ -6459,7 +6467,7 @@ describe("CheckpointReactor", () => {
         ),
       2000,
     );
-    expect(liveCaptures()).toBe(3);
+    expect(liveCaptures()).toBe(4);
 
     // An edit inside the next window stays pending; its own completion drops it.
     emitFileChange(7);
@@ -6481,7 +6489,7 @@ describe("CheckpointReactor", () => {
     );
     await new Promise((resolve) => setTimeout(resolve, throttleWindowMs + 200));
     await harness.drain();
-    expect(liveCaptures()).toBe(3);
+    expect(liveCaptures()).toBe(4);
     expect(retainedLiveRefs()).toHaveLength(0);
     const thread = (await Effect.runPromise(harness.engine.getReadModel())).threads.find(
       (entry) => entry.id === threadId,
@@ -6492,6 +6500,7 @@ describe("CheckpointReactor", () => {
       ...burstFiles,
       "burst-6.txt",
       "burst-7.txt",
+      "burst-8.txt",
     ]);
   });
 

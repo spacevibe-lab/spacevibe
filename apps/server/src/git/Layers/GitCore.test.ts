@@ -2803,6 +2803,26 @@ it.layer(TestLayer)("git integration", (it) => {
       }),
     );
 
+    it.effect("does not resolve a target URL that names an existing remote", () =>
+      Effect.gen(function* () {
+        const tmp = yield* makeTmpDir();
+        yield* initRepoWithCommit(tmp);
+        const core = yield* GitCore;
+
+        // `ls-remote --get-url upstream` would print the upstream remote's URL.
+        yield* git(tmp, ["remote", "add", "upstream", "git@github.com:example-org/upstream.git"]);
+
+        const remoteName = yield* core.ensureRemote({
+          cwd: tmp,
+          preferredName: "origin",
+          url: "upstream",
+        });
+
+        expect(remoteName).toBe("origin");
+        expect((yield* git(tmp, ["remote", "get-url", "origin"])).trim()).toBe("upstream");
+      }),
+    );
+
     it.effect("reads branch identity without requiring full status details", () =>
       Effect.gen(function* () {
         const remote = yield* makeTmpDir();
