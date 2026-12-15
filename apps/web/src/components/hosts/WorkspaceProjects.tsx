@@ -55,6 +55,7 @@ import {
   SidebarThreadRowContent,
   SidebarThreadRowTwoLineContent,
 } from "../SidebarThreadRowContent";
+import { RowHoverActions } from "../RowHoverActions";
 import { SidebarRowHoverActions } from "../SidebarRowHoverActions";
 import { ThreadRowQuickActions } from "../ThreadRowQuickActions";
 import { SIDEBAR_TRAILING_ICON_CLASS, sidebarGlyphClass } from "../sidebarGlyphs";
@@ -370,10 +371,6 @@ export function WorkspaceThreadActions({
   );
 }
 
-// The two-line row's actions replace line 1's status slot, which sits 6px below the row's top.
-const WORKSPACE_TWO_LINE_ROW_ACTIONS_CLASS_NAME =
-  "absolute top-1.5 right-1 inline-flex opacity-0 transition-opacity group-hover/thread-row:opacity-100 group-focus-within/thread-row:opacity-100";
-
 export function WorkspaceThreadRow({
   entry,
   topLevel: topLevelProp,
@@ -503,7 +500,14 @@ export function WorkspaceThreadRow({
             >
               {twoLineContent}
             </SidebarMenuSubButton>
-            <span className={WORKSPACE_TWO_LINE_ROW_ACTIONS_CLASS_NAME}>{quickActions}</span>
+            {/* The actions replace line 1's status slot, 6px below the row's top. */}
+            <RowHoverActions
+              group="thread-row"
+              data-testid={`thread-hover-actions-${entry.key}`}
+              className="inset-y-auto top-1.5 right-1 my-0"
+            >
+              {quickActions}
+            </RowHoverActions>
           </>
         ) : (
           <>
@@ -760,6 +764,8 @@ export function WorkspaceProjectItem({
                     session,
                   })}
                   twoLine={redesign}
+                  // Inside its project a row shows the branch on line 2, as local rows do (D50).
+                  contextLabel={redesign ? row.thread.branch : null}
                 />
               </SidebarMenuSubItem>
             ))}

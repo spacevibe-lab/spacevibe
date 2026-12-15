@@ -41,7 +41,7 @@ function makeRemote(): {
     title: "Fix the billing export",
     modelSelection: { provider: "codex", model: "gpt-5" },
     interactionMode: "default",
-    branch: null,
+    branch: "fix/billing-export",
     worktreePath: null,
     session: null,
     createdAt: "2026-08-02T09:00:00.000Z",
@@ -162,6 +162,8 @@ describe("projects on other computers", () => {
     expect(row.querySelector('[data-slot="remote-thread-marker"]')).toBeNull();
     // Two lines: the title line and the agent line.
     expect(row.querySelectorAll(":scope > div > div")).toHaveLength(2);
+    // Inside its project, line 2 shows the branch, as a local row does.
+    expect(row.textContent).toContain("fix/billing-export");
     await mounted.unmount();
   });
 
