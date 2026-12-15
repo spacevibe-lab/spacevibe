@@ -13,7 +13,7 @@ import {
 
 const cleanConfig: ReleaseUpdatePolicyConfig = {
   lane: "clean",
-  bridgeVersion: "0.4.2",
+  bridgeVersion: "0.1.0",
   channel: "spacevibe",
 };
 
@@ -37,8 +37,8 @@ function stageLinuxArm64(root: string, version = "1.5.1"): void {
 
 describe("release update policy", () => {
   it("publishes stable clean releases to Latest and keeps prereleases off it", () => {
-    expect(resolveReleaseUpdatePolicy("0.4.2", { ...cleanConfig, lane: "bridge" })).toMatchObject({
-      tag: "v0.4.2",
+    expect(resolveReleaseUpdatePolicy("0.1.0", { ...cleanConfig, lane: "bridge" })).toMatchObject({
+      tag: "v0.1.0",
       lane: "bridge",
       makeLatest: false,
       mirrorToStableChannel: false,
@@ -48,7 +48,7 @@ describe("release update policy", () => {
       lane: "clean",
       makeLatest: true,
       mirrorToStableChannel: false,
-      bridgeTag: "v0.4.2",
+      bridgeTag: "v0.1.0",
       channel: "spacevibe",
     });
     expect(resolveReleaseUpdatePolicy("0.6.0-beta.1", cleanConfig)).toMatchObject({
@@ -325,9 +325,9 @@ describe("release update policy", () => {
     expect(() => resolveReleaseUpdatePolicy("0.5.0", { ...cleanConfig, lane: "bridge" })).toThrow(
       "may publish only",
     );
-    expect(() => resolveReleaseUpdatePolicy("0.4.2", cleanConfig)).toThrow("must be newer");
-    expect(() => resolveReleaseUpdatePolicy("0.4.1", cleanConfig)).toThrow("must be newer");
-    expect(() => resolveReleaseUpdatePolicy("0.4.0", cleanConfig)).toThrow("must be newer");
+    expect(() => resolveReleaseUpdatePolicy("0.1.0", cleanConfig)).toThrow("must be newer");
+    expect(() => resolveReleaseUpdatePolicy("0.1.0-beta.1", cleanConfig)).toThrow("must be newer");
+    expect(() => resolveReleaseUpdatePolicy("0.0.9", cleanConfig)).toThrow("must be newer");
     expect(() => resolveReleaseUpdatePolicy("0.5.0.not-semver", cleanConfig)).toThrow(
       "Invalid release version",
     );
