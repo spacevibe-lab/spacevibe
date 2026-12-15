@@ -41,7 +41,10 @@ try {
     $env:GITHUB_ACTIONS = 'true'
     $env:RUNNER_ENVIRONMENT = 'github-hosted'
     $env:ProgramData = $root
-    New-Item -ItemType Directory -Path "$root/Microsoft/Windows Defender/Platform/test" -Force | Out-Null
+    # A non-version folder and a version that sorts higher as text but lower as a version.
+    foreach ($platformName in @('Temp', '4.18.9.0-0', '4.18.25110.5-0')) {
+        New-Item -ItemType Directory -Path "$root/Microsoft/Windows Defender/Platform/$platformName" -Force | Out-Null
+    }
     $mockScanner = "$root/MpCmdRun.ps1"
     @'
 param([switch]$ValidateMapsConnection, [switch]$CheckExclusion, [switch]$Scan, [int]$ScanType, [string]$Path, [string]$File)
@@ -152,7 +155,7 @@ throw 'Unexpected scanner command.'
                 # Substitute only the native scanner boundary; run the real guard
                 # and its file hashing, evidence writes, and qualification checks.
                 function Join-Path($Path, $ChildPath) {
-                    if ($ChildPath -eq 'MpCmdRun.exe') { return $mockScanner }
+                    if ($ChildPath -eq 'MpCmdRun.exe') { $state.scannerPlatform = $Path; return $mockScanner }
                     Microsoft.PowerShell.Management\Join-Path @PSBoundParameters
                 }
                 if ($case.fault -eq 'update-error-evidence') {
@@ -187,6 +190,7 @@ throw 'Unexpected scanner command.'
                 if ($case.fault -eq 'mmpc-service-recovery' -and $state.serviceStarts -ne 1) { throw 'MMPC retry did not repair WinDefend exactly once.' }
                 if ($case.updateSource -eq 'MMPC' -and -not (Test-Path "$evidence/default-update-preferences.json")) { throw 'A successful but stale default update must retain its intermediate state.' }
                 if (-not $case.error) {
+                    if ((Split-Path $state.scannerPlatform -Leaf) -ne '4.18.25110.5-0') { throw "Scanner came from the wrong Defender platform folder: $($state.scannerPlatform)" }
                     if (($state.calls -join ',') -ne 'maps,scan') { throw 'Clean qualification must validate MAPS before scanning.' }
                     $ready = Get-Content "$evidence/ready-preferences.json" -Raw | ConvertFrom-Json
                     if ($ready.MAPSReporting -ne 2 -or $ready.SubmitSamplesConsent -ne 1 -or $ready.DisableBlockAtFirstSeen -ne $false) { throw 'Clean qualification lacks cloud protection evidence.' }

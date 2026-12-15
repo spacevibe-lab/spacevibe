@@ -164,8 +164,11 @@ try {
     if (@($preferences.ExclusionPath + $preferences.ExclusionExtension + $preferences.ExclusionProcess | Where-Object { $_ }).Count -gt 0) {
         throw 'Defender exclusions remain on the qualification runner.'
     }
+    # Platform holds one folder per version (4.18.25110.5-0) and can hold others
+    # such as Temp; pick the highest version that ships the scanner.
     $platform = Get-ChildItem "$env:ProgramData/Microsoft/Windows Defender/Platform" -Directory |
-        Sort-Object Name -Descending | Select-Object -First 1
+        Where-Object { (($_.Name -split '-')[0] -as [version]) -and (Test-Path -LiteralPath (Join-Path $_.FullName 'MpCmdRun.exe')) } |
+        Sort-Object { [version](($_.Name -split '-')[0]) } -Descending | Select-Object -First 1
     $scanner = if ($platform) { Join-Path $platform.FullName 'MpCmdRun.exe' } else { "$env:ProgramFiles/Windows Defender/MpCmdRun.exe" }
     $connection = @(& $scanner -ValidateMapsConnection 2>&1)
     $connectionExit = $LASTEXITCODE
