@@ -891,10 +891,14 @@ describe("OTP sign-in", () => {
     const baseDir = makeBaseDir();
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     let failRegistration!: (error: Error) => void;
+    let registrationSettled = false;
     const registerDevice = vi.fn(
       () =>
         new Promise<never>((_resolve, reject) => {
-          failRegistration = reject;
+          failRegistration = (error) => {
+            registrationSettled = true;
+            reject(error);
+          };
         }),
     );
     const startHostLink = vi.fn(accountServiceUnavailable);
@@ -912,6 +916,8 @@ describe("OTP sign-in", () => {
     });
     try {
       expect(await session.authenticateOtp(OTP_INPUT)).toMatchObject({ state: "signed-in" });
+      // The answer came while device registration was still pending.
+      expect(registrationSettled).toBe(false);
       await vi.waitFor(() => expect(registerDevice).toHaveBeenCalledOnce());
       expect(startHostLink).not.toHaveBeenCalled();
 
@@ -934,8 +940,11 @@ describe("OTP sign-in", () => {
       const lines = warn.mock.calls.filter(([line]) => line === "[account] session sign_in_timing");
       expect(lines).toHaveLength(1);
       const detail = lines[0]![1] as Record<string, number>;
+      // returned_ms counts from the start of sign-in and device_registration_ms
+      // only from the start of that step, so their order is not comparable.
       expect(detail).toHaveProperty("host_link_ms");
-      expect(detail.returned_ms).toBeLessThan(detail.device_registration_ms!);
+      expect(detail).toHaveProperty("device_registration_ms");
+      expect(detail).toHaveProperty("returned_ms");
     } finally {
       warn.mockRestore();
     }
