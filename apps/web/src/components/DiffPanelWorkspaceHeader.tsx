@@ -6,7 +6,7 @@
 // Depends on: the DiffPanelToolbar menus and helpers, shared with the classic toolbar.
 
 import { type TurnId } from "@spacevibe/contracts";
-import { useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
 
 import GitActionsControl from "~/components/GitActionsControl";
 import {
@@ -23,7 +23,6 @@ import {
   Rows3Icon,
 } from "~/lib/icons";
 import { cn } from "~/lib/utils";
-import { ELEVATED_HOVER_SURFACE_RAISED_TEXT_CLASS_NAME } from "~/surfaceStyles";
 import { REPO_DIFF_SCOPE_LABELS } from "~/repoDiffScopeStore";
 import { formatShortTimestamp } from "~/timestampFormat";
 import { useTranslation } from "~/i18n";
@@ -38,14 +37,15 @@ import { DiffPanelCompareRefMenuSection } from "./DiffPanelCompareRefMenuSection
 import { DiffPanelFileJumpMenu } from "./DiffPanelFileJumpMenu";
 import {
   DIFF_PANEL_MENU_ICON_CLASS_NAME,
-  INITIAL_VISIBLE_TURN_COUNT,
   ScopeCountBadge,
-  TURN_SHOW_MORE_INCREMENT,
   resolveScopeMenuIcon,
   resolveTurnNumber,
   type DiffPanelToolbarProps,
 } from "./DiffPanelToolbar";
 import { ComposerPickerMenuPopup } from "./chat/ComposerPickerMenuPopup";
+import { DiffViewOptionsMenu } from "./DiffViewOptionsMenu";
+import { TurnMenuShowMoreButton } from "./TurnMenuShowMoreButton";
+import { useTurnMenuPaging } from "./useTurnMenuPaging";
 import { Button } from "./ui/button";
 import { TOOLBAR_ICON_BUTTON_TONE_CLASS_NAME } from "./ui/button-group";
 import { IconButton } from "./ui/icon-button";
@@ -79,8 +79,6 @@ export const DiffPanelWorkspaceHeader = function DiffPanelWorkspaceHeader(
   props: DiffPanelWorkspaceHeaderProps,
 ) {
   const { t, formatLocale } = useTranslation();
-  const [visibleTurnCount, setVisibleTurnCount] = useState(INITIAL_VISIBLE_TURN_COUNT);
-
   const turnsById = props.orderedTurnDiffSummaries;
   const activeTurnId =
     props.selectedTurnId ?? (props.viewSource.kind === "turn" ? props.viewSource.turnId : null);
@@ -134,19 +132,11 @@ export const DiffPanelWorkspaceHeader = function DiffPanelWorkspaceHeader(
         ? `${TURN_VALUE_PREFIX}${activeTurnId}`
         : "";
 
-  const selectedTurnIndex = activeTurnId
-    ? turnsById.findIndex((summary) => summary.turnId === activeTurnId)
-    : -1;
-  const effectiveVisibleTurnCount = Math.max(
-    visibleTurnCount,
-    selectedTurnIndex >= 0 ? selectedTurnIndex + 1 : 0,
-  );
-  const visibleTurnSummaries = turnsById.slice(0, effectiveVisibleTurnCount);
-  const hiddenTurnCount = Math.max(0, turnsById.length - visibleTurnSummaries.length);
-  const nextVisibleTurnCount = Math.min(
-    turnsById.length,
-    effectiveVisibleTurnCount + TURN_SHOW_MORE_INCREMENT,
-  );
+  const {
+    visibleTurnSummaries,
+    hiddenTurnCount,
+    showMore: showMoreTurns,
+  } = useTurnMenuPaging(turnsById, activeTurnId);
 
   const fileTreeLabel = props.fileTreeOpen
     ? t("common:diff_hideFileTree")
@@ -247,20 +237,10 @@ export const DiffPanelWorkspaceHeader = function DiffPanelWorkspaceHeader(
                   </MenuRadioItem>
                 ))}
               </MenuRadioGroup>
-              {hiddenTurnCount > 0 ? (
-                <button
-                  type="button"
-                  className={cn(
-                    "mx-1 mt-1 flex h-8 w-[calc(100%-0.5rem)] cursor-pointer items-center justify-center rounded-md px-2 text-ui-sm",
-                    "text-muted-foreground",
-                    ELEVATED_HOVER_SURFACE_RAISED_TEXT_CLASS_NAME,
-                  )}
-                  onClick={() => setVisibleTurnCount(nextVisibleTurnCount)}
-                >
-                  {t("chat:show")} {Math.min(TURN_SHOW_MORE_INCREMENT, hiddenTurnCount)}{" "}
-                  {t("common:more2")}
-                </button>
-              ) : null}
+              <TurnMenuShowMoreButton
+                hiddenTurnCount={hiddenTurnCount}
+                onShowMore={showMoreTurns}
+              />
             </MenuGroup>
             <DiffPanelCompareRefMenuSection
               cwd={props.activeCwd}
@@ -336,91 +316,23 @@ export const DiffPanelWorkspaceHeader = function DiffPanelWorkspaceHeader(
             <RefreshCwIcon className={cn(props.reloading && "animate-spin")} />
           </IconButton>
 
-          <Menu>
-            <MenuTrigger
-              render={
-                <IconButton
-                  variant="ghost"
-                  size="icon-xs"
-                  className={HEADER_ICON_BUTTON_CLASS_NAME}
-                  label={t("common:diff_viewOptions")}
-                  title={t("common:diff_viewOptions")}
-                >
-                  <EllipsisIcon />
-                </IconButton>
-              }
-            />
-            <ComposerPickerMenuPopup
-              align="end"
-              side="bottom"
-              sideOffset={6}
-              className="w-60 min-w-60"
-            >
-              <MenuGroup>
-                <MenuGroupLabel>{t("common:diff_view")}</MenuGroupLabel>
-                <MenuRadioGroup
-                  value={props.diffRenderMode}
-                  onValueChange={(value) => {
-                    if (value === "stacked" || value === "split") {
-                      props.onDiffRenderModeChange(value);
-                    }
-                  }}
-                >
-                  <MenuRadioItem value="stacked">
-                    <Rows3Icon className="size-3.5 shrink-0 text-[var(--color-text-foreground)]" />
-                    <span>{t("common:diff_stacked")}</span>
-                  </MenuRadioItem>
-                  <MenuRadioItem value="split">
-                    <Columns2Icon className="size-3.5 shrink-0 text-[var(--color-text-foreground)]" />
-                    <span>{t("common:diff_split")}</span>
-                  </MenuRadioItem>
-                </MenuRadioGroup>
-                <MenuCheckboxItem
-                  checked={props.diffIgnoreWhitespace}
-                  variant="switch"
-                  onCheckedChange={(checked) => {
-                    props.onDiffIgnoreWhitespaceChange(checked === true);
-                  }}
-                >
-                  {t("common:ignoreWhitespaceOnlyChanges")}
-                </MenuCheckboxItem>
-                <MenuCheckboxItem
-                  checked={props.diffWordWrap}
-                  variant="switch"
-                  onCheckedChange={(checked) => {
-                    props.onDiffWordWrapChange(checked === true);
-                  }}
-                >
-                  {t("common:diff_wrapLongLines")}
-                </MenuCheckboxItem>
-                <MenuCheckboxItem
-                  checked={props.changeMarkersEnabled}
-                  variant="switch"
-                  onCheckedChange={(checked) => {
-                    props.onChangeMarkersEnabledChange(checked === true);
-                  }}
-                >
-                  {t("common:changeMarkers")}
-                </MenuCheckboxItem>
-                {props.diffCopyText ? (
-                  <MenuItem onClick={props.onCopyDiff}>
-                    <CopyIcon className={DIFF_PANEL_MENU_ICON_CLASS_NAME} />
-                    <span>{props.diffCopyLabel}</span>
-                  </MenuItem>
-                ) : null}
-                {props.renderableFiles.length > 0 ? (
-                  <MenuItem onClick={props.onToggleCollapseAll}>
-                    <FolderIcon className={DIFF_PANEL_MENU_ICON_CLASS_NAME} />
-                    <span>
-                      {props.allFilesCollapsed
-                        ? t("common:diff_expandAllFiles")
-                        : t("common:diff_collapseAllFiles")}
-                    </span>
-                  </MenuItem>
-                ) : null}
-              </MenuGroup>
-            </ComposerPickerMenuPopup>
-          </Menu>
+          <DiffViewOptionsMenu
+            triggerClassName={HEADER_ICON_BUTTON_CLASS_NAME}
+            diffRenderMode={props.diffRenderMode}
+            diffWordWrap={props.diffWordWrap}
+            diffIgnoreWhitespace={props.diffIgnoreWhitespace}
+            diffCopyText={props.diffCopyText}
+            diffCopyLabel={props.diffCopyLabel}
+            allFilesCollapsed={props.allFilesCollapsed}
+            changeMarkersEnabled={props.changeMarkersEnabled}
+            renderableFiles={props.renderableFiles}
+            onDiffRenderModeChange={props.onDiffRenderModeChange}
+            onDiffWordWrapChange={props.onDiffWordWrapChange}
+            onDiffIgnoreWhitespaceChange={props.onDiffIgnoreWhitespaceChange}
+            onChangeMarkersEnabledChange={props.onChangeMarkersEnabledChange}
+            onCopyDiff={props.onCopyDiff}
+            onToggleCollapseAll={props.onToggleCollapseAll}
+          />
         </div>
       </div>
     </div>

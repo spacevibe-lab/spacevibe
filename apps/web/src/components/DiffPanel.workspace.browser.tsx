@@ -5,7 +5,7 @@
 
 import "../index.css";
 
-import { type NativeApi } from "@spacevibe/contracts";
+import { type NativeApi, type TurnId } from "@spacevibe/contracts";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { page } from "vitest/browser";
 import { afterEach, expect, it, vi } from "vitest";
@@ -42,11 +42,16 @@ const TWO_FILE_PATCH = [
   "+export const beta = 2;",
   "",
 ].join("\n");
-const initialStore = useStore.getState();
 let screen: Awaited<ReturnType<typeof render>> | undefined;
 let queryClient: QueryClient | undefined;
 
-async function mountPanel(input: { patch: string; workspaceLayout: boolean; onClose?: boolean }) {
+async function mountPanel(input: {
+  patch: string;
+  workspaceLayout: boolean;
+  onClose?: boolean;
+  hideHeader?: boolean;
+  diffTurnId?: TurnId;
+}) {
   vi.stubGlobal("nativeApi", {
     git: {
       listBranches: vi.fn().mockResolvedValue({ isRepo: true, branches: [] }),
@@ -78,8 +83,9 @@ async function mountPanel(input: { patch: string; workspaceLayout: boolean; onCl
       <div style={{ width: 480, height: 640 }}>
         <DiffPanel
           threadId={THREAD.id}
-          panelState={{ panel: "diff", diffTurnId: null, diffFilePath: null }}
+          panelState={{ panel: "diff", diffTurnId: input.diffTurnId ?? null, diffFilePath: null }}
           workspaceLayout={input.workspaceLayout}
+          {...(input.hideHeader ? { hideHeader: true } : {})}
           {...(input.onClose ? { onClosePanel: () => undefined } : {})}
         />
       </div>
@@ -92,8 +98,8 @@ afterEach(async () => {
   screen = undefined;
   queryClient?.clear();
   queryClient = undefined;
-  useStore.setState(initialStore);
-  useDiffRenderModeStore.setState({ modeByThreadId: {} });
+  useStore.setState(useStore.getInitialState(), true);
+  useDiffRenderModeStore.setState(useDiffRenderModeStore.getInitialState(), true);
   vi.unstubAllGlobals();
   localStorage.clear();
 });
@@ -143,4 +149,51 @@ it("keeps the classic toolbar and its close button when the workspace layout is 
 
   await expect.element(page.getByRole("button", { name: "Close file view" })).toBeVisible();
   expect(document.querySelector("[data-diff-workspace-empty-state]")).toBeNull();
+});
+
+async function openViewOptions() {
+  // Let the panel-opened effect (timeout 0) settle before reading state.
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  await page.getByRole("button", { name: "Diff view options", exact: true }).click();
+}
+
+it("wraps long lines by default in the workspace layout", async () => {
+  await mountPanel({ patch: TWO_FILE_PATCH, workspaceLayout: true });
+  await openViewOptions();
+  await expect
+    .element(page.getByRole("menuitemcheckbox", { name: "Wrap long lines" }))
+    .toBeChecked();
+});
+
+it("starts stacked without a stored mode and lets a stored per-thread mode win", async () => {
+  await mountPanel({ patch: TWO_FILE_PATCH, workspaceLayout: true });
+  await openViewOptions();
+  await expect.element(page.getByRole("menuitemradio", { name: "Stacked" })).toBeChecked();
+  await screen?.unmount();
+  screen = undefined;
+  queryClient?.clear();
+
+  useDiffRenderModeStore.getState().setModeForThread(THREAD.id, "split");
+  await mountPanel({ patch: TWO_FILE_PATCH, workspaceLayout: true });
+  await openViewOptions();
+  await expect.element(page.getByRole("menuitemradio", { name: "Split" })).toBeChecked();
+});
+
+it("shows the no-turns empty state with a way back to the working tree", async () => {
+  await mountPanel({
+    patch: TWO_FILE_PATCH,
+    workspaceLayout: true,
+    diffTurnId: "turn-missing" as TurnId,
+  });
+
+  await expect.element(page.getByText("No turn diffs are available yet.")).toBeVisible();
+  await expect.element(page.getByRole("button", { name: "Show working tree" })).toBeVisible();
+});
+
+it("falls back to the classic layout when the header is hidden", async () => {
+  await mountPanel({ patch: "", workspaceLayout: true, hideHeader: true });
+
+  await expect.element(page.getByText("No changes in the selected diff source.")).toBeVisible();
+  expect(document.querySelector("[data-diff-workspace-empty-state]")).toBeNull();
+  expect(document.querySelector('button[aria-label="Choose diff source"]')).toBeNull();
 });

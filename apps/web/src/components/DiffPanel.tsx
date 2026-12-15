@@ -457,7 +457,7 @@ interface DiffPanelProps {
   /** When false, skip git/diff fetches (e.g. right dock collapsed or pane hidden). */
   queriesEnabled?: boolean;
   hideHeader?: boolean;
-  /** Redesigned right-dock layout behind the dev-only switch; wave 2 reads it in DiffPanel. */
+  /** Redesigned right-dock layout behind the dev-only switch. */
   workspaceLayout?: boolean;
   onRenderableFilesChange?: (files: ReadonlyArray<FileDiffMetadata>, isLoading: boolean) => void;
   onEditorDiffOptionsChange?: (control: ReactNode | null) => void;
@@ -500,7 +500,8 @@ export default function DiffPanel({
     DEFAULT_DIFF_RENDER_MODE,
     DiffRenderModeSchema,
   );
-  const [diffWordWrap, setDiffWordWrap] = useState(workspaceLayout ? true : settings.diffWordWrap);
+  const defaultDiffWordWrap = workspaceLayout ? true : settings.diffWordWrap;
+  const [diffWordWrap, setDiffWordWrap] = useState(defaultDiffWordWrap);
   const [diffIgnoreWhitespace, setDiffIgnoreWhitespace] = useState(true);
   const [changeMarkersEnabled, setChangeMarkersEnabled] = useState(true);
   const [scopePickerOpen, setScopePickerOpen] = useState(false);
@@ -524,12 +525,6 @@ export default function DiffPanel({
     setFileTreeOpen(false);
   }, []);
   const patchViewportRef = useRef<HTMLDivElement | null>(null);
-  // The workspace blame popover stays inside this element, so it needs the node itself.
-  const [patchViewportElement, setPatchViewportElement] = useState<HTMLDivElement | null>(null);
-  const setPatchViewportNode = useCallback((node: HTMLDivElement | null) => {
-    patchViewportRef.current = node;
-    setPatchViewportElement(node);
-  }, []);
   const diffSelectAllArmedRef = useRef(false);
   // Cmd/Ctrl+A keydown targets document.activeElement; clicks on non-focusable diff
   // chrome leave focus outside the viewport. Remember the last pointer hit so a
@@ -1034,11 +1029,11 @@ export default function DiffPanel({
       return;
     }
     const timeoutId = window.setTimeout(() => {
-      setDiffWordWrap(settings.diffWordWrap);
+      setDiffWordWrap(defaultDiffWordWrap);
       setDiffViewKind(resolveInitialDiffViewKind(selectedTurnId));
     }, 0);
     return () => window.clearTimeout(timeoutId);
-  }, [diffOpen, selectedTurnId, settings.diffWordWrap]);
+  }, [diffOpen, selectedTurnId, defaultDiffWordWrap]);
 
   useEffect(() => {
     if (selectedTurnId === null) {
@@ -1670,7 +1665,7 @@ export default function DiffPanel({
             </div>
           ) : null}
           <div
-            ref={setPatchViewportNode}
+            ref={patchViewportRef}
             // Not a control: mouseup only detects the end of a text selection in the diff.
             role="presentation"
             className="diff-panel-viewport relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden"
@@ -1697,7 +1692,12 @@ export default function DiffPanel({
               workspaceLayout={workspaceLayout}
               emptyState={workspaceEmptyState}
               isLoading={activeReviewIsLoading}
-              hasNoChanges={activeReviewHasNoChanges}
+              hasNoChanges={
+                activeReviewHasNoChanges ||
+                (workspaceLayout &&
+                  diffViewKind === "turn" &&
+                  orderedTurnDiffSummaries.length === 0)
+              }
               error={activeReviewError}
               refreshStatus={diffViewKind === "turn" ? checkpointDiffDisplay.refreshStatus : null}
               viewKind={diffViewKind}
@@ -1737,7 +1737,7 @@ export default function DiffPanel({
                 onReferenceInChat={referenceBlameLineInChat}
                 onClose={closeLineBlame}
                 {...(workspaceLayout
-                  ? { variant: "workspace" as const, boundsElement: patchViewportElement }
+                  ? { variant: "workspace" as const, boundsRef: patchViewportRef }
                   : {})}
               />
             ) : null}

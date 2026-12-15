@@ -16,6 +16,13 @@ const TARGET: DiffLineBlameTarget = {
   anchor: { x: 120, top: 60, bottom: 80 },
 };
 
+// Resolved lazily: the pane only exists once this tree has mounted.
+const PANE_BOUNDS_REF = {
+  get current() {
+    return document.getElementById("pane");
+  },
+};
+
 async function renderPopover(blame: {
   uncommitted: boolean;
 }): Promise<{ cleanup: () => Promise<void> }> {
@@ -44,7 +51,7 @@ async function renderPopover(blame: {
           timestampFormat="locale"
           onReferenceInChat={vi.fn()}
           onClose={vi.fn()}
-          boundsElement={document.getElementById("pane")}
+          boundsRef={PANE_BOUNDS_REF}
         />
       </div>
     </QueryClientProvider>,

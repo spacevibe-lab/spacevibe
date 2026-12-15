@@ -6,6 +6,7 @@ import {
   useRef,
   useState,
   type ReactNode,
+  type RefObject,
 } from "react";
 
 import type { TimestampFormat } from "~/appSettings";
@@ -19,6 +20,7 @@ import { resolveTranscriptSelectionActionLayout } from "./chat/chatSelectionActi
 import type { DiffLineClickProps } from "./chat/FileDiffView";
 import type { DiffEditBaseRev } from "~/lib/diffEditBaseRev";
 import { useTranslation } from "~/i18n";
+import { useCopyToClipboard } from "~/hooks/useCopyToClipboard";
 
 const BLAME_POPOVER_WIDTH_PX = 288;
 const BLAME_POPOVER_HEIGHT_PX = 116;
@@ -128,12 +130,13 @@ export function DiffLineBlamePopover(props: {
   onClose: () => void;
   variant?: DiffLineBlamePopoverVariant;
   /** Workspace variant: the pane the popover must stay inside. Falls back to the window. */
-  boundsElement?: HTMLElement | null;
+  boundsRef?: RefObject<HTMLElement | null>;
 }) {
   const variant = props.variant ?? "default";
   const { t, formatLocale } = useTranslation();
 
   const { onClose } = props;
+  const { copyToClipboard } = useCopyToClipboard<void>({ onCopy: () => onClose() });
   const containerRef = useRef<HTMLDivElement | null>(null);
   const blameQuery = useQuery(
     gitBlameLineQueryOptions({
@@ -178,12 +181,12 @@ export function DiffLineBlamePopover(props: {
     width: number;
   } | null>(null);
   const { anchor } = props.target;
-  const { boundsElement } = props;
+  const { boundsRef } = props;
   useLayoutEffect(() => {
     if (variant !== "workspace") return;
     const element = containerRef.current;
     if (!element || !anchor) return;
-    const rect = boundsElement?.getBoundingClientRect();
+    const rect = boundsRef?.current?.getBoundingClientRect();
     const next = resolveWorkspaceBlamePlacement({
       anchor,
       bounds: rect
@@ -268,8 +271,7 @@ export function DiffLineBlamePopover(props: {
                 variant="ghost"
                 size="sm"
                 onClick={() => {
-                  void navigator.clipboard?.writeText(blame.sha);
-                  onClose();
+                  copyToClipboard(blame.sha);
                 }}
               >
                 <CopyIcon className="size-3.5" aria-hidden="true" />
