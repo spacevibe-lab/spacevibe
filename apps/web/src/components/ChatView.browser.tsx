@@ -13542,6 +13542,49 @@ describe("ChatView transcript geometry (full app)", () => {
     }
   });
 
+  it("runs the empty landing's dot band behind the header and drops it once a turn starts", async () => {
+    const snapshot = addThreadToSnapshot(createDraftOnlySnapshot(), THREAD_ID);
+    const emptyThread = { ...snapshot.threads[0]!, session: null };
+    const mounted = await mountChatView({
+      viewport: DEFAULT_VIEWPORT,
+      snapshot: { ...snapshot, threads: [emptyThread] },
+    });
+
+    try {
+      await expect.element(page.getByTestId("empty-landing-heading")).toBeInTheDocument();
+      const bands = document.querySelectorAll<HTMLElement>(".welcome-dot-band");
+      expect(bands).toHaveLength(1);
+      const band = bands[0]!;
+      // The band's element holds the header, so its dots start at the pane's top edge.
+      const header = band.querySelector<HTMLElement>(".app-top-bar");
+      expect(header).not.toBeNull();
+      expect(band.contains(page.getByTestId("empty-landing-heading").element())).toBe(true);
+      expect(getComputedStyle(band, "::before").top).toBe("0px");
+      expect(band.getBoundingClientRect().top).toBeLessThanOrEqual(
+        header!.getBoundingClientRect().top,
+      );
+
+      const pendingThread = {
+        ...emptyThread,
+        latestTurn: {
+          turnId: TurnId.makeUnsafe("dot-band-first-turn"),
+          state: "running" as const,
+          requestedAt: new Date().toISOString(),
+          startedAt: null,
+          completedAt: null,
+          assistantMessageId: null,
+        },
+      };
+      fixture.snapshot = { ...fixture.snapshot, threads: [pendingThread] };
+      useStore.getState().syncServerThreadDetailHotPath(pendingThread);
+      await waitForLayout();
+      expect(document.querySelector('[data-testid="empty-landing-heading"]')).toBeNull();
+      expect(document.querySelectorAll(".welcome-dot-band")).toHaveLength(0);
+    } finally {
+      await mounted.cleanup();
+    }
+  });
+
   it("keeps the transcript open while the first turn starts before its message arrives", async () => {
     const snapshot = addThreadToSnapshot(createDraftOnlySnapshot(), THREAD_ID);
     const emptyThread = { ...snapshot.threads[0]!, session: null };

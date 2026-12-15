@@ -7032,6 +7032,9 @@ export default function ChatView({
       className={cn(
         "relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden",
         CHAT_BACKGROUND_CLASS_NAME,
+        // The landing's dot band starts at the pane's top edge, behind the transparent header,
+        // so the header band is not a bare strip above the dots.
+        shouldRenderChatPaneContent && isCenteredEmptyLanding && "welcome-dot-band",
       )}
       onDragEnter={onComposerDragEnter}
       onDragOver={onComposerDragOver}
@@ -7248,7 +7251,7 @@ export default function ChatView({
             {shouldRenderChatPaneContent && isCenteredEmptyLanding ? (
               <div
                 className={cn(
-                  "chat-pane-enter welcome-dot-band relative flex min-h-0 flex-1 flex-col items-center justify-center",
+                  "chat-pane-enter relative flex min-h-0 flex-1 flex-col items-center justify-center",
                   CHAT_COLUMN_GUTTER_CLASS_NAME,
                 )}
               >
