@@ -59,6 +59,7 @@ import {
   createSidebarThreadHoverAnchorId,
   resolveSidebarThreadListPaging,
   resolveThreadDisplayBranch,
+  resolveThreadContextProjectLabel,
   resolveThreadProjectLabel,
   resolveThreadStatusTrailingIndicator,
   type ThreadStatusPill,
@@ -410,10 +411,7 @@ export function ActivityThreadRow({
     </span>
   ) : null;
   // A row outside its project names it on line 2; a remote one adds its computer (D49, D58).
-  const projectLabel =
-    project?.kind === "chat"
-      ? t("workspace:sidebar_noProject")
-      : resolveThreadProjectLabel(project);
+  const projectLabel = resolveThreadContextProjectLabel(project, t("workspace:sidebar_noProject"));
   const hasRowActions = !external || Boolean(external.entry);
   const twoLineRowContent = (
     <>

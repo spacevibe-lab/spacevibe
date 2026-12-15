@@ -9,6 +9,7 @@ import {
   mergeSidebarProjects,
   remoteSidebarProjects,
   workspaceActivityRows,
+  workspaceThreadContextLabel,
 } from "./workspaceSidebar";
 
 const project = (id = "same-project"): Project => ({
@@ -262,5 +263,20 @@ describe("unified workspace sidebar", () => {
     expect(activity.remoteById.get(activity.threads[0]!.id)?.thread.id).toBe("same-thread");
     expect(activity.remoteById.get(activity.threads[2]!.id)?.session?.host.hostId).toBe("other");
     expect(activity.projectById.size).toBe(2);
+  });
+  it("names the project and the computer on a remote pinned thread's second line (D49)", () => {
+    const host = session("mini");
+    const entry = { key: "mini", thread: thread("2026-09-29T00:00:00Z"), session: host };
+    expect(workspaceThreadContextLabel(entry, "No project")).toBe("SpaceVibe · Mac mini");
+    const chatHost: WorkspaceSession = {
+      ...host,
+      summary: {
+        ...host.summary!,
+        projects: [{ ...project(), kind: "chat", section: "chats" }],
+      },
+    };
+    expect(workspaceThreadContextLabel({ ...entry, session: chatHost }, "No project")).toBe(
+      "No project · Mac mini",
+    );
   });
 });
