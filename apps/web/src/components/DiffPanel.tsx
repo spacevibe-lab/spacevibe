@@ -449,6 +449,8 @@ interface DiffPanelProps {
   /** When false, skip git/diff fetches (e.g. right dock collapsed or pane hidden). */
   queriesEnabled?: boolean;
   hideHeader?: boolean;
+  /** Redesigned right-dock layout behind the dev-only switch; wave 2 reads it in DiffPanel. */
+  workspaceLayout?: boolean;
   onRenderableFilesChange?: (files: ReadonlyArray<FileDiffMetadata>, isLoading: boolean) => void;
   onEditorDiffOptionsChange?: (control: ReactNode | null) => void;
   onVisibleFileChange?: (filePath: string | null) => void;

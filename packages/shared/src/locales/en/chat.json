@@ -1168,5 +1168,6 @@
   "outcome_running_webSearch": "Searching the web",
   "outcome_running_fetch": "Fetching",
   "outcome_running_agent": "Asking a subagent",
-  "outcome_running_tool": "Calling"
+  "outcome_running_tool": "Calling",
+  "diff_newFileTag": "New"
 }

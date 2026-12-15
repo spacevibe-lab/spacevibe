@@ -27,6 +27,7 @@ export const DiffPanelPatchViewport = memo(
     onToggleFileCollapsed: (fileKey: string) => void;
     chatActions?: DiffFileChatActions | undefined;
     onBlameLine?: ((target: DiffLineBlameTarget) => void) | undefined;
+    workspaceLayout?: boolean | undefined;
     isLoading: boolean;
     hasNoChanges: boolean;
     error: string | null;
@@ -108,6 +109,7 @@ export const DiffPanelPatchViewport = memo(
             onToggleFileCollapsed={props.onToggleFileCollapsed}
             chatActions={props.chatActions}
             onBlameLine={props.onBlameLine}
+            workspaceLayout={props.workspaceLayout}
           />
         </div>
       );
@@ -146,6 +148,7 @@ export const DiffPanelPatchViewport = memo(
       previous.onToggleFileCollapsed === next.onToggleFileCollapsed &&
       previous.chatActions === next.chatActions &&
       previous.onBlameLine === next.onBlameLine &&
+      previous.workspaceLayout === next.workspaceLayout &&
       previous.isLoading === next.isLoading &&
       previous.hasNoChanges === next.hasNoChanges &&
       previous.error === next.error &&

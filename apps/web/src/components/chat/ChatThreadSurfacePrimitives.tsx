@@ -65,6 +65,7 @@ export function LazyDiffPanel(props: {
   liveRefreshEnabled?: boolean;
   queriesEnabled?: boolean;
   hideHeader?: boolean;
+  workspaceLayout?: boolean;
   onRenderableFilesChange?: (files: ReadonlyArray<FileDiffMetadata>, isLoading: boolean) => void;
   onEditorDiffOptionsChange?: (control: ReactNode | null) => void;
   onVisibleFileChange?: (filePath: string | null) => void;
@@ -90,6 +91,7 @@ export function LazyDiffPanel(props: {
           : {})}
         {...(props.queriesEnabled !== undefined ? { queriesEnabled: props.queriesEnabled } : {})}
         {...(props.hideHeader !== undefined ? { hideHeader: props.hideHeader } : {})}
+        {...(props.workspaceLayout !== undefined ? { workspaceLayout: props.workspaceLayout } : {})}
         {...(props.onEditFile ? { onEditFile: props.onEditFile } : {})}
         {...(props.onRenderableFilesChange
           ? { onRenderableFilesChange: props.onRenderableFilesChange }

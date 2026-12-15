@@ -27,6 +27,10 @@ export const FileDiffHeader = function FileDiffHeader(props: {
   theme: "light" | "dark";
   /** Optional trailing chrome (file-actions menu, collapse chevron, etc.). */
   trailing?: ReactNode;
+  /** Optional leading chrome (collapse chevron) shown before the file icon; workspace variant. */
+  leading?: ReactNode;
+  /** `workspace` is the redesigned diff pane row: New tag, role-token counts, 32px row. */
+  variant?: "default" | "workspace";
 }) {
   const { t } = useTranslation();
 
@@ -41,6 +45,56 @@ export const FileDiffHeader = function FileDiffHeader(props: {
   const prevPath =
     isRename && props.fileDiff.prevName ? stripPatchPathPrefix(props.fileDiff.prevName) : null;
   const stat = summarizeFileDiffStats([props.fileDiff]);
+
+  if (props.variant === "workspace") {
+    return (
+      <div
+        data-diff-file-header=""
+        className="font-system-ui flex h-8 w-full min-w-0 items-center gap-2 px-2 text-ui text-foreground"
+        title={prevPath ? t("chat:symbol9", { value0: prevPath, value1: filePath }) : filePath}
+      >
+        {props.leading ? (
+          <span className="inline-flex shrink-0 items-center">{props.leading}</span>
+        ) : null}
+        <FileEntryIcon
+          pathValue={filePath}
+          kind="file"
+          theme={props.theme}
+          className="size-3.5 shrink-0 text-[var(--color-text-foreground)] opacity-70 dark:opacity-80"
+        />
+        <div className="flex min-w-0 flex-1 items-baseline gap-2 overflow-hidden">
+          {prevLeaf ? (
+            <>
+              <span className="shrink-0 truncate text-ui-sm text-muted-foreground line-through">
+                {prevLeaf}
+              </span>
+              <span className="shrink-0 text-ui-sm text-muted-foreground" aria-hidden>
+                →
+              </span>
+            </>
+          ) : null}
+          <span className="shrink-0 truncate text-ui-sm font-medium text-foreground">{name}</span>
+          {dir ? (
+            <span className="min-w-0 truncate text-ui-sm text-muted-foreground">{dir}</span>
+          ) : null}
+          {changeType === "new" ? (
+            <span className="shrink-0 rounded-md bg-muted px-1.5 text-ui-xs text-muted-foreground">
+              {t("chat:diff_newFileTag")}
+            </span>
+          ) : null}
+        </div>
+        {stat.additions > 0 || stat.deletions > 0 ? (
+          <span className="inline-flex shrink-0 items-baseline gap-2 text-ui-xs tabular-nums">
+            <span className="text-[var(--diff-added-text)]">+{stat.additions}</span>
+            <span className="text-[var(--diff-removed-text)]">-{stat.deletions}</span>
+          </span>
+        ) : null}
+        {props.trailing ? (
+          <span className="inline-flex shrink-0 items-center gap-0.5">{props.trailing}</span>
+        ) : null}
+      </div>
+    );
+  }
 
   return (
     <div

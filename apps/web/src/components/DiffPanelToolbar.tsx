@@ -80,9 +80,9 @@ const DIFF_PANEL_PICKER_TRIGGER_CLASS_NAME = cn(
   "hover:bg-[var(--color-background-button-secondary-hover)] focus-visible:bg-[var(--color-background-button-secondary-hover)]",
 );
 
-const DIFF_PANEL_MENU_ICON_CLASS_NAME = "size-3.5 shrink-0 text-muted-foreground";
-const INITIAL_VISIBLE_TURN_COUNT = 5;
-const TURN_SHOW_MORE_INCREMENT = 20;
+export const DIFF_PANEL_MENU_ICON_CLASS_NAME = "size-3.5 shrink-0 text-muted-foreground";
+export const INITIAL_VISIBLE_TURN_COUNT = 5;
+export const TURN_SHOW_MORE_INCREMENT = 20;
 
 /** The panel's close action, as its own capsule; shared by the toolbar and the bare file view. */
 export function DiffPanelCloseButton({ onClose }: { onClose: () => void }) {
@@ -107,7 +107,7 @@ export function DiffPanelCloseButton({ onClose }: { onClose: () => void }) {
   );
 }
 
-interface DiffPanelToolbarProps {
+export interface DiffPanelToolbarProps {
   activeCwd: string | null;
   activeThreadId: ThreadId | null;
   viewSource: DiffPanelViewSource;
@@ -151,7 +151,7 @@ interface DiffPanelToolbarProps {
   onClosePanel?: () => void;
 }
 
-function ScopeCountBadge(props: { count: number | undefined }) {
+export function ScopeCountBadge(props: { count: number | undefined }) {
   if (typeof props.count !== "number" || props.count <= 0) {
     return null;
   }
@@ -162,7 +162,7 @@ function ScopeCountBadge(props: { count: number | undefined }) {
   );
 }
 
-function resolveScopeMenuIcon(scope: DiffPanelRepoScopeOption | "lastTurn") {
+export function resolveScopeMenuIcon(scope: DiffPanelRepoScopeOption | "lastTurn") {
   switch (scope) {
     case "unstaged":
       return <ChangesIcon className={DIFF_PANEL_MENU_ICON_CLASS_NAME} />;
@@ -181,7 +181,7 @@ function resolveScopeMenuIcon(scope: DiffPanelRepoScopeOption | "lastTurn") {
   }
 }
 
-function resolveTurnNumber(
+export function resolveTurnNumber(
   summary: TurnDiffSummary,
   inferredCheckpointTurnCountByTurnId: Record<string, number>,
 ): string {

@@ -1229,5 +1229,15 @@
   "video_downloadVideo": "Download video",
   "video_couldNotDownload": "Could not download video",
   "video_downloadTooLarge": "This connection supports video downloads up to {{maxMiB}} MiB.",
-  "video_retryPreview": "Retry video preview"
+  "video_retryPreview": "Retry video preview",
+  "diffWorkspace_copySha": "Copy SHA",
+  "diffWorkspace_notCommittedBody": "This line exists only in the working tree.",
+  "diffWorkspace_noChanges": "No changes",
+  "diffWorkspace_noChangesWorkingTree": "The working tree matches the last commit.",
+  "diffWorkspace_noChangesInSource": "There are no changes in {{source}}.",
+  "diffWorkspace_compareWith": "Compare with…",
+  "diffWorkspace_noTurns": "No turn diffs are available yet.",
+  "diffWorkspace_noTurnsBody": "Each finished turn that edits files adds a diff here.",
+  "diffWorkspace_showWorkingTree": "Show working tree",
+  "diffWorkspace_noNetChanges": "No net changes in this selection."
 }
