@@ -137,7 +137,7 @@ describe("agent gateway MCP injection", () => {
       configHasTomlTableHeader("['mcp_servers'.'spacevibe']", "[mcp_servers.spacevibe]"),
     );
     assert.isTrue(
-      configHasTomlTableHeader('[mcp_servers."syn\\u0061ra"]', "[mcp_servers.spacevibe]"),
+      configHasTomlTableHeader('[mcp_servers."sp\\u0061cevibe"]', "[mcp_servers.spacevibe]"),
     );
     assert.isTrue(
       configHasTomlTableHeader('["shell_environment_policy"]', "[shell_environment_policy]"),
@@ -146,7 +146,7 @@ describe("agent gateway MCP injection", () => {
       configHasTomlTableHeader('["mcp_servers.spacevibe"]', "[mcp_servers.spacevibe]"),
     );
     assert.isFalse(
-      configHasTomlTableHeader('[mcp_servers."syn\\qara"]', "[mcp_servers.spacevibe]"),
+      configHasTomlTableHeader('[mcp_servers."sp\\qcevibe"]', "[mcp_servers.spacevibe]"),
     );
     // A commented-out example block must not count as the table being present.
     assert.isFalse(
