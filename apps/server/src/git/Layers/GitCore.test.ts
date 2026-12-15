@@ -2781,6 +2781,28 @@ it.layer(TestLayer)("git integration", (it) => {
         }),
     );
 
+    it.effect("reuses an existing remote when url.insteadOf rewrites its listed URL", () =>
+      Effect.gen(function* () {
+        const tmp = yield* makeTmpDir();
+        yield* initRepoWithCommit(tmp);
+        const core = yield* GitCore;
+
+        // A repository-level alias, like a global one, makes `git remote -v` print the
+        // rewritten URL instead of the one that was added.
+        yield* git(tmp, ["config", "url.https://github.com/.insteadOf", "git@github.com:"]);
+        yield* git(tmp, ["remote", "add", "origin", "git@github.com:example-org/spacevibe.git"]);
+
+        const remoteName = yield* core.ensureRemote({
+          cwd: tmp,
+          preferredName: "origin",
+          url: "git@github.com:example-org/spacevibe.git",
+        });
+
+        expect(remoteName).toBe("origin");
+        expect((yield* git(tmp, ["remote"])).split("\n").filter(Boolean)).toEqual(["origin"]);
+      }),
+    );
+
     it.effect("reads branch identity without requiring full status details", () =>
       Effect.gen(function* () {
         const remote = yield* makeTmpDir();

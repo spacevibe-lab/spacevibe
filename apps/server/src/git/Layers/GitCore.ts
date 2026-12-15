@@ -1522,7 +1522,25 @@ export const makeGitCore = (options?: { executeOverride?: GitCoreShape["execute"
     const ensureRemote: GitCoreShape["ensureRemote"] = (input) =>
       Effect.gen(function* () {
         const preferredName = sanitizeRemoteName(input.preferredName);
-        const normalizedTargetUrl = normalizeRemoteUrl(input.url);
+        // `git remote -v` prints URLs after `url.<base>.insteadOf` rewriting, so rewrite the
+        // target the same way (`ls-remote --get-url` does not touch the network); otherwise an
+        // existing remote looks new and a duplicate `origin-1` gets added.
+        const rewrittenTargetUrl = input.url.startsWith("-")
+          ? ""
+          : yield* runGitStdout(
+              "GitCore.ensureRemote.resolveUrl",
+              input.cwd,
+              ["ls-remote", "--get-url", input.url],
+              true,
+            ).pipe(
+              Effect.map((stdout) => stdout.trim()),
+              Effect.orElseSucceed(() => ""),
+            );
+        const normalizedTargetUrls = new Set(
+          [input.url, rewrittenTargetUrl]
+            .filter((url) => url.length > 0)
+            .map((url) => normalizeRemoteUrl(url)),
+        );
         const remoteFetchUrls = yield* runGitStdout(
           "GitCore.ensureRemote.listRemoteUrls",
           input.cwd,
@@ -1530,7 +1548,7 @@ export const makeGitCore = (options?: { executeOverride?: GitCoreShape["execute"
         ).pipe(Effect.map((stdout) => parseRemoteFetchUrls(stdout)));
 
         for (const [remoteName, remoteUrl] of remoteFetchUrls.entries()) {
-          if (normalizeRemoteUrl(remoteUrl) === normalizedTargetUrl) {
+          if (normalizedTargetUrls.has(normalizeRemoteUrl(remoteUrl))) {
             return remoteName;
           }
         }
