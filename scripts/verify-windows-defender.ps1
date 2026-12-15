@@ -164,9 +164,37 @@ try {
     if (@($preferences.ExclusionPath + $preferences.ExclusionExtension + $preferences.ExclusionProcess | Where-Object { $_ }).Count -gt 0) {
         throw 'Defender exclusions remain on the qualification runner.'
     }
-    $platform = Get-ChildItem "$env:ProgramData/Microsoft/Windows Defender/Platform" -Directory |
-        Sort-Object Name -Descending | Select-Object -First 1
-    $scanner = if ($platform) { Join-Path $platform.FullName 'MpCmdRun.exe' } else { "$env:ProgramFiles/Windows Defender/MpCmdRun.exe" }
+    # Use the platform the Defender service runs (its InstallLocation). Without
+    # one, take the highest version folder that ships the scanner: Platform can
+    # also hold a staged update or folders such as Temp.
+    $platform = $null
+    $scannerSource = 'install-location'
+    $installLocation = (Get-ItemProperty -LiteralPath 'HKLM:\SOFTWARE\Microsoft\Windows Defender' -Name InstallLocation -ErrorAction SilentlyContinue).InstallLocation
+    if ($installLocation) {
+        $installLocation = $installLocation.TrimEnd('\', '/')
+        if (Test-Path -LiteralPath (Join-Path $installLocation 'MpCmdRun.exe')) { $platform = Get-Item -LiteralPath $installLocation }
+    }
+    if (-not $platform) {
+        $scannerSource = 'platform-folder'
+        $platform = Get-ChildItem "$env:ProgramData/Microsoft/Windows Defender/Platform" -Directory |
+            Where-Object { (($_.Name -split '-')[0] -as [version]) -and (Test-Path -LiteralPath (Join-Path $_.FullName 'MpCmdRun.exe')) } |
+            Sort-Object { [version](($_.Name -split '-')[0]) }, { [int]((($_.Name -split '-', 2)[1]) -replace '\D', '') } -Descending |
+            Select-Object -First 1
+    }
+    if ($platform) {
+        $scanner = Join-Path $platform.FullName 'MpCmdRun.exe'
+    } else {
+        $scannerSource = 'program-files'
+        $scanner = "$env:ProgramFiles/Windows Defender/MpCmdRun.exe"
+    }
+    [pscustomobject]@{
+        source = $scannerSource
+        platform = if ($platform) { $platform.Name } else { $null }
+        path = $scanner
+    } | ConvertTo-Json | Set-Content "$evidence/scanner.json"
+    if (-not (Test-Path -LiteralPath $scanner)) {
+        throw "Defender scanner MpCmdRun.exe was not found ($scannerSource): $scanner"
+    }
     $connection = @(& $scanner -ValidateMapsConnection 2>&1)
     $connectionExit = $LASTEXITCODE
     $connection | Tee-Object "$evidence/maps-connection.txt" | Write-Host

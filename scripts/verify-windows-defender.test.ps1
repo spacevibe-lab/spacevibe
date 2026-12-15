@@ -12,6 +12,7 @@ foreach ($name in @('GITHUB_ACTIONS', 'RUNNER_ENVIRONMENT', 'ProgramData')) {
 $failures = @()
 $cases = @(
     @{ name = 'cloud-enabled clean scan'; fault = ''; error = $null; scans = 1 },
+    @{ name = 'active platform wins over newer folders'; fault = 'active-platform'; error = $null; scans = 1; installLocation = '4.18.9.0-0' },
     @{ name = 'transient default update failure recovers'; fault = 'update-transient'; error = $null; scans = 1; updateSource = 'default'; updateFailures = 2 },
     @{ name = 'exhausted default updates recover through direct MMPC'; fault = 'update-fallback'; error = $null; scans = 1; updateSource = 'default'; updateFailures = 3; expectedMmpcCalls = 1 },
     @{ name = 'direct fallback recovers while status RPC is unavailable'; fault = 'update-rpc-transition'; error = $null; scans = 1; updateSource = 'default'; updateFailures = 3; expectedMmpcCalls = 1 },
@@ -41,7 +42,16 @@ try {
     $env:GITHUB_ACTIONS = 'true'
     $env:RUNNER_ENVIRONMENT = 'github-hosted'
     $env:ProgramData = $root
-    New-Item -ItemType Directory -Path "$root/Microsoft/Windows Defender/Platform/test" -Force | Out-Null
+    # Platform folders: a non-version folder, a version that sorts higher as text
+    # but lower as a version, a re-staged suffix, and a newer folder without the
+    # scanner. Only folders holding MpCmdRun.exe can be picked.
+    $platformRoot = "$root/Microsoft/Windows Defender/Platform"
+    foreach ($platformName in @('Temp', '4.18.9.0-0', '4.18.25110.5-0', '4.18.25110.5-1', '4.18.30000.0-0')) {
+        New-Item -ItemType Directory -Path "$platformRoot/$platformName" -Force | Out-Null
+    }
+    foreach ($platformName in @('Temp', '4.18.9.0-0', '4.18.25110.5-0', '4.18.25110.5-1')) {
+        New-Item -ItemType File -Path "$platformRoot/$platformName/MpCmdRun.exe" -Force | Out-Null
+    }
     $mockScanner = "$root/MpCmdRun.ps1"
     @'
 param([switch]$ValidateMapsConnection, [switch]$CheckExclusion, [switch]$Scan, [int]$ScanType, [string]$Path, [string]$File)
@@ -152,8 +162,15 @@ throw 'Unexpected scanner command.'
                 # Substitute only the native scanner boundary; run the real guard
                 # and its file hashing, evidence writes, and qualification checks.
                 function Join-Path($Path, $ChildPath) {
-                    if ($ChildPath -eq 'MpCmdRun.exe') { return $mockScanner }
-                    Microsoft.PowerShell.Management\Join-Path @PSBoundParameters
+                    $resolved = Microsoft.PowerShell.Management\Join-Path @PSBoundParameters
+                    if ($ChildPath -eq 'MpCmdRun.exe' -and (Test-Path -LiteralPath $resolved)) { return $mockScanner }
+                    $resolved
+                }
+                # The registry names the active platform only when a case sets one.
+                function Get-ItemProperty {
+                    if ($case.installLocation) {
+                        [pscustomobject]@{ InstallLocation = "$platformRoot/$($case.installLocation)\" }
+                    }
                 }
                 if ($case.fault -eq 'update-error-evidence') {
                     # A real filesystem failure, not a mocked diagnostic command.
@@ -187,6 +204,12 @@ throw 'Unexpected scanner command.'
                 if ($case.fault -eq 'mmpc-service-recovery' -and $state.serviceStarts -ne 1) { throw 'MMPC retry did not repair WinDefend exactly once.' }
                 if ($case.updateSource -eq 'MMPC' -and -not (Test-Path "$evidence/default-update-preferences.json")) { throw 'A successful but stale default update must retain its intermediate state.' }
                 if (-not $case.error) {
+                    $scannerEvidence = Get-Content "$evidence/scanner.json" -Raw | ConvertFrom-Json
+                    $expectedPlatform = if ($case.installLocation) { $case.installLocation } else { '4.18.25110.5-1' }
+                    $expectedSource = if ($case.installLocation) { 'install-location' } else { 'platform-folder' }
+                    if ($scannerEvidence.platform -ne $expectedPlatform -or $scannerEvidence.source -ne $expectedSource) {
+                        throw "Scanner came from the wrong Defender platform: $($scannerEvidence.source) $($scannerEvidence.platform)"
+                    }
                     if (($state.calls -join ',') -ne 'maps,scan') { throw 'Clean qualification must validate MAPS before scanning.' }
                     $ready = Get-Content "$evidence/ready-preferences.json" -Raw | ConvertFrom-Json
                     if ($ready.MAPSReporting -ne 2 -or $ready.SubmitSamplesConsent -ne 1 -or $ready.DisableBlockAtFirstSeen -ne $false) { throw 'Clean qualification lacks cloud protection evidence.' }
