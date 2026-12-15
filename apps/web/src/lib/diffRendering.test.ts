@@ -5,6 +5,7 @@
 
 import { describe, expect, it } from "vitest";
 import {
+  buildDiffPanelUnsafeCSS,
   buildFileDiffRenderKey,
   buildPatchCacheKey,
   fileDiffStatsByPath,
@@ -575,5 +576,43 @@ describe("resolveFileDiffStatByChangedPath", () => {
     ]);
 
     expect(resolveFileDiffStatByChangedPath(statsByPath, "index.ts", 2)).toBeUndefined();
+  });
+});
+
+describe("buildDiffPanelUnsafeCSS", () => {
+  it("returns the same default string with and without the variant argument", () => {
+    expect(buildDiffPanelUnsafeCSS("light", "default")).toBe(buildDiffPanelUnsafeCSS("light"));
+    expect(buildDiffPanelUnsafeCSS("dark", "default")).toBe(buildDiffPanelUnsafeCSS("dark"));
+  });
+
+  it("keeps the default variant free of workspace rules and role tokens", () => {
+    const css = buildDiffPanelUnsafeCSS("light");
+    expect(css).not.toContain("--diff-added-number");
+    expect(css).not.toContain("--row-hover");
+    expect(css).not.toContain("var(--card)");
+  });
+
+  it("appends the workspace overrides after the unchanged default rules", () => {
+    for (const theme of ["light", "dark"] as const) {
+      const css = buildDiffPanelUnsafeCSS(theme, "workspace");
+      expect(css.startsWith(buildDiffPanelUnsafeCSS(theme))).toBe(true);
+      expect(css).toContain("--spacevibe-code-surface: var(--card)");
+      expect(css).toContain("--diffs-bg-addition-override: var(--success) !important");
+      expect(css).toContain("--mix-light: 90% !important");
+      expect(css).toContain("--diffs-fg-number-addition-override: var(--diff-added-number)");
+      expect(css).toContain("box-shadow: inset 2px 0 0 var(--success)");
+      expect(css).toContain("background-color: var(--row-hover) !important");
+      expect(css).toContain("border-radius: 8px !important");
+      expect(css).toContain("min-height: 32px !important");
+    }
+  });
+
+  it("uses 28% word emphasis in light and 38% in dark", () => {
+    expect(buildDiffPanelUnsafeCSS("light", "workspace")).toContain(
+      "--diffs-bg-addition-emphasis: color-mix(in srgb, var(--card) 72%, var(--success))",
+    );
+    expect(buildDiffPanelUnsafeCSS("dark", "workspace")).toContain(
+      "--diffs-bg-addition-emphasis: color-mix(in srgb, var(--card) 62%, var(--success))",
+    );
   });
 });

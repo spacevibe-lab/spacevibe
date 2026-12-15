@@ -1736,5 +1736,8 @@
   "sidebar_snoozedEmpty": "No snoozed threads",
   "sidebar_loadingThreads": "Loading threads…",
   "sidebar_noProject": "No project",
-  "sidebar_backToThreads": "Back to threads"
+  "sidebar_backToThreads": "Back to threads",
+  "diffPane_changes": "Changes",
+  "diffPane_filesCount_one": "{{count}} file",
+  "diffPane_filesCount_other": "{{count}} files"
 }

@@ -4,7 +4,7 @@
 // Layer: Diff panel UI
 
 import type { FileDiffMetadata } from "@pierre/diffs/react";
-import { memo } from "react";
+import { memo, type ReactNode } from "react";
 import { cn } from "~/lib/utils";
 import type { RenderablePatch } from "~/lib/diffRendering";
 import { DiffPanelFileList, type DiffFileChatActions } from "./DiffPanelFileList";
@@ -27,6 +27,9 @@ export const DiffPanelPatchViewport = memo(
     onToggleFileCollapsed: (fileKey: string) => void;
     chatActions?: DiffFileChatActions | undefined;
     onBlameLine?: ((target: DiffLineBlameTarget) => void) | undefined;
+    workspaceLayout?: boolean | undefined;
+    /** Workspace layout: replaces the plain "no changes" label when the selection is empty. */
+    emptyState?: ReactNode;
     isLoading: boolean;
     hasNoChanges: boolean;
     error: string | null;
@@ -79,6 +82,9 @@ export const DiffPanelPatchViewport = memo(
           </div>
         );
       }
+      if (props.hasNoChanges && props.emptyState) {
+        return <div className={viewportClassName}>{props.emptyState}</div>;
+      }
       return (
         <div className={viewportClassName}>
           <PanelStateMessage density="compact" fill="flex">
@@ -108,6 +114,7 @@ export const DiffPanelPatchViewport = memo(
             onToggleFileCollapsed={props.onToggleFileCollapsed}
             chatActions={props.chatActions}
             onBlameLine={props.onBlameLine}
+            workspaceLayout={props.workspaceLayout}
           />
         </div>
       );
@@ -146,6 +153,8 @@ export const DiffPanelPatchViewport = memo(
       previous.onToggleFileCollapsed === next.onToggleFileCollapsed &&
       previous.chatActions === next.chatActions &&
       previous.onBlameLine === next.onBlameLine &&
+      previous.workspaceLayout === next.workspaceLayout &&
+      previous.emptyState === next.emptyState &&
       previous.isLoading === next.isLoading &&
       previous.hasNoChanges === next.hasNoChanges &&
       previous.error === next.error &&

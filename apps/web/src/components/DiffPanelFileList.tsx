@@ -141,6 +141,7 @@ const DiffPanelFileRow = function DiffPanelFileRow(props: {
   onToggleFileCollapsed: (fileKey: string) => void;
   chatActions?: DiffFileChatActions | undefined;
   onBlameLine?: ((target: DiffLineBlameTarget) => void) | undefined;
+  workspaceLayout?: boolean | undefined;
 }) {
   const { t } = useTranslation();
 
@@ -170,9 +171,12 @@ const DiffPanelFileRow = function DiffPanelFileRow(props: {
           />
         </span>
       ) : null}
-      <DiffFileCollapseChevron collapsed={isCollapsed} />
+      {props.workspaceLayout ? null : <DiffFileCollapseChevron collapsed={isCollapsed} />}
     </>
   );
+  const renderHeaderLeading = props.workspaceLayout
+    ? () => <DiffFileCollapseChevron collapsed={isCollapsed} />
+    : undefined;
   const { onBlameLine } = props;
   const handleLineClick = onBlameLine
     ? (line: DiffLineClickProps) => {
@@ -213,7 +217,12 @@ const DiffPanelFileRow = function DiffPanelFileRow(props: {
       data-diff-file-path={filePath}
       // Not a control: the capture handler only routes clicks on the file card's own header.
       role="presentation"
-      className="diff-render-file mb-2 rounded-md first:mt-2 last:mb-0"
+      {...(props.workspaceLayout ? { "data-workspace-layout": "" } : {})}
+      className={
+        props.workspaceLayout
+          ? "diff-render-file mb-3 last:mb-0"
+          : "diff-render-file mb-2 rounded-md first:mt-2 last:mb-0"
+      }
       onClickCapture={handleClickCapture}
     >
       <FileDiffCard
@@ -223,6 +232,9 @@ const DiffPanelFileRow = function DiffPanelFileRow(props: {
         overflow={props.diffWordWrap ? "wrap" : "scroll"}
         collapsed={props.isCollapsed}
         renderHeaderTrailing={renderHeaderTrailing}
+        {...(props.workspaceLayout
+          ? { variant: "workspace" as const, renderHeaderLeading: renderHeaderLeading! }
+          : {})}
         onLineClick={handleLineClick}
       />
       {shouldPreviewImage ? (
@@ -248,6 +260,7 @@ export const DiffPanelFileList = function DiffPanelFileList(props: {
   onToggleFileCollapsed: (fileKey: string) => void;
   chatActions?: DiffFileChatActions | undefined;
   onBlameLine?: ((target: DiffLineBlameTarget) => void) | undefined;
+  workspaceLayout?: boolean | undefined;
 }) {
   const { t } = useTranslation();
 
@@ -262,7 +275,13 @@ export const DiffPanelFileList = function DiffPanelFileList(props: {
   }
 
   return (
-    <FileDiffSurface className="h-full min-h-0 overflow-auto px-2 pb-2">
+    <FileDiffSurface
+      className={
+        props.workspaceLayout
+          ? "h-full min-h-0 overflow-auto px-3 pb-3"
+          : "h-full min-h-0 overflow-auto px-2 pb-2"
+      }
+    >
       {props.renderableFiles.map((fileDiff) => {
         const fileKey = buildFileDiffRenderKey(fileDiff);
         // Include render mode so @pierre/diffs remounts when stacked ↔ split changes
@@ -280,6 +299,7 @@ export const DiffPanelFileList = function DiffPanelFileList(props: {
             onToggleFileCollapsed={props.onToggleFileCollapsed}
             chatActions={props.chatActions}
             onBlameLine={props.onBlameLine}
+            workspaceLayout={props.workspaceLayout}
           />
         );
       })}

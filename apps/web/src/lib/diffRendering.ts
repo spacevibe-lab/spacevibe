@@ -31,20 +31,98 @@ export {
   type FileDiffStat,
 };
 
-// The `unsafeCSS` payload is identical per theme and only ever has two values,
+export type DiffPanelCssVariant = "default" | "workspace";
+
+// The `unsafeCSS` payload is identical per theme and variant (four values at most),
 // so cache it instead of rebuilding the (large) template string per file/render.
-const diffPanelUnsafeCssCache = new Map<"light" | "dark", string>();
+const diffPanelUnsafeCssCache = new Map<string, string>();
+
+// Workspace diff pane overrides, appended after the default rules (same layer, later wins).
+// Rows: one blend of the diff colour over the card fill. Pierre mixes a line as
+// `mix(--diffs-bg, target, --mix-*)`, so the target is the pure role colour and the mix
+// keeps 90% of the card. The default rules also repoint --diffs-bg on changed rows; that
+// is reset here so the blend does not stack on a tinted base.
+function buildWorkspaceOverrideCss(theme: "light" | "dark"): string {
+  const emphasisKeep = theme === "dark" ? 62 : 72;
+  return `
+/* Workspace variant: card fill as the code surface, single-blend row tints. */
+:host {
+  --spacevibe-code-surface: var(--card);
+  --diffs-bg-addition-override: var(--success) !important;
+  --diffs-bg-addition-number-override: var(--success) !important;
+  --diffs-bg-addition-hover-override: var(--success) !important;
+  --diffs-bg-deletion-override: var(--destructive) !important;
+  --diffs-bg-deletion-number-override: var(--destructive) !important;
+  --diffs-bg-deletion-hover-override: var(--destructive) !important;
+  --diffs-bg-addition-emphasis: color-mix(in srgb, var(--card) ${emphasisKeep}%, var(--success)) !important;
+  --diffs-bg-addition-emphasis-override: color-mix(in srgb, var(--card) ${emphasisKeep}%, var(--success)) !important;
+  --diffs-bg-deletion-emphasis: color-mix(in srgb, var(--card) ${emphasisKeep}%, var(--destructive)) !important;
+  --diffs-bg-deletion-emphasis-override: color-mix(in srgb, var(--card) ${emphasisKeep}%, var(--destructive)) !important;
+  --diffs-fg-number-addition-override: var(--diff-added-number) !important;
+  --diffs-fg-number-deletion-override: var(--diff-removed-number) !important;
+}
+
+[data-line],
+[data-no-newline],
+[data-gutter-buffer],
+[data-column-number] {
+  --mix-light: 90% !important;
+  --mix-dark: 90% !important;
+}
+
+[data-line-type="change-addition"],
+[data-line-type="change-deletion"] {
+  --diffs-bg: var(--spacevibe-code-surface) !important;
+}
+
+/* 2px bar in the diff colour on the number cell of changed rows (replaces Pierre's 4px bar). */
+[data-column-number][data-line-type="change-addition"]::before,
+[data-column-number][data-line-type="change-deletion"]::before {
+  content: none !important;
+}
+
+[data-column-number][data-line-type="change-addition"] {
+  box-shadow: inset 2px 0 0 var(--success);
+}
+
+[data-column-number][data-line-type="change-deletion"] {
+  box-shadow: inset 2px 0 0 var(--destructive);
+}
+
+/* File header: a 32px row on the row-hover fill, sticky, no ring or divider. */
+[data-diffs-header] {
+  background-color: var(--row-hover) !important;
+  border: 0 !important;
+  border-radius: 8px !important;
+  min-height: 32px !important;
+  height: 32px;
+  top: 0;
+}
+
+[data-diffs-header="custom"] {
+  min-height: 32px !important;
+}
+
+[data-file-info] {
+  border-block-color: transparent !important;
+}
+`;
+}
 
 // Themed CSS injected into the @pierre/diffs shadow markup so the diff viewer
 // adopts the app's chat code font and themed addition/deletion backgrounds.
 // Shared by every diff surface (turn diffs, repo diffs, the git pane) so they
 // render consistently — previously the git pane omitted this entirely.
-export function buildDiffPanelUnsafeCSS(theme: "light" | "dark"): string {
-  const cached = diffPanelUnsafeCssCache.get(theme);
+export function buildDiffPanelUnsafeCSS(
+  theme: "light" | "dark",
+  variant: DiffPanelCssVariant = "default",
+): string {
+  const cacheKey = `${theme}:${variant}`;
+  const cached = diffPanelUnsafeCssCache.get(cacheKey);
   if (cached) {
     return cached;
   }
-  const css = `
+  const defaultCss = `
 :host {
   /* Route diff hunks through the chat code font; keep file headers on the UI stack. */
   --diffs-font-family: var(--font-chat-code-family);
@@ -225,7 +303,8 @@ export function buildDiffPanelUnsafeCSS(theme: "light" | "dark"): string {
   font-variant-numeric: tabular-nums !important;
 }
 `;
-  diffPanelUnsafeCssCache.set(theme, css);
+  const css = variant === "workspace" ? defaultCss + buildWorkspaceOverrideCss(theme) : defaultCss;
+  diffPanelUnsafeCssCache.set(cacheKey, css);
   return css;
 }
 

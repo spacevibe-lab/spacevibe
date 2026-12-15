@@ -56,7 +56,11 @@ import {
   type DiffFileEditRequest,
 } from "../lib/diffEditBaseRev";
 import { resolveDiffEnvironmentState } from "../lib/threadEnvironment";
-import { disclosureWidthClassName } from "../lib/disclosureMotion";
+import {
+  DISCLOSURE_INNER_CLASS,
+  disclosureShellClassName,
+  disclosureWidthClassName,
+} from "../lib/disclosureMotion";
 import { useCopyToClipboard } from "../hooks/useCopyToClipboard";
 import { type RepoDiffScope, useRepoDiffScope, useRepoDiffScopeStore } from "../repoDiffScopeStore";
 import { useStore } from "../store";
@@ -101,6 +105,9 @@ import { DiffLineBlamePopover, type DiffLineBlameTarget } from "./DiffLineBlameP
 import { DiffPanelCompareRefMenuSection } from "./DiffPanelCompareRefMenuSection";
 import { DiffPanelPatchViewport } from "./DiffPanelPatchViewport";
 import { DiffPanelCloseButton, DiffPanelToolbar } from "./DiffPanelToolbar";
+import { DiffPanelWorkspaceEmptyState } from "./DiffPanelWorkspaceEmptyState";
+import { DiffPanelWorkspaceHeader } from "./DiffPanelWorkspaceHeader";
+import GitActionsControl from "./GitActionsControl";
 import { DiffTruncationWarning } from "./DiffTruncationWarning";
 import { ReviewFileTreePanel } from "./ReviewFileTreePanel";
 import { ComposerPickerMenuPopup } from "./chat/ComposerPickerMenuPopup";
@@ -132,6 +139,7 @@ import { PanelStateMessage } from "./chat/PanelStateMessage";
 import { type SplitViewPanePanelState } from "../splitViewStore";
 import { formatShortTimestamp } from "../timestampFormat";
 import type { TurnDiffSummary } from "../types";
+import { cn } from "~/lib/utils";
 import { useTranslation } from "~/i18n";
 
 const EDITOR_DIFF_OPTIONS_MENU_ICON_CLASS_NAME = "size-3.5 shrink-0 text-muted-foreground";
@@ -449,6 +457,8 @@ interface DiffPanelProps {
   /** When false, skip git/diff fetches (e.g. right dock collapsed or pane hidden). */
   queriesEnabled?: boolean;
   hideHeader?: boolean;
+  /** Redesigned right-dock layout behind the dev-only switch. */
+  workspaceLayout?: boolean;
   onRenderableFilesChange?: (files: ReadonlyArray<FileDiffMetadata>, isLoading: boolean) => void;
   onEditorDiffOptionsChange?: (control: ReactNode | null) => void;
   onVisibleFileChange?: (filePath: string | null) => void;
@@ -466,6 +476,7 @@ export default function DiffPanel({
   liveRefreshEnabled: liveRefreshEnabledProp,
   queriesEnabled: queriesEnabledProp,
   hideHeader: hideHeaderProp,
+  workspaceLayout: workspaceLayoutProp,
   onRenderableFilesChange,
   onEditorDiffOptionsChange,
   onVisibleFileChange,
@@ -478,6 +489,8 @@ export default function DiffPanel({
   const liveRefreshEnabled = liveRefreshEnabledProp ?? true;
   const queriesEnabled = queriesEnabledProp ?? true;
   const hideHeader = hideHeaderProp ?? false;
+  // The redesigned pane never mounts under the editor rail, which hides the header.
+  const workspaceLayout = (workspaceLayoutProp ?? false) && !hideHeader;
   const navigate = useNavigate();
   const { resolvedTheme } = useTheme();
   const { settings } = useAppSettings();
@@ -487,7 +500,8 @@ export default function DiffPanel({
     DEFAULT_DIFF_RENDER_MODE,
     DiffRenderModeSchema,
   );
-  const [diffWordWrap, setDiffWordWrap] = useState(settings.diffWordWrap);
+  const defaultDiffWordWrap = workspaceLayout ? true : settings.diffWordWrap;
+  const [diffWordWrap, setDiffWordWrap] = useState(defaultDiffWordWrap);
   const [diffIgnoreWhitespace, setDiffIgnoreWhitespace] = useState(true);
   const [changeMarkersEnabled, setChangeMarkersEnabled] = useState(true);
   const [scopePickerOpen, setScopePickerOpen] = useState(false);
@@ -510,7 +524,7 @@ export default function DiffPanel({
   const closeFileTree = useCallback(() => {
     setFileTreeOpen(false);
   }, []);
-  const patchViewportRef = useRef<HTMLDivElement>(null);
+  const patchViewportRef = useRef<HTMLDivElement | null>(null);
   const diffSelectAllArmedRef = useRef(false);
   // Cmd/Ctrl+A keydown targets document.activeElement; clicks on non-focusable diff
   // chrome leave focus outside the viewport. Remember the last pointer hit so a
@@ -541,7 +555,11 @@ export default function DiffPanel({
   );
   const activeThreadId = controlledThreadId ?? routeThreadId;
   const diffRenderMode = useDiffRenderModeStore((store) =>
-    store.getModeForThread(activeThreadId, defaultDiffRenderMode),
+    store.getModeForThread(
+      activeThreadId,
+      // Workspace layout reads stacked unless this thread has a stored choice.
+      workspaceLayout && activeThreadId ? "stacked" : defaultDiffRenderMode,
+    ),
   );
   const setModeForThread = useDiffRenderModeStore((store) => store.setModeForThread);
   const setDiffRenderMode = useCallback(
@@ -1011,11 +1029,11 @@ export default function DiffPanel({
       return;
     }
     const timeoutId = window.setTimeout(() => {
-      setDiffWordWrap(settings.diffWordWrap);
+      setDiffWordWrap(defaultDiffWordWrap);
       setDiffViewKind(resolveInitialDiffViewKind(selectedTurnId));
     }, 0);
     return () => window.clearTimeout(timeoutId);
-  }, [diffOpen, selectedTurnId, settings.diffWordWrap]);
+  }, [diffOpen, selectedTurnId, defaultDiffWordWrap]);
 
   useEffect(() => {
     if (selectedTurnId === null) {
@@ -1392,7 +1410,70 @@ export default function DiffPanel({
 
   const shellHeader = useMemo(
     () =>
-      hideHeader ? null : showDiffToolbar ? (
+      hideHeader ? null : showDiffToolbar && workspaceLayout ? (
+        <DiffPanelWorkspaceHeader
+          key={activeThreadId ?? "no-thread"}
+          activeCwd={activeCwd}
+          activeThreadId={activeThreadId}
+          viewSource={viewSource}
+          turnScopeIntent={turnScopeIntent}
+          scopeFileCounts={scopeFileCounts}
+          compareRef={repoDiffCompareRef}
+          activeStats={
+            activePatchStat
+              ? {
+                  additions: activePatchStat.additions,
+                  deletions: activePatchStat.deletions,
+                }
+              : null
+          }
+          orderedTurnDiffSummaries={orderedTurnDiffSummaries}
+          inferredCheckpointTurnCountByTurnId={inferredCheckpointTurnCountByTurnId}
+          selectedTurnId={selectedTurnId}
+          timestampFormat={settings.timestampFormat}
+          renderableFiles={renderableFiles}
+          selectedFilePath={activeFilePath}
+          fileTreeOpen={fileTreeOpen}
+          resolvedTheme={resolvedTheme}
+          diffRenderMode={diffRenderMode}
+          diffWordWrap={diffWordWrap}
+          diffIgnoreWhitespace={diffIgnoreWhitespace}
+          diffCopyText={diffCopyText}
+          diffCopyLabel={diffCopyLabel}
+          reloading={activeDiffIsFetching}
+          allFilesCollapsed={allFilesCollapsed}
+          changeMarkersEnabled={changeMarkersEnabled}
+          changeNavigation={changeNavigation}
+          onSelectRepoScope={selectRepoScope}
+          onSelectCompareRef={selectCompareRef}
+          onSelectAllTurns={selectAllTurns}
+          onSelectLastTurn={selectLastTurn}
+          onSelectTurn={selectTurn}
+          onSelectFile={selectFile}
+          onToggleFileTree={toggleFileTree}
+          onDiffRenderModeChange={setDiffRenderMode}
+          onDiffWordWrapChange={setDiffWordWrap}
+          onDiffIgnoreWhitespaceChange={setDiffIgnoreWhitespace}
+          onChangeMarkersEnabledChange={setChangeMarkersEnabled}
+          onCopyDiff={copyDiff}
+          onReload={handleDiffReload}
+          onToggleCollapseAll={toggleCollapseAll}
+          scopePickerOpen={scopePickerOpen}
+          onScopePickerOpenChange={handleScopePickerOpenChange}
+        />
+      ) : workspaceLayout ? (
+        // No file view to close here (the tab closes the pane); outside a repo the git
+        // control still offers "Initialize Git".
+        gitRepoStatus === false && activeCwd ? (
+          <div className="flex h-7 w-full items-center justify-end px-3 pb-1 pt-1 [-webkit-app-region:no-drag]">
+            <GitActionsControl
+              gitCwd={activeCwd}
+              activeThreadId={activeThreadId}
+              hideQuickActionLabel
+            />
+          </div>
+        ) : null
+      ) : showDiffToolbar ? (
         <DiffPanelToolbar
           // Remount per thread so per-thread view state (e.g. the expanded
           // turn-list page size) does not leak across thread navigations.
@@ -1492,11 +1573,50 @@ export default function DiffPanel({
       toggleFileTree,
       turnScopeIntent,
       viewSource,
+      workspaceLayout,
+      gitRepoStatus,
     ],
   );
 
+  const workspaceSourceLabel =
+    viewSource.kind === "repo" && viewSource.scope !== "workingTree"
+      ? resolveRepoDiffScopeLabel(viewSource.scope, repoDiffCompareRef)
+      : null;
+  const openScopePicker = useCallback(() => {
+    setScopePickerOpen(true);
+  }, []);
+  const showWorkingTree = useCallback(() => {
+    selectRepoScope("workingTree");
+  }, [selectRepoScope]);
+  const workspaceEmptyState = useMemo(() => {
+    if (!workspaceLayout) {
+      return undefined;
+    }
+    if (diffViewKind === "repo") {
+      return (
+        <DiffPanelWorkspaceEmptyState
+          kind="noChanges"
+          sourceLabel={workspaceSourceLabel}
+          onCompareWith={openScopePicker}
+        />
+      );
+    }
+    return orderedTurnDiffSummaries.length === 0 ? (
+      <DiffPanelWorkspaceEmptyState kind="noTurns" onShowWorkingTree={showWorkingTree} />
+    ) : (
+      <DiffPanelWorkspaceEmptyState kind="noNetChanges" />
+    );
+  }, [
+    diffViewKind,
+    openScopePicker,
+    orderedTurnDiffSummaries.length,
+    showWorkingTree,
+    workspaceLayout,
+    workspaceSourceLabel,
+  ]);
+
   return (
-    <DiffPanelShell mode={mode} header={shellHeader}>
+    <DiffPanelShell mode={mode} header={shellHeader} workspaceLayout={workspaceLayout}>
       {!activeThreadContext ? (
         <PanelStateMessage density="compact" fill="flex">
           {t("common:selectAThreadToInspectTurnDiffs")}
@@ -1516,7 +1636,34 @@ export default function DiffPanel({
           {t("common:thisChatEnvironmentIsStillBeingPreparedDiffsWill")}
         </PanelStateMessage>
       ) : (
-        <div className="flex min-h-0 min-w-0 flex-1 overflow-hidden">
+        <div
+          className={cn(
+            "flex min-h-0 min-w-0 flex-1 overflow-hidden",
+            workspaceLayout && "flex-col",
+          )}
+        >
+          {workspaceLayout ? (
+            // The file list sits above the diff, at most 45% of the pane, and reveals by height.
+            <div
+              className={disclosureShellClassName(fileTreeOpen, "max-h-[45%] shrink-0")}
+              aria-hidden={!fileTreeOpen}
+              inert={!fileTreeOpen}
+            >
+              <div className={DISCLOSURE_INNER_CLASS}>
+                {fileTreeMounted ? (
+                  <ReviewFileTreePanel
+                    className="border-l-0 bg-transparent"
+                    files={renderableFiles}
+                    selectedFilePath={activeFilePath}
+                    resolvedTheme={resolvedTheme}
+                    isLoading={activeReviewIsLoading}
+                    onSelectFile={selectFile}
+                    onClose={closeFileTree}
+                  />
+                ) : null}
+              </div>
+            </div>
+          ) : null}
           <div
             ref={patchViewportRef}
             // Not a control: mouseup only detects the end of a text selection in the diff.
@@ -1524,7 +1671,13 @@ export default function DiffPanel({
             className="diff-panel-viewport relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden"
             onMouseUp={diffSelectionAction.onContainerMouseUp}
           >
-            {activeReviewTruncated ? <DiffTruncationWarning className="m-2 mb-0" /> : null}
+            {activeReviewTruncated ? (
+              workspaceLayout ? (
+                <DiffTruncationWarning variant="workspace" className="mx-3 mb-2" />
+              ) : (
+                <DiffTruncationWarning className="m-2 mb-0" />
+              )
+            ) : null}
             <DiffPanelPatchViewport
               renderablePatch={renderablePatch}
               renderableFiles={renderableFiles}
@@ -1536,8 +1689,15 @@ export default function DiffPanel({
               onToggleFileCollapsed={toggleFileCollapsed}
               chatActions={diffFileChatActions}
               onBlameLine={blameEnabled ? showLineBlame : undefined}
+              workspaceLayout={workspaceLayout}
+              emptyState={workspaceEmptyState}
               isLoading={activeReviewIsLoading}
-              hasNoChanges={activeReviewHasNoChanges}
+              hasNoChanges={
+                activeReviewHasNoChanges ||
+                (workspaceLayout &&
+                  diffViewKind === "turn" &&
+                  orderedTurnDiffSummaries.length === 0)
+              }
               error={activeReviewError}
               refreshStatus={diffViewKind === "turn" ? checkpointDiffDisplay.refreshStatus : null}
               viewKind={diffViewKind}
@@ -1576,6 +1736,9 @@ export default function DiffPanel({
                 timestampFormat={settings.timestampFormat}
                 onReferenceInChat={referenceBlameLineInChat}
                 onClose={closeLineBlame}
+                {...(workspaceLayout
+                  ? { variant: "workspace" as const, boundsRef: patchViewportRef }
+                  : {})}
               />
             ) : null}
             {diffSelectionAction.pendingAction ? (
@@ -1587,7 +1750,7 @@ export default function DiffPanel({
               />
             ) : null}
           </div>
-          {hideHeader ? null : (
+          {hideHeader || workspaceLayout ? null : (
             <div
               className={disclosureWidthClassName(fileTreeOpen, "w-[min(42%,28rem)]", "shrink-0")}
               aria-hidden={!fileTreeOpen}

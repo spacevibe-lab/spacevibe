@@ -53,6 +53,10 @@ export function FileDiffCard(props: {
   collapsed?: boolean;
   /** Trailing header chrome (actions menu, collapse chevron). */
   renderHeaderTrailing?: () => ReactNode;
+  /** Leading header chrome (workspace variant: the collapse chevron). */
+  renderHeaderLeading?: () => ReactNode;
+  /** `workspace` renders the redesigned diff pane (card fill, single-blend tints, row header). */
+  variant?: "default" | "workspace";
   onLineClick?: ((line: DiffLineClickProps) => void) | undefined;
 }) {
   return (
@@ -64,7 +68,7 @@ export function FileDiffCard(props: {
         overflow: props.overflow ?? "scroll",
         theme: resolveDiffThemeName(props.theme),
         themeType: props.theme,
-        unsafeCSS: buildDiffPanelUnsafeCSS(props.theme),
+        unsafeCSS: buildDiffPanelUnsafeCSS(props.theme, props.variant ?? "default"),
         ...(props.collapsed !== undefined ? { collapsed: props.collapsed } : {}),
         ...(props.onLineClick ? { onLineClick: props.onLineClick } : {}),
       }}
@@ -73,6 +77,9 @@ export function FileDiffCard(props: {
           fileDiff={fileDiff}
           theme={props.theme}
           trailing={props.renderHeaderTrailing?.()}
+          {...(props.variant === "workspace"
+            ? { variant: "workspace" as const, leading: props.renderHeaderLeading?.() }
+            : {})}
         />
       )}
     />

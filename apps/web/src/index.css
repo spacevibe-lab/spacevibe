@@ -919,6 +919,14 @@
   --thread-status-needs-you: #fe9a00;
   --thread-status-working: #2b7fff;
   --thread-status-done: #00bc7d;
+  /* Diff text roles for the workspace diff pane (+N and -N counts, line numbers of changed
+     rows). Only the `workspace` variant of `buildDiffPanelUnsafeCSS` and the workspace file
+     header read them; the default diff rendering ignores them. Light values clear 4.5:1 on the
+     10% row tint. */
+  --diff-added-text: #016630;
+  --diff-removed-text: #c0262a;
+  --diff-added-number: #016630;
+  --diff-removed-number: #c0262a;
   --font-ui-family: var(
     --theme-font-ui-family,
     -apple-system,
@@ -1068,6 +1076,10 @@
     --input: --alpha(var(--color-white) / 5%);
     --ring: var(--color-neutral-500);
     --destructive-foreground: var(--color-red-400);
+    --diff-added-text: #00a240;
+    --diff-removed-text: #e02e2a;
+    --diff-added-number: #34d058;
+    --diff-removed-number: #f47067;
     --chart-1: oklch(0.87 0 0);
     --chart-2: oklch(0.556 0 0);
     --chart-3: oklch(0.439 0 0);
@@ -3424,6 +3436,18 @@ diffs-container {
 .diff-render-file [data-diff-file-header],
 .diff-render-file [data-file-info] {
   cursor: pointer;
+}
+
+/* Workspace diff pane: no card ring or fill per file; spacing between files comes from the list. */
+.diff-render-file[data-workspace-layout] {
+  border: 0;
+  border-radius: 0;
+  overflow: visible;
+  background: transparent;
+}
+
+.diff-render-file[data-workspace-layout] .diff-render-file__image-preview {
+  border-top: 0;
 }
 
 .diff-render-file__image-preview {
