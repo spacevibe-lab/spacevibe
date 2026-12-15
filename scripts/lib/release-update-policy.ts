@@ -1,6 +1,10 @@
 // FILE: release-update-policy.ts
 // Purpose: Resolves release identities and updater manifests while keeping
-// Stable, Beta and Remote feeds isolated from the historical compatibility line.
+// Stable, Beta and Remote feeds isolated from each other.
+// `bridgeVersion` is the clean-lane version floor (v0.1.0, the first SpaceVibe
+// tag, which has no GitHub Release). The `bridge` lane and the stable-channel
+// mirror are unused: SpaceVibe has no compatibility release to publish or
+// mirror onto, so keep `lane` set to `clean`.
 
 import { createHash } from "node:crypto";
 import {
@@ -106,7 +110,7 @@ export function resolveReleaseUpdatePolicy(
   }
   if (normalizedConfig.lane === "clean" && compareCoreVersions(requested.core, bridge.core) <= 0) {
     throw new Error(
-      `SpaceVibe releases must be newer than the compatibility release v${normalizedConfig.bridgeVersion}.`,
+      `SpaceVibe releases must be newer than the version floor v${normalizedConfig.bridgeVersion}.`,
     );
   }
 
