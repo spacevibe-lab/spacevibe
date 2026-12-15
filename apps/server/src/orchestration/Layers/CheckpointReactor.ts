@@ -163,6 +163,8 @@ type CheckpointThread = OrchestrationThreadShell | OrchestrationThread;
 export interface CheckpointReactorLiveOptions {
   /** Defaults to LIVE_TURN_DIFF_THROTTLE_WINDOW_MS. */
   readonly liveTurnDiffThrottleWindowMs?: number;
+  /** Clock the live turn-diff throttle reads. Defaults to Date.now; tests pin it. */
+  readonly liveTurnDiffNow?: () => number;
   /** Defaults to CHECKPOINT_IRRELEVANT_SCAN_INTERVAL_MS. */
   readonly irrelevantScanIntervalMs?: number;
 }
@@ -170,6 +172,7 @@ export interface CheckpointReactorLiveOptions {
 const make = Effect.fnUntraced(function* (options?: CheckpointReactorLiveOptions) {
   const liveTurnDiffThrottleWindowMs =
     options?.liveTurnDiffThrottleWindowMs ?? LIVE_TURN_DIFF_THROTTLE_WINDOW_MS;
+  const liveTurnDiffNow = options?.liveTurnDiffNow ?? Date.now;
   const irrelevantScanIntervalMs =
     options?.irrelevantScanIntervalMs ?? CHECKPOINT_IRRELEVANT_SCAN_INTERVAL_MS;
   const orchestrationEngine = yield* OrchestrationEngineService;
@@ -2097,7 +2100,7 @@ const make = Effect.fnUntraced(function* (options?: CheckpointReactorLiveOptions
         return Effect.void;
       }
       throttle.pending = undefined;
-      throttle.lastCaptureAt = Date.now();
+      throttle.lastCaptureAt = liveTurnDiffNow();
       const capture = withPinnedWorkspaceLease(captureLiveTurnDiff(pending.event));
       return (
         Option.isSome(pending.workspace)
@@ -2117,7 +2120,7 @@ const make = Effect.fnUntraced(function* (options?: CheckpointReactorLiveOptions
   const throttleLiveTurnDiff = Effect.fnUntraced(function* (
     event: Extract<ProviderRuntimeEvent, { type: "item.completed" }>,
   ) {
-    const now = Date.now();
+    const now = liveTurnDiffNow();
     const cachedThrottle = liveTurnDiffThrottles.get(event.threadId);
     const throttle =
       cachedThrottle?.terminalFence && cachedThrottle.terminalFence.turnId !== event.turnId

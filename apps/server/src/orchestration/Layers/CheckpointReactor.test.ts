@@ -581,6 +581,7 @@ describe("CheckpointReactor", () => {
     readonly startReactor?: boolean;
     readonly simulateProviderBaseline?: boolean;
     readonly liveTurnDiffThrottleWindowMs?: number;
+    readonly liveTurnDiffNow?: () => number;
     readonly hubWakes?: string[];
     readonly hubMonitorLive?: boolean;
     readonly hubRuntimeIngestion?: boolean;
@@ -647,9 +648,16 @@ describe("CheckpointReactor", () => {
     );
 
     const checkpointLayer = makeCheckpointReactorLive(
-      options?.liveTurnDiffThrottleWindowMs === undefined
+      options?.liveTurnDiffThrottleWindowMs === undefined && options?.liveTurnDiffNow === undefined
         ? undefined
-        : { liveTurnDiffThrottleWindowMs: options.liveTurnDiffThrottleWindowMs },
+        : {
+            ...(options.liveTurnDiffThrottleWindowMs === undefined
+              ? {}
+              : { liveTurnDiffThrottleWindowMs: options.liveTurnDiffThrottleWindowMs }),
+            ...(options.liveTurnDiffNow === undefined
+              ? {}
+              : { liveTurnDiffNow: options.liveTurnDiffNow }),
+          },
     );
     const hubAutomation = {
       list: () => Effect.succeed({ definitions: [], runs: [] }),
@@ -6345,12 +6353,16 @@ describe("CheckpointReactor", () => {
   );
 
   it("throttles live turn-diff captures per thread and ends a burst with its last edit", async () => {
-    // About twice the ~0.25 s the five drained edits below take locally.
+    // The throttle reads a pinned clock, so every edit below lands inside the
+    // window however long a loaded machine takes to run the inline git
+    // captures. The window is still the real delay before a trailing capture.
     const throttleWindowMs = 500;
+    const pinnedNow = Date.now();
     const harness = await createHarness({
       seedFilesystemCheckpoints: false,
       providerName: "claudeAgent",
       liveTurnDiffThrottleWindowMs: throttleWindowMs,
+      liveTurnDiffNow: () => pinnedNow,
     });
     const threadId = ThreadId.makeUnsafe("thread-1");
     const turnId = asTurnId("turn-claude-burst");
