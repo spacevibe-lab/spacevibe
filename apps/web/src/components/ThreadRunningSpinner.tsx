@@ -20,7 +20,13 @@ const CANVAS = 15;
 const LINE_WIDTH = 2;
 const RADIUS = (CANVAS - LINE_WIDTH) / 2;
 const CIRCUMFERENCE = 2 * Math.PI * RADIUS;
-const ARC_LENGTH = (0.72 - 0.16) * CIRCUMFERENCE;
+/** Where the arc starts, as a fraction of a turn clockwise from 3 o'clock. */
+export const RUNNING_SPINNER_ARC_START = 0.16;
+const ARC_END = 0.72;
+const ARC_LENGTH = (ARC_END - RUNNING_SPINNER_ARC_START) * CIRCUMFERENCE;
+/** One turn of `animate-spin-stepped` (index.css): 1.3s in 26 steps from the timeline origin. */
+export const RUNNING_SPINNER_TURN_MS = 1300;
+export const RUNNING_SPINNER_TURN_STEPS = 26;
 // Dashed ring for background work: 2-unit dashes over a 4.6-unit period.
 const BACKGROUND_DASH = "2 2.6";
 
@@ -54,7 +60,7 @@ export function ThreadRunningSpinner({ className }: { className?: string }) {
         strokeWidth={LINE_WIDTH}
         strokeLinecap="round"
         strokeDasharray={`${ARC_LENGTH} ${CIRCUMFERENCE}`}
-        strokeDashoffset={-0.16 * CIRCUMFERENCE}
+        strokeDashoffset={-RUNNING_SPINNER_ARC_START * CIRCUMFERENCE}
       />
     </svg>
   );

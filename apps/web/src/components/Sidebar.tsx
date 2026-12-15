@@ -6342,7 +6342,7 @@ export default function Sidebar() {
           />
         ) : trailingStatus ? (
           <span className={THREAD_ROW_META_CHIP_HOVER_FADE_CLASS_NAME}>
-            <SidebarStatusShapeGlyph status={trailingStatus} />
+            <SidebarStatusShapeGlyph status={trailingStatus} playsFinishTransition />
           </span>
         ) : null}
         {input.hoverActions}

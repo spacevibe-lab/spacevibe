@@ -18,6 +18,12 @@
   --animate-spin-stepped: spin-stepped 1.3s steps(26, end) infinite;
   /* Same 50ms step, half the speed: background work that keeps going without you. */
   --animate-spin-stepped-slow: spin-stepped 2.6s steps(52, end) infinite;
+  /* D21 finish transition, 400ms once: the spinner's arc closes into the done ring
+     while its faint track fades, then the check draws in. The ring starts at the
+     spinner's stroke (2 of 15 units, 3.2 of the done glyph's 24) and thins to 2. */
+  --animate-thread-finish-track: thread-finish-track 200ms ease-out both;
+  --animate-thread-finish-ring: thread-finish-ring 200ms ease-out both;
+  --animate-thread-finish-check: thread-finish-check 200ms ease-out 200ms both;
   --font-sans: var(--font-ui-family);
   /* Font sizes that follow the size chosen in Settings (useAppTypography). */
   --text-ui: var(--app-font-size-ui);
@@ -111,6 +117,34 @@
   @keyframes spin-stepped {
     to {
       transform: rotate(360deg);
+    }
+  }
+  @keyframes thread-finish-track {
+    from {
+      opacity: 0.22;
+    }
+    to {
+      opacity: 0;
+    }
+  }
+  @keyframes thread-finish-ring {
+    from {
+      stroke-dashoffset: 0.44;
+      stroke: var(--thread-status-working);
+      stroke-width: 3.2px;
+    }
+    to {
+      stroke-dashoffset: 0;
+      stroke: var(--thread-status-done);
+      stroke-width: 2px;
+    }
+  }
+  @keyframes thread-finish-check {
+    from {
+      stroke-dashoffset: 1;
+    }
+    to {
+      stroke-dashoffset: 0;
     }
   }
 }

@@ -2,6 +2,8 @@
 // Purpose: Keep thread status and draft glyphs identical across classic and Activity sidebar rows.
 // Layer: Sidebar UI primitive
 
+import { useState } from "react";
+
 import { StatusDot } from "~/components/ui/status-chip";
 import {
   AwaitingInputStatusIcon,
@@ -13,7 +15,13 @@ import {
 } from "~/lib/icons";
 import { cn } from "~/lib/utils";
 import { THREAD_STATUS_LABEL_KEYS, type ThreadStatusPill } from "./Sidebar.logic";
-import { ThreadBackgroundWorkSpinner, ThreadRunningSpinner } from "./ThreadRunningSpinner";
+import {
+  RUNNING_SPINNER_ARC_START,
+  RUNNING_SPINNER_TURN_MS,
+  RUNNING_SPINNER_TURN_STEPS,
+  ThreadBackgroundWorkSpinner,
+  ThreadRunningSpinner,
+} from "./ThreadRunningSpinner";
 import { useTranslation } from "~/i18n";
 
 export function SidebarUnreadCompletionGlyph({ className }: { className?: string }) {
@@ -96,6 +104,85 @@ export function SidebarStatusTrailingGlyph({ status }: { status: ThreadStatusPil
   );
 }
 
+const SPINNER_LABELS: ReadonlySet<ThreadStatusPill["label"]> = new Set([
+  "Working",
+  "Connecting",
+  "Preparing worktree",
+]);
+
+/**
+ * True once this glyph has gone from the spinner straight to Completed while mounted (D21).
+ * A glyph that mounts as Completed (load, a project expanded, a view switched) stays false, so
+ * the finish transition never replays; it stays true while Completed so the drawn glyph is kept.
+ */
+function useFinishedWhileShown(label: ThreadStatusPill["label"]): boolean {
+  const [previousLabel, setPreviousLabel] = useState(label);
+  const [finishedWhileShown, setFinishedWhileShown] = useState(false);
+  if (label !== previousLabel) {
+    setPreviousLabel(label);
+    setFinishedWhileShown(label === "Completed" && SPINNER_LABELS.has(previousLabel));
+  }
+  return finishedWhileShown;
+}
+
+/**
+ * The angle, clockwise from 3 o'clock, where the running spinner's arc starts right now. Every
+ * spinner is pinned to the document timeline origin (`animationTimelineSync.ts`), so its stepped
+ * rotation follows from the timeline's current time.
+ */
+function readRunningSpinnerArcStartDegrees(): number {
+  const now = Number(document.timeline?.currentTime ?? 0);
+  const step = Math.floor(
+    ((now % RUNNING_SPINNER_TURN_MS) / RUNNING_SPINNER_TURN_MS) * RUNNING_SPINNER_TURN_STEPS,
+  );
+  return (step / RUNNING_SPINNER_TURN_STEPS + RUNNING_SPINNER_ARC_START) * 360;
+}
+
+/**
+ * The done glyph drawn once from the spinner (D21): the arc closes, from where the spinner left
+ * it, into a ring that turns from the working blue to the done green, then the check draws in,
+ * 400ms in all (`index.css` `--animate-thread-finish-*`). Its resting frame is the
+ * `circle-check` outline of the static done glyph, and reduced motion shows that frame directly.
+ */
+function ThreadFinishGlyph() {
+  const [arcStartDegrees] = useState(readRunningSpinnerArcStartDegrees);
+  return (
+    <svg
+      aria-hidden="true"
+      data-finish-transition=""
+      viewBox="0 0 24 24"
+      fill="none"
+      strokeWidth={2}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className="size-3"
+    >
+      <circle
+        cx={12}
+        cy={12}
+        r={10}
+        strokeWidth={2.24}
+        className="animate-thread-finish-track stroke-thread-status-working opacity-0 motion-reduce:animate-none"
+      />
+      <circle
+        cx={12}
+        cy={12}
+        r={10}
+        pathLength={1}
+        strokeDasharray="1 1"
+        transform={`rotate(${arcStartDegrees} 12 12)`}
+        className="animate-thread-finish-ring stroke-thread-status-done motion-reduce:animate-none"
+      />
+      <path
+        d="m9 12 2 2 4-4"
+        pathLength={1}
+        strokeDasharray="1 1"
+        className="animate-thread-finish-check stroke-thread-status-done motion-reduce:animate-none"
+      />
+    </svg>
+  );
+}
+
 const NEEDS_YOU_TONE_CLASS_NAME = "text-thread-status-needs-you";
 
 const WORKING_TONE_CLASS_NAME = "text-thread-status-working";
@@ -107,8 +194,19 @@ const WORKING_TONE_CLASS_NAME = "text-thread-status-working";
  * dashed ring. Done and unread: the circle-check outline. The state name is the tooltip and
  * the accessible name.
  */
-export function SidebarStatusShapeGlyph({ status }: { status: ThreadStatusPill }) {
+export function SidebarStatusShapeGlyph({
+  status,
+  playsFinishTransition,
+}: {
+  status: ThreadStatusPill;
+  /**
+   * Set on a thread row only. A collapsed project row's glyph stands for whichever of its threads
+   * is most urgent, so its spinner turning into Completed can mean another thread surfaced.
+   */
+  playsFinishTransition?: boolean;
+}) {
   const { t } = useTranslation();
+  const finishedWhileShown = useFinishedWhileShown(status.label) && playsFinishTransition === true;
   const label =
     status.label === "In Background" && (status.backgroundTaskCount ?? 0) > 0
       ? t("workspace:inBackground2", {
@@ -130,7 +228,11 @@ export function SidebarStatusShapeGlyph({ status }: { status: ThreadStatusPill }
       case "In Background":
         return <ThreadBackgroundWorkSpinner className={WORKING_TONE_CLASS_NAME} />;
       case "Completed":
-        return <CircleCheckIcon className="size-3 text-thread-status-done" />;
+        return finishedWhileShown ? (
+          <ThreadFinishGlyph />
+        ) : (
+          <CircleCheckIcon className="size-3 text-thread-status-done" />
+        );
       case "Working":
       case "Connecting":
       case "Preparing worktree":

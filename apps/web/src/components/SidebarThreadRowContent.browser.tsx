@@ -200,6 +200,17 @@ describe("SidebarThreadRowTwoLineContent", () => {
   });
 });
 
+function finishTransitionOf(container: Element) {
+  return container.querySelector("svg[data-finish-transition]");
+}
+
+function animationEndTimes(svg: Element) {
+  return svg
+    .getAnimations({ subtree: true })
+    .map((animation) => Number(animation.effect?.getComputedTiming().endTime ?? 0))
+    .toSorted((a, b) => a - b);
+}
+
 describe("SidebarStatusShapeGlyph", () => {
   afterEach(() => {
     document.body.innerHTML = "";
@@ -238,6 +249,70 @@ describe("SidebarStatusShapeGlyph", () => {
         );
       }
       expect(shapes.size).toBe(labels.length);
+    } finally {
+      await screen.unmount();
+    }
+  });
+
+  it("draws the done glyph from the spinner once when a shown thread finishes (D21)", async () => {
+    const screen = await render(
+      <SidebarStatusShapeGlyph status={statusPill("Working")} playsFinishTransition />,
+    );
+    try {
+      expect(finishTransitionOf(screen.container)).toBeNull();
+      const spinner = screen.container.querySelector("svg")!;
+      const { a, b } = new DOMMatrix(getComputedStyle(spinner).transform);
+      const spinnerDegrees = (Math.atan2(b, a) * 180) / Math.PI;
+      await screen.rerender(
+        <SidebarStatusShapeGlyph status={statusPill("Completed")} playsFinishTransition />,
+      );
+      await expect.element(screen.getByRole("img", { name: "Completed" })).toBeVisible();
+      const drawn = finishTransitionOf(screen.container);
+      expect(drawn).not.toBeNull();
+      expect(animationEndTimes(drawn!)).toEqual([200, 200, 400]);
+      // The ring closes from where the spinner's arc was (0.16 of a turn past its rotation),
+      // give or take the one 1/26-turn step the spinner may take between the two reads.
+      const ringDegrees = Number(
+        /rotate\(([-\d.]+)/.exec(
+          drawn!.querySelectorAll("circle")[1]!.getAttribute("transform")!,
+        )![1],
+      );
+      const offset = ((((ringDegrees - spinnerDegrees - 0.16 * 360) % 360) + 540) % 360) - 180;
+      expect(Math.abs(offset)).toBeLessThanOrEqual(360 / 26 + 0.5);
+
+      // A later render with the same state keeps the drawn glyph instead of starting over.
+      await screen.rerender(
+        <SidebarStatusShapeGlyph status={statusPill("Completed")} playsFinishTransition />,
+      );
+      expect(finishTransitionOf(screen.container)).toBe(drawn);
+    } finally {
+      await screen.unmount();
+    }
+  });
+
+  it("shows the done glyph without the transition when it mounts done or leaves a needs-you state", async () => {
+    const glyph = (label: ThreadStatusPill["label"]) => (
+      <SidebarStatusShapeGlyph status={statusPill(label)} playsFinishTransition />
+    );
+    const screen = await render(glyph("Completed"));
+    try {
+      await expect.element(screen.getByRole("img", { name: "Completed" })).toBeVisible();
+      expect(finishTransitionOf(screen.container)).toBeNull();
+
+      await screen.rerender(glyph("Pending Approval"));
+      await screen.rerender(glyph("Completed"));
+      expect(finishTransitionOf(screen.container)).toBeNull();
+    } finally {
+      await screen.unmount();
+    }
+  });
+
+  it("keeps a collapsed project row's glyph still when its spinner gives way to Completed", async () => {
+    const screen = await render(<SidebarStatusShapeGlyph status={statusPill("Working")} />);
+    try {
+      await screen.rerender(<SidebarStatusShapeGlyph status={statusPill("Completed")} />);
+      await expect.element(screen.getByRole("img", { name: "Completed" })).toBeVisible();
+      expect(finishTransitionOf(screen.container)).toBeNull();
     } finally {
       await screen.unmount();
     }

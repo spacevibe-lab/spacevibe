@@ -444,7 +444,7 @@ export function ActivityThreadRow({
                     hasRowActions && sidebarHoverRevealHideClassName("activity-row"),
                   )}
                 >
-                  <SidebarStatusShapeGlyph status={trailingStatus} />
+                  <SidebarStatusShapeGlyph status={trailingStatus} playsFinishTransition />
                 </span>
               ) : null}
             </span>
