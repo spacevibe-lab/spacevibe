@@ -1522,15 +1522,39 @@ export const makeGitCore = (options?: { executeOverride?: GitCoreShape["execute"
     const ensureRemote: GitCoreShape["ensureRemote"] = (input) =>
       Effect.gen(function* () {
         const preferredName = sanitizeRemoteName(input.preferredName);
-        const normalizedTargetUrl = normalizeRemoteUrl(input.url);
         const remoteFetchUrls = yield* runGitStdout(
           "GitCore.ensureRemote.listRemoteUrls",
           input.cwd,
           ["remote", "-v"],
         ).pipe(Effect.map((stdout) => parseRemoteFetchUrls(stdout)));
+        // `git remote -v` prints URLs after `url.<base>.insteadOf` rewriting, so rewrite the
+        // target the same way (`ls-remote --get-url` does not touch the network); otherwise an
+        // existing remote looks new and a duplicate `origin-1` gets added. Skip values git
+        // would read as an option or resolve as a remote name instead of rewriting.
+        const rewrittenTargetUrl =
+          input.url.startsWith("-") || remoteFetchUrls.has(input.url)
+            ? ""
+            : yield* runGitStdout(
+                "GitCore.ensureRemote.resolveUrl",
+                input.cwd,
+                ["ls-remote", "--get-url", input.url],
+                true,
+              ).pipe(
+                Effect.map((stdout) => stdout.trim()),
+                Effect.catch((error) =>
+                  Effect.logWarning("GitCore.ensureRemote could not resolve url.insteadOf", {
+                    error: error.message,
+                  }).pipe(Effect.as("")),
+                ),
+              );
+        const normalizedTargetUrls = new Set(
+          [input.url, rewrittenTargetUrl]
+            .filter((url) => url.length > 0)
+            .map((url) => normalizeRemoteUrl(url)),
+        );
 
         for (const [remoteName, remoteUrl] of remoteFetchUrls.entries()) {
-          if (normalizeRemoteUrl(remoteUrl) === normalizedTargetUrl) {
+          if (normalizedTargetUrls.has(normalizeRemoteUrl(remoteUrl))) {
             return remoteName;
           }
         }
