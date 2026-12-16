@@ -18,6 +18,9 @@ export function ProviderUpdateAction(props: {
   active: boolean;
   disabled: boolean;
   onUpdate: (provider: ProviderKind, instanceId?: ProviderInstanceId) => void;
+  /** Defaults to the compact outline button of the agents list. */
+  size?: "xs" | "default";
+  variant?: "outline" | "secondary";
 }) {
   const { t } = useTranslation();
 
@@ -25,8 +28,8 @@ export function ProviderUpdateAction(props: {
   return (
     <Button
       type="button"
-      size="xs"
-      variant="outline"
+      size={props.size ?? "xs"}
+      variant={props.variant ?? "outline"}
       disabled={props.disabled}
       title={
         advisory?.updateCommand ? t("workspace:run", { value0: advisory.updateCommand }) : undefined
@@ -39,9 +42,11 @@ export function ProviderUpdateAction(props: {
       }}
     >
       {props.active ? (
-        <Loader2Icon className="size-3.5 animate-spin" />
+        <Loader2Icon
+          className={props.size === "default" ? "size-4 animate-spin" : "size-3.5 animate-spin"}
+        />
       ) : (
-        <DownloadIcon className="size-3.5" />
+        <DownloadIcon className={props.size === "default" ? "size-4" : "size-3.5"} />
       )}
       {props.active ? t("settings:providers_updating") : t("computer:providerUpdates_update")}
     </Button>

@@ -16,7 +16,7 @@ import { ArchiveIcon } from "~/lib/icons";
 import { deleteArchivedThreadsFromClient } from "~/lib/archivedThreadDelete";
 import { formatRelativeTime } from "~/lib/relativeTime";
 import { serverQueryKeys, serverWorktreesQueryOptions } from "~/lib/serverReactQuery";
-import { unarchiveThreadFromClient } from "~/lib/threadArchive";
+import { archivedRootThreads, unarchiveThreadFromClient } from "~/lib/threadArchive";
 import { cn } from "~/lib/utils";
 import { ensureNativeApi, readNativeApi } from "~/nativeApi";
 import { SETTINGS_CARD_ROW_DESCRIPTION_CLASS_NAME } from "~/settingsPanelStyles";
@@ -272,17 +272,7 @@ export function ArchivedSettingsPanel({ active }: { readonly active: boolean }) 
   const threadShells = useStore(useMemo(() => createThreadShellsSelector(), []));
   const projects = useStore((store) => store.projects);
   const archivedGroups = useMemo(() => {
-    // Represent each archived subtree once. Normally that is a top-level thread;
-    // a child whose parent is still active/missing is also a root and must remain
-    // visible so legacy retention state can be recovered.
-    const archivedThreadIds = new Set(
-      threadShells.filter((thread) => thread.archivedAt != null).map((thread) => thread.id),
-    );
-    const archivedThreads = threadShells.filter((thread) => {
-      if (thread.archivedAt == null) return false;
-      const parentThreadId = thread.parentThreadId ?? null;
-      return parentThreadId === null || !archivedThreadIds.has(parentThreadId);
-    });
+    const archivedThreads = archivedRootThreads(threadShells);
     const knownProjectIds = new Set(projects.map((project) => project.id));
     const groups: Array<{
       project: (typeof projects)[number] | null;

@@ -14,11 +14,15 @@ import {
 
 const POLL_INTERVAL_MS = 3_000;
 
-export function useRemoteHostState(): {
+export function useRemoteHostState(options?: {
+  /** False reads once on mount instead of every few seconds (Settings › Overview's count). */
+  readonly poll?: boolean;
+}): {
   readonly state: RemoteHostState | null;
   readonly loadError: string | null;
   readonly refresh: () => Promise<void>;
 } {
+  const poll = options?.poll ?? true;
   const [state, setState] = useState<RemoteHostState | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const mounted = useRef(true);
@@ -43,12 +47,12 @@ export function useRemoteHostState(): {
   useEffect(() => {
     mounted.current = true;
     void refresh();
-    const timer = setInterval(() => void refresh(), POLL_INTERVAL_MS);
+    const timer = poll ? setInterval(() => void refresh(), POLL_INTERVAL_MS) : undefined;
     return () => {
       mounted.current = false;
-      clearInterval(timer);
+      if (timer !== undefined) clearInterval(timer);
     };
-  }, [refresh]);
+  }, [poll, refresh]);
 
   return { state, loadError, refresh };
 }

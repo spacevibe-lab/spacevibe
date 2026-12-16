@@ -2,7 +2,7 @@
 // Purpose: "Control other devices" — confirmed pairings on this controller,
 //          the window's current destination, and adding a computer.
 // Layer: Settings UI components
-// Exports: ConnectionsOtherComputers
+// Exports: ConnectionsOtherComputers, controllableOtherComputers
 
 import type { AccountHost } from "@spacevibe/contracts";
 import { useCallback, useState } from "react";
@@ -32,6 +32,27 @@ function fail(title: string, cause: unknown, fallback = "Try again in a moment."
     title,
     description: accountErrorMessage(cause, fallback),
   });
+}
+
+/**
+ * The other computers this one can control. Account registration is not pairing: only
+ * identities trusted by this controller count, and independent installations are never
+ * collapsed by their display name. Shared with Settings › Overview.
+ */
+export function controllableOtherComputers(
+  remote: Pick<ReturnType<typeof useHosts>, "hosts" | "enrollment">,
+  connections: Pick<ReturnType<typeof useHostConnections>, "pairedHosts">,
+): AccountHost[] {
+  const localHostId = remote.enrollment?.host?.id;
+  const localEnvironmentId = readExecutionContext()?.controller.environmentId;
+  return remote.hosts.filter(
+    (host) =>
+      host.id !== localHostId &&
+      host.environmentId !== localEnvironmentId &&
+      connections.pairedHosts?.some(
+        (paired) => paired.hostId === host.id && paired.environmentId === host.environmentId,
+      ),
+  );
 }
 
 /** Rendered only when signed in with remote connections available. */
@@ -130,19 +151,8 @@ export function ConnectionsOtherComputers() {
   };
 
   const hostsError = remote.hostsQuery.error ?? connections.connectionsQuery.error;
-  const localHostId = remote.enrollment?.host?.id;
-  const localEnvironmentId = readExecutionContext()?.controller.environmentId;
-  // Account registration is not pairing. Only show identities trusted by this
-  // controller; never collapse independent installations by their display name.
   const pairedHosts = connections.pairedHosts;
-  const hosts = remote.hosts.filter(
-    (host) =>
-      host.id !== localHostId &&
-      host.environmentId !== localEnvironmentId &&
-      pairedHosts?.some(
-        (paired) => paired.hostId === host.id && paired.environmentId === host.environmentId,
-      ),
-  );
+  const hosts = controllableOtherComputers(remote, connections);
 
   return (
     <>

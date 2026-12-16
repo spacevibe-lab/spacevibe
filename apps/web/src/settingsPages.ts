@@ -14,6 +14,7 @@ import {
 } from "./settingsNavigation";
 
 export const SETTINGS_PAGE_IDS = [
+  "overview",
   "agents",
   "usage",
   "tools",
@@ -29,7 +30,7 @@ export type SettingsPageId = (typeof SETTINGS_PAGE_IDS)[number];
 export type SettingsPageGroupId = "agentsAndTools" | "workspace" | "thisComputer";
 
 /** The page a settings route opens on when the URL names neither a page nor a section. */
-export const DEFAULT_SETTINGS_PAGE: SettingsPageId = "agents";
+export const DEFAULT_SETTINGS_PAGE: SettingsPageId = "overview";
 
 export const SETTINGS_PAGE_GROUPS: ReadonlyArray<{ id: SettingsPageGroupId; label: string }> = [
   { id: "agentsAndTools", label: "settings:pageGroup_agentsAndTools" },
@@ -39,16 +40,27 @@ export const SETTINGS_PAGE_GROUPS: ReadonlyArray<{ id: SettingsPageGroupId; labe
 
 export type SettingsPage = {
   id: SettingsPageId;
-  group: SettingsPageGroupId;
+  /** Null for a page listed above the groups (Overview). */
+  group: SettingsPageGroupId | null;
   /** English source key, translated at render time. */
   label: string;
   /** Stored icon name, drawn by lib/namedIcons.tsx. */
   icon: string;
-  /** The sections the page shows, top to bottom. Every section belongs to exactly one page. */
+  /**
+   * The sections the page shows, top to bottom. Every section belongs to exactly one page;
+   * a page with none (Overview) draws its own content.
+   */
   sections: readonly SettingsSectionId[];
 };
 
 const ALL_SETTINGS_PAGES: readonly SettingsPage[] = [
+  {
+    id: "overview",
+    group: null,
+    label: "settings:page_overview",
+    icon: "layout-grid",
+    sections: [],
+  },
   {
     id: "agents",
     group: "agentsAndTools",
@@ -118,10 +130,11 @@ const ALL_SETTINGS_PAGES: readonly SettingsPage[] = [
 export function settingsPages(
   isAvailable: (section: SettingsSectionId) => boolean = isSettingsSectionAvailable,
 ): SettingsPage[] {
-  return ALL_SETTINGS_PAGES.map((page) => ({
-    ...page,
-    sections: page.sections.filter((section) => isAvailable(section)),
-  })).filter((page) => page.sections.length > 0);
+  return ALL_SETTINGS_PAGES.flatMap((page) => {
+    const sections = page.sections.filter((section) => isAvailable(section));
+    // A page whose sections are all unavailable is dropped; Overview declares none.
+    return sections.length > 0 || page.sections.length === 0 ? [{ ...page, sections }] : [];
+  });
 }
 
 export const SETTINGS_PAGES: readonly SettingsPage[] = settingsPages();
@@ -194,5 +207,6 @@ export function settingsPageNavSearch(page: SettingsPageId) {
 export function settingsRouteSection(search: Record<string, unknown>): SettingsSectionId {
   if (typeof search.section === "string") return normalizeSettingsSection(search.section);
   const { sections } = settingsPage(resolveSettingsPage(search));
-  return sections.find((section) => isHostSettingsSection(section)) ?? sections[0]!;
+  // Overview reads this computer's agents and storage, so it routes like General.
+  return sections.find((section) => isHostSettingsSection(section)) ?? sections[0] ?? "general";
 }

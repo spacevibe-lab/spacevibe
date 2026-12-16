@@ -5,12 +5,7 @@
 // Layer: Settings panel
 // Exports: ProvidersSettingsPanel, ProvidersSettingsPanelProps
 
-import {
-  PROVIDER_DISPLAY_NAMES,
-  type ProviderInstanceId,
-  type ProviderKind,
-  type ServerProviderStatus,
-} from "@spacevibe/contracts";
+import { type ProviderKind, type ServerProviderStatus } from "@spacevibe/contracts";
 import {
   closestCenter,
   DndContext,
@@ -39,18 +34,11 @@ import { findUsableProviderStatus, providerStatusInstanceKey } from "~/lib/provi
 import { providerSetupStatusLabel } from "~/lib/providerSetupStatus";
 import {
   hasReconciledServerProviderStatuses,
-  serverConfigQueryOptions,
-  serverQueryKeys,
   serverSettingsQueryOptions,
 } from "~/lib/serverReactQuery";
 import { cn } from "~/lib/utils";
-import { ensureNativeApi } from "~/nativeApi";
 import { isProviderKind, sameProviderOrder } from "~/providerOrdering";
-import {
-  getVisibleProviderUpdateStatuses,
-  isProviderUpdateActive,
-  withProviderUpdateTimeout,
-} from "~/providerUpdates";
+import { isProviderUpdateActive } from "~/providerUpdates";
 import { SETTINGS_TARGETS } from "~/settingsNavigation";
 import {
   SETTINGS_CARD_ROW_CLASS_NAME,
@@ -63,7 +51,6 @@ import { Button } from "../../ui/button";
 import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "../../ui/collapsible";
 import { DisclosureChevron } from "../../ui/DisclosureChevron";
 import { Switch } from "../../ui/switch";
-import { toastManager } from "../../ui/toast";
 import { SettingResetButton, useSettingsRestoreSignal } from "../SettingControls";
 import {
   SettingsCard,
@@ -84,11 +71,8 @@ import {
   type ProviderVisibilityOption,
 } from "./providerInstallSettings";
 import { ProviderUpdateAction } from "./ProviderUpdateAction";
-import {
-  providerStatusDisplayName,
-  providerUpdateFailureMessage,
-  providerUpdateStatusLabel,
-} from "./providerUpdateLabels";
+import { useOutdatedProviderStatuses, useProviderUpdateRunner } from "./useProviderUpdates";
+import { providerStatusDisplayName, providerUpdateStatusLabel } from "./providerUpdateLabels";
 
 function setProviderListMembership(
   current: ReadonlyArray<ProviderKind>,
@@ -121,7 +105,6 @@ export function ProvidersSettingsPanel({
   const { t } = useTranslation();
 
   const queryClient = useQueryClient();
-  const serverConfigQuery = useQuery(serverConfigQueryOptions());
   const localProviderStatuses = useProviderStatusesForLocalConfig();
   const refreshProviderStatuses = useRefreshProviderStatusesNow();
   const [refreshingProviders, setRefreshingProviders] = useState(false);
@@ -134,9 +117,7 @@ export function ProvidersSettingsPanel({
       ...(providerTarget ? { [providerTarget]: true } : {}),
     }),
   );
-  const [updatingProviders, setUpdatingProviders] = useState<ReadonlySet<ProviderInstanceId>>(
-    () => new Set(),
-  );
+  const { updatingProviders, runProviderUpdate } = useProviderUpdateRunner();
   const providerEnablementMutationInFlightRef = useRef(false);
   const [providerEnablementMutationPending, setProviderEnablementMutationPending] = useState(false);
   const [disabledProvidersOpen, setDisabledProvidersOpen] = useState(false);
@@ -201,32 +182,8 @@ export function ProvidersSettingsPanel({
         ] as const,
     ),
   );
-  const providerUpdateServerSettings = useMemo(
-    () =>
-      serverSettingsQuery.data
-        ? {
-            ...serverSettingsQuery.data,
-            enableProviderUpdateChecks: settings.enableProviderUpdateChecks,
-          }
-        : null,
-    [serverSettingsQuery.data, settings.enableProviderUpdateChecks],
-  );
-  const outdatedProviderStatuses = useMemo(
-    () =>
-      getVisibleProviderUpdateStatuses({
-        providers: serverConfigQuery.data?.providers ?? [],
-        hiddenProviders: settings.hiddenProviders,
-        serverSettings: providerUpdateServerSettings,
-      }).filter(
-        (status) => !disabledProviderSet.has((status.driver ?? status.provider) as ProviderKind),
-      ),
-    [
-      disabledProviderSet,
-      providerUpdateServerSettings,
-      serverConfigQuery.data?.providers,
-      settings.hiddenProviders,
-    ],
-  );
+  const { outdatedProviderStatuses, providerUpdateServerSettings } =
+    useOutdatedProviderStatuses(settings);
   const outdatedProviderCount = outdatedProviderStatuses.length;
   const providerEnablementDirty = !setsEqual(
     new Set(settings.disabledProviders),
@@ -279,75 +236,6 @@ export function ProvidersSettingsPanel({
       updateSettings({ providerOrder: arrayMove([...settings.providerOrder], fromIndex, toIndex) });
     },
     [settings.providerOrder, updateSettings],
-  );
-
-  const runProviderUpdate = useCallback(
-    async (provider: ProviderKind, instanceId?: ProviderInstanceId) => {
-      const targetId = instanceId ?? provider;
-      if (updatingProviders.has(targetId)) return;
-      setUpdatingProviders((current) => new Set(current).add(targetId));
-      await withProviderUpdateTimeout({
-        provider,
-        request: ensureNativeApi().server.updateProvider({
-          provider,
-          ...(instanceId ? { instanceId } : {}),
-        }),
-      })
-        .then((result) => {
-          const refreshedProvider = result.providers.find(
-            (status) =>
-              (status.driver ?? status.provider) === provider &&
-              providerStatusInstanceKey(status) === targetId,
-          );
-          const failureMessage = providerUpdateFailureMessage(refreshedProvider);
-          if (failureMessage) {
-            const manualCommand = refreshedProvider?.versionAdvisory?.updateCommand?.trim();
-            toastManager.add({
-              type: "error",
-              title: t("settings:couldNotUpdate", {
-                value0: refreshedProvider
-                  ? providerStatusDisplayName(refreshedProvider)
-                  : PROVIDER_DISPLAY_NAMES[provider],
-              }),
-              description: manualCommand
-                ? t("settings:copyTheCommandBelowToUpdateManuallyInA", {
-                    value0: failureMessage,
-                  })
-                : failureMessage,
-              ...(manualCommand ? { data: { copyText: manualCommand } } : {}),
-            });
-            return;
-          }
-          toastManager.add({
-            type: "success",
-            title: t("settings:updateFinished", {
-              value0: refreshedProvider
-                ? providerStatusDisplayName(refreshedProvider)
-                : PROVIDER_DISPLAY_NAMES[provider],
-            }),
-            description: t("settings:newSessionsWillUseTheRefreshedProvider"),
-          });
-        })
-        .catch((error: unknown) => {
-          toastManager.add({
-            type: "error",
-            title: t("settings:couldNotUpdate", { value0: PROVIDER_DISPLAY_NAMES[provider] }),
-            description:
-              error instanceof Error ? error.message : t("settings:theProviderUpdateFailed"),
-          });
-        })
-        .finally(async () => {
-          await queryClient
-            .invalidateQueries({ queryKey: serverQueryKeys.config() })
-            .catch(() => undefined);
-          setUpdatingProviders((current) => {
-            const next = new Set(current);
-            next.delete(targetId);
-            return next;
-          });
-        });
-    },
-    [queryClient, updatingProviders, t],
   );
 
   if (!active) return null;

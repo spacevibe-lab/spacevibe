@@ -1,7 +1,8 @@
 // FILE: threadArchive.ts
 // Purpose: Dispatches thread archive/unarchive commands from the client.
 // Layer: Web orchestration helper
-// Exports: archiveThreadFromClient, unarchiveThreadFromClient, isThreadAlreadyUnarchivedError
+// Exports: archiveThreadFromClient, unarchiveThreadFromClient, isThreadAlreadyUnarchivedError,
+//          archivedRootThreads
 
 import type { NativeApi, ThreadId } from "@spacevibe/contracts";
 import {
@@ -12,6 +13,28 @@ import {
 import { newCommandId } from "./utils";
 
 type ThreadCommandDispatcher = Pick<NativeApi["orchestration"], "dispatchCommand">;
+
+/**
+ * Each archived subtree once: normally a top-level thread, but a child whose parent is still
+ * active or missing is a root too, so legacy retention state stays recoverable. Settings ›
+ * Archive lists these, and Overview counts them.
+ */
+export function archivedRootThreads<
+  T extends {
+    readonly id: ThreadId;
+    readonly archivedAt?: string | null | undefined;
+    readonly parentThreadId?: ThreadId | null | undefined;
+  },
+>(threads: ReadonlyArray<T>): T[] {
+  const archivedThreadIds = new Set(
+    threads.filter((thread) => thread.archivedAt != null).map((thread) => thread.id),
+  );
+  return threads.filter((thread) => {
+    if (thread.archivedAt == null) return false;
+    const parentThreadId = thread.parentThreadId ?? null;
+    return parentThreadId === null || !archivedThreadIds.has(parentThreadId);
+  });
+}
 
 // Archives a thread on the server. Archived threads are hidden from the sidebar
 // but can be restored later via {@link unarchiveThreadFromClient}.

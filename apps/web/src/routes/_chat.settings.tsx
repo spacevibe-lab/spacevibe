@@ -50,6 +50,7 @@ import { ChatsSettingsView } from "../components/settings/views/ChatsSettingsVie
 import { GeneralSettingsView } from "../components/settings/views/GeneralSettingsView";
 import { LayoutSettingsView } from "../components/settings/views/LayoutSettingsView";
 import { PrivacySettingsView } from "../components/settings/views/PrivacySettingsView";
+import { SettingsOverviewView } from "../components/settings/views/SettingsOverviewView";
 import { UsageLimitSettingsSection } from "../components/settings/views/UsageLimitSettingsSection";
 import { WorktreeDefaultsSection } from "../components/settings/views/WorktreeDefaultsSection";
 import { Badge } from "../components/ui/badge";
@@ -75,6 +76,7 @@ import {
   resolveSettingsPage,
   resolveSettingsScrollTarget,
   settingsPage,
+  settingsPageNavSearch,
   settingsRouteSection,
   settingsSectionBlockId,
 } from "../settingsPages";
@@ -357,6 +359,18 @@ function SettingsRouteView() {
               {/* Without the pages switch this is the active section's panel; with it, a block
                   per route-owned section of the page, ordered by the page. */}
               <SettingsPageBody layout={pageLayout}>
+                {activePage?.id === "overview" ? (
+                  <SettingsOverviewView
+                    settings={settings}
+                    updateSettingsAndWait={updateSettingsAndWait}
+                    onOpenPage={(page) =>
+                      void navigate({
+                        to: "/settings",
+                        search: (previous) => ({ ...previous, ...settingsPageNavSearch(page) }),
+                      })
+                    }
+                  />
+                ) : null}
                 {pageLayout
                   ? [...pageLayout.keys()].map((section) => {
                       const panel = renderRouteOwnedPanel(section);
