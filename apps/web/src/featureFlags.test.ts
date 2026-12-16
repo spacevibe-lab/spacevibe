@@ -8,6 +8,7 @@ vi.mock("react", () => ({
 }));
 
 import {
+  areDevSwitchesAvailable,
   isWorkspaceDiffPaneEnabled,
   isWorkspaceRightPanelEnabled,
   isWorkspaceSidebarEnabled,
@@ -46,6 +47,17 @@ describe("feature flag storage recovery", () => {
 
     expect(useFeatureFlags()["show-debug-task-banner"]).toBe(false);
     expect(useFeatureFlags()["show-debug-task-banner"]).toBe(false);
+  });
+});
+
+describe("where the dev switches can turn on", () => {
+  it("allows dev builds and the Canary app, never Stable or Beta", () => {
+    expect(areDevSwitchesAvailable(true, "development")).toBe(true);
+    expect(areDevSwitchesAvailable(false, "canary")).toBe(true);
+    expect(areDevSwitchesAvailable(false, "production")).toBe(false);
+    expect(areDevSwitchesAvailable(false, "beta")).toBe(false);
+    expect(areDevSwitchesAvailable(false, "remote")).toBe(false);
+    expect(areDevSwitchesAvailable(false, "unknown")).toBe(false);
   });
 });
 

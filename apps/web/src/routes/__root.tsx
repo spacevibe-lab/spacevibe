@@ -69,7 +69,7 @@ import { Button, dialogActionButtonClassName } from "../components/ui/button";
 import { AnchoredToastProvider, ToastProvider, toastManager } from "../components/ui/toast";
 import { useGitProgressToastPreview } from "../components/useGitProgressToastPreview";
 import { resolveAndPersistPreferredEditor } from "../editorPreferences";
-import { useFeatureFlags } from "../featureFlags";
+import { DEV_SWITCHES_AVAILABLE, useFeatureFlags } from "../featureFlags";
 import { useFocusedChatContext } from "../focusedChatContext";
 import { invalidateAccountStatus } from "../lib/accountReactQuery";
 import { isTerminalFocused } from "../lib/terminalFocus";
@@ -476,7 +476,7 @@ function TransportCompatibilityView({ issue }: { issue: WsCompatibilityError }) 
 
 function GitProgressToastPreviewDev() {
   const featureFlags = useFeatureFlags();
-  const enabled = import.meta.env.DEV && featureFlags["pin-git-progress-toast-preview"];
+  const enabled = DEV_SWITCHES_AVAILABLE && featureFlags["pin-git-progress-toast-preview"];
   useGitProgressToastPreview(enabled);
   return null;
 }

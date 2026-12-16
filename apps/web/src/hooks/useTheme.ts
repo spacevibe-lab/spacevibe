@@ -4,7 +4,11 @@
 // Exports: useTheme for mode, resolved variant, theme-pack import/export, and active theme metadata.
 
 import { useEffect, useSyncExternalStore } from "react";
-import { readWorkspaceTokensEnabled, subscribeFeatureFlags } from "../featureFlags";
+import {
+  DEV_SWITCHES_AVAILABLE,
+  readWorkspaceTokensEnabled,
+  subscribeFeatureFlags,
+} from "../featureFlags";
 import { readDesktopWindowTranslucency } from "../lib/desktopWindowTranslucency";
 import {
   DEFAULT_THEME_STATE,
@@ -275,9 +279,9 @@ function syncDesktopWindowMaterial(cssMaterial: WindowMaterial, blur: number | n
 // Apply immediately on module load to minimize flash before React mounts.
 if (typeof document !== "undefined") {
   applyThemeState(readStoredThemeState());
-  // The dev-only `workspace-tokens` switch changes the projected tokens, so re-apply when it
-  // flips. Dev builds only: elsewhere the switch can never turn on.
-  if (import.meta.env.DEV) {
+  // The `workspace-tokens` switch changes the projected tokens, so re-apply when it flips. Dev
+  // builds and Canary only: elsewhere the switch can never turn on.
+  if (DEV_SWITCHES_AVAILABLE) {
     let lastWorkspaceTokens = readWorkspaceTokensEnabled();
     const unsubscribe = subscribeFeatureFlags(() => {
       const next = readWorkspaceTokensEnabled();

@@ -409,7 +409,7 @@ Change one thing per prompt. Keep the accent for the primary action, selection a
 
 ## 9. Approved direction: workspace redesign
 
-Approved by the owner on 2026-12-13 from mocks of the workspace screen in five states (done, running, waiting for approval, waiting for an answer, interrupted) and a component sheet; the sidebar parts, back and forward, the terminal strip, the outcome card and the light theme were settled on 2026-12-14. **Not shipped:** the built parts sit behind dev-only switches that Stable and Beta never turn on. Sections 1–8 still describe the shipped app and stay the rules for code until a part lands; when it ships, move its rule into the section it belongs to and delete it here. The dark values were picked by the owner; the light values were derived by the agent (D56).
+Approved by the owner on 2026-12-13 from mocks of the workspace screen in five states (done, running, waiting for approval, waiting for an answer, interrupted) and a component sheet; the sidebar parts, back and forward, the terminal strip, the outcome card and the light theme were settled on 2026-12-14. **Not shipped:** the built parts sit behind dev-only switches that Stable and Beta never turn on; dev builds and the local Canary app can turn them on (`DEV_SWITCHES_AVAILABLE`, [Canary guide](docs/canary.md)). "Dev-only switch" below means exactly that. Sections 1–8 still describe the shipped app and stay the rules for code until a part lands; when it ships, move its rule into the section it belongs to and delete it here. The dark values were picked by the owner; the light values were derived by the agent (D56).
 
 ### Tokens
 
