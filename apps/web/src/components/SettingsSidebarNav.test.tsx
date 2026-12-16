@@ -57,6 +57,18 @@ describe("rankSettingsSearchEntries", () => {
     expect(keepAwakeSearchTargets(true)).toContain("setting-keep-computer-awake");
   });
 
+  it("finds Recovery tools on a page only while a repair applies", () => {
+    const targets = (context: { settingsPagesEnabled?: boolean; recoveryToolsOffered?: boolean }) =>
+      rankSettingsSearchEntries("recovery tools", SETTINGS_SEARCH_ENTRIES.length, context).map(
+        settingsSearchEntryTarget,
+      );
+    expect(targets({})).toContain("setting-recovery-tools");
+    expect(targets({ settingsPagesEnabled: true })).not.toContain("setting-recovery-tools");
+    expect(targets({ settingsPagesEnabled: true, recoveryToolsOffered: true })).toContain(
+      "setting-recovery-tools",
+    );
+  });
+
   it("respects the result limit", () => {
     expect(rankSettingsSearchEntries("e", 3)).toHaveLength(3);
   });

@@ -133,6 +133,29 @@ describe("NotificationsSettingsPanel", () => {
 
     await mounted.unmount();
   });
+
+  it("draws one Notifications group with short hints on a page", async () => {
+    const mounted = await render(
+      <NotificationsSettingsPanel active layout="page" {...settingsBinding()} />,
+    );
+
+    const headings = [...document.querySelectorAll("h2")].map((h) => h.textContent);
+    expect(headings).toEqual(["Notifications"]);
+    const text = document.body.textContent ?? "";
+    expect(text).toContain("When work ends or needs you.");
+    expect(text).toContain("Only while SpaceVibe is in the background.");
+    expect(text).toContain("One alert when everything is done.");
+    // The rows and their anchors stay the same.
+    for (const id of [
+      "setting-activity-toasts",
+      "setting-desktop-notifications",
+      "setting-wait-for-subagents",
+    ]) {
+      expect(document.getElementById(id)).not.toBeNull();
+    }
+
+    await mounted.unmount();
+  });
 });
 
 describe("AppSnapSettingsPanel", () => {

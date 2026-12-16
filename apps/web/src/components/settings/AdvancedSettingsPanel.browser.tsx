@@ -63,6 +63,24 @@ import {
 describe("AdvancedSettingsPanel", () => {
   afterEach(() => {
     document.body.innerHTML = "";
+    harness.auth = { authenticated: true, role: "client" };
+    harness.threadShells = [];
+    harness.allThreadsMessageless = false;
+  });
+
+  it("draws the page's Repair group only where a repair applies", async () => {
+    harness.auth = { authenticated: false, role: "client" };
+    harness.threadShells = [{ id: "thread-1" }];
+    const mounted = await render(<AdvancedSettingsPanel active resetEpoch={0} layout="page" />);
+    expect(mounted.container.childElementCount).toBe(0);
+    await mounted.unmount();
+
+    harness.auth = { authenticated: true, role: "client" };
+    await render(<AdvancedSettingsPanel active resetEpoch={0} layout="page" />);
+    const headings = [...document.querySelectorAll("h2")].map((h) => h.textContent);
+    expect(headings).toEqual(["Repair"]);
+    expect(document.getElementById("setting-this-browser")).not.toBeNull();
+    expect(document.getElementById("setting-recovery-tools")).toBeNull();
   });
 
   it("owns recovery eligibility and shared disclosure motion", async () => {

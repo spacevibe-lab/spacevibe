@@ -1,7 +1,7 @@
 // FILE: AppearanceSettingsView.tsx
 // Purpose: Settings › Appearance: theme, app icon and title bar, chat effects, typography, density.
 // Layer: Settings view
-// Exports: AppearanceSettingsView
+// Exports: AppearanceSettingsView, MessageTrailRows
 
 import { type DesktopAudioInputDevice } from "@spacevibe/contracts";
 import { useEffect, useMemo, useState } from "react";
@@ -201,7 +201,13 @@ function MessageTrailMicrophoneRow({
   );
 }
 
-export function AppearanceSettingsView(binding: AppSettingsBinding) {
+export function AppearanceSettingsView(
+  props: AppSettingsBinding & {
+    /** "page": the Voice rows (message trail) live on the Chats page instead. */
+    readonly layout?: "page";
+  },
+) {
+  const { layout, ...binding } = props;
   const { settings, defaults, updateSettings } = binding;
   const { t } = useTranslation();
   const { resolvedTheme, theme, setTheme, systemUiFont, setSystemUiFont } = useTheme();
@@ -373,40 +379,9 @@ export function AppearanceSettingsView(binding: AppSettingsBinding) {
         </SettingsSection>
       ) : null}
 
-      {isAudioLevelAvailable() ? (
+      {isAudioLevelAvailable() && layout !== "page" ? (
         <SettingsSection title="settings:appearance_effects">
-          <SettingsRow
-            id="setting-message-trail-sound"
-            title="settings:messageTrailSound"
-            description="settings:makeTheMessageMarksOnTheLeftOfLong"
-            resetAction={
-              settings.messageTrailAudioSource !== defaults.messageTrailAudioSource ? (
-                <SettingResetButton
-                  label={t("settings:messageTrailSound2")}
-                  onClick={() =>
-                    updateSettings({ messageTrailAudioSource: defaults.messageTrailAudioSource })
-                  }
-                />
-              ) : null
-            }
-            control={
-              <SettingsSegmentedControl
-                value={settings.messageTrailAudioSource}
-                onValueChange={(value) => updateSettings({ messageTrailAudioSource: value })}
-                ariaLabel={t("settings:messageTrailSound")}
-                options={MESSAGE_TRAIL_AUDIO_SOURCE_OPTIONS}
-              />
-            }
-          />
-
-          {settings.messageTrailAudioSource === "microphone" ||
-          settings.messageTrailAudioSource === "both" ? (
-            <MessageTrailMicrophoneRow
-              value={settings.messageTrailMicrophoneId}
-              defaultValue={defaults.messageTrailMicrophoneId}
-              onChange={(messageTrailMicrophoneId) => updateSettings({ messageTrailMicrophoneId })}
-            />
-          ) : null}
+          <MessageTrailRows {...binding} />
         </SettingsSection>
       ) : null}
 
@@ -660,5 +635,51 @@ export function AppearanceSettingsView(binding: AppSettingsBinding) {
         ) : null}
       </SettingsSection>
     </div>
+  );
+}
+
+/**
+ * Message trail sound and, when it listens to a microphone, which one. Chats draws them in
+ * its Voice group on a page; nothing shows where audio levels are unavailable.
+ */
+export function MessageTrailRows(binding: AppSettingsBinding) {
+  const { settings, defaults, updateSettings } = binding;
+  const { t } = useTranslation();
+  if (!isAudioLevelAvailable()) return null;
+  return (
+    <>
+      <SettingsRow
+        id="setting-message-trail-sound"
+        title="settings:messageTrailSound"
+        description="settings:makeTheMessageMarksOnTheLeftOfLong"
+        resetAction={
+          settings.messageTrailAudioSource !== defaults.messageTrailAudioSource ? (
+            <SettingResetButton
+              label={t("settings:messageTrailSound2")}
+              onClick={() =>
+                updateSettings({ messageTrailAudioSource: defaults.messageTrailAudioSource })
+              }
+            />
+          ) : null
+        }
+        control={
+          <SettingsSegmentedControl
+            value={settings.messageTrailAudioSource}
+            onValueChange={(value) => updateSettings({ messageTrailAudioSource: value })}
+            ariaLabel={t("settings:messageTrailSound")}
+            options={MESSAGE_TRAIL_AUDIO_SOURCE_OPTIONS}
+          />
+        }
+      />
+
+      {settings.messageTrailAudioSource === "microphone" ||
+      settings.messageTrailAudioSource === "both" ? (
+        <MessageTrailMicrophoneRow
+          value={settings.messageTrailMicrophoneId}
+          defaultValue={defaults.messageTrailMicrophoneId}
+          onChange={(messageTrailMicrophoneId) => updateSettings({ messageTrailMicrophoneId })}
+        />
+      ) : null}
+    </>
   );
 }

@@ -5,9 +5,10 @@
 
 import type { ProviderKind } from "@spacevibe/contracts";
 import { createFileRoute, useNavigate, useSearch } from "@tanstack/react-router";
-import { type ReactNode, useEffect, useRef } from "react";
+import { Fragment, type ReactNode, useEffect, useRef } from "react";
 
 import { useAppSettings } from "../appSettings";
+import { RemoteAccessPowerSection } from "../components/KeepAwakeControls";
 import { RouteInsetSurface } from "../components/RouteInsetSurface";
 import { SidebarHeaderNavigationControls } from "../components/SidebarHeaderNavigationControls";
 import {
@@ -52,6 +53,7 @@ import { GeneralSettingsView } from "../components/settings/views/GeneralSetting
 import { LayoutSettingsView } from "../components/settings/views/LayoutSettingsView";
 import { PrivacySettingsView } from "../components/settings/views/PrivacySettingsView";
 import { SettingsOverviewView } from "../components/settings/views/SettingsOverviewView";
+import { SettingsResetSection } from "../components/settings/views/SettingsResetSection";
 import { UsageLimitSettingsSection } from "../components/settings/views/UsageLimitSettingsSection";
 import { WorktreeDefaultsSection } from "../components/settings/views/WorktreeDefaultsSection";
 import { Badge } from "../components/ui/badge";
@@ -74,12 +76,14 @@ import {
   type SettingsSectionId,
 } from "../settingsNavigation";
 import {
+  isComposedSettingsPage,
   resolveSettingsPage,
   resolveSettingsScrollTarget,
   settingsPage,
   settingsPageNavSearch,
   settingsRouteSection,
   settingsSectionBlockId,
+  settingsSectionOrder,
 } from "../settingsPages";
 import { SETTINGS_PAGE_BACKGROUND_CLASS_NAME } from "../settingsPanelStyles";
 
@@ -128,7 +132,7 @@ function SettingsSectionBlock(props: {
       id={settingsSectionBlockId(props.section)}
       hidden={order === undefined}
       style={order === undefined ? undefined : { order }}
-      className="scroll-mt-6"
+      className="scroll-mt-6 empty:hidden"
     >
       {props.children}
     </div>
@@ -166,9 +170,12 @@ function SettingsRouteView() {
           : activePage.sections.filter((section) => section !== "accounts")
         )
           .filter((section) => isController || isHostSettingsSection(section))
-          .map((section, index) => [section, index]),
+          .map((section, index) => [section, settingsSectionOrder(activePage.id, section, index)]),
       )
     : null;
+  // Chats and System mix rows from several sections; their views place their own groups.
+  const composedPage = activePage !== null && isComposedSettingsPage(activePage.id);
+  const viewLayout = composedPage ? ({ layout: "page" } as const) : {};
   const isSectionVisible = (section: SettingsSectionId) =>
     pageLayout ? pageLayout.has(section) : activeSection === section;
   const activeSectionItem = SETTINGS_NAV_ITEMS.find((item) => item.id === activeSection)!;
@@ -242,17 +249,22 @@ function SettingsRouteView() {
   const renderRouteOwnedPanel = (section: SettingsSectionId) => {
     switch (section) {
       case "general":
-        return <GeneralSettingsView {...binding} />;
+        return <GeneralSettingsView {...binding} {...viewLayout} />;
       case "appearance":
-        return <AppearanceSettingsView {...binding} />;
+        return (
+          <AppearanceSettingsView
+            {...binding}
+            {...(pageLayout ? { layout: "page" as const } : {})}
+          />
+        );
       case "layout":
         return <LayoutSettingsView {...binding} />;
       case "behavior":
-        return <ChatsSettingsView {...binding} />;
+        return <ChatsSettingsView {...binding} {...viewLayout} />;
       case "privacy":
-        return <PrivacySettingsView />;
+        return <PrivacySettingsView {...viewLayout} />;
       case "about":
-        return <AboutSettingsView />;
+        return <AboutSettingsView {...viewLayout} />;
       case "worktrees":
         // On a page the defaults sit in the Worktrees block, above the list.
         return isController && !pageLayout ? (
@@ -347,7 +359,7 @@ function SettingsRouteView() {
                 </div>
                 {(activePage ? activePage.id === "shortcuts" : activeSection === "shortcuts") ? (
                   <KeyboardShortcutsResetButton />
-                ) : isController && (!activePage || activePage.id === "system") ? (
+                ) : isController && !activePage ? (
                   <Button
                     size="xs"
                     variant="outline"
@@ -379,13 +391,28 @@ function SettingsRouteView() {
                 {pageLayout
                   ? [...pageLayout.keys()].map((section) => {
                       const panel = renderRouteOwnedPanel(section);
-                      return panel ? (
+                      if (!panel) return null;
+                      if (composedPage) return <Fragment key={section}>{panel}</Fragment>;
+                      return (
                         <SettingsSectionBlock key={section} layout={pageLayout} section={section}>
                           {panel}
                         </SettingsSectionBlock>
-                      ) : null;
+                      );
                     })
                   : renderRouteOwnedPanel(activeSection)}
+                {/* Restore every setting moved from the page header to System › Reset. */}
+                {activePage?.id === "system" && isController ? (
+                  <SettingsResetSection
+                    changedCount={changedSettingLabels.length}
+                    onRestore={() => void restoreDefaults()}
+                  />
+                ) : null}
+                {/* Devices keeps the remote-access keep-awake that used to sit in General. */}
+                {activePage?.id === "devices" && pageLayout && isController ? (
+                  <div className="empty:hidden" style={{ order: pageLayout.size }}>
+                    <RemoteAccessPowerSection />
+                  </div>
+                ) : null}
                 {/* These workflow owners stay mounted so drafts, request guards, and pending
                   mutations retain route lifetime while inactive panels render no DOM. */}
                 <SettingsMountedPanels layout={pageLayout}>
@@ -395,6 +422,7 @@ function SettingsRouteView() {
                       settings={settings}
                       defaults={defaults}
                       updateSettings={updateSettings}
+                      {...(pageLayout ? { layout: "page" as const } : {})}
                     />
                   </SettingsSectionBlock>
                   <SettingsSectionBlock layout={pageLayout} section="appsnap">
@@ -496,6 +524,7 @@ function SettingsRouteView() {
                     <AdvancedSettingsPanel
                       active={isSectionVisible("advanced")}
                       resetEpoch={resetEpoch}
+                      {...(pageLayout ? { layout: "page" as const } : {})}
                     />
                   </SettingsSectionBlock>
                 </SettingsMountedPanels>

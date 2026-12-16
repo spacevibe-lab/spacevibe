@@ -66,6 +66,8 @@ import {
   matchSidebarSearchThreads,
 } from "./SidebarSearchPalette.logic";
 import { useKeepAwakeState } from "../hooks/useKeepAwakeState";
+import { useRecoveryToolsOffered } from "../hooks/useRecoveryToolsOffered";
+import { useSettingsPagesEnabled } from "../featureFlags";
 import { useTheme } from "../hooks/useTheme";
 import { getAvailableCodeThemes, getCodeThemeSeed } from "../theme/theme.logic";
 import {
@@ -387,6 +389,8 @@ function HighlightedText(props: { text: string; query: string; className?: strin
 export function SidebarSearchPalette(props: SidebarSearchPaletteProps) {
   const { t } = useTranslation();
   const keepAwakeAvailable = useKeepAwakeState()?.available === true;
+  const settingsPagesEnabled = useSettingsPagesEnabled();
+  const recoveryToolsOffered = useRecoveryToolsOffered();
 
   const { activeTheme, resolvedTheme, setCodeThemeId, setTheme, theme } = useTheme();
   const [query, setQuery] = useState("");
@@ -559,7 +563,11 @@ export function SidebarSearchPalette(props: SidebarSearchPaletteProps) {
   );
   const matchedSettings = isBrowsing
     ? []
-    : rankSettingsSearchEntries(query, 12, { keepAwakeAvailable });
+    : rankSettingsSearchEntries(query, 12, {
+        keepAwakeAvailable,
+        settingsPagesEnabled,
+        recoveryToolsOffered,
+      });
   // Scoring normalizes and scans every message of every thread; keep it keyed
   // on the thread set and query so highlight/keyboard/state re-renders and
   // unrelated store flushes do not rescore the whole workspace.

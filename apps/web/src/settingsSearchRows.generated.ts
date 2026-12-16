@@ -187,12 +187,6 @@ export const GENERATED_SETTINGS_SEARCH_ROWS: readonly GeneratedSettingsSearchRow
     description: "settings:roundedWindowCornersDescription",
   },
   {
-    target: "setting-message-trail-sound",
-    section: "appearance",
-    title: "settings:messageTrailSound",
-    description: "settings:makeTheMessageMarksOnTheLeftOfLong",
-  },
-  {
     target: "setting-use-system-ui-font",
     section: "appearance",
     title: "settings:useSystemUIFont",
@@ -233,6 +227,12 @@ export const GENERATED_SETTINGS_SEARCH_ROWS: readonly GeneratedSettingsSearchRow
     section: "appearance",
     title: "settings:changed_fontSmoothing",
     description: "settings:useMacOSStyleAntialiasingForLighterCrisperTextRendering",
+  },
+  {
+    target: "setting-message-trail-sound",
+    section: "appearance",
+    title: "settings:messageTrailSound",
+    description: "settings:makeTheMessageMarksOnTheLeftOfLong",
   },
   {
     target: "setting-follow-up-behavior",

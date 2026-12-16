@@ -66,6 +66,10 @@ export interface SettingsSearchContext {
   /** Configured accounts; each becomes a result that opens its row on Accounts. */
   readonly accounts?: ReadonlyArray<SettingsSearchAccount> | undefined;
   readonly keepAwakeAvailable?: boolean;
+  /** The `settings-pages` switch: System draws Recovery tools only when a repair applies. */
+  readonly settingsPagesEnabled?: boolean;
+  /** Local state looks like it needs a repair (`useRecoveryToolsOffered`). */
+  readonly recoveryToolsOffered?: boolean;
 }
 
 const DEFAULT_SETTINGS_SEARCH_CONTEXT: SettingsSearchContext = {};
@@ -199,6 +203,9 @@ export const ROW_APPLIES: Readonly<Record<string, (context: SettingsSearchContex
     return isElectron && (isWindowsPlatform(platform) || isLinuxPlatform(platform));
   },
   "setting-keep-computer-awake": ({ keepAwakeAvailable }) => keepAwakeAvailable === true,
+  // On a page Recovery tools shows only while local state needs a repair.
+  "setting-recovery-tools": ({ settingsPagesEnabled, recoveryToolsOffered }) =>
+    settingsPagesEnabled !== true || recoveryToolsOffered === true,
   // The Hubs section toggle exists only while Hubs are on (hidden on every host, D48).
   "setting-hubs": () => GROUPS_ON,
   // Only shown while the dev-only outcome-first transcript switch is on.

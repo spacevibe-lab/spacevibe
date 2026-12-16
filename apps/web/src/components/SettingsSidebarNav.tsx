@@ -14,6 +14,7 @@ import { Badge } from "./ui/badge";
 import { SearchInput } from "./ui/search-input";
 import { SidebarLeadingIcon } from "./SidebarLeadingIcon";
 import { useKeepAwakeState } from "../hooks/useKeepAwakeState";
+import { useRecoveryToolsOffered } from "../hooks/useRecoveryToolsOffered";
 import {
   SETTINGS_NAV_GROUPS,
   SETTINGS_NAV_ITEMS,
@@ -186,6 +187,7 @@ export function SettingsSidebarNav(props: {
 }) {
   const { t } = useTranslation();
   const keepAwakeAvailable = useKeepAwakeState()?.available === true;
+  const recoveryToolsOffered = useRecoveryToolsOffered();
 
   const { onSelectSection } = props;
   const [query, setQuery] = useState("");
@@ -194,6 +196,8 @@ export function SettingsSidebarNav(props: {
   const results = rankSettingsSearchEntries(trimmedQuery, SETTINGS_SEARCH_RESULTS_LIMIT, {
     ...props.searchContext,
     keepAwakeAvailable,
+    settingsPagesEnabled: props.pages !== undefined,
+    recoveryToolsOffered,
   });
 
   const handleSelectResult = (entry: SettingsSearchEntry) => {

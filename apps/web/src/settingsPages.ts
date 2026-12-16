@@ -154,11 +154,73 @@ function isSettingsPageId(value: unknown): value is SettingsPageId {
 }
 
 /**
- * The page a settings URL shows. A `section` wins over `page`, so every existing deep link
- * (`?section=providers`) keeps working and lands on the page that now holds that section; the
- * nav clears `section` when it opens a page.
+ * Rows a page draws outside the page that holds their section, by their anchor. A search
+ * result or link to one names the old section, so the target decides the page instead.
+ */
+export const SETTINGS_ROW_PAGES: Readonly<Record<string, SettingsPageId>> = {
+  "setting-default-provider": "chats",
+  "setting-new-threads": "chats",
+  "setting-message-trail-microphone": "chats",
+  "setting-message-trail-sound": "chats",
+  "setting-stay-awake-for-remote-access": "devices",
+};
+
+/**
+ * Pages whose groups mix rows from several sections, with their groups in the approved
+ * screens' order. Each group is its own block in the page body, ordered by this list.
+ */
+export const SETTINGS_PAGE_BLOCKS = {
+  chats: ["newChats", "conversation", "notifications", "voice", "codeReview", "confirmations"],
+  system: ["general", "privacy", "gettingStarted", "about", "repair", "reset"],
+} as const satisfies Partial<Record<SettingsPageId, readonly string[]>>;
+
+export type ComposedSettingsPageId = keyof typeof SETTINGS_PAGE_BLOCKS;
+export type SettingsPageBlockId<P extends ComposedSettingsPageId> =
+  (typeof SETTINGS_PAGE_BLOCKS)[P][number];
+
+export function isComposedSettingsPage(page: SettingsPageId): page is ComposedSettingsPageId {
+  return page in SETTINGS_PAGE_BLOCKS;
+}
+
+/** Where a group sits on its page (the CSS `order` of its block). */
+export function settingsPageBlockOrder<P extends ComposedSettingsPageId>(
+  page: P,
+  block: SettingsPageBlockId<P>,
+): number {
+  return (SETTINGS_PAGE_BLOCKS[page] as readonly string[]).indexOf(block);
+}
+
+/**
+ * Sections whose panel is one whole group of a composed page. The other sections of those
+ * pages draw their groups themselves (`SettingsPageBlock`).
+ */
+export const SETTINGS_SECTION_PAGE_BLOCKS = {
+  notifications: "notifications",
+  advanced: "repair",
+} as const satisfies Partial<Record<SettingsSectionId, string>>;
+
+/** Where a section's block sits on its page: its group on a composed page, else its place. */
+export function settingsSectionOrder(
+  page: SettingsPageId,
+  section: SettingsSectionId,
+  index: number,
+): number {
+  const block = (SETTINGS_SECTION_PAGE_BLOCKS as Partial<Record<SettingsSectionId, string>>)[
+    section
+  ];
+  if (!block || !isComposedSettingsPage(page)) return index;
+  const order = (SETTINGS_PAGE_BLOCKS[page] as readonly string[]).indexOf(block);
+  return order === -1 ? index : order;
+}
+
+/**
+ * The page a settings URL shows. A row that moved to another page wins, then a `section`
+ * over `page`, so every existing deep link (`?section=providers`) keeps working and lands on
+ * the page that now holds that section; the nav clears `section` when it opens a page.
  */
 export function resolveSettingsPage(search: Record<string, unknown>): SettingsPageId {
+  const rowPage = typeof search.target === "string" ? SETTINGS_ROW_PAGES[search.target] : undefined;
+  if (rowPage && SETTINGS_PAGES.some((page) => page.id === rowPage)) return rowPage;
   if (typeof search.section === "string") {
     return settingsPageForSection(normalizeSettingsSection(search.section));
   }

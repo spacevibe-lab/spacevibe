@@ -26,7 +26,7 @@ const STATUS = {
   openFailed: "Couldn't open it automatically. It lives in System Settings › Privacy & Security.",
 } as const;
 
-function useSafariAccessInfo() {
+export function useSafariAccessInfo() {
   const [info, setInfo] = useState<DesktopSafariAccessInfo | null>(null);
   useEffect(() => {
     let disposed = false;
