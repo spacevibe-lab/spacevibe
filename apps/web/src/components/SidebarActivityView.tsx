@@ -439,7 +439,6 @@ export function SidebarActivityView({
         preparingThreadIdSet,
         activeThreadId,
         settledOverrideByThreadId,
-        projectFilterIds: null,
         includeIdleThreads: true,
       }),
     [

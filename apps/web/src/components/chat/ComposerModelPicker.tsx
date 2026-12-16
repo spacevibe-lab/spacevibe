@@ -94,9 +94,6 @@ type ComposerModelPickerProps = {
   // Set when the thread's provider reported that the requested fast mode is not serving.
   fastModeNotice?: FastModeNotice | null;
   disabled?: boolean;
-  // Ignored: the model menu always renders the segmented effort bar. Callers still pass it
-  // until the composer cut-over removes the setting.
-  effortControl?: "menu" | "slider";
   onProviderModelChange: (
     provider: ProviderKind,
     model: ModelSlug,

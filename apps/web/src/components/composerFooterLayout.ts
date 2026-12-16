@@ -13,11 +13,9 @@ export function shouldUseCompactComposerFooter(
 
 // Progressive degradation for the footer's picker cluster.
 // Degradation order (first thing to go first): context-window meter ->
-// account/team name (its colored dot stays) -> context-window label ("1M")
-// -> relocate the leading controls (extras "+" menu,
-// access-rules indicator) into the row below the input, next to the branch
-// toolbar. The model name and the effort name are never hidden; the model name
-// only ellipsizes.
+// account/team name (its colored dot stays) -> context-window label ("1M").
+// The model name and the effort name are never hidden; the model name only
+// ellipsizes.
 //
 // Visibility is driven by MEASURED overflow, not estimated widths: label
 // lengths vary per provider/model and the app supports UI font scaling, so any
@@ -30,16 +28,14 @@ export interface ComposerFooterControlsPlan {
   showContextMeter: boolean;
   showAccountName: boolean;
   showContextWindowLabel: boolean;
-  relocateLeadingControls: boolean;
 }
 
-// Tier 0 = everything visible ... tier 3 = model and effort names only,
-// tier 4 = leading controls move below the input.
-export const COMPOSER_FOOTER_MAX_TIER = 4;
+// Tier 0 = everything visible ... tier 3 = model and effort names only.
+export const COMPOSER_FOOTER_MAX_TIER = 3;
 // Below this tier an ellipsized model name demotes the footer, so the meter,
 // account name and "1M" go before the model name truncates.
 export const COMPOSER_FOOTER_MODEL_LABEL_TIER = 3;
-// Past it, keep roughly a short model name visible before moving the leading controls.
+// At and past it, an ellipsized model name only demotes while it is narrower than this.
 export const COMPOSER_MODEL_LABEL_MIN_VISIBLE_WIDTH_PX = 52;
 // Extra width (px) required beyond the recorded overflow point before stepping
 // back to a richer tier, so a 1px resize cannot oscillate between tiers.
@@ -53,7 +49,6 @@ export function composerFooterPlanForTier(
     showContextMeter: hasContextMeter && tier < 1,
     showAccountName: tier < 2,
     showContextWindowLabel: tier < 3,
-    relocateLeadingControls: tier >= 4,
   };
 }
 

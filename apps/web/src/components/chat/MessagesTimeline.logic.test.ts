@@ -1036,10 +1036,9 @@ describe("deriveMessagesTimelineRows", () => {
       ...baseInput,
       activeTurnInProgress: false,
       activeTurnId: TurnId.makeUnsafe("t2"),
-      collapseFinishedTurns: false,
       timelineEntries: entries,
     });
-    expect(messageRow(idle, "untagged")?.assistantTurnInProgress).toBe(false);
+    expect(messageRow(idle, "untagged")?.assistantTurnInProgress).toBeFalsy();
   });
 
   it("keeps an untagged live reply as the terminal answer of its unfolded turn", () => {
@@ -2492,35 +2491,6 @@ describe("deriveMessagesTimelineRows", () => {
     ]);
   });
 
-  it("keeps finished turns expanded when folding is turned off", () => {
-    const rows = deriveMessagesTimelineRows({
-      ...baseInput,
-      collapseFinishedTurns: false,
-      timelineEntries: [
-        userEntry("u1", "2026-01-01T00:00:00Z"),
-        assistantEntry("a1", "2026-01-01T00:00:01Z", {
-          turnId: "t1",
-          text: "Looking into it",
-          completedAt: "2026-01-01T00:00:01Z",
-        }),
-        workEntry("w1", "2026-01-01T00:00:02Z", "tool 1"),
-        assistantEntry("a2", "2026-01-01T00:00:03Z", {
-          turnId: "t1",
-          text: "All done",
-          completedAt: "2026-01-01T00:00:04Z",
-        }),
-      ],
-    });
-
-    const visibleMessageIds = rows
-      .filter((row): row is MessageTimelineRow => row.kind === "message")
-      .map((row) => String(row.message.id));
-    expect(visibleMessageIds).toEqual(["u1", "a1", "a2"]);
-    expect(messageRow(rows, "a2")!.collapsedTurnItems).toBeUndefined();
-    expect(messageRow(rows, "a1")?.turnHeader?.elapsed).toBe("4.0s");
-    expect(messageRow(rows, "a2")?.turnHeader).toBeUndefined();
-  });
-
   it("keeps a just-settled tail assistant expanded when the active turn id is briefly unavailable", () => {
     const rows = deriveMessagesTimelineRows({
       ...baseInput,
@@ -2639,46 +2609,40 @@ describe("deriveMessagesTimelineRows", () => {
     expect(collapsedSignature(messageRow(rows, "a2")!)).toEqual(["narration:a1", "work:w1"]);
   });
 
-  it.each([true, false])(
-    "puts MCP proposals in the answer recap with collapseFinishedTurns=%s",
-    (collapseFinishedTurns) => {
-      const createdAt = "2026-01-01T00:00:02Z";
-      const proposal: TimelineEntry = {
-        id: "entry-mcp",
-        kind: "work",
+  it("puts MCP proposals in the answer recap", () => {
+    const createdAt = "2026-01-01T00:00:02Z";
+    const proposal: TimelineEntry = {
+      id: "entry-mcp",
+      kind: "work",
+      createdAt,
+      entry: {
+        id: "mcp",
         createdAt,
-        entry: {
-          id: "mcp",
-          createdAt,
-          label: "Connect Paper",
-          tone: "info",
-          connectorProposalId: "paper",
-        },
-      };
-      const rows = deriveMessagesTimelineRows({
-        ...baseInput,
-        collapseFinishedTurns,
-        timelineEntries: [
-          userEntry("u1", "2026-01-01T00:00:00Z"),
-          workEntry("w1", "2026-01-01T00:00:01Z", "List connectors"),
-          proposal,
-          workEntry("w2", "2026-01-01T00:00:03Z", "Read connector docs"),
-          assistantEntry("a1", "2026-01-01T00:00:04Z", {
-            turnId: "t1",
-            text: "Review the connection to continue.",
-            completedAt: "2026-01-01T00:00:05Z",
-          }),
-        ],
-      });
+        label: "Connect Paper",
+        tone: "info",
+        connectorProposalId: "paper",
+      },
+    };
+    const rows = deriveMessagesTimelineRows({
+      ...baseInput,
+      timelineEntries: [
+        userEntry("u1", "2026-01-01T00:00:00Z"),
+        workEntry("w1", "2026-01-01T00:00:01Z", "List connectors"),
+        proposal,
+        workEntry("w2", "2026-01-01T00:00:03Z", "Read connector docs"),
+        assistantEntry("a1", "2026-01-01T00:00:04Z", {
+          turnId: "t1",
+          text: "Review the connection to continue.",
+          completedAt: "2026-01-01T00:00:05Z",
+        }),
+      ],
+    });
 
-      const answer = messageRow(rows, "a1")!;
-      expect(answer.connectorProposalIds).toEqual(["paper"]);
-      expect(rows.some((row) => row.id === proposal.id)).toBe(false);
-      expect(collapsedSignature(answer)).toEqual(
-        collapseFinishedTurns ? ["work:w1", "work:w2"] : [],
-      );
-    },
-  );
+    const answer = messageRow(rows, "a1")!;
+    expect(answer.connectorProposalIds).toEqual(["paper"]);
+    expect(rows.some((row) => row.id === proposal.id)).toBe(false);
+    expect(collapsedSignature(answer)).toEqual(["work:w1", "work:w2"]);
+  });
 
   it("keeps a published visual visible while the rest of its turn collapses", () => {
     const visualPayload = {
@@ -2974,7 +2938,6 @@ describe("deriveMessagesTimelineRows", () => {
       const rows = deriveMessagesTimelineRows({
         ...baseInput,
         conversationOnly: true,
-        collapseFinishedTurns: true,
         timelineEntries: [
           userEntry("u1", "2026-01-01T00:00:00Z"),
           ...(position === "before" ? [warning, assistant] : [assistant, warning]),

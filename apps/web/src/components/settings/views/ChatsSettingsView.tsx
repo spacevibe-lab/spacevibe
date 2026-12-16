@@ -231,22 +231,6 @@ export function ChatsSettingsView(
     />
   );
 
-  const foldFinishedTurnsRow = (
-    <BooleanSettingRow
-      {...binding}
-      id="setting-fold-finished-turns"
-      settingKey="collapseFinishedTurns"
-      title="settings:foldFinishedTurns"
-      description={
-        page
-          ? "settings:chats_foldFinishedTurnsHint"
-          : "settings:hideAFinishedTurnSToolCallsAndIntermediate2"
-      }
-      resetLabel="settings:foldFinishedTurns2"
-      ariaLabel="settings:foldFinishedTurns"
-    />
-  );
-
   const chatWorkDensityRow = (
     <SettingsRow
       id="setting-chat-work-density"
@@ -280,20 +264,6 @@ export function ChatsSettingsView(
       description={page ? undefined : "settings:moveEachSentMessageToTheTopOfThe"}
       resetLabel="settings:moveSentMessagesToTop2"
       ariaLabel="settings:moveSentMessagesToTop"
-    />
-  );
-
-  const effortSliderRow = (
-    <BooleanSettingRow
-      {...binding}
-      id="setting-effort-slider"
-      settingKey="composerEffortSlider"
-      title="settings:effortSlider"
-      description={
-        page ? "settings:chats_effortSliderHint" : "settings:showEffortAsASliderAtTheBottomOf"
-      }
-      resetLabel="settings:effortSlider2"
-      ariaLabel="settings:showEffortSliderInTheComposer"
     />
   );
 
@@ -485,10 +455,8 @@ export function ChatsSettingsView(
             {followUpBehaviorRow}
             {chatWorkDensityRow}
             {assistantOutputRow}
-            {foldFinishedTurnsRow}
             {moveSentMessagesToTopRow}
             {composerSuggestionsRow}
-            {effortSliderRow}
           </SettingsSection>
         </SettingsPageBlock>
         <SettingsPageBlock page="chats" block="voice">
@@ -525,10 +493,8 @@ export function ChatsSettingsView(
         {threadTitleMaxWordsRow}
         {enterWhileDictatingRow}
         {assistantOutputRow}
-        {foldFinishedTurnsRow}
         {chatWorkDensityRow}
         {moveSentMessagesToTopRow}
-        {effortSliderRow}
         {composerSuggestionsRow}
       </SettingsSection>
 

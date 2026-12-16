@@ -1,7 +1,8 @@
 // FILE: composerTiles.ts
-// Purpose: The workspace redesign's composer controls (DESIGN.md section 9, dev-only
-//   `workspace-composer` switch): the context that turns tiles on for one composer and the
-//   classes its controls share.
+// Purpose: The workspace composer's controls (DESIGN.md section 9): the context that turns
+//   tiles on for the chat composer, which provides it, and the classes its controls share.
+//   Controls other surfaces reuse (mic, permission, run-in, computer picker) stay plain
+//   outside it.
 // Layer: Chat composer presentation
 // Exports: ComposerTilesProvider, useComposerTiles, tile class names
 
@@ -10,8 +11,8 @@ import { createContext, useContext } from "react";
 import { cn } from "~/lib/utils";
 import { buttonVariants } from "../ui/button";
 
-// Read through context because some controls (the model button, the branch and project
-// triggers) sit behind components that have no reason to know about the switch.
+// Read through context because some controls sit behind components that other surfaces
+// reuse and that have no reason to know which composer they are in.
 const ComposerTilesContext = createContext(false);
 
 export const ComposerTilesProvider = ComposerTilesContext.Provider;

@@ -6,16 +6,16 @@
 import { hoverRevealHideClassName, type HoverRevealGroup } from "./rowHoverReveal";
 
 /** Compact sidebar row height shared by projects, threads, chats, and settings nav. */
-export const SIDEBAR_ROW_HEIGHT_CLASS_NAME =
+const SIDEBAR_ROW_HEIGHT_CLASS_NAME =
   "min-h-[var(--app-density-row-height,1.75rem)] h-[var(--app-density-row-height,1.75rem)]";
 
 export const SIDEBAR_ROW_RADIUS_CLASS_NAME = "rounded-md";
 
-export const SIDEBAR_ROW_PADDING_CLASS_NAME = "px-2 py-[var(--app-density-row-padding-y,0.125rem)]";
+const SIDEBAR_ROW_PADDING_CLASS_NAME = "px-2 py-[var(--app-density-row-padding-y,0.125rem)]";
 
-export const SIDEBAR_ROW_GAP_CLASS_NAME = "gap-[var(--app-density-row-gap,0.5rem)]";
+const SIDEBAR_ROW_GAP_CLASS_NAME = "gap-[var(--app-density-row-gap,0.5rem)]";
 
-export const SIDEBAR_ROW_TEXT_CLASS_NAME = "text-ui font-normal";
+const SIDEBAR_ROW_TEXT_CLASS_NAME = "text-ui font-normal";
 
 export const SIDEBAR_ROW_FOCUS_CLASS_NAME =
   "outline-hidden transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[color:var(--color-border-focus)]";
@@ -85,9 +85,6 @@ export const SIDEBAR_THREAD_ROW_BASE_CLASS_NAME = [
   "pl-8 text-ui-lg",
   SIDEBAR_ROW_FOCUS_CLASS_NAME,
 ].join(" ");
-
-/** Left padding of a thread row (`pl-8` above), where its provider glyph starts. */
-export const SIDEBAR_THREAD_ROW_PADDING_PX = 32;
 
 /** Centres an absolutely placed control on a thread row's first line, at any row height. */
 export const SIDEBAR_THREAD_ROW_FIRST_LINE_CENTER_CLASS_NAME =

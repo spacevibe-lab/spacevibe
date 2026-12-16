@@ -301,7 +301,6 @@ function WorkspacePanel({
             const isSidebarNavigationCommand =
               command === "sidebar.search" ||
               command === "sidebar.importThread" ||
-              command === "sidebar.activity" ||
               command === "sidebar.addProject" ||
               command === "settings.usage" ||
               command === "space.previous" ||

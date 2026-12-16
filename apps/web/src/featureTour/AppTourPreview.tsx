@@ -32,7 +32,6 @@ export function AppTourPreview(props: { readonly step: AppTourStepId }) {
   return (
     <div className="scene-rise w-[248px]">
       {props.step === "newThread" ? <NewThreadPreview /> : null}
-      {props.step === "activity" ? <ActivityPreview /> : null}
       {props.step === "tasks" ? <TasksPreview /> : null}
       {props.step === "inbox" ? <InboxPreview /> : null}
       {props.step === "pullRequests" ? <ReviewPreview /> : null}
@@ -96,46 +95,6 @@ function Row(props: {
       <span className="min-w-0 flex-1 truncate text-ui-timestamp">{props.children}</span>
       {props.trailing}
     </span>
-  );
-}
-
-/** Something waiting on you, something running that settles to done, something done. */
-function ActivityPreview() {
-  const { t } = useTranslation();
-  const [waiting, running, done] = SAMPLE_TASKS;
-  return (
-    <div className={cn("flex flex-col gap-0.5 p-1.5", CARD_CLASS_NAME)}>
-      <Row
-        className="bg-warning/8 font-medium"
-        leading={
-          <span className="relative flex size-2">
-            <span className="scene-halo absolute -inset-1 rounded-full border border-warning" />
-            <span className="size-2 rounded-full bg-warning" />
-          </span>
-        }
-        trailing={<ProviderIcon provider={waiting.provider} className="size-3 shrink-0" />}
-      >
-        {t(waiting.key)}
-      </Row>
-      <Row
-        leading={
-          <span className="relative flex size-3.5 items-center justify-center">
-            <LoaderCircleIcon className="scene-settle-out absolute size-3.5 text-sky-500 motion-safe:animate-spin dark:text-sky-400" />
-            <CheckIcon className="scene-settle-in absolute size-3.5 text-success" />
-          </span>
-        }
-        trailing={<ProviderIcon provider={running.provider} className="size-3 shrink-0" />}
-      >
-        {t(running.key)}
-      </Row>
-      <Row
-        className="text-muted-foreground"
-        leading={<CheckIcon className="size-3.5 text-success" />}
-        trailing={<ProviderIcon provider={done.provider} className="size-3 shrink-0" />}
-      >
-        {t(done.key)}
-      </Row>
-    </div>
   );
 }
 

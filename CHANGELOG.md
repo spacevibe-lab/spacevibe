@@ -1,5 +1,22 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- The workspace is redesigned. The sidebar is 240px wide with search and New thread at the top, a view menu (Projects, Recent, Done, Snoozed), two-line thread rows, and Tasks, Code review and Settings at the bottom. Each thread shows one status glyph at its right edge: needs you, working or done. Marking a thread done moves it to Done.
+- The top bar is one row: the title (or parent chain), the Git button, the terminal toggle and the right-panel toggle. Back and forward sit beside the sidebar toggle.
+- Environment and Design open as tabs in the right panel, which replaces the floating Environment overlay.
+- The composer uses tiles for the model, permissions, project, branch and where the chat runs, with a `+` menu and a square send button. The model menu is a searchable grid of models with an agent rail and an effort bar.
+- Chats are outcome first: each turn that changed files or ran checks opens with a card showing whether it worked, with the steps folded below. Settings › Chats › Work detail sets how much of the work shows.
+- The dark SpaceVibe theme has new greys and a rounder 8, 12 and 16px corner scale. The light theme and other theme packs keep their colours and corners.
+- Open thread tabs are off for new profiles. Profiles that turned them on keep them.
+
+### Removed
+
+- The Activity view, its bell, its tour step and its `sidebar.activity` shortcut. Recent, Done and Snoozed replace it, and a stored binding for it is dropped without a message.
+- The settings "Project actions", "Hand off", "Fold finished turns" and "Effort slider".
+
 ## 0.1.2 — 2026-12-16
 
 macOS builds are signed and notarized. Windows builds are not signed yet. Same changes as 0.1.2-beta.3.

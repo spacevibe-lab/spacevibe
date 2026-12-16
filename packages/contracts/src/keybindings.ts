@@ -18,7 +18,6 @@ export const UNASSIGNED_KEYBINDING_KEY = "unassigned";
 export const STATIC_KEYBINDING_COMMANDS = [
   "sidebar.toggle",
   "sidebar.search",
-  "sidebar.activity",
   "sidebar.addProject",
   "sidebar.importThread",
   "space.previous",

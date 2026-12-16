@@ -1,6 +1,6 @@
 // FILE: ThreadArchiveActionButton.tsx
-// Purpose: Hover-revealed archive action shared by classic thread rows and
-//          Activity rows — one icon, label, sizing, and row-activation guard.
+// Purpose: Hover-revealed archive action shared by every thread row — one icon, label, sizing,
+//          and row-activation guard.
 // Layer: Sidebar UI primitive
 // Exports: ThreadArchiveActionButton, THREAD_ARCHIVE_ICON
 

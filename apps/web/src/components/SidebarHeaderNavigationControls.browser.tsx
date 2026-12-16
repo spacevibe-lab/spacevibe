@@ -6,7 +6,6 @@ import { describe, expect, it, vi } from "vitest";
 import { cdp, page, userEvent } from "vitest/browser";
 import { render } from "vitest-browser-react";
 
-import { setFeatureFlagEnabled } from "~/featureFlags";
 import { useSyncDesktopTopBarTrafficLightGutterZoom } from "~/hooks/useDesktopTopBarGutter";
 import { deferred } from "~/lib/pullRequestReactQuery.testUtils";
 import { AppShellTopStrip } from "./AppShellTopStrip";
@@ -241,7 +240,7 @@ describe("sidebar leading controls dock", () => {
     }
   });
 
-  it("keeps the empty space after the navigation arrows draggable with either panel state", async () => {
+  it("keeps the empty space after the leading controls draggable with either panel state", async () => {
     await page.viewport(1280, 800);
     const screen = await render(
       <SidebarProvider defaultOpen data-sidebar-layout="rail">
@@ -253,8 +252,12 @@ describe("sidebar leading controls dock", () => {
       for (let count = 0; count < 3; count += 1) {
         await expect
           .poll(() => {
-            const forward = page.getByRole("button", { name: "Forward" }).element();
-            const rect = forward.getBoundingClientRect();
+            // The reserved box that excludes the cluster from the drag region: the one that is
+            // currently no-drag (the other sits clipped in the inactive route header).
+            const reserved = Array.from(
+              screen.container.querySelectorAll<HTMLElement>("div[aria-hidden='true']"),
+            ).find((el) => getComputedStyle(el).getPropertyValue("app-region") === "no-drag")!;
+            const rect = reserved.getBoundingClientRect();
             return {
               after: nativeDragRegionAt(
                 screen.container,
@@ -343,9 +346,7 @@ describe("sidebar leading controls dock", () => {
       expect(card.getAnimations({ subtree: true })).toHaveLength(0);
       expect(panel.getAnimations()).toHaveLength(0);
       const reserved = topBar.querySelector<HTMLElement>("[aria-hidden]")!;
-      expect(
-        Math.abs(toggle.getBoundingClientRect().left - reserved.getBoundingClientRect().left),
-      ).toBeLessThan(1);
+      expect(Math.abs(leftOf("Back") - reserved.getBoundingClientRect().left)).toBeLessThan(1);
       await page.getByRole("button", { name: "Toggle thread sidebar" }).click();
       expect(topBar.getAnimations()).toHaveLength(0);
       expect(card.getAnimations({ subtree: true })).toHaveLength(0);
@@ -389,6 +390,7 @@ describe("sidebar leading controls dock", () => {
     try {
       document.body.tabIndex = -1;
       document.body.focus();
+      // Back and forward stay disabled without history, so the toggle is the first stop.
       await userEvent.tab();
       expect(document.activeElement).toBe(
         page.getByRole("button", { name: "Toggle thread sidebar" }).element(),
@@ -411,7 +413,7 @@ describe("sidebar leading controls dock", () => {
         await page.getByRole("button", { name: "Toggle thread sidebar" }).click();
         expect(page.getByRole("button", { name: "Toggle thread sidebar" }).element()).toBe(toggle);
         expect(document.activeElement).toBe(toggle);
-        await expect.poll(() => toggle.getBoundingClientRect().left).toBeCloseTo(60, 0);
+        await expect.poll(() => leftOf("Back")).toBeCloseTo(60, 0);
       }
     } finally {
       await screen.unmount();
@@ -419,120 +421,98 @@ describe("sidebar leading controls dock", () => {
   });
 });
 
-async function withFlags(flags: { topBar?: boolean; sidebar?: boolean }, run: () => Promise<void>) {
-  setFeatureFlagEnabled("workspace-top-bar", flags.topBar ?? false);
-  setFeatureFlagEnabled("workspace-sidebar", flags.sidebar ?? false);
-  try {
-    await run();
-  } finally {
-    setFeatureFlagEnabled("workspace-top-bar", false);
-    setFeatureFlagEnabled("workspace-sidebar", false);
-    window.localStorage.removeItem("spacevibe:feature-flags");
-  }
-}
-
-function withTopBar(run: () => Promise<void>) {
-  return withFlags({ topBar: true }, run);
-}
-
 function leftOf(name: string) {
   return page.getByRole("button", { name, exact: true }).element().getBoundingClientRect().left;
 }
 
-describe("leading controls under the workspace top bar switch", () => {
+describe("leading controls order", () => {
   it("orders back, forward, then the toggle over the open panel and the collapsed header", async () => {
-    await withTopBar(async () => {
-      await page.viewport(1280, 800);
-      const screen = await render(
-        <SidebarProvider defaultOpen data-sidebar-layout="rail">
-          <RailShell />
-        </SidebarProvider>,
-      );
-      try {
-        const topBar = screen.container.querySelector<HTMLElement>(".app-top-bar")!;
-        for (let count = 0; count < 3; count += 1) {
-          const collapsed = count % 2 === 1;
-          expect(page.getByRole("button", { name: "Back", exact: true }).all()).toHaveLength(1);
-          await expect
-            .poll(() => {
-              const back = leftOf("Back");
-              const forward = leftOf("Forward");
-              const toggle = leftOf("Toggle thread sidebar");
-              const header = topBar.getBoundingClientRect().left;
-              return {
-                ordered: back < forward && forward < toggle,
-                // Open: the cluster sits over the strip (left 90), not the route header.
-                inRouteHeader: back >= header,
-              };
-            })
-            .toEqual({ ordered: true, inRouteHeader: collapsed });
-          await page.getByRole("button", { name: "Toggle thread sidebar" }).click();
-          await expect
-            .element(screen.container.querySelector<HTMLElement>('[data-slot="sidebar"]')!)
-            .toHaveAttribute("data-state", collapsed ? "expanded" : "collapsed");
-        }
-      } finally {
-        await screen.unmount();
+    await page.viewport(1280, 800);
+    const screen = await render(
+      <SidebarProvider defaultOpen data-sidebar-layout="rail">
+        <RailShell />
+      </SidebarProvider>,
+    );
+    try {
+      const topBar = screen.container.querySelector<HTMLElement>(".app-top-bar")!;
+      for (let count = 0; count < 3; count += 1) {
+        const collapsed = count % 2 === 1;
+        expect(page.getByRole("button", { name: "Back", exact: true }).all()).toHaveLength(1);
+        await expect
+          .poll(() => {
+            const back = leftOf("Back");
+            const forward = leftOf("Forward");
+            const toggle = leftOf("Toggle thread sidebar");
+            const header = topBar.getBoundingClientRect().left;
+            return {
+              ordered: back < forward && forward < toggle,
+              // Open: the cluster sits over the strip (left 90), not the route header.
+              inRouteHeader: back >= header,
+            };
+          })
+          .toEqual({ ordered: true, inRouteHeader: collapsed });
+        await page.getByRole("button", { name: "Toggle thread sidebar" }).click();
+        await expect
+          .element(screen.container.querySelector<HTMLElement>('[data-slot="sidebar"]')!)
+          .toHaveAttribute("data-state", collapsed ? "expanded" : "collapsed");
       }
-    });
+    } finally {
+      await screen.unmount();
+    }
   });
 
   it("keeps the arrows clickable outside the native drag region", async () => {
-    await withTopBar(async () => {
-      await page.viewport(1280, 800);
-      const screen = await render(
-        <SidebarProvider defaultOpen data-sidebar-layout="rail">
-          <RailShell />
-        </SidebarProvider>,
-      );
-      try {
-        for (const name of ["Toggle thread sidebar", "Back", "Forward"]) {
-          await expect
-            .poll(() => {
-              const rect = page
-                .getByRole("button", { name, exact: true })
-                .element()
-                .getBoundingClientRect();
-              return nativeDragRegionAt(
-                screen.container,
-                rect.left + rect.width / 2,
-                rect.top + rect.height / 2,
-              );
-            })
-            .toBe("no-drag");
-        }
-      } finally {
-        await screen.unmount();
+    await page.viewport(1280, 800);
+    const screen = await render(
+      <SidebarProvider defaultOpen data-sidebar-layout="rail">
+        <RailShell />
+      </SidebarProvider>,
+    );
+    try {
+      for (const name of ["Toggle thread sidebar", "Back", "Forward"]) {
+        await expect
+          .poll(() => {
+            const rect = page
+              .getByRole("button", { name, exact: true })
+              .element()
+              .getBoundingClientRect();
+            return nativeDragRegionAt(
+              screen.container,
+              rect.left + rect.width / 2,
+              rect.top + rect.height / 2,
+            );
+          })
+          .toBe("no-drag");
       }
-    });
+    } finally {
+      await screen.unmount();
+    }
   });
 
   it.each([false, true])(
     "shows one pair of arrows over the leading split header (vertical=%s)",
     async (vertical) => {
-      await withTopBar(async () => {
-        const screen = await renderShell(vertical);
-        try {
-          const leading = page
-            .getByRole("region", { name: "Leading pane" })
-            .element()
-            .getBoundingClientRect();
-          for (let count = 0; count < 3; count += 1) {
-            const collapsed = count % 2 === 0;
-            // Collapsed: over the leading pane's header (12px padding). Open: over the strip.
-            await expect
-              .poll(() => ({
-                back: Math.round(leftOf("Back")),
-                ordered: leftOf("Forward") < leftOf("Toggle thread sidebar"),
-              }))
-              .toEqual({ back: Math.round(collapsed ? leading.left + 12 : 60), ordered: true });
-            expect(page.getByRole("button", { name: "Back", exact: true }).all()).toHaveLength(1);
-            await page.getByRole("button", { name: "Toggle thread sidebar" }).click();
-          }
-        } finally {
-          await screen.unmount();
+      const screen = await renderShell(vertical);
+      try {
+        const leading = page
+          .getByRole("region", { name: "Leading pane" })
+          .element()
+          .getBoundingClientRect();
+        for (let count = 0; count < 3; count += 1) {
+          const collapsed = count % 2 === 0;
+          // Collapsed: over the leading pane's header (12px padding). Open: over the strip.
+          await expect
+            .poll(() => ({
+              back: Math.round(leftOf("Back")),
+              ordered: leftOf("Forward") < leftOf("Toggle thread sidebar"),
+            }))
+            .toEqual({ back: Math.round(collapsed ? leading.left + 12 : 60), ordered: true });
+          expect(page.getByRole("button", { name: "Back", exact: true }).all()).toHaveLength(1);
+          await page.getByRole("button", { name: "Toggle thread sidebar" }).click();
         }
-      });
+      } finally {
+        await screen.unmount();
+      }
     },
   );
 });
@@ -561,52 +541,32 @@ async function renderStrip() {
 }
 
 describe("SpaceVibe mark in the strip", () => {
-  it("leads the strip before the arrows with both switches on, icon only", async () => {
-    await withFlags({ topBar: true, sidebar: true }, async () => {
-      const screen = await renderStrip();
-      try {
-        const strip = screen.container.querySelector<HTMLElement>(".app-shell-top-strip")!;
-        expect(marks(screen.container)).toHaveLength(1);
-        const mark = marks(screen.container)[0]!.getBoundingClientRect();
-        expect(mark.width).toBe(20);
-        expect(strip.textContent).toBe("");
-        await expect.poll(() => leftOf("Back") > mark.right).toBe(true);
-      } finally {
-        await screen.unmount();
-      }
-    });
+  it("leads the strip before the arrows, icon only", async () => {
+    const screen = await renderStrip();
+    try {
+      const strip = screen.container.querySelector<HTMLElement>(".app-shell-top-strip")!;
+      expect(marks(screen.container)).toHaveLength(1);
+      const mark = marks(screen.container)[0]!.getBoundingClientRect();
+      expect(mark.width).toBe(20);
+      expect(strip.textContent).toBe("");
+      await expect.poll(() => leftOf("Back") > mark.right).toBe(true);
+    } finally {
+      await screen.unmount();
+    }
   });
 
-  it.each([
-    { topBar: false, sidebar: false },
-    { topBar: false, sidebar: true },
-    // The classic panel header already draws the mark in its surface picker.
-    { topBar: true, sidebar: false },
-  ])("stays out of the strip unless both switches are on (%o)", async (flags) => {
-    await withFlags(flags, async () => {
-      const screen = await renderStrip();
-      try {
-        expect(marks(screen.container)).toHaveLength(0);
-      } finally {
-        await screen.unmount();
-      }
-    });
-  });
-
-  it("moves the docked cluster off the mark when the switch turns on at runtime", async () => {
-    await withFlags({ sidebar: true }, async () => {
-      const screen = await renderStrip();
-      try {
-        expect(marks(screen.container)).toHaveLength(0);
-        setFeatureFlagEnabled("workspace-top-bar", true);
-        await expect.poll(() => marks(screen.container).length).toBe(1);
-        await expect
-          .poll(() => leftOf("Back") > marks(screen.container)[0]!.getBoundingClientRect().right)
-          .toBe(true);
-      } finally {
-        await screen.unmount();
-      }
-    });
+  it("stays out of the strip while the panel is collapsed", async () => {
+    await page.viewport(1280, 800);
+    const screen = await render(
+      <SidebarProvider defaultOpen={false} data-sidebar-layout="rail">
+        <StripShell />
+      </SidebarProvider>,
+    );
+    try {
+      expect(marks(screen.container)).toHaveLength(0);
+    } finally {
+      await screen.unmount();
+    }
   });
 });
 
@@ -642,11 +602,12 @@ it("moves the docked toggle when the GNOME caption gutter arrives", async () => 
   const view = await render(<AsyncGnomeGutterShell />);
   try {
     const strip = view.container.querySelector<HTMLElement>(".app-shell-top-strip")!;
-    const anchor = strip.querySelector<HTMLElement>("[aria-hidden='true']")!;
-    const toggle = page.getByRole("button", { name: "Toggle thread sidebar" });
-    await expect.element(toggle).toBeVisible();
+    const anchor = strip.querySelector<HTMLElement>("div[aria-hidden='true']")!;
+    // The cluster starts with the arrows; the toggle follows them.
+    const back = page.getByRole("button", { name: "Back", exact: true });
+    await expect.element(back).toBeVisible();
     const initialX = anchor.getBoundingClientRect().left;
-    expect(toggle.element().getBoundingClientRect().left).toBeCloseTo(initialX);
+    expect(back.element().getBoundingClientRect().left).toBeCloseTo(initialX);
 
     titleBar.resolve({
       supported: true,
@@ -660,7 +621,7 @@ it("moves the docked toggle when the GNOME caption gutter arrives", async () => 
     await expect.poll(() => getComputedStyle(strip).paddingLeft).toBe("138px");
     const gutterX = anchor.getBoundingClientRect().left;
     expect(gutterX).toBeGreaterThan(initialX);
-    await expect.poll(() => toggle.element().getBoundingClientRect().left).toBeCloseTo(gutterX);
+    await expect.poll(() => back.element().getBoundingClientRect().left).toBeCloseTo(gutterX);
   } finally {
     await view.unmount();
     navigatorPlatform.mockRestore();

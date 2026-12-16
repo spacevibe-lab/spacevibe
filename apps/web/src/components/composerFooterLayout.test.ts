@@ -44,19 +44,17 @@ describe("composerFooterPlanForTier", () => {
   });
 
   it.each([
-    [0, true, true, true, false],
-    [1, false, true, true, false],
-    [2, false, false, true, false],
-    [3, false, false, false, false],
-    [4, false, false, false, true],
+    [0, true, true, true],
+    [1, false, true, true],
+    [2, false, false, true],
+    [3, false, false, false],
   ] as const)(
-    "tier %i sheds the meter, then the account name, then 1M, then moves the leading controls",
-    (tier, contextMeter, accountName, contextWindowLabel, relocate) => {
+    "tier %i sheds the meter, then the account name, then 1M",
+    (tier, contextMeter, accountName, contextWindowLabel) => {
       expect(composerFooterPlanForTier(tier, true)).toEqual({
         showContextMeter: contextMeter,
         showAccountName: accountName,
         showContextWindowLabel: contextWindowLabel,
-        relocateLeadingControls: relocate,
       });
     },
   );
@@ -113,7 +111,7 @@ describe("resolveNextComposerFooterTier", () => {
       currentTier: COMPOSER_FOOTER_MAX_TIER,
       clientWidth: 900,
       isOverflowing: false,
-      demotionWidths: [400, 360, 320, 300],
+      demotionWidths: [400, 360, 320],
     });
     expect(step.tier).toBe(0);
   });

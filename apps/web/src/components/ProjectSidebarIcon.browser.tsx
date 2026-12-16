@@ -1,12 +1,12 @@
 // FILE: ProjectSidebarIcon.browser.tsx
-// Purpose: Verify project favicon replacement, the icon fallback, and the open-state chevron.
+// Purpose: Verify project favicon replacement and the icon fallback.
 
 import { afterEach, expect, it, vi } from "vitest";
 import { render } from "vitest-browser-react";
 
 import { DEFAULT_PROJECT_ICON, type ProjectAppearance } from "~/lib/projectAppearance";
 
-import { ProjectDisclosureChevron, ProjectSidebarIcon } from "./ProjectSidebarIcon";
+import { ProjectSidebarIcon } from "./ProjectSidebarIcon";
 
 const favicon = `data:image/svg+xml,${encodeURIComponent(
   '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16"><circle cx="8" cy="8" r="8" fill="red"/></svg>',
@@ -133,51 +133,4 @@ it("switches every glyph of a project together when its logo fails to display", 
   await vi.waitFor(() => {
     expect(document.querySelector('[data-testid="rail"] img')).toBeNull();
   });
-});
-
-it.each([
-  { glyph: "an emoji", appearance: { kind: "emoji", emoji: "🚀" } },
-  { glyph: "an icon", appearance: { kind: "icon", icon: "console", color: null } },
-] satisfies Array<{ glyph: string; appearance: ProjectAppearance }>)(
-  "shows the open-state chevron for $glyph",
-  async ({ appearance }) => {
-    await render(
-      <span data-testid="label">
-        <ProjectDisclosureChevron cwd="/missing" expanded appearance={appearance} />
-      </span>,
-    );
-    expect(document.querySelector('[data-testid="label"] svg')).not.toBeNull();
-  },
-);
-
-it("shows the open-state chevron for a logo but not for a folder", async () => {
-  await render(
-    <>
-      <span data-testid="logo">
-        <ProjectDisclosureChevron cwd="/present" expanded={false} />
-      </span>
-      <span data-testid="colored-folder">
-        <ProjectDisclosureChevron
-          cwd="/present"
-          expanded={false}
-          appearance={{ kind: "icon", icon: DEFAULT_PROJECT_ICON, color: "green" }}
-        />
-      </span>
-      <span data-testid="folder">
-        <ProjectDisclosureChevron cwd="/missing" expanded={false} />
-      </span>
-    </>,
-  );
-
-  await vi.waitFor(() => {
-    expect(document.querySelector('[data-testid="logo"] svg')).not.toBeNull();
-  });
-  // The broken logo has settled once a probe of the same image has failed.
-  await new Promise((resolve) => {
-    const image = new Image();
-    image.addEventListener("error", resolve);
-    image.src = "data:image/png;base64,AAAA";
-  });
-  expect(document.querySelector('[data-testid="colored-folder"] svg')).toBeNull();
-  expect(document.querySelector('[data-testid="folder"] svg')).toBeNull();
 });

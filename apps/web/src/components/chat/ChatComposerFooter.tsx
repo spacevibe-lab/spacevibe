@@ -4,7 +4,6 @@ import { type ReactNode, useEffect, useRef } from "react";
 import {
   BugIcon,
   ChevronDownIcon,
-  ChevronRightIcon,
   ComposerSendArrowIcon,
   LayoutSidebarIcon,
   ListTodoIcon,
@@ -18,20 +17,8 @@ import { Menu, MenuItem, MenuTrigger } from "../ui/menu";
 import { ComposerPickerMenuPopup } from "./ComposerPickerMenuPopup";
 import { ComposerVoiceButton } from "./ComposerVoiceButton";
 import { ComposerVoiceRecorderBar } from "./ComposerVoiceRecorderBar";
-import {
-  COMPOSER_ACTION_CIRCLE_CLASS_NAME,
-  COMPOSER_FOOTER_ROW_CLASS_NAME,
-} from "./composerPickerStyles";
-import {
-  COMPOSER_TILE_LABEL_CLASS_NAME,
-  COMPOSER_TILE_SEND_CLASS_NAME,
-  useComposerTiles,
-} from "./composerTiles";
+import { COMPOSER_TILE_LABEL_CLASS_NAME, COMPOSER_TILE_SEND_CLASS_NAME } from "./composerTiles";
 interface ChatComposerFooterProps {
-  /** `row`: the single-row composer. The footer box becomes `display: contents` so its
-   *  leading and trailing clusters sit beside the editor in the surface's grid. */
-  layout?: "row" | "block";
-  isComposerFooterCompact: boolean;
   /** The `+` extras trigger. */
   leadingControls: ReactNode;
   /** Model button (and the account picker before it), right after `+`. */
@@ -112,8 +99,6 @@ function SendButtonSpinner() {
 }
 
 export function ChatComposerFooter({
-  layout: layoutProp,
-  isComposerFooterCompact,
   leadingControls,
   composerPickerControls,
   permissionControls,
@@ -126,13 +111,7 @@ export function ChatComposerFooter({
   submission,
 }: ChatComposerFooterProps) {
   const { t } = useTranslation();
-  const tiles = useComposerTiles();
-  const sendVariant = tiles ? "tile-send" : "send";
-  const sendSizeClassName = tiles
-    ? COMPOSER_TILE_SEND_CLASS_NAME
-    : COMPOSER_ACTION_CIRCLE_CLASS_NAME;
-
-  const row = (layoutProp ?? "block") === "row";
+  const sendSizeClassName = COMPOSER_TILE_SEND_CLASS_NAME;
   const voiceActive = voice.recording || voice.transcribing;
   const showStop =
     submission.phase === "running" ||
@@ -155,41 +134,25 @@ export function ChatComposerFooter({
   };
   return (
     <div
-      data-chat-composer-footer={row ? undefined : "true"}
-      className={cn(
-        row
-          ? "contents"
-          : [
-              "@container",
-              tiles
-                ? "flex items-center justify-between gap-1 px-3 pb-3"
-                : [
-                    COMPOSER_FOOTER_ROW_CLASS_NAME,
-                    isComposerFooterCompact
-                      ? "gap-1.5"
-                      : "flex-wrap gap-1.5 sm:flex-nowrap sm:gap-0",
-                  ],
-            ],
-      )}
+      data-chat-composer-footer="true"
+      className="@container flex items-center justify-between gap-1 px-3 pb-3"
     >
       <div
         data-chat-composer-leading="true"
         className={cn(
           "flex items-center",
-          row
-            ? "col-start-1 row-start-1 shrink-0 gap-0.5"
-            : voiceActive
-              ? "min-w-0 shrink-0 gap-1"
-              : // The model name ellipsizes inside this cluster, so it clips instead of growing.
-                // Tiles get 2px inside the clip so their keyboard focus ring is not cut off.
-                cn("min-w-0 flex-1 gap-1 overflow-hidden", tiles && "-m-0.5 p-0.5"),
+          voiceActive
+            ? "min-w-0 shrink-0 gap-1"
+            : // The model name ellipsizes inside this cluster, so it clips instead of growing.
+              // Tiles get 2px inside the clip so their keyboard focus ring is not cut off.
+              "-m-0.5 min-w-0 flex-1 gap-1 overflow-hidden p-0.5",
         )}
       >
         {leadingControls}
 
         {!voice.recording && !voice.transcribing ? (
           <>
-            {tiles && interactionMode !== "default" ? (
+            {interactionMode !== "default" ? (
               <Button
                 variant="tile"
                 className={cn(COMPOSER_TILE_LABEL_CLASS_NAME, "shrink-0")}
@@ -214,39 +177,13 @@ export function ChatComposerFooter({
             {composerPickerControls}
             {permissionControls}
             {contextMeter}
-            {!tiles && interactionMode !== "default" ? (
-              <Button
-                variant="ghost"
-                className="shrink-0 whitespace-nowrap px-2 text-ui-sm sm:text-ui-sm font-normal text-muted-foreground hover:bg-[var(--color-background-button-secondary-hover)] hover:text-[var(--color-text-foreground)] sm:px-3"
-                size="sm"
-                type="button"
-                onClick={resetInteractionMode}
-                title={t("chat:modeClickToReturnToNormalBuildMode", {
-                  value0: interactionMode === "plan" ? t("workspace:plan_badge") : t("chat:debug"),
-                })}
-              >
-                {interactionMode === "plan" ? (
-                  <ListTodoIcon className="size-3.5" />
-                ) : (
-                  <BugIcon className="size-3.5" />
-                )}
-                <span className={row ? "sr-only" : "sr-only sm:not-sr-only"}>
-                  {interactionMode === "plan" ? t("workspace:plan_badge") : t("chat:debug")}
-                </span>
-              </Button>
-            ) : null}
-
             {sidebarAction ? (
               <Button
-                variant={tiles ? "tile" : "ghost"}
+                variant="tile"
                 className={cn(
                   "shrink-0 whitespace-nowrap",
-                  tiles
-                    ? [COMPOSER_TILE_LABEL_CLASS_NAME, "min-w-7 justify-center"]
-                    : [
-                        "text-ui-sm sm:text-ui-sm font-normal",
-                        row ? COMPOSER_ACTION_CIRCLE_CLASS_NAME : "px-2 sm:px-3",
-                      ],
+                  COMPOSER_TILE_LABEL_CLASS_NAME,
+                  "min-w-7 justify-center",
                 )}
                 size="sm"
                 type="button"
@@ -255,17 +192,7 @@ export function ChatComposerFooter({
                 aria-label={sidebarAction.title}
               >
                 <LayoutSidebarIcon className="size-3.5" />
-                <span
-                  className={
-                    row
-                      ? "sr-only"
-                      : tiles
-                        ? "sr-only @min-[480px]:not-sr-only"
-                        : "sr-only sm:not-sr-only"
-                  }
-                >
-                  {sidebarAction.label}
-                </span>
+                <span className="sr-only @min-[480px]:not-sr-only">{sidebarAction.label}</span>
               </Button>
             ) : null}
           </>
@@ -274,18 +201,7 @@ export function ChatComposerFooter({
 
       <div
         data-chat-composer-actions="right"
-        data-chat-composer-footer={row ? "true" : undefined}
-        className={cn(
-          "flex items-center",
-          tiles ? "gap-1" : "gap-2",
-          row
-            ? voiceActive
-              ? "col-start-2 col-end-4 row-start-1 min-w-0"
-              : "col-start-3 row-start-1 shrink-0"
-            : voiceActive
-              ? "min-w-0 flex-1"
-              : "min-w-0 shrink",
-        )}
+        className={cn("flex items-center gap-1", voiceActive ? "min-w-0 flex-1" : "min-w-0 shrink")}
       >
         {voice.enabled && (voice.recording || voice.transcribing) ? (
           <ComposerVoiceRecorderBar
@@ -302,59 +218,24 @@ export function ChatComposerFooter({
           />
         ) : null}
         {pendingInput?.progress ? (
-          row ? (
-            // The single-row composer keeps its round send button; the question card above
-            // spells out what Enter does.
-            <Button
-              type="submit"
-              variant={sendVariant}
-              size="icon-xs"
-              className={sendSizeClassName}
-              disabled={
-                pendingInput.responding ||
-                (pendingInput.progress.isLastQuestion
-                  ? !pendingInput.answersComplete
-                  : !pendingInput.progress.canAdvance)
-              }
-              aria-label={
-                pendingInput.responding
-                  ? t("chat:submitting2")
-                  : pendingInput.progress.isLastQuestion
-                    ? t("chat:submitAnswers")
-                    : t("chat:composerPendingUserInputPanel_nextQuestion")
-              }
-            >
-              {pendingInput.responding ? (
-                <SendButtonSpinner />
-              ) : pendingInput.progress.isLastQuestion ? (
-                <ComposerSendArrowIcon
-                  aria-hidden="true"
-                  className="size-5 shrink-0 translate-y-px"
-                />
-              ) : (
-                <ChevronRightIcon aria-hidden="true" className="size-4 shrink-0" />
-              )}
-            </Button>
-          ) : (
-            <Button
-              type="submit"
-              size="sm"
-              variant={tiles ? "tile-send" : "default"}
-              className={tiles ? "h-8 rounded-md px-3 sm:h-8" : "rounded-full px-4"}
-              disabled={
-                pendingInput.responding ||
-                (pendingInput.progress.isLastQuestion
-                  ? !pendingInput.answersComplete
-                  : !pendingInput.progress.canAdvance)
-              }
-            >
-              {pendingInput.responding
-                ? t("chat:submitting2")
-                : pendingInput.progress.isLastQuestion
-                  ? t("chat:submitAnswers")
-                  : t("chat:composerPendingUserInputPanel_nextQuestion")}
-            </Button>
-          )
+          <Button
+            type="submit"
+            size="sm"
+            variant="tile-send"
+            className="h-8 rounded-md px-3 sm:h-8"
+            disabled={
+              pendingInput.responding ||
+              (pendingInput.progress.isLastQuestion
+                ? !pendingInput.answersComplete
+                : !pendingInput.progress.canAdvance)
+            }
+          >
+            {pendingInput.responding
+              ? t("chat:submitting2")
+              : pendingInput.progress.isLastQuestion
+                ? t("chat:submitAnswers")
+                : t("chat:composerPendingUserInputPanel_nextQuestion")}
+          </Button>
         ) : showStop ? (
           <>
             {/* Dictating a follow-up is allowed mid-turn: the transcript lands in the
@@ -380,7 +261,7 @@ export function ChatComposerFooter({
             {!voice.recording && !voice.transcribing ? (
               <Button
                 type="button"
-                variant={sendVariant}
+                variant="tile-send"
                 size="icon-xs"
                 className={sendSizeClassName}
                 onClick={submission.onInterrupt}
@@ -407,8 +288,8 @@ export function ChatComposerFooter({
               <Button
                 type="submit"
                 size="sm"
-                variant={tiles ? "tile-send" : "default"}
-                className={tiles ? "h-8 rounded-md px-3 sm:h-8" : "h-9 rounded-full px-4 sm:h-8"}
+                variant="tile-send"
+                className="h-8 rounded-md px-3 sm:h-8"
                 disabled={
                   submission.busy ||
                   submission.connecting ||
@@ -425,12 +306,8 @@ export function ChatComposerFooter({
                 <Button
                   type="submit"
                   size="sm"
-                  variant={tiles ? "tile-send" : "default"}
-                  className={
-                    tiles
-                      ? "h-8 rounded-l-md rounded-r-none px-3 sm:h-8"
-                      : "h-9 rounded-l-full rounded-r-none px-4 sm:h-8"
-                  }
+                  variant="tile-send"
+                  className="h-8 rounded-l-md rounded-r-none px-3 sm:h-8"
                   disabled={
                     submission.busy ||
                     submission.connecting ||
@@ -447,12 +324,8 @@ export function ChatComposerFooter({
                     render={
                       <Button
                         size="sm"
-                        variant={tiles ? "tile-send" : "default"}
-                        className={
-                          tiles
-                            ? "h-8 rounded-l-none rounded-r-md border-l-white/12 px-2 sm:h-8"
-                            : "h-9 rounded-l-none rounded-r-full border-l-white/12 px-2 sm:h-8"
-                        }
+                        variant="tile-send"
+                        className="h-8 rounded-l-none rounded-r-md border-l-white/12 px-2 sm:h-8"
                         aria-label={t("chat:composer_implementationActions")}
                         disabled={
                           submission.busy ||
@@ -496,7 +369,7 @@ export function ChatComposerFooter({
               ) : null}
               <Button
                 type={showResume ? "button" : "submit"}
-                variant={sendVariant}
+                variant="tile-send"
                 size="icon-xs"
                 className={sendSizeClassName}
                 disabled={

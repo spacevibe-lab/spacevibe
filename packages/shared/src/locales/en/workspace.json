@@ -739,7 +739,6 @@
   "archivesEveryThreadAndHidesTheHubInThe": "Archives every thread and hides the hub in the sidebar until unarchived.",
   "relativePathsAreNotSupportedUseAnAbsolutePath": "Relative paths are not supported. Use an absolute path or start with ~/.",
   "noAutomationsYetAskTheCoordinatorToCheckSomething": "No automations yet. Ask the coordinator to check something on a schedule.",
-  "seeRunningTasksCompletedWorkAndAnythingThatNeeds": "See running tasks, completed work, and anything that needs your attention.",
   "noThreadsYetAskTheCoordinatorForWorkAnd": "No threads yet. Ask the coordinator for work and it will start threads here.",
   "enterAGitHubRepositoryAsOwnerRepositoryOrA": "Enter a GitHub repository as owner/repository or a GitHub.com repository URL.",
   "chooseAValidFolderNameWithoutSlashesReservedDevice": "Choose a valid folder name without slashes, reserved device names, or a trailing dot.",

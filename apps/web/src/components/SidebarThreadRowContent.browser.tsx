@@ -12,7 +12,7 @@ import { useComposerDraftStore } from "../composerDraftStore";
 import { DEFAULT_INTERACTION_MODE, type SidebarThreadSummary } from "../types";
 import { type ThreadStatusPill } from "./Sidebar.logic";
 import { SidebarStatusShapeGlyph } from "./SidebarStatusTrailingGlyph";
-import { SidebarThreadRowContent, SidebarThreadRowTwoLineContent } from "./SidebarThreadRowContent";
+import { SidebarThreadRowTwoLineContent } from "./SidebarThreadRowContent";
 
 function makeThread(overrides: Partial<SidebarThreadSummary> = {}): SidebarThreadSummary {
   return {
@@ -35,35 +35,6 @@ function makeThread(overrides: Partial<SidebarThreadSummary> = {}): SidebarThrea
     ...overrides,
   };
 }
-
-describe("SidebarThreadRowContent", () => {
-  afterEach(() => {
-    document.body.innerHTML = "";
-  });
-
-  it("preserves the pinned title, pending state, terminal count, and suffix", async () => {
-    const thread = makeThread();
-    const screen = await render(
-      <SidebarThreadRowContent
-        thread={thread}
-        terminalEntryPoint={false}
-        terminalStatus={null}
-        terminalCount={2}
-        isActive
-        variant="pinned"
-        pendingStatusColorClass="text-amber-600"
-        suffix={<span>Project Alpha</span>}
-      />,
-    );
-
-    await expect
-      .element(screen.getByTestId(`thread-title-${thread.id}`))
-      .toHaveTextContent("Shared thread row");
-    await expect.element(screen.getByLabelText("Pending approval")).toHaveTextContent("Pending");
-    await expect.element(screen.getByLabelText("2 terminals open")).toBeVisible();
-    await expect.element(screen.getByText("Project Alpha")).toBeVisible();
-  });
-});
 
 function statusPill(label: ThreadStatusPill["label"]): ThreadStatusPill {
   return { label, colorClass: "", dotClass: "", pulse: false };

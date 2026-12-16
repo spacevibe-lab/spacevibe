@@ -6,20 +6,20 @@
 /** Put on the control a step points at: `data-app-tour="<anchor>"`. */
 export const APP_TOUR_ANCHOR_ATTRIBUTE = "data-app-tour";
 
-export type AppTourStepId = "newThread" | "activity" | "tasks" | "inbox" | "pullRequests";
+export type AppTourStepId = "newThread" | "tasks" | "inbox" | "pullRequests";
 
 export interface AppTourStep {
   readonly id: AppTourStepId;
   /** Matches the control's `data-app-tour` value; the rail and the panel share item ids. */
   readonly anchor: string;
-  /** Names the place in the app, shown above the title ("2 of 5 · Activity"). */
+  /** Names the place in the app, shown above the title ("2 of 4 · Tasks"). */
   readonly placeKey: string;
   readonly titleKey: string;
   readonly descriptionKey: string;
 }
 
-// A walk around the workspace, in the order the eye finds things: start a chat, watch it
-// in Activity, then the rail's Tasks, Inbox and Code review. Keep it about where things
+// A walk around the workspace, in the order the eye finds things: start a chat, then the
+// rail's Tasks, Inbox and Code review. Keep it about where things
 // live, not a feature inventory.
 export const APP_TOUR_STEPS: readonly AppTourStep[] = [
   {
@@ -28,13 +28,6 @@ export const APP_TOUR_STEPS: readonly AppTourStep[] = [
     placeKey: "chat:sections_newThread",
     titleKey: "onboarding:appTourNewChatTitle",
     descriptionKey: "onboarding:appTourNewChatDescription",
-  },
-  {
-    id: "activity",
-    anchor: "activity",
-    placeKey: "workspace:profile_activity",
-    titleKey: "onboarding:appTourActivityTitle",
-    descriptionKey: "workspace:seeRunningTasksCompletedWorkAndAnythingThatNeeds",
   },
   {
     id: "tasks",

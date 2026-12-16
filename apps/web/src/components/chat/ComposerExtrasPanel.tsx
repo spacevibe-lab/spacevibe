@@ -32,7 +32,6 @@ import {
   type ComposerMenuPanelGroup,
   type ComposerMenuPanelRow,
 } from "./ComposerMenuPanel";
-import { useComposerTiles } from "./composerTiles";
 import { useAppSnapWindows } from "./useAppSnapWindows";
 import { t, useTranslation } from "~/i18n";
 
@@ -51,12 +50,7 @@ const ROW_TEMPORARY = "extras:temporary";
 const ROW_BACK = "extras:back";
 const WINDOW_ROW_PREFIX = "extras:window:";
 
-const CHECK = <CheckIcon className="size-3.5 text-muted-foreground" />;
-const TILE_CHECK = <CheckIcon className="size-3.5 text-[var(--color-text-foreground)]" />;
-
-function toggleSecondary(label: string, enabled: boolean): string {
-  return `Turn ${label} ${enabled ? "off" : "on"}`;
-}
+const CHECK = <CheckIcon className="size-3.5 text-[var(--color-text-foreground)]" />;
 
 function windowGlyph(entry: DesktopAppSnapWindowEntry): ReactNode {
   return entry.appIconDataUrl ? (
@@ -78,11 +72,10 @@ export function ComposerExtrasPanel(props: {
   onInsertGoal: () => void;
   onClose: () => void;
   panelId: string;
-  /** Workspace composer only: the Temporary chat switch, passed for a draft with no messages. */
+  /** The Temporary chat switch, passed for a draft with no messages. */
   temporaryChat?: { enabled: boolean; onToggle: () => void } | null;
 }) {
   const { t } = useTranslation();
-  const tiles = useComposerTiles();
 
   const inputId = useId();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -147,12 +140,11 @@ export function ComposerExtrasPanel(props: {
               id: ROW_WINDOW,
               icon: <WindowIcon className={GLYPH} />,
               title: t("chat:attachWindow"),
-              ...(tiles ? {} : { secondary: "Capture an open app window" }),
               trailing: <ChevronRightIcon className="size-3.5" />,
             },
       ];
 
-  const tileGroups: ComposerMenuPanelGroup[] = [
+  const rootGroups: ComposerMenuPanelGroup[] = [
     {
       id: "add",
       rows: [
@@ -178,14 +170,14 @@ export function ComposerExtrasPanel(props: {
           icon: <ListTodoIcon className={GLYPH} />,
           title: t("chat:composerExtras_planMode"),
           toggle: { kind: "check", checked: props.interactionMode === "plan" },
-          trailing: props.interactionMode === "plan" ? TILE_CHECK : null,
+          trailing: props.interactionMode === "plan" ? CHECK : null,
         },
         {
           id: ROW_DEBUG,
           icon: <BugIcon className={GLYPH} />,
           title: t("chat:debugMode2"),
           toggle: { kind: "check", checked: props.interactionMode === "debug" },
-          trailing: props.interactionMode === "debug" ? TILE_CHECK : null,
+          trailing: props.interactionMode === "debug" ? CHECK : null,
         },
         ...(props.supportsFastMode
           ? [
@@ -227,53 +219,7 @@ export function ComposerExtrasPanel(props: {
             ],
           },
         ]
-      : tiles
-        ? tileGroups
-        : [
-            {
-              id: "add",
-              label: t("workspace:models_add"),
-              rows: [
-                {
-                  id: ROW_FILES,
-                  icon: <PaperclipIcon className={GLYPH} />,
-                  title: t("chat:filesAndFolders"),
-                },
-                ...windowRows,
-                {
-                  id: ROW_GOAL,
-                  icon: <GoalIcon className={GLYPH} />,
-                  title: t("chat:goal"),
-                  secondary: "Set a goal to keep pursuing",
-                },
-                {
-                  id: ROW_PLAN,
-                  icon: <ListTodoIcon className={GLYPH} />,
-                  title: t("chat:composerExtras_planMode"),
-                  secondary: toggleSecondary("plan mode", props.interactionMode === "plan"),
-                  trailing: props.interactionMode === "plan" ? CHECK : null,
-                },
-                {
-                  id: ROW_DEBUG,
-                  icon: <BugIcon className={GLYPH} />,
-                  title: t("chat:debugMode2"),
-                  secondary: toggleSecondary("debug mode", props.interactionMode === "debug"),
-                  trailing: props.interactionMode === "debug" ? CHECK : null,
-                },
-                ...(props.supportsFastMode
-                  ? [
-                      {
-                        id: ROW_FAST,
-                        icon: <FastModeIcon className={GLYPH} />,
-                        title: t("chat:sessionStatus_fastMode"),
-                        secondary: toggleSecondary("fast mode", props.fastModeEnabled),
-                        trailing: props.fastModeEnabled ? CHECK : null,
-                      },
-                    ]
-                  : []),
-              ],
-            },
-          ];
+      : rootGroups;
 
   const selectableRowIds = groups.flatMap((group) =>
     group.rows.filter((row) => !row.disabled).map((row) => row.id),
@@ -432,13 +378,9 @@ export function ComposerExtrasPanel(props: {
         onChange={handleFileInputChange}
       />
       <ComposerMenuPanel
-        {...(tiles
-          ? {
-              appearance: "tiles" as const,
-              surfaceClassName: "w-[17.5rem] max-w-full rounded-xl",
-              listClassName: "max-h-96",
-            }
-          : {})}
+        appearance="tiles"
+        surfaceClassName="w-[17.5rem] max-w-full rounded-xl"
+        listClassName="max-h-96"
         groups={groups}
         activeRowId={highlightedRowId}
         onHighlightRow={setActiveRowId}

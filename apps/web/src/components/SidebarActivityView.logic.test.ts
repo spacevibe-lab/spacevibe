@@ -12,29 +12,16 @@ import type { SidebarThreadSummary, ThreadSession } from "../types";
 import { resolveThreadStatusPill } from "./Sidebar.logic";
 import {
   buildActivityViewModel,
-  collectActivityScopeOptions,
   collectUnreadActivityThreads,
-  collectVisibleActivityThreadIds,
-  excludeActivityPriorityThreads,
-  expandActivityFamilyThreadIds,
-  groupActivityChildFamilies,
   mostUrgentActivityPriorityTier,
   resolveChildThreadsTier,
-  splitActivityFamilyChildren,
   type ActivityPriorityTier,
   findNextThreadNeedingAttention,
-  groupActivityThreadsByProject,
-  hasActivityNeedingAttention,
   resolveActivityDateBucket,
-  resolveActivityPriority,
   resolveActivityPriorityTier,
   resolveActivityRowPullRequests,
-  resolveActivityScope,
   resolveActivitySectionRows,
   resolveActivityThreadReadAt,
-  type ActivityPriorityState,
-  type ActivityScopeOption,
-  splitActivityThreadsByDateBucket,
 } from "./SidebarActivityView.logic";
 
 const PROJECT_ID = ProjectId.makeUnsafe("project-1");
@@ -180,16 +167,6 @@ describe("buildActivityViewModel", () => {
       pinnedThreadIdSet: new Set(),
     });
     expect(afterExpiry.active.map((row) => row.id)).toEqual(["empty"]);
-    expect(
-      ids(
-        resolveActivityPriority({
-          candidates: afterExpiry.active,
-          resolveTier: (thread) => tierOf(thread),
-          previous: null,
-          nowMs: Date.parse("2026-08-02T10:00:00.000Z"),
-        }).threads,
-      ),
-    ).toEqual(["empty"]);
   });
 
   it("keeps snoozed threads separate before pinned and done, including overdue deadlines", () => {
@@ -232,16 +209,6 @@ describe("buildActivityViewModel", () => {
       pinnedThreadIdSet: new Set(),
     });
     expect(model.active.map((thread) => thread.id)).toEqual(["reminded", "newer"]);
-    expect(
-      ids(
-        resolveActivityPriority({
-          candidates: model.active,
-          resolveTier: (thread) => tierOf(thread),
-          previous: null,
-          nowMs: Date.parse("2026-08-02T12:00:00.000Z"),
-        }).threads,
-      ),
-    ).toEqual(["reminded", "newer"]);
   });
 
   it("keeps human-send order through startup, completion, attention, reads, and MCP sends", () => {
@@ -574,433 +541,6 @@ describe("date buckets", () => {
     expect(resolveActivityDateBucket(threadAt(localIso(2026, 6, 31, 23)), nowMs)).toBe("yesterday");
     expect(resolveActivityDateBucket(threadAt(localIso(2026, 6, 30, 23)), nowMs)).toBe("earlier");
   });
-
-  it("splits an ordered list preserving order inside each bucket", () => {
-    const bucketThread = (id: string, iso: string) =>
-      makeThread({ id, createdAt: iso, latestTurn: completedTurn(iso) });
-    const todayA = bucketThread("today-a", localIso(2026, 7, 1, 14));
-    const todayB = bucketThread("today-b", localIso(2026, 7, 1, 8));
-    const yesterday = bucketThread("yesterday", localIso(2026, 6, 31, 12));
-    const earlier = bucketThread("earlier", localIso(2026, 6, 20, 12));
-
-    const buckets = splitActivityThreadsByDateBucket([todayA, todayB, yesterday, earlier], nowMs);
-    expect(buckets.today.map((thread) => thread.id)).toEqual(["today-a", "today-b"]);
-    expect(buckets.yesterday.map((thread) => thread.id)).toEqual(["yesterday"]);
-    expect(buckets.earlier.map((thread) => thread.id)).toEqual(["earlier"]);
-  });
-});
-
-describe("project filter", () => {
-  const OTHER_PROJECT_ID = ProjectId.makeUnsafe("project-2");
-
-  it("narrows every section of the view model", () => {
-    const inProject = makeThread({
-      id: "in-project",
-      latestTurn: completedTurn("2026-08-01T09:30:00.000Z"),
-    });
-    const otherProject = {
-      ...makeThread({
-        id: "other-project",
-        latestTurn: completedTurn("2026-08-01T09:30:00.000Z"),
-      }),
-      projectId: OTHER_PROJECT_ID,
-    };
-
-    const model = buildActivityViewModel({
-      threads: [inProject, otherProject],
-      pinnedThreadIdSet: new Set(),
-      projectFilterIds: new Set([PROJECT_ID]),
-    });
-    expect(model.active.map((thread) => thread.id)).toEqual(["in-project"]);
-  });
-
-  it("lists scope options busiest first and ignores drafts", () => {
-    const projectA1 = makeThread({
-      id: "a1",
-      latestTurn: completedTurn("2026-08-01T09:30:00.000Z"),
-    });
-    const projectB1 = {
-      ...makeThread({ id: "b1", latestTurn: completedTurn("2026-08-01T09:30:00.000Z") }),
-      projectId: OTHER_PROJECT_ID,
-    };
-    const projectB2 = {
-      ...makeThread({ id: "b2", latestTurn: completedTurn("2026-08-01T09:30:00.000Z") }),
-      projectId: OTHER_PROJECT_ID,
-    };
-    const draft = makeThread({ id: "draft", latestTurn: null });
-
-    expect(
-      collectActivityScopeOptions([projectA1, projectB1, projectB2, draft], () => true),
-    ).toEqual([
-      { kind: "project", projectId: OTHER_PROJECT_ID, threadCount: 2 },
-      { kind: "project", projectId: PROJECT_ID, threadCount: 1 },
-    ]);
-  });
-
-  it("merges every project-less chat container into one SpaceVibe scope", () => {
-    const CHAT_PROJECT_A = ProjectId.makeUnsafe("chat-project-a");
-    const CHAT_PROJECT_B = ProjectId.makeUnsafe("chat-project-b");
-    const realProject = makeThread({
-      id: "real",
-      latestTurn: completedTurn("2026-08-01T09:30:00.000Z"),
-    });
-    const chatA = {
-      ...makeThread({ id: "chat-a", latestTurn: completedTurn("2026-08-01T09:30:00.000Z") }),
-      projectId: CHAT_PROJECT_A,
-    };
-    const chatB = {
-      ...makeThread({ id: "chat-b", latestTurn: completedTurn("2026-08-01T09:30:00.000Z") }),
-      projectId: CHAT_PROJECT_B,
-    };
-
-    const options = collectActivityScopeOptions(
-      [realProject, chatA, chatB],
-      (projectId) => projectId === PROJECT_ID,
-    );
-    expect(options).toEqual([
-      { kind: "chats", projectIds: [CHAT_PROJECT_A, CHAT_PROJECT_B], threadCount: 2 },
-      { kind: "project", projectId: PROJECT_ID, threadCount: 1 },
-    ]);
-  });
-
-  it("merges project-less containers into one project-grouping section", () => {
-    const CHAT_PROJECT_A = ProjectId.makeUnsafe("chat-project-a");
-    const CHAT_PROJECT_B = ProjectId.makeUnsafe("chat-project-b");
-    const groups = groupActivityThreadsByProject(
-      [
-        makeThread({
-          id: "project",
-          latestHumanMessageAt: "2026-08-01T09:30:00.000Z",
-          projectId: PROJECT_ID,
-          latestTurn: completedTurn("2026-08-01T09:30:00.000Z"),
-        }),
-        makeThread({
-          id: "chat-a",
-          projectId: CHAT_PROJECT_A,
-          latestTurn: completedTurn("2026-08-01T09:20:00.000Z"),
-        }),
-        makeThread({
-          id: "chat-b",
-          projectId: CHAT_PROJECT_B,
-          latestTurn: completedTurn("2026-08-01T09:10:00.000Z"),
-        }),
-      ],
-      (projectId) => projectId === PROJECT_ID,
-    );
-
-    expect(groups.map((group) => [group.kind, group.threads.map((thread) => thread.id)])).toEqual([
-      ["project", ["project"]],
-      ["chats", ["chat-a", "chat-b"]],
-    ]);
-    expect(groups[1]).toMatchObject({
-      key: "chats",
-      kind: "chats",
-      projectIds: [CHAT_PROJECT_A, CHAT_PROJECT_B],
-    });
-  });
-
-  it("orders projects by human sends without following reads or agent completions", () => {
-    const OTHER_PROJECT_ID = ProjectId.makeUnsafe("project-2");
-    // 01:30 local on Aug 2: the working day still started at 04:00 on Aug 1.
-
-    const touched = {
-      ...makeThread({
-        id: "touched",
-        latestHumanMessageAt: localIso(2026, 7, 1, 22),
-        projectId: PROJECT_ID,
-        latestTurn: completedTurn(localIso(2026, 7, 1, 22)),
-        lastVisitedAt: localIso(2026, 7, 1, 22),
-      }),
-    };
-    // Newer agent output, but the user has not opened it since before the turnover.
-    const untouched = {
-      ...makeThread({
-        id: "untouched",
-        latestHumanMessageAt: localIso(2026, 7, 1, 3),
-        projectId: OTHER_PROJECT_ID,
-        latestTurn: completedTurn(localIso(2026, 7, 2, 1)),
-        lastVisitedAt: localIso(2026, 7, 1, 3),
-      }),
-    };
-
-    const groups = groupActivityThreadsByProject([untouched, touched], () => true);
-    expect(groups.map((group) => group.key)).toEqual([
-      `project:${PROJECT_ID}`,
-      `project:${OTHER_PROJECT_ID}`,
-    ]);
-  });
-});
-
-describe("resolveActivityScope", () => {
-  const OTHER_PROJECT_ID = ProjectId.makeUnsafe("project-2");
-  const options: ActivityScopeOption[] = [
-    { kind: "project", projectId: PROJECT_ID, threadCount: 2 },
-    { kind: "chats", projectIds: [OTHER_PROJECT_ID], threadCount: 1 },
-  ];
-
-  it("expands the SpaceVibe chats scope to its container projects", () => {
-    expect(resolveActivityScope("chats", options)).toEqual({
-      scope: "chats",
-      projectFilterIds: new Set([OTHER_PROJECT_ID]),
-    });
-  });
-
-  it("falls back to every project once the selected scope leaves the menu", () => {
-    const withoutChats = options.filter((option) => option.kind !== "chats");
-    expect(resolveActivityScope("chats", withoutChats)).toEqual({
-      scope: null,
-      projectFilterIds: null,
-    });
-    expect(resolveActivityScope(PROJECT_ID, [])).toEqual({ scope: null, projectFilterIds: null });
-  });
-});
-
-describe("resolveActivityPriority", () => {
-  const nowMs = Date.parse("2026-08-02T12:00:00.000Z");
-  const working = (id: string, latestHumanMessageAt: string, overrides = {}) =>
-    makeThread({ id, latestHumanMessageAt, hasLiveTailWork: true, ...overrides });
-  const unread = (id: string, latestHumanMessageAt: string) =>
-    makeThread({
-      id,
-      latestHumanMessageAt,
-      latestTurn: completedTurn("2026-08-02T11:00:00.000Z"),
-      lastVisitedAt: "2026-08-02T10:00:00.000Z",
-    });
-  const read = (thread: SidebarThreadSummary): SidebarThreadSummary => ({
-    ...thread,
-    hasLiveTailWork: false,
-    hasPendingApprovals: false,
-    hasPendingUserInput: false,
-    latestTurn: thread.latestTurn ?? completedTurn("2026-08-02T11:00:00.000Z"),
-    lastVisitedAt: "2026-08-02T11:59:00.000Z",
-  });
-  const waiting = (id: string, latestHumanMessageAt: string) =>
-    makeThread({
-      id,
-      latestHumanMessageAt,
-      hasPendingApprovals: true,
-      latestTurn: completedTurn(latestHumanMessageAt),
-    });
-  const priorityOf = (
-    candidates: readonly SidebarThreadSummary[],
-    previous: ActivityPriorityState | null = null,
-  ) =>
-    resolveActivityPriority({
-      candidates,
-      resolveTier: (thread) => tierOf(thread),
-      previous,
-      nowMs,
-    });
-
-  it("maps every status pill to a tier, and a dismissed pill to none", () => {
-    expect(resolveActivityPriorityTier({ label: "Pending Approval" })).toBe("waiting");
-    expect(resolveActivityPriorityTier({ label: "Awaiting Input" })).toBe("waiting");
-    expect(resolveActivityPriorityTier({ label: "Plan Ready" })).toBe("waiting");
-    expect(resolveActivityPriorityTier({ label: "Completed" })).toBe("unread");
-    expect(resolveActivityPriorityTier({ label: "Reminder" })).toBe("unread");
-    expect(resolveActivityPriorityTier({ label: "Working" })).toBe("working");
-    expect(resolveActivityPriorityTier({ label: "Connecting" })).toBe("working");
-    expect(resolveActivityPriorityTier({ label: "Preparing worktree" })).toBe("working");
-    expect(resolveActivityPriorityTier({ label: "In Background" })).toBe("working");
-    expect(resolveActivityPriorityTier(null)).toBeNull();
-
-    const approval = waiting("approval", "2026-08-02T09:00:00.000Z");
-    const status = resolveThreadStatusPill({
-      thread: approval,
-      hasPendingApprovals: true,
-      hasPendingUserInput: false,
-    });
-    expect(tierOf(approval, status?.dismissalKey)).toBeNull();
-    // A failed turn reads as a completion, so it ranks with unread work.
-    const failed = makeThread({
-      id: "failed",
-      latestTurn: { ...completedTurn("2026-08-02T11:00:00.000Z")!, state: "error" },
-    });
-    expect(tierOf(failed)).toBe("unread");
-  });
-
-  it("ranks waiting, then unread, then working, newest human send first, with no cap", () => {
-    const runningIds = ["run-1", "run-2", "run-3", "run-4", "run-5", "run-6", "run-7"];
-    const running = runningIds.map((id, index) =>
-      working(id, `2026-08-02T0${index + 1}:00:00.000Z`),
-    );
-    const candidates = [
-      ...running,
-      unread("unread-old", "2026-08-01T10:00:00.000Z"),
-      waiting("waiting-old", "2026-08-01T09:00:00.000Z"),
-      unread("unread-new", "2026-08-02T10:00:00.000Z"),
-      waiting("waiting-new", "2026-08-02T11:00:00.000Z"),
-      read(makeThread({ id: "idle", latestHumanMessageAt: "2026-08-02T11:30:00.000Z" })),
-    ];
-    const { threads, state } = priorityOf(candidates);
-    expect(ids(threads)).toEqual([
-      "waiting-new",
-      "waiting-old",
-      "unread-new",
-      "unread-old",
-      ...runningIds.toReversed(),
-    ]);
-    expect(state).toEqual({ threadIds: ids(threads), sortedAtMs: nowMs });
-  });
-
-  it("holds rows in place while their status changes and keeps read rows listed", () => {
-    const a = waiting("a", "2026-08-02T09:00:00.000Z");
-    const b = unread("b", "2026-08-02T10:00:00.000Z");
-    const c = working("c", "2026-08-02T11:00:00.000Z");
-    const first = priorityOf([a, b, c]);
-    expect(ids(first.threads)).toEqual(["a", "b", "c"]);
-
-    // a is answered and runs, b is opened and read, c finishes unseen: nothing moves.
-    const next = priorityOf(
-      [working("a", "2026-08-02T09:00:00.000Z"), read(b), unread("c", "2026-08-02T11:00:00.000Z")],
-      first.state,
-    );
-    expect(ids(next.threads)).toEqual(["a", "b", "c"]);
-    expect(next.state.sortedAtMs).toBe(nowMs);
-  });
-
-  it("adds new threads at the top and newly qualifying older ones at the end", () => {
-    const a = working("a", "2026-08-02T09:00:00.000Z");
-    const later = read(
-      makeThread({ id: "later", latestHumanMessageAt: "2026-08-02T11:00:00.000Z" }),
-    );
-    const first = priorityOf([a, later]);
-    expect(ids(first.threads)).toEqual(["a"]);
-
-    const created = working("created", "2026-08-02T12:05:00.000Z", {
-      createdAt: "2026-08-02T12:05:00.000Z",
-    });
-    const next = priorityOf(
-      [a, waiting("later", "2026-08-02T11:00:00.000Z"), created],
-      first.state,
-    );
-    expect(ids(next.threads)).toEqual(["created", "a", "later"]);
-  });
-
-  it("re-sorts and drops read rows on a fresh sort", () => {
-    const a = working("a", "2026-08-02T09:00:00.000Z");
-    const b = working("b", "2026-08-02T10:00:00.000Z");
-    const first = priorityOf([a, b]);
-    expect(ids(first.threads)).toEqual(["b", "a"]);
-    const changed = [waiting("a", "2026-08-02T09:00:00.000Z"), read(b)];
-    expect(ids(priorityOf(changed, first.state).threads)).toEqual(["b", "a"]);
-    expect(ids(priorityOf(changed, null).threads)).toEqual(["a"]);
-  });
-
-  it("drops rows that stop being candidates and returns them to their slot", () => {
-    const a = working("a", "2026-08-02T09:00:00.000Z");
-    const b = working("b", "2026-08-02T10:00:00.000Z");
-    const c = working("c", "2026-08-02T11:00:00.000Z");
-    const first = priorityOf([a, b, c]);
-    // b is marked Done, then the Done is undone after it was read.
-    const withoutB = priorityOf([a, c], first.state);
-    expect(ids(withoutB.threads)).toEqual(["c", "a"]);
-    expect(ids(priorityOf([a, read(b), c], withoutB.state).threads)).toEqual(["c", "b", "a"]);
-  });
-
-  it("never loses a thread: every feed row lands in exactly one section", () => {
-    const pinnedIds = new Set<ThreadId>();
-    const draftIds = new Set<ThreadId>();
-    const threads: SidebarThreadSummary[] = [];
-    const statuses = ["waiting", "unread", "working", "read"] as const;
-    const placements = ["plain", "pinned", "draft", "settled", "snoozed"] as const;
-    let index = 0;
-    for (const status of statuses) {
-      for (const placement of placements) {
-        for (const day of ["2026-08-02T09", "2026-08-01T09", "2026-07-20T09"]) {
-          index += 1;
-          const id = `t-${index}`;
-          const sentAt = `${day}:${String(index % 60).padStart(2, "0")}:00.000Z`;
-          let thread =
-            status === "waiting"
-              ? waiting(id, sentAt)
-              : status === "unread"
-                ? unread(id, sentAt)
-                : status === "working"
-                  ? working(id, sentAt)
-                  : read(makeThread({ id, latestHumanMessageAt: sentAt }));
-          if (placement === "settled")
-            thread = { ...thread, settledAt: "2026-08-02T11:59:30.000Z" };
-          if (placement === "snoozed")
-            thread = { ...thread, snoozedUntil: "2026-08-03T09:00:00.000Z" };
-          if (placement === "pinned") pinnedIds.add(thread.id);
-          if (placement === "draft") draftIds.add(thread.id);
-          threads.push(thread);
-        }
-      }
-    }
-    const model = buildActivityViewModel({
-      threads,
-      pinnedThreadIdSet: pinnedIds,
-      draftThreadIdSet: draftIds,
-    });
-    const candidates = [...model.pinned, ...model.drafts, ...model.active];
-    const first = priorityOf(candidates);
-    // Every row is then read in place; the held rows must still land somewhere exactly once.
-    const readCandidates = candidates.map(read);
-    for (const priority of [first, priorityOf(readCandidates, first.state)]) {
-      const rest = excludeActivityPriorityThreads(model, priority.threads);
-      const buckets = splitActivityThreadsByDateBucket(rest.active, nowMs);
-      const shown = [
-        ...priority.threads,
-        ...rest.pinned,
-        ...rest.drafts,
-        ...buckets.today,
-        ...buckets.yesterday,
-        ...buckets.earlier,
-        ...model.settled,
-        ...model.snoozed,
-      ].map((thread) => thread.id);
-      expect(shown.toSorted()).toEqual(ids(threads).toSorted());
-    }
-    // Pinned and draft rows that need the user moved up into Priority.
-    expect(ids(first.threads)).toEqual(
-      expect.arrayContaining(ids(candidates.filter((thread) => tierOf(thread) !== null))),
-    );
-  });
-});
-
-describe("collectVisibleActivityThreadIds", () => {
-  it("uses the mounted Activity rows and respects collapsed and paged sections", () => {
-    const thread = (id: string) => makeThread({ id });
-    expect(
-      collectVisibleActivityThreadIds({
-        groupMode: "time",
-        pinnedOpen: false,
-        pinned: [thread("pinned")],
-        priority: [thread("priority")],
-        drafts: [thread("draft")],
-        today: [thread("today")],
-        yesterday: [thread("yesterday")],
-        earlierOpen: true,
-        earlier: [thread("earlier-visible")],
-        projectGroups: [],
-        settledOpen: false,
-        settled: [thread("done")],
-      }),
-    ).toEqual(["priority", "draft", "today", "yesterday", "earlier-visible"]);
-  });
-
-  it("includes the open thread revealed under a collapsed section", () => {
-    const thread = (id: string) => makeThread({ id });
-    expect(
-      collectVisibleActivityThreadIds({
-        groupMode: "time",
-        pinnedOpen: true,
-        pinned: [],
-        priority: [thread("priority")],
-        drafts: [],
-        today: [],
-        yesterday: [],
-        earlierOpen: false,
-        earlier: [],
-        projectGroups: [],
-        settledOpen: true,
-        settled: [thread("done")],
-        revealed: { pinned: [], earlier: [thread("old-active")], settled: [] },
-      }),
-    ).toEqual(["priority", "old-active", "done"]);
-  });
 });
 
 describe("resolveActivitySectionRows", () => {
@@ -1056,7 +596,6 @@ describe("collectUnreadActivityThreads", () => {
       snoozedUntil: "2026-08-01T08:00:00.000Z",
     };
     expect(collectUnreadActivityThreads([thread])).toEqual([]);
-    expect(hasActivityNeedingAttention([thread], null, (row) => tierOf(row))).toBe(false);
   });
 
   it("collects only eligible threads with unseen completions", () => {
@@ -1097,49 +636,6 @@ describe("collectUnreadActivityThreads", () => {
 
     expect(resolveActivityThreadReadAt(returned)).toBe("2026-08-01T11:00:00.000Z");
     expect(resolveActivityThreadReadAt(finishedLater)).toBe("2026-08-01T11:30:00.000Z");
-  });
-
-  it("does not light the bell for the thread currently being read", () => {
-    const activeUnread = makeThread({
-      id: "active-unread",
-      latestTurn: completedTurn("2026-08-01T09:30:00.000Z"),
-      lastVisitedAt: "2026-08-01T09:00:00.000Z",
-    });
-    const otherUnread = makeThread({
-      id: "other-unread",
-      latestTurn: completedTurn("2026-08-01T09:30:00.000Z"),
-      lastVisitedAt: "2026-08-01T09:00:00.000Z",
-    });
-
-    const tier = (row: SidebarThreadSummary) => tierOf(row);
-    expect(hasActivityNeedingAttention([activeUnread], activeUnread.id, tier)).toBe(false);
-    expect(hasActivityNeedingAttention([activeUnread, otherUnread], activeUnread.id, tier)).toBe(
-      true,
-    );
-  });
-
-  it("lights the bell for waiting threads but not for work that is only running", () => {
-    const tier = (row: SidebarThreadSummary) => tierOf(row);
-    const approval = makeThread({
-      id: "approval",
-      hasPendingApprovals: true,
-      latestTurn: completedTurn("2026-08-01T09:00:00.000Z"),
-    });
-    const running = makeThread({
-      id: "running",
-      hasLiveTailWork: true,
-      latestHumanMessageAt: "2026-08-01T09:00:00.000Z",
-    });
-    expect(hasActivityNeedingAttention([approval], null, tier)).toBe(true);
-    expect(hasActivityNeedingAttention([running], null, tier)).toBe(false);
-    const status = resolveThreadStatusPill({
-      thread: approval,
-      hasPendingApprovals: true,
-      hasPendingUserInput: false,
-    });
-    expect(
-      hasActivityNeedingAttention([approval], null, (row) => tierOf(row, status?.dismissalKey)),
-    ).toBe(false);
   });
 });
 
@@ -1203,51 +699,6 @@ describe("agent-created child families", () => {
     creationSource: "spacevibe_mcp" as const,
     sourceThreadId: tid(sourceId),
   });
-  const parent = makeThread({ id: "p", latestTurn: completedTurn("2026-08-01T10:00:00.000Z") });
-
-  it("folds descendants under their top-most creator, depth-first", () => {
-    const families = groupActivityChildFamilies([
-      child("c1", "p"),
-      parent,
-      child("g", "c1"),
-      child("c2", "p"),
-      makeThread({ id: "solo" }),
-    ]);
-    expect(ids(families.roots)).toEqual([tid("p"), tid("solo")]);
-    expect(ids(families.childrenByRootId.get(tid("p")) ?? [])).toEqual([
-      tid("c1"),
-      tid("g"),
-      tid("c2"),
-    ]);
-    expect(families.childrenByRootId.has(tid("solo"))).toBe(false);
-  });
-
-  it("keeps a detached (pinned) child on its own row with its children", () => {
-    const families = groupActivityChildFamilies(
-      [parent, child("c1", "p"), child("g", "c1")],
-      new Set([tid("c1")]),
-    );
-    expect(ids(families.roots)).toEqual([tid("p"), tid("c1")]);
-    expect(families.childrenByRootId.has(tid("p"))).toBe(false);
-    expect(ids(families.childrenByRootId.get(tid("c1")) ?? [])).toEqual([tid("g")]);
-  });
-
-  it("keeps a child top-level when its creator is not in the feed", () => {
-    const families = groupActivityChildFamilies([child("c1", "gone")]);
-    expect(ids(families.roots)).toEqual([tid("c1")]);
-    expect(families.childrenByRootId.size).toBe(0);
-  });
-
-  it("keeps snoozed chats out of active families", () => {
-    const snoozedUntil = "2026-08-02T09:00:00.000Z";
-    const snoozedChild = { ...child("snoozed-child", "p"), snoozedUntil };
-    const activeGrandchild = child("active-grandchild", "snoozed-child");
-    const families = groupActivityChildFamilies([parent, snoozedChild, activeGrandchild]);
-    const model = buildActivityViewModel({ threads: families.roots, pinnedThreadIdSet: new Set() });
-    expect(ids(model.snoozed)).toEqual([snoozedChild.id]);
-    expect(ids(model.active)).toEqual(expect.arrayContaining([parent.id, activeGrandchild.id]));
-    expect(families.childrenByRootId.size).toBe(0);
-  });
 
   it("ranks tiers waiting, then unread, then working", () => {
     expect(mostUrgentActivityPriorityTier(null, "working")).toBe("working");
@@ -1287,31 +738,38 @@ describe("agent-created child families", () => {
     expect(resolveActivityRowPullRequests(pullRequest(1, "merged"), undefined)).toHaveLength(1);
     expect(resolveActivityRowPullRequests(null, links)).toEqual([]);
   });
+});
 
-  it("shows children with news and the open one, folding quiet ones into +N done", () => {
-    const children = [child("run", "p"), child("done", "p"), child("open", "p"), child("old", "p")];
-    const split = splitActivityFamilyChildren(children, {
-      resolveTier: tiers({ run: "working" }),
-      activeThreadId: tid("open"),
-      showQuiet: false,
-    });
-    expect(ids(split.visible)).toEqual([tid("run"), tid("open")]);
-    expect(split.quietCount).toBe(2);
-    const revealed = splitActivityFamilyChildren(children, {
-      resolveTier: tiers({ run: "working" }),
-      activeThreadId: null,
-      showQuiet: true,
-    });
-    expect(revealed.visible).toHaveLength(4);
-    expect(revealed.quietCount).toBe(0);
-  });
+describe("resolveActivityPriorityTier", () => {
+  it("maps every status pill to a tier, and a dismissed pill to none", () => {
+    expect(resolveActivityPriorityTier({ label: "Pending Approval" })).toBe("waiting");
+    expect(resolveActivityPriorityTier({ label: "Awaiting Input" })).toBe("waiting");
+    expect(resolveActivityPriorityTier({ label: "Plan Ready" })).toBe("waiting");
+    expect(resolveActivityPriorityTier({ label: "Completed" })).toBe("unread");
+    expect(resolveActivityPriorityTier({ label: "Reminder" })).toBe("unread");
+    expect(resolveActivityPriorityTier({ label: "Working" })).toBe("working");
+    expect(resolveActivityPriorityTier({ label: "Connecting" })).toBe("working");
+    expect(resolveActivityPriorityTier({ label: "Preparing worktree" })).toBe("working");
+    expect(resolveActivityPriorityTier({ label: "In Background" })).toBe("working");
+    expect(resolveActivityPriorityTier(null)).toBeNull();
 
-  it("lists each root's visible children right after it for keyboard jumps", () => {
-    expect(
-      expandActivityFamilyThreadIds(
-        [tid("p"), tid("solo")],
-        new Map([[tid("p"), [tid("c1"), tid("c2")]]]),
-      ),
-    ).toEqual([tid("p"), tid("c1"), tid("c2"), tid("solo")]);
+    const approval = makeThread({
+      id: "approval",
+      latestHumanMessageAt: "2026-08-02T09:00:00.000Z",
+      hasPendingApprovals: true,
+      latestTurn: completedTurn("2026-08-02T09:00:00.000Z"),
+    });
+    const status = resolveThreadStatusPill({
+      thread: approval,
+      hasPendingApprovals: true,
+      hasPendingUserInput: false,
+    });
+    expect(tierOf(approval, status?.dismissalKey)).toBeNull();
+    // A failed turn reads as a completion, so it ranks with unread work.
+    const failed = makeThread({
+      id: "failed",
+      latestTurn: { ...completedTurn("2026-08-02T11:00:00.000Z")!, state: "error" },
+    });
+    expect(tierOf(failed)).toBe("unread");
   });
 });

@@ -110,11 +110,6 @@ export const DEFAULT_SHORTCUT_FALLBACKS: ResolvedKeybindingsConfig = [
     whenAst: whenModChordAllowed,
   },
   {
-    command: "sidebar.activity",
-    shortcut: commandShortcut("u", { altKey: true }),
-    whenAst: whenModChordAllowed,
-  },
-  {
     command: "chat.attention.next",
     shortcut: commandShortcut("a", { altKey: true }),
     whenAst: whenModChordAllowed,

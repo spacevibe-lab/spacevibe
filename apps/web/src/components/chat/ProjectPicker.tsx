@@ -14,7 +14,6 @@ import {
   useMemo,
   useRef,
   useState,
-  type ComponentProps,
   type ReactElement,
 } from "react";
 import { type ProjectDirectoryEntry, type ProjectId, type SpaceId } from "@spacevibe/contracts";
@@ -30,11 +29,7 @@ import { ProjectSidebarIcon } from "../ProjectSidebarIcon";
 import { SpaceIcon } from "../SpaceIcon";
 import { PickerPanelShell } from "./PickerPanelShell";
 import { PickerTriggerButton } from "./PickerTriggerButton";
-import {
-  COMPOSER_TILE_LABEL_CLASS_NAME,
-  COMPOSER_TILE_NAME_CLASS_NAME,
-  useComposerTiles,
-} from "./composerTiles";
+import { COMPOSER_TILE_LABEL_CLASS_NAME, COMPOSER_TILE_NAME_CLASS_NAME } from "./composerTiles";
 import {
   PICKER_PANEL_ACTION_ROW_CLASS_NAME,
   PICKER_PANEL_GROUP_LABEL_CLASS_NAME,
@@ -71,10 +66,6 @@ interface ProjectPickerProps {
   onSelectWorkspaceRoot?: ((workspaceRoot: string) => void) | undefined;
   onCreateProjectFromPath?: ((workspaceRoot: string) => void | Promise<void>) | undefined;
   onResetToHome?: (() => void | Promise<void>) | undefined;
-  /** Class override for the trigger button (e.g. tighter height in the composer tray). */
-  triggerClassName?: string;
-  /** Visual variant override for the trigger button. */
-  triggerVariant?: ComponentProps<typeof PickerTriggerButton>["variant"];
   /**
    * Replaces the default PickerTriggerButton with a custom trigger element (e.g. the inline
    * project name in the new-chat heading). The element receives the combobox trigger props.
@@ -165,8 +156,6 @@ export const ProjectPicker = memo(function ProjectPicker({
   onSelectWorkspaceRoot,
   onCreateProjectFromPath,
   onResetToHome,
-  triggerClassName,
-  triggerVariant,
   renderTrigger,
   emptyTriggerLabel: emptyTriggerLabelProp,
   addActionLabel,
@@ -174,7 +163,6 @@ export const ProjectPicker = memo(function ProjectPicker({
   searchPlaceholder: searchPlaceholderProp,
 }: ProjectPickerProps) {
   const { t } = useTranslation();
-  const tiles = useComposerTiles();
 
   const align = alignProp ?? "start";
   const side = sideProp ?? "bottom";
@@ -636,7 +624,7 @@ export const ProjectPicker = memo(function ProjectPicker({
         <div
           className={cn(
             "group/project-picker-trigger relative inline-flex",
-            tiles ? COMPOSER_TILE_NAME_CLASS_NAME : "min-w-0 max-w-full",
+            COMPOSER_TILE_NAME_CLASS_NAME,
           )}
         >
           <ComboboxTrigger
@@ -655,19 +643,11 @@ export const ProjectPicker = memo(function ProjectPicker({
                   />
                 }
                 label={triggerLabel}
-                hideChevron={!tiles}
-                {...(tiles
-                  ? {
-                      variant: "tile" as const,
-                      className: cn(
-                        COMPOSER_TILE_LABEL_CLASS_NAME,
-                        "w-full max-w-none shrink text-[var(--color-text-foreground)] sm:max-w-none",
-                      ),
-                    }
-                  : {
-                      ...(triggerVariant ? { variant: triggerVariant } : {}),
-                      ...(triggerClassName ? { className: triggerClassName } : {}),
-                    })}
+                variant="tile"
+                className={cn(
+                  COMPOSER_TILE_LABEL_CLASS_NAME,
+                  "w-full max-w-none shrink text-[var(--color-text-foreground)] sm:max-w-none",
+                )}
               />
             }
           />

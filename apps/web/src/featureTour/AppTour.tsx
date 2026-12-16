@@ -146,7 +146,7 @@ export function AppTour(props: { open: boolean; replay: boolean; onDismiss: () =
         setEntries(resolveTourSteps(APP_TOUR_STEPS, (anchor) => found.has(anchor)));
         setIndex(0);
         setResolved(true);
-        // The tour covers Activity and Tasks; their one-time hints would only repeat it.
+        // The tour covers Tasks; its one-time hint would only repeat it.
         markCoachmarksSeen();
       });
     });

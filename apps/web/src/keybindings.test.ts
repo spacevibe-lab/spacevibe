@@ -273,11 +273,6 @@ const DEFAULT_BINDINGS = compile([
     command: "sidebar.search",
     whenAst: whenNot(whenIdentifier("isMac")),
   },
-  {
-    shortcut: modShortcut("u", { altKey: true }),
-    command: "sidebar.activity",
-    whenAst: whenModChordAllowed,
-  },
   { shortcut: modShortcut("j"), command: "terminal.toggle" },
   {
     shortcut: modShortcut("d"),

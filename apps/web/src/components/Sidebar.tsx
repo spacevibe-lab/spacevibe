@@ -4148,9 +4148,6 @@ export default function Sidebar() {
         projectThreadListExtraPagesByCwd: Object.fromEntries(threadListExtraPagesByProjectCwd),
         dismissedThreadStatusKeyByThreadId,
         lastThreadRoute: nextLastThreadRoute,
-        activityViewEnabled: false,
-        activityScope: null,
-        activityGroupMode: "time",
       });
     },
     [
@@ -5577,9 +5574,6 @@ export default function Sidebar() {
       projectThreadListExtraPagesByCwd: Object.fromEntries(threadListExtraPagesByProjectCwd),
       dismissedThreadStatusKeyByThreadId,
       lastThreadRoute,
-      activityViewEnabled: false,
-      activityScope: null,
-      activityGroupMode: "time",
     });
   }, [
     chatSectionExpanded,

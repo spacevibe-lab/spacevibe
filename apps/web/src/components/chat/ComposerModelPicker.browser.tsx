@@ -94,7 +94,6 @@ type HarnessProps = {
   modelOptionsByProvider?: React.ComponentProps<
     typeof ComposerModelPicker
   >["modelOptionsByProvider"];
-  effortControl?: "menu" | "slider";
   runtimeModelsByProviderInstance?: React.ComponentProps<
     typeof ComposerModelPicker
   >["runtimeModelsByProviderInstance"];
@@ -118,7 +117,6 @@ function Harness(props: HarnessProps) {
       provider="codex"
       model={(selectedModel ?? GPT_5_5) as ModelSlug}
       lockedProvider={props.lockedProvider ?? null}
-      effortControl={props.effortControl ?? "menu"}
       providers={props.providers ?? [readyProvider("codex"), readyProvider("claudeAgent")]}
       {...(props.providerInstances ? { providerInstances: props.providerInstances } : {})}
       {...(props.selectedProviderInstanceId
@@ -397,7 +395,6 @@ describe("ComposerModelPicker", () => {
   it("offers Ultrafast only for the selected account's model and saves the chosen speed", async () => {
     const model = { slug: GPT_5_5, name: "GPT-5.5", supportsFastMode: true };
     const props: HarnessProps = {
-      effortControl: "slider",
       providers: [readyProvider("codex"), WORK_ACCOUNT_STATUS],
       providerInstances: CODEX_ACCOUNTS,
       runtimeModelsByProviderInstance: {
@@ -456,7 +453,6 @@ describe("ComposerModelPicker", () => {
   it("restores a Standard preset when the model offers Ultrafast without Fast", async () => {
     const onProviderModelChange = vi.fn();
     const screen = await mountPicker({
-      effortControl: "slider",
       runtimeModelsByProviderInstance: {
         codex: [
           {
@@ -733,9 +729,9 @@ describe("Claude composer budget suffix", () => {
     document.body.innerHTML = "";
   });
   it.each([
-    ["claude-fable-5-1", "Fable 5.1", "high", "(1M)", false, "Fable 5.1·High(1M)"],
-    ["claude-opus-4-7", "Opus", undefined, "(1M)", false, "Opus·High(1M)"],
-    ["claude-fable-5-1", "Fable 5.1", "high", "(1M)", true, "Fable 5.1·High(1M)"],
+    ["claude-fable-5-1", "Fable 5.1", "high", "(1M)", false, "Fable 5.1High(1M)"],
+    ["claude-opus-4-7", "Opus", undefined, "(1M)", false, "OpusHigh(1M)"],
+    ["claude-fable-5-1", "Fable 5.1", "high", "(1M)", true, "Fable 5.1High(1M)"],
   ] as const)(
     "renders %s %s %s %s compact=%s",
     async (slug, name, effort, label, compact, expected) => {

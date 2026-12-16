@@ -12,8 +12,6 @@ import { Tooltip, TooltipPopup, TooltipTrigger } from "./ui/tooltip";
 import { cn } from "~/lib/utils";
 import { useTranslation } from "~/i18n";
 
-export const ACTIVITY_COACHMARK_STORAGE_KEY = "spacevibe:activity-onboarding:v1";
-
 function hasSeen(storageKey: string): boolean {
   try {
     return window.localStorage.getItem(storageKey) === "seen";
@@ -33,14 +31,13 @@ function markSeen(storageKey: string) {
 /** Bumped when hints are acknowledged elsewhere, so mounted coachmarks re-read storage. */
 const useCoachmarkAcknowledgements = create<{ epoch: number }>(() => ({ epoch: 0 }));
 
-/** The app tour points at Activity and Tasks itself; their one-time hints would repeat it. */
+/** The app tour points at Tasks itself; its one-time hint would repeat it. */
 export function markCoachmarksSeen() {
-  markSeen(ACTIVITY_COACHMARK_STORAGE_KEY);
   markSeen(TASKS_COACHMARK.storageKey);
   useCoachmarkAcknowledgements.setState(({ epoch }) => ({ epoch: epoch + 1 }));
 }
 
-/** A remembered hint sharing the startup announcement slot with Activity and the tour. */
+/** A remembered hint sharing the startup announcement slot with the tour. */
 export function OneTimeCoachmark({
   storageKey,
   title,

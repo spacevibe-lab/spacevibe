@@ -25,7 +25,6 @@ function mountFooter(input: FooterInput) {
 function footer(input: FooterInput) {
   return (
     <ChatComposerFooter
-      isComposerFooterCompact={false}
       leadingControls={null}
       composerPickerControls={null}
       permissionControls={null}

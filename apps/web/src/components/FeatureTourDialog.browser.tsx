@@ -85,7 +85,7 @@ it("walks the tour in order, remembers dismissal per installation, and replays a
     .toBeVisible();
   await page.getByRole("button", { name: "Next", exact: true }).click();
   await expect
-    .element(page.getByRole("dialog", { name: "See what your agents are doing" }))
+    .element(page.getByRole("dialog", { name: "Keep your to-dos in Tasks" }))
     .toBeVisible();
   await page.getByRole("button", { name: "Back", exact: true }).click();
   await expect
@@ -134,18 +134,20 @@ it("skips controls in a collapsed sidebar or under the rail and rings the visibl
         style={{ position: "fixed", left: 0, top: 80, width: 60, height: 80, background: "white" }}
       />
       <div style={{ position: "fixed", left: 200, top: 200 }}>
-        {tourAnchorButton("activity")}
         {tourAnchorButton("inbox")}
+        {tourAnchorButton("pullRequests")}
       </div>
       <FeatureTourDialog />
     </>,
   );
-  const tour = page.getByRole("dialog", { name: "See what your agents are doing" });
+  const tour = page.getByRole("dialog", { name: "Start the day in Inbox" });
   await expect.element(tour).toBeVisible();
   expect(tour.element().getAttribute("data-tour-side")).toBe("right");
   expect(page.getByRole("button", { name: /^Show / }).all()).toHaveLength(2);
   await page.getByRole("button", { name: "Next", exact: true }).click();
-  await expect.element(page.getByRole("dialog", { name: "Start the day in Inbox" })).toBeVisible();
+  await expect
+    .element(page.getByRole("dialog", { name: "Review pull requests and issues" }))
+    .toBeVisible();
 });
 
 it("announces again when the browser connects to a different installation", async () => {
@@ -318,7 +320,7 @@ it("restores manual replay focus after keyboard navigation and Escape", async ()
     .toBeVisible();
   await userEvent.keyboard("{ArrowRight}");
   await expect
-    .element(page.getByRole("dialog", { name: "See what your agents are doing" }))
+    .element(page.getByRole("dialog", { name: "Keep your to-dos in Tasks" }))
     .toBeVisible();
   await userEvent.keyboard("{Escape}");
   await expect.element(page.getByRole("dialog")).not.toBeInTheDocument();

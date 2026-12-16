@@ -1,6 +1,6 @@
 // FILE: ComposerTiles.browser.tsx
-// Purpose: The workspace composer's controls with the `workspace-composer` switch on (tiles),
-//   each beside the same control with the switch off, which must render as it does today.
+// Purpose: The workspace composer's controls (tiles). Controls that other surfaces also use
+//   (mic, permission, run-in) are checked outside the composer too, where they stay plain.
 // Layer: Browser UI test
 // Depends on: vitest browser rendering helpers and the composer controls.
 
@@ -50,7 +50,6 @@ function footer(input: {
   return (
     <div style={{ width: 560 }}>
       <ChatComposerFooter
-        isComposerFooterCompact={false}
         leadingControls={null}
         composerPickerControls={null}
         permissionControls={null}
@@ -136,14 +135,6 @@ describe("send and what takes its place", () => {
     expect(submit.height).toBe(32);
     expect(submit.radius).toBe("8px");
   });
-
-  it("stays the round send with the switch off", async () => {
-    await mount(false, footer({}));
-    const send = page.getByRole("button", { name: "Send message" }).element();
-    expect(send.className).toContain("rounded-full");
-    expect(box(send)).toMatchObject({ width: 28, height: 28 });
-    expect(send.className).toContain("disabled:opacity-20");
-  });
 });
 
 describe("mode tile", () => {
@@ -154,11 +145,6 @@ describe("mode tile", () => {
     expect(tile).not.toBeNull();
     tile!.click();
     expect(onReset).toHaveBeenCalledOnce();
-  });
-
-  it("is absent with the switch off", async () => {
-    await mount(false, footer({ interactionMode: "plan" }));
-    expect(document.querySelector("[data-composer-mode-tile]")).toBeNull();
   });
 });
 
@@ -183,11 +169,8 @@ describe("plain tiles", () => {
     expect(box(button)).toEqual({ width: 28, height: 28, radius: "8px" });
   });
 
-  it.each([
-    ["+", trigger],
-    ["mic", mic],
-  ])("renders %s as today's plain circle with the switch off", async (_name, ui) => {
-    await mount(false, ui);
+  it("renders the mic as a plain circle outside the composer", async () => {
+    await mount(false, mic);
     const button = page.getByRole("button").element();
     expect(button.className).toContain("rounded-full");
     expect(getComputedStyle(button).backgroundColor).toBe("rgba(0, 0, 0, 0)");
@@ -227,12 +210,6 @@ describe("model button", () => {
     await mount(true, trigger(false));
     expect(document.querySelector("[data-composer-model-label]")!.className).toContain("truncate");
     expect(document.querySelector("[data-composer-effort-pill]")!.className).toContain("shrink-0");
-  });
-
-  it("keeps the middle dot and no pill with the switch off", async () => {
-    await mount(false, trigger(false));
-    expect(document.querySelector("[data-composer-effort-pill]")).toBeNull();
-    expect(page.getByRole("button").element().textContent).toBe("6 Astra·Medium");
   });
 });
 
@@ -295,7 +272,7 @@ describe("permission control", () => {
     expect(document.body.textContent).not.toContain("Unrestricted");
   });
 
-  it("keeps the labelled button and the Unrestricted name with the switch off", async () => {
+  it("keeps the labelled button and the Unrestricted name outside the composer", async () => {
     await mount(false, control("full-access"));
     const button = page.getByRole("button", { name: /Unrestricted/ });
     await expect.element(button).toBeInTheDocument();
@@ -326,7 +303,7 @@ describe("run-in tile", () => {
     expect(box(page.getByRole("button").element())).toMatchObject({ height: 28, radius: "8px" });
   });
 
-  it("keeps today's chip with the switch off", async () => {
+  it("keeps the plain chip outside the composer", async () => {
     await mount(false, picker("worktree", null));
     const button = page.getByRole("button", { name: "Worktree", exact: true }).element();
     expect(button.className).toContain("rounded-full");
@@ -402,13 +379,6 @@ describe("+ menu", () => {
     await mount(true, panel({}));
     await expect.element(page.getByText("Set a goal to keep pursuing")).toBeVisible();
     expect(document.body.textContent).not.toContain("Turn plan mode");
-  });
-
-  it("keeps today's rows with the switch off, with no switches", async () => {
-    await mount(false, panel({ temporary: false }));
-    await expect.element(page.getByText("Turn plan mode on")).toBeVisible();
-    expect(document.querySelector('[role="switch"]')).toBeNull();
-    expect(document.querySelector("[aria-checked]")).toBeNull();
   });
 });
 

@@ -8,7 +8,6 @@ import {
   subscribeSidebarUiState,
   subscribeSidebarUiStateWrites,
 } from "./Sidebar.uiState";
-import type { ActivityScopeSelection } from "./SidebarActivityView.logic";
 
 function dispatchStorageEvent(key: string) {
   const event = new Event("storage");
@@ -59,11 +58,9 @@ describe("Sidebar.uiState", () => {
     persistSidebarUiState({
       ...readSidebarUiState(),
       dismissedThreadStatusKeyByThreadId: { "thread-1": "Pending Approval:turn-1" },
-      activityGroupMode: "project",
     });
 
     expect(writes).toBe(1);
-    expect(readSidebarUiStateSnapshot().activityGroupMode).toBe("project");
     expect(readSidebarUiStateSnapshot().dismissedThreadStatusKeyByThreadId).toEqual({
       "thread-1": "Pending Approval:turn-1",
     });
@@ -79,9 +76,6 @@ describe("Sidebar.uiState", () => {
       projectThreadListExtraPagesByCwd: {},
       dismissedThreadStatusKeyByThreadId: {},
       lastThreadRoute: null,
-      activityViewEnabled: false,
-      activityScope: null,
-      activityGroupMode: "time",
     });
   });
 
@@ -101,9 +95,6 @@ describe("Sidebar.uiState", () => {
         threadId: "thread-123",
         splitViewId: "split-456",
       },
-      activityViewEnabled: true,
-      activityScope: "project-123" as ActivityScopeSelection,
-      activityGroupMode: "project",
     });
 
     expect(readSidebarUiState()).toEqual({
@@ -121,9 +112,6 @@ describe("Sidebar.uiState", () => {
         threadId: "thread-123",
         splitViewId: "split-456",
       },
-      activityViewEnabled: true,
-      activityScope: "project-123",
-      activityGroupMode: "project",
     });
   });
 
@@ -149,8 +137,10 @@ describe("Sidebar.uiState", () => {
           threadId: "thread-123",
           splitViewId: 42,
         },
+        // Fields from the retired Activity feed are ignored.
+        activityViewEnabled: true,
         activityScope: 42,
-        activityGroupMode: "invalid",
+        activityGroupMode: "project",
       }),
     );
 
@@ -166,9 +156,6 @@ describe("Sidebar.uiState", () => {
       lastThreadRoute: {
         threadId: "thread-123",
       },
-      activityViewEnabled: false,
-      activityScope: null,
-      activityGroupMode: "time",
     });
   });
 
@@ -177,9 +164,6 @@ describe("Sidebar.uiState", () => {
     const unsubscribe = subscribeSidebarUiState((state) => changes.push(state));
     const next = {
       ...readSidebarUiState(),
-      activityViewEnabled: true,
-      activityScope: "project-123" as ActivityScopeSelection,
-      activityGroupMode: "project" as const,
       chatThreadListExtraPages: 3,
     };
     window.localStorage.setItem("spacevibe:sidebar-ui:v1", JSON.stringify(next));
@@ -228,9 +212,6 @@ describe("Sidebar.uiState", () => {
       projectThreadListExtraPagesByCwd: {},
       dismissedThreadStatusKeyByThreadId: {},
       lastThreadRoute: null,
-      activityViewEnabled: false,
-      activityScope: null,
-      activityGroupMode: "time",
     });
   });
 });
