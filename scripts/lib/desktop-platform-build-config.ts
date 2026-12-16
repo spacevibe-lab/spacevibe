@@ -204,8 +204,8 @@ export function createDesktopPlatformBuildConfig(
         iconSize: 128,
         contents: [
           // Omit path so electron-builder uses the packaged app and its actual filename.
-          { x: 172, y: 135, type: "file" },
-          { x: 514, y: 241, type: "link", path: "/Applications" },
+          { x: 180, y: 180, type: "file" },
+          { x: 462, y: 180, type: "link", path: "/Applications" },
         ],
         sign: input.signed === true,
         // The signed release flow notarizes and staples the DMG after electron-builder exits.

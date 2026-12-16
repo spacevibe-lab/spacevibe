@@ -402,17 +402,27 @@ The Dmgly layout lives in `scripts/lib/desktop-platform-build-config.ts` and use
 copies this resources directory into its staging app, keeping the background path
 valid there. `scripts/lib/desktop-runtime-resources.ts` excludes the `dmgly`
 directory from the runtime resource copy on every platform, so installer artwork
-and the reference icon stay out of the installed app and update ZIP. The supplied
-642×406 PNG is a 1× background with its text and arrow
-already baked in. Do not add duplicate text or arrows. It has no baked label
-backgrounds. The exported `app-icon.png` is retained alongside it as a reference;
-the app continues to use the existing production ICNS generation pipeline.
+and the reference icon stay out of the installed app and update ZIP. The
+background is a light 642×406 PNG with a 1284×812 `dmg-background@2x.png`
+beside it; dmg-builder joins the pair into one HiDPI TIFF, so Retina displays
+get the sharp copy. The arrow and the instruction text are baked into both
+images. Do not add duplicate text or arrows. It has no baked label backgrounds.
+Keep the background light: Finder draws the filename labels in black over a
+custom background even in Dark Mode. Change both images together and keep the
+2× copy at exactly double the size. `app-icon.png` is a 512px copy of
+`apps/desktop/resources/app-icon-macos.png`, kept as a reference; the app
+continues to use the existing production ICNS generation pipeline.
 
-Mount the resulting DMG in Finder and check the 642×406 window, 128px icons,
-and icon centers at (172, 135) for `SpaceVibe.app` and (514, 241) for `Applications`.
-Verify both real filename labels remain readable and unclipped. Finder renders
-the app icon and Applications link, so their appearance can differ from Dmgly's
-preview; Retina displays also scale the supplied 1× background. Local Finder
+An unsigned local build (the default) replaces electron-builder's DMG with a
+plain `hdiutil` image of the final app (`rebuildUnsignedMacDmg` in
+`scripts/lib/mac-dmg-finalize.ts`), so it has no background and no icon layout.
+Check the layout on a signed release DMG.
+
+Mount the signed DMG in Finder and check the 642×406 window, 128px icons,
+and icon centers at (180, 180) for `SpaceVibe.app` and (462, 180) for `Applications`,
+with the baked arrow between them. Verify both real filename labels remain
+readable and unclipped. Finder renders the app icon and Applications link, so
+their appearance can differ from the background mock. Local Finder
 preferences can override the DMG's saved hidden path/status bars, reducing the
 visible background and requiring scrolling to reveal the Applications label.
 
