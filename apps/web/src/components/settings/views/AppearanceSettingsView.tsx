@@ -4,7 +4,7 @@
 // Exports: AppearanceSettingsView, MessageTrailRows
 
 import { type DesktopAudioInputDevice } from "@spacevibe/contracts";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useState } from "react";
 import {
   type AppSettingsBinding,
   DEFAULT_CHAT_WIDTH,
@@ -33,7 +33,9 @@ import {
   SettingsSection,
   SettingsSectionShell,
 } from "~/components/settings/SettingsPanelPrimitives";
+import { SettingsPageBlock } from "~/components/settings/SettingsPageBlock";
 import { ThemeModePicker } from "~/components/settings/ThemeModePicker";
+import { DisclosureRegion } from "~/components/ui/DisclosureRegion";
 import {
   Autocomplete,
   AutocompleteEmpty,
@@ -55,7 +57,8 @@ import { isAudioLevelAvailable } from "~/lib/audioLevel";
 import { type ChatWidthMode, isChatWidthMode } from "~/lib/chatWidth";
 import { getNavigatorPlatform, isMacPlatform } from "~/lib/utils";
 import { settingRowAnchorId } from "~/settingsNavigation";
-import { useTheme } from "~/hooks/useTheme";
+import { type ThemeMode, useTheme } from "~/hooks/useTheme";
+import { CODE_THEME_OPTIONS } from "~/theme/theme.logic";
 
 const UI_DENSITY_OPTIONS = [
   {
@@ -100,6 +103,12 @@ const CHAT_WIDTH_OPTIONS = [
   label: string;
   description: string;
 }>;
+
+const THEME_MODE_OPTIONS = [
+  { value: "system", label: "common:themeOptions_system" },
+  { value: "dark", label: "settings:theme_darkTheme" },
+  { value: "light", label: "settings:theme_lightTheme" },
+] as const satisfies ReadonlyArray<{ value: ThemeMode; label: string }>;
 
 const MESSAGE_TRAIL_AUDIO_SOURCE_OPTIONS = [
   { value: "off", label: "automation:traitsPicker_off" },
@@ -203,14 +212,21 @@ function MessageTrailMicrophoneRow({
 
 export function AppearanceSettingsView(
   props: AppSettingsBinding & {
-    /** "page": the Voice rows (message trail) live on the Chats page instead. */
+    /**
+     * "page" draws the Appearance page's Theme, Fonts, Layout and Window groups
+     * (`settings-pages` switch); the Voice rows (message trail) live on Chats instead.
+     */
     readonly layout?: "page";
   },
 ) {
   const { layout, ...binding } = props;
+  const page = layout === "page";
   const { settings, defaults, updateSettings } = binding;
   const { t } = useTranslation();
-  const { resolvedTheme, theme, setTheme, systemUiFont, setSystemUiFont } = useTheme();
+  const { resolvedTheme, theme, setTheme, systemUiFont, setSystemUiFont, darkTheme, lightTheme } =
+    useTheme();
+  const [themePacksOpen, setThemePacksOpen] = useState(false);
+  const themePacksRegionId = useId();
   const platform = getNavigatorPlatform();
   const shouldShowFontSmoothing = isMacPlatform(platform);
   const defaultDesktopAppIcon = useDefaultDesktopAppIcon();
@@ -222,6 +238,494 @@ export function AppearanceSettingsView(
       suggestion.toLowerCase().includes(query),
     );
   }, [settings.terminalFontFamily]);
+  const appIconRow = (
+    <SettingsRow
+      id="setting-app-icon"
+      title="settings:appIcon"
+      description={page ? undefined : "settings:chooseTheIconSpaceVibeUsesInTheDockOr"}
+      resetAction={
+        settings.desktopAppIcon !== defaultDesktopAppIcon ? (
+          <SettingResetButton
+            label={t("settings:appIcon2")}
+            onClick={() => updateSettings({ desktopAppIcon: defaultDesktopAppIcon })}
+          />
+        ) : null
+      }
+      control={
+        <AppIconPicker
+          platform={platform}
+          value={settings.desktopAppIcon}
+          onValueChange={async (desktopAppIcon) => {
+            if (desktopAppIcon !== settings.desktopAppIcon) {
+              updateSettings({ desktopAppIcon });
+            }
+            await window.desktopBridge?.setAppIcon(desktopAppIcon);
+          }}
+        />
+      }
+    />
+  );
+  const customTitleBarRow = customTitleBar.supported ? (
+    <SettingsRow
+      id="setting-use-custom-title-bar"
+      title="settings:useCustomTitleBar"
+      description={
+        customTitleBar.restartRequired
+          ? "settings:restartSpaceVibeToApplySomeLinuxWindowManagersWork"
+          : "settings:replaceTheSystemTitleBarWithSpaceVibeSFrameless"
+      }
+      status={customTitleBar.restartRequired ? t("settings:restartRequired") : undefined}
+      resetAction={
+        settings.useCustomTitleBar !== defaults.useCustomTitleBar ? (
+          <SettingResetButton
+            label={t("settings:customTitleBar2")}
+            onClick={() => {
+              void customTitleBar.apply(defaults.useCustomTitleBar);
+            }}
+          />
+        ) : null
+      }
+      control={
+        <div className="flex items-center gap-2">
+          {customTitleBar.restartRequired ? (
+            <Button
+              type="button"
+              size="xs"
+              variant="outline"
+              onClick={() => {
+                void window.desktopBridge?.customTitleBar?.relaunch();
+              }}
+            >
+              {t("common:restart")}
+            </Button>
+          ) : null}
+          <Switch
+            checked={settings.useCustomTitleBar}
+            onCheckedChange={(checked) => {
+              void customTitleBar.apply(Boolean(checked));
+            }}
+            aria-label={t("settings:useCustomTitleBar")}
+          />
+        </div>
+      }
+    />
+  ) : null;
+  const roundedWindowCornersRow =
+    customTitleBar.supported && settings.useCustomTitleBar ? (
+      <SettingsRow
+        id="setting-rounded-window-corners"
+        title="settings:roundedWindowCorners"
+        description="settings:roundedWindowCornersDescription"
+        status={
+          customTitleBar.roundedCornersRestartRequired ? t("settings:restartRequired") : undefined
+        }
+        resetAction={
+          settings.useRoundedWindowCorners !== defaults.useRoundedWindowCorners ? (
+            <SettingResetButton
+              label={t("settings:roundedWindowCorners2")}
+              onClick={() => {
+                void customTitleBar.applyRoundedCorners(defaults.useRoundedWindowCorners);
+              }}
+            />
+          ) : null
+        }
+        control={
+          <div className="flex items-center gap-2">
+            {customTitleBar.roundedCornersRestartRequired ? (
+              <Button
+                type="button"
+                size="xs"
+                variant="outline"
+                onClick={() => {
+                  void window.desktopBridge?.customTitleBar?.relaunch();
+                }}
+              >
+                {t("common:restart")}
+              </Button>
+            ) : null}
+            <Switch
+              checked={settings.useRoundedWindowCorners}
+              onCheckedChange={(checked) => {
+                void customTitleBar.applyRoundedCorners(Boolean(checked));
+              }}
+              aria-label={t("settings:roundedWindowCorners")}
+            />
+          </div>
+        }
+      />
+    ) : null;
+  const systemUiFontRow = (
+    <SettingsRow
+      id="setting-use-system-ui-font"
+      title="settings:useSystemUIFont"
+      description={
+        page
+          ? "settings:appearance_systemUiFontHint"
+          : "settings:ignoreTheThemeSCustomUIFontAndRender"
+      }
+      resetAction={
+        !systemUiFont ? (
+          <SettingResetButton
+            label={t("settings:systemUIFont")}
+            onClick={() => setSystemUiFont(true)}
+          />
+        ) : null
+      }
+      control={
+        <Switch
+          checked={systemUiFont}
+          onCheckedChange={(checked) => setSystemUiFont(Boolean(checked))}
+          aria-label={t("settings:useSystemUIFont")}
+        />
+      }
+    />
+  );
+  const uiDensityRow = (
+    <SettingsRow
+      id="setting-ui-density"
+      title="settings:changed_uiDensity"
+      description={page ? undefined : "settings:controlSpacingInTheSidebarComposerChatGuttersAnd"}
+      resetAction={
+        settings.uiDensity !== defaults.uiDensity ? (
+          <SettingResetButton
+            label={t("settings:changed_uiDensity")}
+            onClick={() =>
+              updateSettings({
+                uiDensity: DEFAULT_UI_DENSITY,
+              })
+            }
+          />
+        ) : null
+      }
+      control={
+        <SettingsSegmentedControl
+          value={settings.uiDensity}
+          onValueChange={(value) => {
+            if (!isUiDensity(value)) {
+              return;
+            }
+            updateSettings({ uiDensity: value });
+          }}
+          ariaLabel={t("settings:changed_uiDensity")}
+          options={UI_DENSITY_OPTIONS}
+        />
+      }
+    />
+  );
+  const chatWidthRow = (
+    <SettingsRow
+      id="setting-chat-width"
+      title="settings:chatWidth"
+      description={page ? undefined : "settings:controlHowWideTheChatColumnGrowsWideAnd"}
+      resetAction={
+        settings.chatWidth !== defaults.chatWidth ? (
+          <SettingResetButton
+            label={t("settings:chatWidth2")}
+            onClick={() =>
+              updateSettings({
+                chatWidth: DEFAULT_CHAT_WIDTH,
+              })
+            }
+          />
+        ) : null
+      }
+      control={
+        <SettingsSegmentedControl
+          value={settings.chatWidth}
+          onValueChange={(value) => {
+            if (!isChatWidthMode(value)) {
+              return;
+            }
+            updateSettings({ chatWidth: value });
+          }}
+          ariaLabel={t("settings:chatWidth")}
+          options={CHAT_WIDTH_OPTIONS}
+        />
+      }
+    />
+  );
+  const baseFontSizeRow = (
+    <SettingsRow
+      id="setting-base-font-size"
+      title="settings:changed_baseFontSize"
+      description={
+        page
+          ? "settings:appearance_baseFontSizeHint"
+          : "settings:adjustTheAppTextBaseInPixelsChatAnd2"
+      }
+      resetAction={
+        settings.chatFontSizePx !== defaults.chatFontSizePx ? (
+          <SettingResetButton
+            label={t("settings:baseFontSize")}
+            onClick={() =>
+              updateSettings({
+                chatFontSizePx: defaults.chatFontSizePx,
+              })
+            }
+          />
+        ) : null
+      }
+      control={
+        <div className="flex w-full items-center justify-end gap-2 sm:w-auto">
+          <Input
+            type="number"
+            size="sm"
+            min={MIN_CHAT_FONT_SIZE_PX}
+            max={MAX_CHAT_FONT_SIZE_PX}
+            step={1}
+            inputMode="numeric"
+            variant="soft"
+            className="w-full text-right sm:w-20"
+            value={String(settings.chatFontSizePx)}
+            onChange={(event) => {
+              const nextValue = event.target.value.trim();
+              if (nextValue.length === 0) return;
+              updateSettings({
+                chatFontSizePx: normalizeChatFontSizePx(Number(nextValue)),
+              });
+            }}
+            aria-label={t("settings:baseFontSizeInPixels")}
+          />
+          <span className="text-ui leading-snug text-muted-foreground">
+            {t("settings:appearance_px")}
+          </span>
+        </div>
+      }
+    />
+  );
+  const terminalFontSizeRow = (
+    <SettingsRow
+      id="setting-terminal-font-size"
+      title="settings:changed_terminalFontSize"
+      description={page ? undefined : "settings:adjustTerminalTextIndependentlyFromTheAppAndChat"}
+      resetAction={
+        settings.terminalFontSizePx !== defaults.terminalFontSizePx ? (
+          <SettingResetButton
+            label={t("settings:terminalFontSize")}
+            onClick={() =>
+              updateSettings({
+                terminalFontSizePx: defaults.terminalFontSizePx,
+              })
+            }
+          />
+        ) : null
+      }
+      control={
+        <div className="flex w-full items-center justify-end gap-2 sm:w-auto">
+          <Input
+            type="number"
+            size="sm"
+            min={MIN_TERMINAL_FONT_SIZE_PX}
+            max={MAX_TERMINAL_FONT_SIZE_PX}
+            step={1}
+            inputMode="numeric"
+            variant="soft"
+            className="w-full text-right sm:w-20"
+            value={String(settings.terminalFontSizePx)}
+            onChange={(event) => {
+              const nextValue = event.target.value.trim();
+              if (nextValue.length === 0) return;
+              updateSettings({
+                terminalFontSizePx: normalizeTerminalFontSizePx(Number(nextValue)),
+              });
+            }}
+            aria-label={t("settings:terminalFontSizeInPixels")}
+          />
+          <span className="text-ui leading-snug text-muted-foreground">
+            {t("settings:appearance_px")}
+          </span>
+        </div>
+      }
+    />
+  );
+  const terminalFontRow = (
+    <SettingsRow
+      id="setting-terminal-font"
+      title="settings:changed_terminalFont"
+      description={page ? undefined : "settings:typeAnyMonospaceFontInstalledOnThisDeviceE2"}
+      resetAction={
+        settings.terminalFontFamily !== defaults.terminalFontFamily ? (
+          <SettingResetButton
+            label={t("settings:terminalFont")}
+            onClick={() =>
+              updateSettings({
+                terminalFontFamily: defaults.terminalFontFamily,
+              })
+            }
+          />
+        ) : null
+      }
+      control={
+        <div className="flex w-full items-center justify-end sm:w-auto">
+          <Autocomplete
+            items={visibleTerminalFontFamilySuggestions}
+            mode="none"
+            openOnInputClick
+            value={settings.terminalFontFamily}
+            onValueChange={(value) => {
+              updateSettings({
+                terminalFontFamily: normalizeTerminalFontFamily(value),
+              });
+            }}
+          >
+            <AutocompleteInput
+              size="sm"
+              variant="soft"
+              showTrigger
+              showClear={settings.terminalFontFamily.length > 0}
+              spellCheck={false}
+              autoComplete="off"
+              placeholder={t("settings:defaultJetBrainsMono")}
+              className="w-full sm:w-56"
+              aria-label={t("settings:terminalFontFamily")}
+            />
+            <AutocompletePopup className="w-56 min-w-56 font-system-ui">
+              <AutocompleteList>
+                {visibleTerminalFontFamilySuggestions.map((suggestion, index) => (
+                  <AutocompleteItem
+                    key={suggestion}
+                    index={index}
+                    value={suggestion}
+                    className="font-normal text-[var(--color-text-foreground)]"
+                    onClick={() => {
+                      updateSettings({
+                        terminalFontFamily: normalizeTerminalFontFamily(suggestion),
+                      });
+                    }}
+                  >
+                    {suggestion}
+                  </AutocompleteItem>
+                ))}
+                <AutocompleteEmpty>{t("settings:noMatchingSuggestedFonts")}</AutocompleteEmpty>
+              </AutocompleteList>
+            </AutocompletePopup>
+          </Autocomplete>
+        </div>
+      }
+    />
+  );
+  const fontSmoothingRow = shouldShowFontSmoothing ? (
+    <BooleanSettingRow
+      {...binding}
+      id="setting-font-smoothing"
+      settingKey="enableNativeFontSmoothing"
+      title="settings:changed_fontSmoothing"
+      description={
+        page
+          ? "settings:appearance_fontSmoothingHint"
+          : "settings:useMacOSStyleAntialiasingForLighterCrisperTextRendering"
+      }
+      resetLabel="settings:fontSmoothing"
+      ariaLabel="settings:enableFontSmoothing"
+    />
+  ) : null;
+  // Dark and light packs, the one in use first.
+  const themePackEditors = (
+    <div className="space-y-3">
+      {(resolvedTheme === "dark" ? (["dark", "light"] as const) : (["light", "dark"] as const)).map(
+        (variant) => (
+          <ThemePackEditor
+            key={variant}
+            variant={variant}
+            isActive={resolvedTheme === variant}
+            mode={theme}
+            layout={layout}
+          />
+        ),
+      )}
+    </div>
+  );
+
+  if (page) {
+    const activePack = resolvedTheme === "dark" ? darkTheme : lightTheme;
+    const activePackLabel =
+      CODE_THEME_OPTIONS.find((option) => option.id === activePack.codeThemeId)?.label ??
+      activePack.codeThemeId;
+    return (
+      <>
+        <SettingsPageBlock page="appearance" block="theme">
+          <SettingsSection title="onboarding:changed_theme" divided={false}>
+            <SettingsRow
+              id={settingRowAnchorId("Theme")}
+              title="settings:appearance_mode"
+              resetAction={
+                theme !== "system" ? (
+                  <SettingResetButton
+                    label={t("workspace:theme")}
+                    onClick={() => setTheme("system")}
+                  />
+                ) : null
+              }
+              control={
+                <SettingsSegmentedControl
+                  value={theme}
+                  onValueChange={setTheme}
+                  ariaLabel={t("onboarding:themePreference")}
+                  options={THEME_MODE_OPTIONS}
+                />
+              }
+            />
+            <SettingsRow
+              title="settings:appearance_themePack"
+              description="settings:appearance_themePackHint"
+              control={
+                <div className="flex items-center gap-3">
+                  <span className="min-w-0 truncate text-ui text-muted-foreground">
+                    {activePackLabel}
+                  </span>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    aria-expanded={themePacksOpen}
+                    aria-controls={themePacksRegionId}
+                    onClick={() => setThemePacksOpen((open) => !open)}
+                  >
+                    {themePacksOpen ? t("settings:appearance_done") : t("settings:appearance_edit")}
+                  </Button>
+                </div>
+              }
+            />
+          </SettingsSection>
+          <div id={themePacksRegionId}>
+            <DisclosureRegion open={themePacksOpen} contentClassName="pt-3">
+              {themePackEditors}
+            </DisclosureRegion>
+          </div>
+        </SettingsPageBlock>
+        <SettingsPageBlock page="appearance" block="fonts">
+          <SettingsSection title="settings:appearance_fonts" divided={false}>
+            {baseFontSizeRow}
+            {systemUiFontRow}
+            {fontSmoothingRow}
+            {terminalFontRow}
+            {terminalFontSizeRow}
+          </SettingsSection>
+        </SettingsPageBlock>
+        <SettingsPageBlock page="appearance" block="layout">
+          <SettingsSection title="settings:nav_layout" divided={false}>
+            {uiDensityRow}
+            {chatWidthRow}
+          </SettingsSection>
+        </SettingsPageBlock>
+        {isElectron ? (
+          <SettingsPageBlock page="appearance" block="window">
+            <SettingsSection
+              title="settings:appearance_window"
+              {...(customTitleBar.supported
+                ? { description: "settings:appearance_windowHint" }
+                : {})}
+              divided={false}
+            >
+              {appIconRow}
+              {customTitleBarRow}
+              {roundedWindowCornersRow}
+            </SettingsSection>
+          </SettingsPageBlock>
+        ) : null}
+      </>
+    );
+  }
+
   return (
     <div className="space-y-6">
       <SettingsSectionShell
@@ -244,395 +748,31 @@ export function AppearanceSettingsView(
           />
         </div>
 
-        <div className="space-y-3">
-          {(resolvedTheme === "dark"
-            ? (["dark", "light"] as const)
-            : (["light", "dark"] as const)
-          ).map((variant) => (
-            <ThemePackEditor
-              key={variant}
-              variant={variant}
-              isActive={resolvedTheme === variant}
-              mode={theme}
-            />
-          ))}
-        </div>
+        {themePackEditors}
       </SettingsSectionShell>
 
       {isElectron ? (
         <SettingsSection title="computer:nav_app">
-          <SettingsRow
-            id="setting-app-icon"
-            title="settings:appIcon"
-            description="settings:chooseTheIconSpaceVibeUsesInTheDockOr"
-            resetAction={
-              settings.desktopAppIcon !== defaultDesktopAppIcon ? (
-                <SettingResetButton
-                  label={t("settings:appIcon2")}
-                  onClick={() => updateSettings({ desktopAppIcon: defaultDesktopAppIcon })}
-                />
-              ) : null
-            }
-            control={
-              <AppIconPicker
-                platform={platform}
-                value={settings.desktopAppIcon}
-                onValueChange={async (desktopAppIcon) => {
-                  if (desktopAppIcon !== settings.desktopAppIcon) {
-                    updateSettings({ desktopAppIcon });
-                  }
-                  await window.desktopBridge?.setAppIcon(desktopAppIcon);
-                }}
-              />
-            }
-          />
-          {customTitleBar.supported ? (
-            <SettingsRow
-              id="setting-use-custom-title-bar"
-              title="settings:useCustomTitleBar"
-              description={
-                customTitleBar.restartRequired
-                  ? "settings:restartSpaceVibeToApplySomeLinuxWindowManagersWork"
-                  : "settings:replaceTheSystemTitleBarWithSpaceVibeSFrameless"
-              }
-              status={customTitleBar.restartRequired ? t("settings:restartRequired") : undefined}
-              resetAction={
-                settings.useCustomTitleBar !== defaults.useCustomTitleBar ? (
-                  <SettingResetButton
-                    label={t("settings:customTitleBar2")}
-                    onClick={() => {
-                      void customTitleBar.apply(defaults.useCustomTitleBar);
-                    }}
-                  />
-                ) : null
-              }
-              control={
-                <div className="flex items-center gap-2">
-                  {customTitleBar.restartRequired ? (
-                    <Button
-                      type="button"
-                      size="xs"
-                      variant="outline"
-                      onClick={() => {
-                        void window.desktopBridge?.customTitleBar?.relaunch();
-                      }}
-                    >
-                      {t("common:restart")}
-                    </Button>
-                  ) : null}
-                  <Switch
-                    checked={settings.useCustomTitleBar}
-                    onCheckedChange={(checked) => {
-                      void customTitleBar.apply(Boolean(checked));
-                    }}
-                    aria-label={t("settings:useCustomTitleBar")}
-                  />
-                </div>
-              }
-            />
-          ) : null}
-          {customTitleBar.supported && settings.useCustomTitleBar ? (
-            <SettingsRow
-              id="setting-rounded-window-corners"
-              title="settings:roundedWindowCorners"
-              description="settings:roundedWindowCornersDescription"
-              status={
-                customTitleBar.roundedCornersRestartRequired
-                  ? t("settings:restartRequired")
-                  : undefined
-              }
-              resetAction={
-                settings.useRoundedWindowCorners !== defaults.useRoundedWindowCorners ? (
-                  <SettingResetButton
-                    label={t("settings:roundedWindowCorners2")}
-                    onClick={() => {
-                      void customTitleBar.applyRoundedCorners(defaults.useRoundedWindowCorners);
-                    }}
-                  />
-                ) : null
-              }
-              control={
-                <div className="flex items-center gap-2">
-                  {customTitleBar.roundedCornersRestartRequired ? (
-                    <Button
-                      type="button"
-                      size="xs"
-                      variant="outline"
-                      onClick={() => {
-                        void window.desktopBridge?.customTitleBar?.relaunch();
-                      }}
-                    >
-                      {t("common:restart")}
-                    </Button>
-                  ) : null}
-                  <Switch
-                    checked={settings.useRoundedWindowCorners}
-                    onCheckedChange={(checked) => {
-                      void customTitleBar.applyRoundedCorners(Boolean(checked));
-                    }}
-                    aria-label={t("settings:roundedWindowCorners")}
-                  />
-                </div>
-              }
-            />
-          ) : null}
+          {appIconRow}
+          {customTitleBarRow}
+          {roundedWindowCornersRow}
         </SettingsSection>
       ) : null}
 
-      {isAudioLevelAvailable() && layout !== "page" ? (
+      {isAudioLevelAvailable() ? (
         <SettingsSection title="settings:appearance_effects">
           <MessageTrailRows {...binding} />
         </SettingsSection>
       ) : null}
 
       <SettingsSection title="settings:typographyAndSpacing">
-        <SettingsRow
-          id="setting-use-system-ui-font"
-          title="settings:useSystemUIFont"
-          description="settings:ignoreTheThemeSCustomUIFontAndRender"
-          resetAction={
-            !systemUiFont ? (
-              <SettingResetButton
-                label={t("settings:systemUIFont")}
-                onClick={() => setSystemUiFont(true)}
-              />
-            ) : null
-          }
-          control={
-            <Switch
-              checked={systemUiFont}
-              onCheckedChange={(checked) => setSystemUiFont(Boolean(checked))}
-              aria-label={t("settings:useSystemUIFont")}
-            />
-          }
-        />
-
-        <SettingsRow
-          id="setting-ui-density"
-          title="settings:changed_uiDensity"
-          description="settings:controlSpacingInTheSidebarComposerChatGuttersAnd"
-          resetAction={
-            settings.uiDensity !== defaults.uiDensity ? (
-              <SettingResetButton
-                label={t("settings:changed_uiDensity")}
-                onClick={() =>
-                  updateSettings({
-                    uiDensity: DEFAULT_UI_DENSITY,
-                  })
-                }
-              />
-            ) : null
-          }
-          control={
-            <SettingsSegmentedControl
-              value={settings.uiDensity}
-              onValueChange={(value) => {
-                if (!isUiDensity(value)) {
-                  return;
-                }
-                updateSettings({ uiDensity: value });
-              }}
-              ariaLabel={t("settings:changed_uiDensity")}
-              options={UI_DENSITY_OPTIONS}
-            />
-          }
-        />
-
-        <SettingsRow
-          id="setting-chat-width"
-          title="settings:chatWidth"
-          description="settings:controlHowWideTheChatColumnGrowsWideAnd"
-          resetAction={
-            settings.chatWidth !== defaults.chatWidth ? (
-              <SettingResetButton
-                label={t("settings:chatWidth2")}
-                onClick={() =>
-                  updateSettings({
-                    chatWidth: DEFAULT_CHAT_WIDTH,
-                  })
-                }
-              />
-            ) : null
-          }
-          control={
-            <SettingsSegmentedControl
-              value={settings.chatWidth}
-              onValueChange={(value) => {
-                if (!isChatWidthMode(value)) {
-                  return;
-                }
-                updateSettings({ chatWidth: value });
-              }}
-              ariaLabel={t("settings:chatWidth")}
-              options={CHAT_WIDTH_OPTIONS}
-            />
-          }
-        />
-
-        <SettingsRow
-          id="setting-base-font-size"
-          title="settings:changed_baseFontSize"
-          description="settings:adjustTheAppTextBaseInPixelsChatAnd2"
-          resetAction={
-            settings.chatFontSizePx !== defaults.chatFontSizePx ? (
-              <SettingResetButton
-                label={t("settings:baseFontSize")}
-                onClick={() =>
-                  updateSettings({
-                    chatFontSizePx: defaults.chatFontSizePx,
-                  })
-                }
-              />
-            ) : null
-          }
-          control={
-            <div className="flex w-full items-center justify-end gap-2 sm:w-auto">
-              <Input
-                type="number"
-                size="sm"
-                min={MIN_CHAT_FONT_SIZE_PX}
-                max={MAX_CHAT_FONT_SIZE_PX}
-                step={1}
-                inputMode="numeric"
-                variant="soft"
-                className="w-full text-right sm:w-20"
-                value={String(settings.chatFontSizePx)}
-                onChange={(event) => {
-                  const nextValue = event.target.value.trim();
-                  if (nextValue.length === 0) return;
-                  updateSettings({
-                    chatFontSizePx: normalizeChatFontSizePx(Number(nextValue)),
-                  });
-                }}
-                aria-label={t("settings:baseFontSizeInPixels")}
-              />
-              <span className="text-ui leading-snug text-muted-foreground">
-                {t("settings:appearance_px")}
-              </span>
-            </div>
-          }
-        />
-
-        <SettingsRow
-          id="setting-terminal-font-size"
-          title="settings:changed_terminalFontSize"
-          description="settings:adjustTerminalTextIndependentlyFromTheAppAndChat"
-          resetAction={
-            settings.terminalFontSizePx !== defaults.terminalFontSizePx ? (
-              <SettingResetButton
-                label={t("settings:terminalFontSize")}
-                onClick={() =>
-                  updateSettings({
-                    terminalFontSizePx: defaults.terminalFontSizePx,
-                  })
-                }
-              />
-            ) : null
-          }
-          control={
-            <div className="flex w-full items-center justify-end gap-2 sm:w-auto">
-              <Input
-                type="number"
-                size="sm"
-                min={MIN_TERMINAL_FONT_SIZE_PX}
-                max={MAX_TERMINAL_FONT_SIZE_PX}
-                step={1}
-                inputMode="numeric"
-                variant="soft"
-                className="w-full text-right sm:w-20"
-                value={String(settings.terminalFontSizePx)}
-                onChange={(event) => {
-                  const nextValue = event.target.value.trim();
-                  if (nextValue.length === 0) return;
-                  updateSettings({
-                    terminalFontSizePx: normalizeTerminalFontSizePx(Number(nextValue)),
-                  });
-                }}
-                aria-label={t("settings:terminalFontSizeInPixels")}
-              />
-              <span className="text-ui leading-snug text-muted-foreground">
-                {t("settings:appearance_px")}
-              </span>
-            </div>
-          }
-        />
-
-        <SettingsRow
-          id="setting-terminal-font"
-          title="settings:changed_terminalFont"
-          description="settings:typeAnyMonospaceFontInstalledOnThisDeviceE2"
-          resetAction={
-            settings.terminalFontFamily !== defaults.terminalFontFamily ? (
-              <SettingResetButton
-                label={t("settings:terminalFont")}
-                onClick={() =>
-                  updateSettings({
-                    terminalFontFamily: defaults.terminalFontFamily,
-                  })
-                }
-              />
-            ) : null
-          }
-          control={
-            <div className="flex w-full items-center justify-end sm:w-auto">
-              <Autocomplete
-                items={visibleTerminalFontFamilySuggestions}
-                mode="none"
-                openOnInputClick
-                value={settings.terminalFontFamily}
-                onValueChange={(value) => {
-                  updateSettings({
-                    terminalFontFamily: normalizeTerminalFontFamily(value),
-                  });
-                }}
-              >
-                <AutocompleteInput
-                  size="sm"
-                  variant="soft"
-                  showTrigger
-                  showClear={settings.terminalFontFamily.length > 0}
-                  spellCheck={false}
-                  autoComplete="off"
-                  placeholder={t("settings:defaultJetBrainsMono")}
-                  className="w-full sm:w-56"
-                  aria-label={t("settings:terminalFontFamily")}
-                />
-                <AutocompletePopup className="w-56 min-w-56 font-system-ui">
-                  <AutocompleteList>
-                    {visibleTerminalFontFamilySuggestions.map((suggestion, index) => (
-                      <AutocompleteItem
-                        key={suggestion}
-                        index={index}
-                        value={suggestion}
-                        className="font-normal text-[var(--color-text-foreground)]"
-                        onClick={() => {
-                          updateSettings({
-                            terminalFontFamily: normalizeTerminalFontFamily(suggestion),
-                          });
-                        }}
-                      >
-                        {suggestion}
-                      </AutocompleteItem>
-                    ))}
-                    <AutocompleteEmpty>{t("settings:noMatchingSuggestedFonts")}</AutocompleteEmpty>
-                  </AutocompleteList>
-                </AutocompletePopup>
-              </Autocomplete>
-            </div>
-          }
-        />
-
-        {shouldShowFontSmoothing ? (
-          <BooleanSettingRow
-            {...binding}
-            id="setting-font-smoothing"
-            settingKey="enableNativeFontSmoothing"
-            title="settings:changed_fontSmoothing"
-            description="settings:useMacOSStyleAntialiasingForLighterCrisperTextRendering"
-            resetLabel="settings:fontSmoothing"
-            ariaLabel="settings:enableFontSmoothing"
-          />
-        ) : null}
+        {systemUiFontRow}
+        {uiDensityRow}
+        {chatWidthRow}
+        {baseFontSizeRow}
+        {terminalFontSizeRow}
+        {terminalFontRow}
+        {fontSmoothingRow}
       </SettingsSection>
     </div>
   );

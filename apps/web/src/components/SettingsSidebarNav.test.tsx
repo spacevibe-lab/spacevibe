@@ -3,7 +3,14 @@
 // Layer: Component rendering tests
 // Depends on: SettingsSidebarNav, the settings search index, and React server rendering.
 
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+const flags = vi.hoisted(() => ({ workspaceTopBar: false }));
+
+vi.mock("../featureFlags", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../featureFlags")>()),
+  readWorkspaceTopBarEnabled: () => flags.workspaceTopBar,
+}));
 
 import {
   SETTINGS_SEARCH_ENTRIES,
@@ -24,6 +31,10 @@ function keepAwakeSearchTargets(keepAwakeAvailable: boolean) {
 }
 
 describe("rankSettingsSearchEntries", () => {
+  afterEach(() => {
+    flags.workspaceTopBar = false;
+  });
+
   it("returns nothing for an empty query", () => {
     expect(rankSettingsSearchEntries("", 12)).toHaveLength(0);
     expect(rankSettingsSearchEntries("   ", 12)).toHaveLength(0);
@@ -67,6 +78,19 @@ describe("rankSettingsSearchEntries", () => {
     expect(targets({ settingsPagesEnabled: true, recoveryToolsOffered: true })).toContain(
       "setting-recovery-tools",
     );
+  });
+
+  it("drops the header switches from a page while the new top bar is on", () => {
+    const targets = (query: string, settingsPagesEnabled: boolean) =>
+      rankSettingsSearchEntries(query, SETTINGS_SEARCH_ENTRIES.length, {
+        settingsPagesEnabled,
+      }).map(settingsSearchEntryTarget);
+    expect(targets("hand off", true)).toContain("setting-hand-off");
+    flags.workspaceTopBar = true;
+    expect(targets("hand off", false)).toContain("setting-hand-off");
+    expect(targets("hand off", true)).not.toContain("setting-hand-off");
+    expect(targets("project actions", false)).toContain("setting-project-actions");
+    expect(targets("project actions", true)).not.toContain("setting-project-actions");
   });
 
   it("respects the result limit", () => {

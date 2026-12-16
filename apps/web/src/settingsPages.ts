@@ -171,6 +171,7 @@ export const SETTINGS_ROW_PAGES: Readonly<Record<string, SettingsPageId>> = {
  */
 export const SETTINGS_PAGE_BLOCKS = {
   chats: ["newChats", "conversation", "notifications", "voice", "codeReview", "confirmations"],
+  appearance: ["theme", "fonts", "layout", "sidebar", "chatHeader", "environment", "window"],
   system: ["general", "privacy", "gettingStarted", "about", "repair", "reset"],
 } as const satisfies Partial<Record<SettingsPageId, readonly string[]>>;
 
