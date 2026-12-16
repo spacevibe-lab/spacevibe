@@ -2,7 +2,8 @@
 // Purpose: SpaceVibe-styled file header for @pierre/diffs cards in side panels
 //          (PR Code tab, review DiffPanel, Git pane). Replaces Pierre's default
 //          path/+N chrome with the same icon / filename+dir / DiffStat language
-//          used by the jump menu and explorer rows.
+//          used by the jump menu and explorer rows. The `workspace` variant (redesigned
+//          Diff pane) drops the file-type icon: the extension is already in the name.
 // Layer: Chat/diff UI primitives
 
 import type { FileDiffMetadata } from "@pierre/diffs/react";
@@ -27,9 +28,9 @@ export const FileDiffHeader = function FileDiffHeader(props: {
   theme: "light" | "dark";
   /** Optional trailing chrome (file-actions menu, collapse chevron, etc.). */
   trailing?: ReactNode;
-  /** Optional leading chrome (collapse chevron) shown before the file icon; workspace variant. */
+  /** Optional leading chrome (collapse chevron) shown before the file name; workspace variant. */
   leading?: ReactNode;
-  /** `workspace` is the redesigned diff pane row: New tag, role-token counts, 32px row. */
+  /** `workspace` is the redesigned diff pane row: no type icon, New tag, role-token counts, 32px row. */
   variant?: "default" | "workspace";
 }) {
   const { t } = useTranslation();
@@ -56,12 +57,7 @@ export const FileDiffHeader = function FileDiffHeader(props: {
         {props.leading ? (
           <span className="inline-flex shrink-0 items-center">{props.leading}</span>
         ) : null}
-        <FileEntryIcon
-          pathValue={filePath}
-          kind="file"
-          theme={props.theme}
-          className="size-3.5 shrink-0 text-[var(--color-text-foreground)] opacity-70 dark:opacity-80"
-        />
+        {/* No file-type icon (R10): the extension is already in the name. */}
         <div className="flex min-w-0 flex-1 items-baseline gap-2 overflow-hidden">
           {prevLeaf ? (
             <>

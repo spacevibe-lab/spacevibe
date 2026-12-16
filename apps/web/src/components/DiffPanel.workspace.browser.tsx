@@ -157,6 +157,48 @@ async function openViewOptions() {
   await page.getByRole("button", { name: "Diff view options", exact: true }).click();
 }
 
+it("names each file without a file-type icon in the workspace layout (R10)", async () => {
+  await mountPanel({ patch: TWO_FILE_PATCH, workspaceLayout: true });
+
+  await vi.waitFor(() => {
+    expect(document.querySelectorAll("[data-diff-file-header]").length).toBe(2);
+  });
+  for (const header of document.querySelectorAll("[data-diff-file-header]")) {
+    // The only glyphs are the leading collapse chevron and the trailing actions menu.
+    const leading = header.firstElementChild;
+    expect(leading?.querySelector("svg")).not.toBeNull();
+    const otherGlyphs = [...header.querySelectorAll("svg")].filter(
+      (svg) => !leading?.contains(svg) && !svg.closest("[data-diff-header-menu]"),
+    );
+    expect(otherGlyphs).toHaveLength(0);
+  }
+});
+
+it("starts without the change-marker rail in the workspace layout and turns it on from View (R12)", async () => {
+  await mountPanel({ patch: TWO_FILE_PATCH, workspaceLayout: true });
+
+  await vi.waitFor(() => {
+    expect(document.querySelectorAll("[data-diff-file-header]").length).toBe(2);
+  });
+  await openViewOptions();
+  // The rail measures itself in an animation frame; by the time the menu is open it would be there.
+  expect(document.querySelector('[role="group"][aria-label="Change markers"]')).toBeNull();
+  const markersSwitch = page.getByRole("menuitemcheckbox", { name: "Change markers" });
+  await expect.element(markersSwitch).not.toBeChecked();
+  await markersSwitch.click();
+  await vi.waitFor(() => {
+    expect(document.querySelector('[role="group"][aria-label="Change markers"]')).not.toBeNull();
+  });
+});
+
+it("keeps the change-marker rail on by default in the classic layout", async () => {
+  await mountPanel({ patch: TWO_FILE_PATCH, workspaceLayout: false });
+
+  await vi.waitFor(() => {
+    expect(document.querySelector('[role="group"][aria-label="Change markers"]')).not.toBeNull();
+  });
+});
+
 it("wraps long lines by default in the workspace layout", async () => {
   await mountPanel({ patch: TWO_FILE_PATCH, workspaceLayout: true });
   await openViewOptions();
