@@ -491,7 +491,11 @@ An older local timestamp then requires the installed version to match the latest
 version fetched from Microsoft's security intelligence page; unavailable or
 ambiguous vendor data fails closed. Missing signatures or Defender's own
 out-of-date status also block the scan. Detection, remediation, stale
-intelligence, a missing file, or a scan error blocks publication. Scan evidence
+intelligence, a missing file, or a scan error blocks publication. Detections are
+read from both the Defender Operational event log and the `Get-MpThreatDetection`
+history since the guard started. An empty event log is a valid result (it fails
+with `NoMatchingEventsFound`, which the guard treats as no events); any other
+event-log read error counts as incomplete evidence. Scan evidence
 is retained as `windows-defender-x64`, including on failure. Final evidence is
 captured independently so one failing status read does not mask the original
 scan/update error or suppress the remaining captures.

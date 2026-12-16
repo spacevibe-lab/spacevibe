@@ -35,7 +35,11 @@ $cases = @(
     @{ name = 'failed update error capture blocks publication'; fault = 'update-error-evidence'; error = 'evidence is incomplete'; scans = 1; updateSource = 'default'; updateFailures = 2 },
     @{ name = 'unready service engine blocks qualification'; fault = 'engine-not-ready'; error = 'did not become ready within 120 seconds'; scans = 0 },
     @{ name = 'failed final status retains other evidence and blocks qualification'; fault = 'after-status-failure'; error = 'evidence is incomplete'; scans = 1 },
-    @{ name = 'final evidence errors do not mask a scan failure'; fault = 'scan-and-after-status-failure'; error = 'did not qualify'; scans = 1 }
+    @{ name = 'final evidence errors do not mask a scan failure'; fault = 'scan-and-after-status-failure'; error = 'did not qualify'; scans = 1 },
+    @{ name = 'empty Defender event log qualifies a clean scan'; fault = 'no-events'; error = $null; scans = 1 },
+    @{ name = 'empty event log still blocks a new threat detection'; fault = 'no-events-detection'; error = 'detection/remediation'; scans = 1 },
+    @{ name = 'new threat detection blocks even with clean events'; fault = 'threat-detection'; error = 'detection/remediation'; scans = 1 },
+    @{ name = 'unreadable event log blocks qualification'; fault = 'events-unreadable'; error = 'evidence is incomplete'; scans = 1 }
 )
 try {
     New-Item -ItemType Directory -Path $root | Out-Null
@@ -126,7 +130,12 @@ throw 'Unexpected scanner command.'
                     $state.serviceStarts += 1
                 }
                 function Invoke-WebRequest { [pscustomobject]@{ Content = '<li>Version: <span>2.0.0.0</span></li>' } }
-                function Get-MpThreatDetection {}
+                function Get-MpThreatDetection {
+                    # Only the final capture runs after the scan, so a detection appears there.
+                    if ($state.fault -in @('no-events-detection', 'threat-detection') -and $state.calls.Contains('scan')) {
+                        [pscustomobject]@{ ThreatID = 1; InitialDetectionTime = Get-Date; LastThreatStatusChangeTime = Get-Date }
+                    }
+                }
                 function Update-MpSignature {
                     [CmdletBinding()]
                     param([string]$UpdateSource)
@@ -139,6 +148,14 @@ throw 'Unexpected scanner command.'
                 }
                 function Start-Sleep {}
                 function Get-WinEvent {
+                    [CmdletBinding()] param($FilterHashtable)
+                    # Real Get-WinEvent fails, rather than returning nothing, when no event matches.
+                    if ($state.fault -in @('no-events', 'no-events-detection')) {
+                        $PSCmdlet.ThrowTerminatingError([System.Management.Automation.ErrorRecord]::new(
+                            [Exception]::new('No events were found that match the specified selection criteria.'),
+                            'NoMatchingEventsFound', 'ObjectNotFound', $null))
+                    }
+                    if ($state.fault -eq 'events-unreadable') { throw 'The specified channel could not be found.' }
                     [pscustomobject]@{ Id = $(if ($state.fault -eq 'detection') { 1116 } else { 5007 }); Message = 'fixture'; TimeCreated = Get-Date }
                 }
                 function Remove-MpPreference($ExclusionPath, $ExclusionExtension, $ExclusionProcess) {

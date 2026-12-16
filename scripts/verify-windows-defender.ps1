@@ -234,7 +234,14 @@ try {
         $evidenceFailures += 'results'
     }
     try {
-        $events = @(Get-WinEvent -FilterHashtable @{ LogName = 'Microsoft-Windows-Windows Defender/Operational'; StartTime = $started })
+        try {
+            $events = @(Get-WinEvent -FilterHashtable @{ LogName = 'Microsoft-Windows-Windows Defender/Operational'; StartTime = $started })
+        } catch {
+            # Get-WinEvent fails instead of returning nothing when no event matches. An
+            # empty log is a valid result; the threat check below covers detections.
+            if ($_.FullyQualifiedErrorId -notlike 'NoMatchingEventsFound,*') { throw }
+            $events = @()
+        }
         ConvertTo-Json -InputObject @($events | Select-Object TimeCreated, Id, Message) -Depth 6 | Set-Content "$evidence/events.json"
     } catch {
         Save-DefenderError $_ 'events'
@@ -243,6 +250,10 @@ try {
 }
 if ($evidenceFailures.Count -gt 0 -or $errorCaptureFailures.Count -gt 0) { throw 'Defender qualification evidence is incomplete. Inspect the preserved errors.' }
 if (@($events | Where-Object { $_.Id -in @(1116, 1117, 1118, 1119) }).Count -gt 0) {
+    throw 'Defender recorded detection/remediation during qualification.'
+}
+# Detection history is checked as well, so an empty or incomplete event log cannot hide one.
+if (@(Get-MpThreatDetection | Where-Object { $_.InitialDetectionTime -ge $started -or $_.LastThreatStatusChangeTime -ge $started }).Count -gt 0) {
     throw 'Defender recorded detection/remediation during qualification.'
 }
 $after = Get-MpComputerStatus
