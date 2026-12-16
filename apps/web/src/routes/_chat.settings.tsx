@@ -251,14 +251,9 @@ function SettingsRouteView() {
       case "general":
         return <GeneralSettingsView {...binding} {...viewLayout} />;
       case "appearance":
-        return (
-          <AppearanceSettingsView
-            {...binding}
-            {...(pageLayout ? { layout: "page" as const } : {})}
-          />
-        );
+        return <AppearanceSettingsView {...binding} {...viewLayout} />;
       case "layout":
-        return <LayoutSettingsView {...binding} />;
+        return <LayoutSettingsView {...binding} {...viewLayout} />;
       case "behavior":
         return <ChatsSettingsView {...binding} {...viewLayout} />;
       case "privacy":
