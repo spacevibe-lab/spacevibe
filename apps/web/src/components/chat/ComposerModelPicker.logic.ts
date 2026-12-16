@@ -3,7 +3,12 @@
 // Layer: Chat composer state helpers
 // Depends on: composer trait resolution and the starred model storage shape.
 
-import type { ModelSlug, ProviderInstanceId, ProviderKind } from "@spacevibe/contracts";
+import {
+  CLAUDE_CODE_MODE_OPTIONS,
+  type ModelSlug,
+  type ProviderInstanceId,
+  type ProviderKind,
+} from "@spacevibe/contracts";
 import { resolveSelectableModel } from "@spacevibe/shared/model";
 
 import { t } from "~/i18n";
@@ -223,6 +228,8 @@ export function buildStarredTabRows(input: {
   ) => ReadonlyArray<ProviderModelOption>;
   /** Name of the account a preset runs in; undefined while its provider has only one. */
   accountLabelFor?: (instanceId: string) => string | undefined;
+  /** Agent name that leads a preset's summary; omitted where a provider icon names it. */
+  providerLabelFor?: (provider: ProviderKind) => string | undefined;
   query: string;
   current: { provider: ProviderKind; instanceId: string; model: string } & StarredTraits;
   effortLevelsFor: (
@@ -236,6 +243,7 @@ export function buildStarredTabRows(input: {
     const instanceId = starredModelInstanceId(entry);
     const options = input.modelOptionsFor(entry.provider, instanceId);
     const accountLabel = input.accountLabelFor?.(instanceId);
+    const providerLabel = input.providerLabelFor?.(entry.provider);
     const selectableModel =
       entry.provider === "omp" && getOmpModelSelectionIssue(entry.model, options)
         ? null
@@ -245,7 +253,7 @@ export function buildStarredTabRows(input: {
       formatProviderModelOptionName({ provider: entry.provider, slug: entry.model });
     if (
       input.query.length > 0 &&
-      !`${name} ${entry.model} ${entry.provider} ${accountLabel ?? ""}`
+      !`${name} ${entry.model} ${entry.provider} ${providerLabel ?? ""} ${accountLabel ?? ""}`
         .toLowerCase()
         .includes(input.query)
     ) {
@@ -268,7 +276,7 @@ export function buildStarredTabRows(input: {
         detail:
           selectableModel === null
             ? "Unavailable"
-            : [accountLabel, traitsLabel].filter(Boolean).join(" · ") || null,
+            : [providerLabel, accountLabel, traitsLabel].filter(Boolean).join(" · ") || null,
         selected:
           selectableModel !== null &&
           entry.provider === input.current.provider &&
@@ -293,4 +301,189 @@ export function modelPickerShortcutRowIndex(event: {
   if (!(event.metaKey || event.ctrlKey) || event.altKey || event.shiftKey) return null;
   if (!/^[1-9]$/u.test(event.key)) return null;
   return Number(event.key) - 1;
+}
+
+// ── Model menu (dev-only `workspace-model-menu` switch) ──────────────────────────────
+
+/** Who trains a model, as far as its id and name tell. Drives the logo before its name. */
+export type ModelMakerId =
+  | "anthropic"
+  | "cursor"
+  | "deepseek"
+  | "google"
+  | "meta"
+  | "minimax"
+  | "mistral"
+  | "moonshot"
+  | "nvidia"
+  | "openai"
+  | "qwen"
+  | "xai"
+  | "zai";
+
+// First match wins, so makers whose models carry another maker's word come first.
+const MODEL_MAKER_PATTERNS: ReadonlyArray<readonly [ModelMakerId, RegExp]> = [
+  ["cursor", /(?:^|[^a-z])composer(?:[^a-z]|$)/u],
+  ["deepseek", /deepseek/u],
+  ["qwen", /qwen|qwq/u],
+  ["moonshot", /kimi|moonshot/u],
+  ["minimax", /minimax/u],
+  ["zai", /(?:^|[^a-z])(?:glm|z-ai|zai|zhipu)/u],
+  ["nvidia", /nemotron|nvidia/u],
+  ["meta", /llama/u],
+  ["mistral", /mistral|devstral|codestral|magistral/u],
+  ["google", /gemini|gemma/u],
+  ["xai", /grok/u],
+  ["anthropic", /claude|(?:^|[^a-z])(?:opus|sonnet|haiku|fable)(?:[^a-z]|$)/u],
+  ["openai", /(?:^|[^a-z])(?:gpt|codex|openai)|(?:^|[^a-z0-9])o[134](?:[^a-z0-9]|$)/u],
+];
+
+/** Null when nothing in the id or name names a maker; the menu then draws a neutral glyph. */
+export function resolveModelMakerId(input: { slug: string; name: string }): ModelMakerId | null {
+  const text = `${input.slug} ${input.name}`.toLowerCase();
+  return MODEL_MAKER_PATTERNS.find(([, pattern]) => pattern.test(text))?.[0] ?? null;
+}
+
+/** Context size on a tile's second line ("1M", "200K"); null when the model reports none. */
+export function resolveModelMenuContextLabel(
+  selection: Pick<
+    ComposerTraitSelection,
+    "caps" | "contextWindow" | "contextWindowDescriptor" | "contextWindowOptions"
+  >,
+): string | null {
+  if (selection.contextWindowDescriptor?.id === "contextWindow" && selection.contextWindow) {
+    const label =
+      selection.contextWindowOptions.find((option) => option.value === selection.contextWindow)
+        ?.label ?? selection.contextWindow;
+    return /^\d+(?:\.\d+)?[km]$/iu.test(label) ? label.toUpperCase() : label;
+  }
+  const tokens = selection.caps.contextWindowTokens;
+  if (!tokens) return null;
+  return tokens >= 1_000_000
+    ? `${Number((tokens / 1_000_000).toFixed(1))}M`
+    : `${Math.round(tokens / 1_000)}K`;
+}
+
+type EffortLevel = ComposerTraitSelection["effortLevels"][number];
+
+export type ModelMenuEffortBar = {
+  /** API effort levels, one segment each. */
+  steps: ReadonlyArray<EffortLevel>;
+  /** Prompt and mode efforts (Ultrathink, Ultracode), behind the last "Ultra" segment. */
+  extras: ReadonlyArray<EffortLevel>;
+  activeValue: string | null;
+  /** Ultrathink is pinned by the prompt; the bar is read-only until it is removed. */
+  locked: boolean;
+};
+
+// Seven short labels are what fits between Fast and reset at 480px.
+const MODEL_MENU_EFFORT_BAR_MAX_STEPS = 7;
+
+/** Null when the model's effort is not a segmented bar: no ladder, OpenCode variants, or a
+ *  ladder too long to draw as segments. Those stay a "<Trait> … value" row. */
+export function resolveModelMenuEffortBar(
+  provider: ProviderKind,
+  selection: Pick<
+    ComposerTraitSelection,
+    "effort" | "effortLevels" | "promptInjectedValues" | "ultrathinkPromptControlled"
+  >,
+): ModelMenuEffortBar | null {
+  if (provider === "opencode" || selection.effortLevels.length === 0) return null;
+  const modeValues = new Set<string>(CLAUDE_CODE_MODE_OPTIONS);
+  const isExtra = (level: EffortLevel) =>
+    selection.promptInjectedValues.includes(level.value) || modeValues.has(level.value);
+  const steps = selection.effortLevels.filter((level) => !isExtra(level));
+  if (steps.length === 0 || steps.length > MODEL_MENU_EFFORT_BAR_MAX_STEPS) return null;
+  const pinned = selection.ultrathinkPromptControlled
+    ? selection.effortLevels.find((level) => selection.promptInjectedValues.includes(level.value))
+    : undefined;
+  return {
+    steps,
+    extras: selection.effortLevels.filter(isExtra),
+    activeValue: pinned?.value ?? selection.effort,
+    locked: selection.ultrathinkPromptControlled,
+  };
+}
+
+// Only SpaceVibe's own long words are shortened; a provider's custom label stays as sent.
+const MODEL_MENU_SHORT_EFFORT_LABELS: Readonly<
+  Record<string, { full: ReadonlyArray<string>; key: string }>
+> = {
+  minimal: { full: ["Minimal"], key: "chat:modelMenuEffortShortMinimal" },
+  medium: { full: ["Medium"], key: "chat:modelMenuEffortShortMedium" },
+  xhigh: { full: ["Extra High"], key: "chat:modelMenuEffortShortExtraHigh" },
+  max: { full: ["Maximum"], key: "chat:effortMax" },
+};
+
+export function modelMenuEffortShortLabel(
+  level: Pick<EffortLevel, "value" | "label">,
+  translate: typeof t = t,
+): string {
+  const short = MODEL_MENU_SHORT_EFFORT_LABELS[level.value];
+  return short?.full.includes(level.label) ? translate(short.key) : level.label;
+}
+
+/** The rail entry whose tiles show while searching: the open one while it has matches,
+ *  otherwise the first that does. */
+export function resolveModelMenuDisplayTab<Tab extends string>(input: {
+  tab: Tab;
+  order: ReadonlyArray<Tab>;
+  countFor: (tab: Tab) => number;
+}): Tab {
+  if (input.countFor(input.tab) > 0) return input.tab;
+  return input.order.find((tab) => input.countFor(tab) > 0) ?? input.tab;
+}
+
+export type ModelMenuGridKey =
+  | "ArrowUp"
+  | "ArrowDown"
+  | "ArrowLeft"
+  | "ArrowRight"
+  | "Home"
+  | "End";
+
+/**
+ * Index of the tile an arrow key moves to, from the tiles' rendered positions, so it holds
+ * for one column, two columns and group labels between rows. Null means the key leaves the
+ * grid (up from the first row); the edges otherwise stay put.
+ */
+export function resolveModelMenuGridStep(
+  tiles: ReadonlyArray<{ top: number; left: number }>,
+  index: number,
+  key: ModelMenuGridKey,
+): number | null {
+  const current = tiles[index];
+  if (!current) return tiles.length > 0 ? 0 : null;
+  switch (key) {
+    case "Home":
+      return 0;
+    case "End":
+      return tiles.length - 1;
+    case "ArrowLeft":
+      return Math.max(index - 1, 0);
+    case "ArrowRight":
+      return Math.min(index + 1, tiles.length - 1);
+    case "ArrowUp":
+    case "ArrowDown": {
+      const direction = key === "ArrowDown" ? 1 : -1;
+      // Sub-pixel layout can put two tiles of one row a fraction apart.
+      const beyond = tiles.filter((tile) => (tile.top - current.top) * direction > 1);
+      if (beyond.length === 0) return key === "ArrowUp" ? null : index;
+      const rowTop =
+        direction > 0
+          ? Math.min(...beyond.map((t) => t.top))
+          : Math.max(...beyond.map((t) => t.top));
+      let best = index;
+      let bestDistance = Number.POSITIVE_INFINITY;
+      tiles.forEach((tile, candidate) => {
+        if (Math.abs(tile.top - rowTop) > 1) return;
+        const distance = Math.abs(tile.left - current.left);
+        if (distance < bestDistance) {
+          best = candidate;
+          bestDistance = distance;
+        }
+      });
+      return best;
+    }
+  }
 }

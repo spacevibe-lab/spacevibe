@@ -1,8 +1,8 @@
 import type { ProviderModelDescriptor } from "@spacevibe/contracts";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 
 import { useTranslation } from "~/i18n";
-import { FastModeIcon, FastModeOutlineIcon, UltrafastModeIcon } from "~/lib/icons";
+import { ChevronDownIcon, FastModeIcon, FastModeOutlineIcon, UltrafastModeIcon } from "~/lib/icons";
 import { cn } from "~/lib/utils";
 import {
   MenuRadioGroup,
@@ -11,12 +11,14 @@ import {
   MenuSubTrigger,
   MenuSubTriggerBase,
 } from "../ui/menu";
-import { ComposerPickerMenuSubPopup } from "./ComposerPickerMenuPopup";
+import { ComposerPickerMenuPopup, ComposerPickerMenuSubPopup } from "./ComposerPickerMenuPopup";
 import { COMPOSER_MUTED_ACCENT_TEXT_CLASS_NAME } from "./composerPickerStyles";
 import { type ComposerTraitSelection, supportsComposerFastModeControl } from "./composerTraits";
 
 export function ComposerUltrafastMenu(props: {
   compact?: boolean;
+  /** The model menu's footer control: icon, active speed and a chevron, opening upwards. */
+  labelled?: { className: string; activeClassName: string };
   selection: ComposerTraitSelection;
   runtimeModel: ProviderModelDescriptor | undefined;
   onChange: (patch: Record<string, unknown>) => void;
@@ -51,7 +53,26 @@ export function ComposerUltrafastMenu(props: {
 
   return (
     <MenuSub open={open} onOpenChange={setOpen}>
-      {props.compact ? (
+      {props.labelled ? (
+        <MenuSubTriggerBase
+          aria-label={speedLabel}
+          aria-description={selected.label}
+          className={cn(
+            props.labelled.className,
+            selected !== standard && props.labelled.activeClassName,
+          )}
+        >
+          {selected === ultrafast ? (
+            <UltrafastModeIcon />
+          ) : selected === fast ? (
+            <FastModeIcon aria-hidden="true" className="size-3.5" />
+          ) : (
+            <FastModeOutlineIcon aria-hidden="true" className="size-3.5" />
+          )}
+          {selected === ultrafast ? ultrafast.label : fast.label}
+          <ChevronDownIcon aria-hidden="true" className="size-3" />
+        </MenuSubTriggerBase>
+      ) : props.compact ? (
         <MenuSubTriggerBase
           aria-label={speedLabel}
           aria-description={selected.label}
@@ -81,7 +102,7 @@ export function ComposerUltrafastMenu(props: {
           </span>
         </MenuSubTrigger>
       )}
-      <ComposerPickerMenuSubPopup fixedWidth>
+      <SpeedPopup labelled={props.labelled !== undefined}>
         <MenuRadioGroup
           value={selected.value}
           onValueChange={(value) =>
@@ -111,7 +132,22 @@ export function ComposerUltrafastMenu(props: {
             </MenuRadioItem>
           ))}
         </MenuRadioGroup>
-      </ComposerPickerMenuSubPopup>
+      </SpeedPopup>
     </MenuSub>
+  );
+}
+
+function SpeedPopup(props: { labelled: boolean; children: ReactNode }) {
+  return props.labelled ? (
+    <ComposerPickerMenuPopup
+      side="top"
+      align="start"
+      sideOffset={6}
+      className="w-[min(17.5rem,92vw)]"
+    >
+      {props.children}
+    </ComposerPickerMenuPopup>
+  ) : (
+    <ComposerPickerMenuSubPopup fixedWidth>{props.children}</ComposerPickerMenuSubPopup>
   );
 }

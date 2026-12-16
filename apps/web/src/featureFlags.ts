@@ -24,7 +24,8 @@ export type ToggleFeatureFlagId =
   | "workspace-top-bar"
   | "workspace-right-panel"
   | "workspace-diff-pane"
-  | "workspace-sidebar";
+  | "workspace-sidebar"
+  | "workspace-model-menu";
 
 type FeatureFlagState = Record<ToggleFeatureFlagId, boolean>;
 
@@ -40,6 +41,7 @@ const DEFAULT_FEATURE_FLAG_STATE: FeatureFlagState = {
   "workspace-right-panel": false,
   "workspace-diff-pane": false,
   "workspace-sidebar": false,
+  "workspace-model-menu": false,
 };
 
 export const FEATURE_FLAGS: readonly FeatureFlag[] = [
@@ -117,6 +119,14 @@ export const FEATURE_FLAGS: readonly FeatureFlag[] = [
       "Search field, view row, two-line thread rows with status glyphs and footer navigation. Dev builds only.",
     defaultEnabled: DEFAULT_FEATURE_FLAG_STATE["workspace-sidebar"],
   },
+  {
+    id: "workspace-model-menu",
+    kind: "toggle",
+    label: "Workspace redesign model menu",
+    description:
+      "Agent rail, two-column model tiles and a segmented effort bar in the composer model menu. Dev builds only.",
+    defaultEnabled: DEFAULT_FEATURE_FLAG_STATE["workspace-model-menu"],
+  },
 ];
 
 const listeners = new Set<() => void>();
@@ -171,6 +181,10 @@ function normalizeFeatureFlagState(value: unknown): FeatureFlagState {
       typeof record["workspace-sidebar"] === "boolean"
         ? record["workspace-sidebar"]
         : DEFAULT_FEATURE_FLAG_STATE["workspace-sidebar"],
+    "workspace-model-menu":
+      typeof record["workspace-model-menu"] === "boolean"
+        ? record["workspace-model-menu"]
+        : DEFAULT_FEATURE_FLAG_STATE["workspace-model-menu"],
   };
 }
 
@@ -369,4 +383,19 @@ export function isWorkspaceSidebarEnabled(
 
 export function useWorkspaceSidebarEnabled(): boolean {
   return isWorkspaceSidebarEnabled(useFeatureFlags());
+}
+
+/**
+ * The workspace redesign's composer model menu is built behind this switch, off outside dev
+ * builds whatever the stored flag says.
+ */
+export function isWorkspaceModelMenuEnabled(
+  values: Pick<FeatureFlagState, "workspace-model-menu">,
+  isDev: boolean = import.meta.env.DEV,
+): boolean {
+  return isDev && values["workspace-model-menu"];
+}
+
+export function useWorkspaceModelMenuEnabled(): boolean {
+  return isWorkspaceModelMenuEnabled(useFeatureFlags());
 }

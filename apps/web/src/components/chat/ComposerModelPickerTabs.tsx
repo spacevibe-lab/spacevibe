@@ -10,9 +10,9 @@ import {
   type ProviderKind,
   type ServerProviderStatus,
 } from "@spacevibe/contracts";
-import { type CSSProperties, type ReactNode } from "react";
+import { type CSSProperties, type ReactNode, useEffect, useRef } from "react";
 
-import { PlusIcon, StarFilledIcon } from "~/lib/icons";
+import { PlusIcon, StarFilledIcon, StarIcon } from "~/lib/icons";
 import { cn } from "~/lib/utils";
 import { PROVIDER_ICON_COMPONENT_BY_PROVIDER } from "../ProviderIcon";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
@@ -300,6 +300,179 @@ export function ComposerModelPickerTabs(props: {
         >
           <PlusIcon aria-hidden="true" className="size-3.5" />
         </PickerTabButton>
+      ) : null}
+    </div>
+  );
+}
+
+// ── Model menu rail (dev-only `workspace-model-menu` switch) ─────────────────────────
+
+const RAIL_BUTTON_CLASS_NAME =
+  "relative flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-md text-[var(--color-text-foreground-secondary)] outline-none transition-colors hover:bg-row-hover hover:text-foreground focus-visible:ring-2 focus-visible:ring-[color:var(--color-border-focus)] focus-visible:ring-inset aria-disabled:cursor-default aria-disabled:hover:bg-transparent pointer-coarse:size-11";
+
+function RailButton(props: {
+  label: string;
+  tooltip: string;
+  /** False for the settings shortcut outside the tab list. */
+  tab?: boolean;
+  active: boolean;
+  disabled?: boolean;
+  /** Roving focus: only one entry of the list is in the tab order. */
+  focusable?: boolean;
+  onSelect: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <Tooltip>
+      <TooltipTrigger
+        render={
+          <button
+            type="button"
+            role={props.tab === false ? undefined : "tab"}
+            aria-label={props.label}
+            aria-description={props.tooltip === props.label ? undefined : props.tooltip}
+            aria-selected={props.tab === false ? undefined : props.active}
+            // Not the native attribute: a disabled button swallows the hover that shows
+            // why the agent is closed.
+            aria-disabled={props.disabled ?? false}
+            tabIndex={props.focusable === false ? -1 : 0}
+            className={cn(
+              RAIL_BUTTON_CLASS_NAME,
+              props.active && "bg-open-item text-foreground hover:bg-open-item",
+            )}
+            onClick={() => {
+              if (!props.disabled) props.onSelect();
+            }}
+          />
+        }
+      >
+        {props.children}
+      </TooltipTrigger>
+      <TooltipPopup side="right" variant="picker">
+        {props.tooltip}
+      </TooltipPopup>
+    </Tooltip>
+  );
+}
+
+function RailMatchBadge(props: { count: number | null }) {
+  if (!props.count) return null;
+  return (
+    <span
+      aria-hidden="true"
+      data-model-match-count=""
+      className="pointer-events-none absolute -top-1 -right-1 flex h-4 min-w-4 items-center justify-center rounded-md bg-open-item px-1 text-ui-sm leading-none text-foreground ring-1 ring-popover"
+    >
+      {props.count}
+    </span>
+  );
+}
+
+/** Icon-only agent rail of the model menu: Starred, one icon per account, then Add agent. */
+export function ComposerModelPickerRail(props: {
+  tab: ComposerModelPickerTab;
+  providerTabs: ReadonlyArray<ComposerModelPickerProviderTab>;
+  /** Matches per entry while a search is running; null outside a search. */
+  matchCountFor: ((tab: ComposerModelPickerTab) => number) | null;
+  onTabChange: (tab: ComposerModelPickerTab) => void;
+  /** Omitted while the thread is locked to its provider. */
+  onAddProviders?: (() => void) | undefined;
+}) {
+  const { t } = useTranslation();
+  const listRef = useRef<HTMLDivElement | null>(null);
+
+  // A rail taller than the menu scrolls: the open entry stays in view.
+  useEffect(() => {
+    listRef.current
+      ?.querySelector<HTMLElement>('[aria-selected="true"]')
+      ?.scrollIntoView({ block: "nearest" });
+  }, [props.tab]);
+
+  const matchesFor = (tab: ComposerModelPickerTab) =>
+    props.matchCountFor === null ? null : props.matchCountFor(tab);
+  const starredCount = matchesFor(STARRED_TAB);
+
+  return (
+    <div className="flex w-10 shrink-0 flex-col items-center gap-1 pointer-coarse:w-11">
+      <div
+        ref={listRef}
+        role="tablist"
+        aria-orientation="vertical"
+        aria-label={t("chat:modelSources")}
+        data-model-menu-region="rail"
+        // The padding leaves room for the count badges inside the scroll box.
+        className="flex max-h-[min(15rem,34vh)] w-full flex-col items-center gap-0.5 overflow-y-auto overscroll-contain py-1 [scrollbar-width:none]"
+      >
+        <RailButton
+          label={t("chat:starred")}
+          tooltip={
+            starredCount
+              ? `${t("chat:starred")} · ${t("chat:modelMenuMatchCount", { count: starredCount })}`
+              : t("chat:starred")
+          }
+          active={props.tab === STARRED_TAB}
+          focusable={props.tab === STARRED_TAB}
+          onSelect={() => props.onTabChange(STARRED_TAB)}
+        >
+          <StarIcon
+            aria-hidden="true"
+            className={cn("size-4", starredCount === 0 && "opacity-40")}
+          />
+          <RailMatchBadge count={starredCount} />
+        </RailButton>
+        {props.providerTabs.map((providerTab) => {
+          const TabIcon = PROVIDER_ICON_COMPONENT_BY_PROVIDER[providerTab.provider];
+          const count = matchesFor(providerTab.instanceId);
+          const description =
+            providerTab.unavailableLabel ??
+            (providerTab.identity
+              ? `${providerTab.label} · ${providerTab.identity}`
+              : providerTab.label);
+          return (
+            <RailButton
+              key={providerTab.instanceId}
+              label={providerTab.label}
+              tooltip={
+                count ? `${description} · ${t("chat:modelMenuMatchCount", { count })}` : description
+              }
+              active={props.tab === providerTab.instanceId}
+              focusable={props.tab === providerTab.instanceId}
+              disabled={providerTab.blocked}
+              onSelect={() => props.onTabChange(providerTab.instanceId)}
+            >
+              <TabIcon
+                aria-hidden="true"
+                className={cn(
+                  "size-4 text-foreground",
+                  (providerTab.unavailableLabel !== null || count === 0) && "opacity-40",
+                )}
+              />
+              {/* Each of several accounts is dotted; a lone account's icon says it all. */}
+              {providerTab.name !== null ? (
+                <ProviderAccountDot
+                  accentColor={providerTab.accentColor}
+                  always
+                  className="absolute right-0.5 bottom-0.5 ring-1"
+                />
+              ) : null}
+              <RailMatchBadge count={count} />
+            </RailButton>
+          );
+        })}
+      </div>
+      {/* Outside the list, so it stays reachable however far the agents scroll. */}
+      {props.onAddProviders ? (
+        <div className="mt-auto">
+          <RailButton
+            label={t("chat:modelMenuAddAgent")}
+            tooltip={t("chat:modelMenuAddAgent")}
+            tab={false}
+            active={false}
+            onSelect={props.onAddProviders}
+          >
+            <PlusIcon aria-hidden="true" className="size-4" />
+          </RailButton>
+        </div>
       ) : null}
     </div>
   );

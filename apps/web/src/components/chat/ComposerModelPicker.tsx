@@ -26,6 +26,7 @@ import {
 
 import { appHistory } from "../../appNavigation";
 import { useComposerDraftStore } from "../../composerDraftStore";
+import { useWorkspaceModelMenuEnabled } from "../../featureFlags";
 import { useStarredModels } from "../../hooks/useStarredModels";
 import type { ProviderModelCatalog } from "../../hooks/useProviderModelCatalog";
 import {
@@ -44,6 +45,7 @@ import { Button } from "../ui/button";
 import { Input } from "../ui/input";
 import { Menu, MenuGroup, MenuGroupLabel } from "../ui/menu";
 import { Skeleton } from "../ui/skeleton";
+import { ComposerModelMenuPanel } from "./ComposerModelMenuPanel";
 import { ComposerModelMenuTrigger } from "./ComposerModelMenuTrigger";
 import { ModelCatalogRefresh } from "./ModelCatalogRefresh";
 import {
@@ -56,10 +58,11 @@ import {
   MODEL_PICKER_POPUP_ATTRIBUTE,
   MODEL_PICKER_SHORTCUT_ROW_LIMIT,
   modelPickerShortcutRowIndex,
+  resolveModelMenuDisplayTab,
   resolveStarredTraits,
   STARRED_TAB,
 } from "./ComposerModelPicker.logic";
-import { ComposerModelPickerRow } from "./ComposerModelPickerRow";
+import { ComposerModelPickerRow, ComposerModelPickerTile } from "./ComposerModelPickerRow";
 import {
   ComposerModelPickerTabs,
   resolveComposerModelPickerProviderTabs,
@@ -188,6 +191,9 @@ export function ComposerModelPicker(props: ComposerModelPickerProps) {
   const activeProvider = lockedProvider ?? props.provider;
   const effortControl = props.effortControl ?? "menu";
   const usesEffortSlider = effortControl === "slider";
+  // Dev-only redesign: agent rail, model tiles and a segmented effort bar. It replaces both
+  // the list's effort modes while on; off, everything below renders the shipped picker.
+  const usesModelMenu = useWorkspaceModelMenuEnabled();
 
   const { starredModels, toggleStarredModel, unstarModel } = useStarredModels();
   const instancesFor = (provider: ProviderKind): ReadonlyArray<ProviderModelPickerInstance> =>
@@ -252,11 +258,14 @@ export function ComposerModelPicker(props: ComposerModelPickerProps) {
     }
   };
 
+  // The list refocuses search on every tab change. The model menu's rail is walked with the
+  // arrow keys, so there search takes focus on open only.
+  const searchFocusKey = usesModelMenu ? "" : tab;
   useEffect(() => {
     if (!isMenuOpen) return;
     const frame = requestAnimationFrame(() => searchInputRef.current?.focus());
     return () => cancelAnimationFrame(frame);
-  }, [isMenuOpen, tab]);
+  }, [isMenuOpen, searchFocusKey]);
 
   // Options a provider's models would run with: the composer's own for the selected
   // provider, otherwise that provider's draft / sticky selection.
@@ -362,13 +371,106 @@ export function ComposerModelPicker(props: ComposerModelPickerProps) {
     }
   }
 
+  const modelOptionsFor = (
+    provider: ProviderKind,
+    instanceId: string,
+  ): ReadonlyArray<ProviderModelOption> =>
+    props.modelOptionsByProviderInstance?.[instanceId as ProviderInstanceId] ??
+    props.modelOptionsByProvider[provider];
+
+  // Starred presets mix accounts, so each names its own once a provider has several.
+  const accountLabelFor = (instanceId: string) => {
+    const account = (props.providerInstances ?? []).find(
+      (instance) => instance.instanceId === instanceId,
+    );
+    if (!account) return undefined;
+    const hasSiblingAccounts = instancesFor(account.provider).some(
+      (instance) => instance.instanceId !== instanceId && instance.enabled,
+    );
+    return hasSiblingAccounts || !account.isDefault ? account.label : undefined;
+  };
+
+  const rowsForTab = (
+    target: ComposerModelPickerTab,
+    account: (typeof providerTabs)[number] | null,
+  ) =>
+    account === null
+      ? target === STARRED_TAB
+        ? buildStarredTabRows({
+            starredModels: usableStarredModels,
+            modelOptionsFor,
+            accountLabelFor,
+            ...(usesModelMenu
+              ? {
+                  providerLabelFor: (provider: ProviderKind) =>
+                    AVAILABLE_PROVIDER_OPTIONS.find((option) => option.value === provider)?.label,
+                }
+              : {}),
+            query: normalizedQuery,
+            current: {
+              provider: activeProvider,
+              instanceId: activeInstanceId,
+              model: props.model,
+              ...resolveStarredTraits(currentTraitSelection),
+            },
+            effortLevelsFor: (provider, model, instanceId) =>
+              traitSelectionFor(provider, model, instanceId).effortLevels,
+            supportsUltrafastFor: (model, instanceId) =>
+              resolveRuntimeModelDescriptor({
+                provider: "codex",
+                model,
+                runtimeModels: runtimeModelsFor("codex", instanceId),
+              })?.supportsUltrafastMode === true,
+          })
+        : []
+      : account.setupMessage
+        ? []
+        : buildProviderTabRows({
+            provider: account.provider,
+            instanceId: account.instanceId,
+            options: modelOptionsFor(account.provider, account.instanceId),
+            query: normalizedQuery,
+            selectedModel: account.instanceId === activeInstanceId ? props.model : null,
+          });
+
+  // The model menu's rail leaves out the sibling accounts a locked thread can never open.
+  const railTabs =
+    usesModelMenu && lockedProvider !== null
+      ? providerTabs.filter((providerTab) => providerTab.instanceId === activeInstanceId)
+      : providerTabs;
+  // The model menu searches every agent at once; the rail counts each one's matches.
+  const searchRowsByTab =
+    usesModelMenu && normalizedQuery.length > 0
+      ? new Map<ComposerModelPickerTab, PickerRow[]>([
+          [STARRED_TAB, rowsForTab(STARRED_TAB, null)],
+          ...railTabs.map(
+            (providerTab) =>
+              [
+                providerTab.instanceId,
+                providerTab.blocked ? [] : rowsForTab(providerTab.instanceId, providerTab),
+              ] as const,
+          ),
+        ])
+      : null;
+  const matchCountFor = searchRowsByTab
+    ? (target: ComposerModelPickerTab) => searchRowsByTab.get(target)?.length ?? 0
+    : null;
+  const shownTab = matchCountFor
+    ? resolveModelMenuDisplayTab({
+        tab,
+        order: [...railTabs.map((providerTab) => providerTab.instanceId), STARRED_TAB],
+        countFor: matchCountFor,
+      })
+    : tab;
+
   // A tab that is no longer offered falls back to the first visible account.
-  const openProviderTab = providerTabs.find((providerTab) => providerTab.instanceId === tab);
-  const tabAccount = tab === STARRED_TAB ? null : (openProviderTab ?? providerTabs[0] ?? null);
-  const setupMessage = tab === STARRED_TAB ? null : (tabAccount?.setupMessage ?? null);
+  const offeredTabs = usesModelMenu ? railTabs : providerTabs;
+  const openProviderTab = offeredTabs.find((providerTab) => providerTab.instanceId === shownTab);
+  const tabAccount = shownTab === STARRED_TAB ? null : (openProviderTab ?? offeredTabs[0] ?? null);
+  const setupMessage = shownTab === STARRED_TAB ? null : (tabAccount?.setupMessage ?? null);
   // Load only the accounts represented in Starred, after the picker opens.
   const starredAccounts =
-    isMenuOpen && tab === STARRED_TAB
+    isMenuOpen && shownTab === STARRED_TAB
       ? providerTabs.filter(
           (account) =>
             !account.blocked &&
@@ -390,56 +492,12 @@ export function ComposerModelPicker(props: ComposerModelPickerProps) {
     appHistory.push("/settings?section=providers");
   };
 
-  const modelOptionsFor = (
-    provider: ProviderKind,
-    instanceId: string,
-  ): ReadonlyArray<ProviderModelOption> =>
-    props.modelOptionsByProviderInstance?.[instanceId as ProviderInstanceId] ??
-    props.modelOptionsByProvider[provider];
-
-  // Starred presets mix accounts, so each names its own once a provider has several.
-  const accountLabelFor = (instanceId: string) => {
-    const account = (props.providerInstances ?? []).find(
-      (instance) => instance.instanceId === instanceId,
-    );
-    if (!account) return undefined;
-    const hasSiblingAccounts = instancesFor(account.provider).some(
-      (instance) => instance.instanceId !== instanceId && instance.enabled,
-    );
-    return hasSiblingAccounts || !account.isDefault ? account.label : undefined;
-  };
-
   const rows =
     setupMessage !== null
       ? []
       : tabAccount === null
-        ? buildStarredTabRows({
-            starredModels: usableStarredModels,
-            modelOptionsFor,
-            accountLabelFor,
-            query: normalizedQuery,
-            current: {
-              provider: activeProvider,
-              instanceId: activeInstanceId,
-              model: props.model,
-              ...resolveStarredTraits(currentTraitSelection),
-            },
-            effortLevelsFor: (provider, model, instanceId) =>
-              traitSelectionFor(provider, model, instanceId).effortLevels,
-            supportsUltrafastFor: (model, instanceId) =>
-              resolveRuntimeModelDescriptor({
-                provider: "codex",
-                model,
-                runtimeModels: runtimeModelsFor("codex", instanceId),
-              })?.supportsUltrafastMode === true,
-          })
-        : buildProviderTabRows({
-            provider: tabAccount.provider,
-            instanceId: tabAccount.instanceId,
-            options: modelOptionsFor(tabAccount.provider, tabAccount.instanceId),
-            query: normalizedQuery,
-            selectedModel: tabAccount.instanceId === activeInstanceId ? props.model : null,
-          });
+        ? rowsForTab(STARRED_TAB, null)
+        : rowsForTab(tabAccount.instanceId, tabAccount);
   const starredModelSlots = new Set(starredModels.map(starredModelSlotKey));
 
   // Commit a row: `patch` carries the traits to apply on top of the provider's options.
@@ -482,10 +540,11 @@ export function ComposerModelPicker(props: ComposerModelPickerProps) {
     if (model === null) return;
 
     const selection = traitSelectionFor(row.provider, model, row.instanceId ?? row.provider);
-    // Slider mode: switching to a model with an effort ladder keeps the panel open so the
-    // footer slider can adjust its effort, including after a preset is applied.
+    // Slider mode and the model menu: switching to a model with an effort ladder keeps the
+    // panel open so the footer can adjust its effort, including after a preset is applied.
     // Picking the current selection again is the "done" gesture.
-    const keepOpen = usesEffortSlider && !row.selected && selection.effortLevels.length > 0;
+    const keepOpen =
+      (usesEffortSlider || usesModelMenu) && !row.selected && selection.effortLevels.length > 0;
     commitRow(
       row,
       model,
@@ -548,35 +607,130 @@ export function ComposerModelPicker(props: ComposerModelPickerProps) {
   const shortcutModifierLabel = isMacNavigatorPlatform() ? "⌘" : "Ctrl ";
   const isTabLoading =
     tabAccount !== null &&
+    (!usesModelMenu || setupMessage === null) &&
     (props.loadingModelProviders?.[tabAccount.provider] ?? false) &&
     rows.length === 0;
   const discoveryError =
     tabAccount === null ? undefined : props.discoveryErrorsByProvider?.[tabAccount.provider];
+
+  const trigger = (
+    <ComposerModelMenuTrigger
+      provider={activeProvider}
+      accountLabel={activeProviderTab?.name ? activeProviderTab.label : null}
+      // The default account is implied; only another one is worth the room.
+      accountName={activeProviderTab?.dotted ? activeProviderTab.name : null}
+      accountAccentColor={activeProviderTab?.accentColor}
+      modelLabel={composerModelDisplayName(activeProvider, modelLabel)}
+      statusLabel={resolveComposerTraitStatusLabel(currentTraitSelection, t)}
+      contextWindowLabel={activeProvider === "claudeAgent" ? props.contextWindowLabel : null}
+      showsFastBadge={showsComposerFastModeBadge(currentTraitSelection)}
+      showsUltrafastBadge={currentTraitSelection.ultrafastModeEnabled}
+      fastModeNotice={activeProvider === "claudeAgent" ? props.fastModeNotice : null}
+      collapseAccountName={props.collapseAccountName}
+      hideContextWindowLabel={props.hideContextWindowLabel}
+      disabled={props.disabled}
+      isMenuOpen={isMenuOpen}
+      // The slider card replaces the trigger's effort label while open. The model menu leaves
+      // the model button as it is: that button belongs to the composer.
+      openPlaceholderLabel={usesEffortSlider && !usesModelMenu ? "Select effort" : null}
+      shortcutLabel={props.shortcutLabel}
+    />
+  );
+  // Rendered by the menu root, so it survives the popup closing.
+  const guidedSignIn = signInAccount ? (
+    <ProviderGuidedSignIn
+      key={String(signInAccount.instanceId)}
+      account={signInAccount}
+      onClosed={() => setSignInAccount(null)}
+    />
+  ) : null;
+
+  if (usesModelMenu) {
+    const backgroundAccounts = isMenuOpen
+      ? (searchRowsByTab
+          ? railTabs.filter((account) => !account.blocked && !account.setupMessage)
+          : starredAccounts
+        ).filter((account) => account.instanceId !== tabAccount?.instanceId)
+      : [];
+    return (
+      <Menu
+        open={isMenuOpen}
+        onOpenChange={(nextOpen) => setMenuOpen(props.disabled ? false : nextOpen)}
+      >
+        {trigger}
+        <ComposerModelMenuPanel
+          tab={shownTab === STARRED_TAB ? STARRED_TAB : (tabAccount?.instanceId ?? STARRED_TAB)}
+          account={tabAccount}
+          providerTabs={railTabs}
+          onTabChange={setTab}
+          onAddProviders={lockedProvider === null ? openProviderSettings : undefined}
+          query={query}
+          onQueryChange={setQuery}
+          searchInputRef={searchInputRef}
+          matchCountFor={matchCountFor}
+          totalMatches={
+            searchRowsByTab
+              ? [...searchRowsByTab.values()].reduce((sum, matches) => sum + matches.length, 0)
+              : 0
+          }
+          rows={rows}
+          onSelectFirst={() => {
+            const firstRow = rows[0];
+            if (firstRow) selectRow(firstRow);
+          }}
+          renderTile={(row, shortcutHint) => (
+            <ComposerModelPickerTile
+              key={row.key}
+              row={row}
+              shortcutHint={shortcutHint}
+              providerOptions={providerOptionsFor(row.provider)}
+              runtimeModels={runtimeModelsFor(row.provider, row.instanceId ?? row.provider)}
+              prompt={promptFor(row.provider)}
+              starredModelSlots={starredModelSlots}
+              onSelect={selectRow}
+              onToggleStar={toggleStarredModel}
+              onUnstarModel={unstarModel}
+            />
+          )}
+          loading={isTabLoading}
+          setupMessage={setupMessage}
+          discoveryError={discoveryError}
+          selectionIssue={modelSelectionIssue}
+          onSignIn={(account) => {
+            setMenuOpen(false);
+            setSignInAccount({
+              provider: account.provider,
+              instanceId: account.instanceId,
+              label: account.label,
+            });
+          }}
+          onOpenProviderSetup={openProviderSettings}
+          onRefreshModels={onRefreshModels}
+          backgroundAccounts={backgroundAccounts}
+          footer={{
+            provider: props.provider,
+            providerInstanceId: props.selectedProviderInstanceId,
+            threadId,
+            model: props.model,
+            runtimeModel: props.runtimeModel,
+            runtimeAgents: props.runtimeAgents,
+            modelOptions: props.modelOptions,
+            prompt: props.prompt,
+            onPromptChange: props.onPromptChange,
+            fastModeNotice: props.provider === "claudeAgent" ? props.fastModeNotice : null,
+          }}
+        />
+        {guidedSignIn}
+      </Menu>
+    );
+  }
 
   return (
     <Menu
       open={isMenuOpen}
       onOpenChange={(nextOpen) => setMenuOpen(props.disabled ? false : nextOpen)}
     >
-      <ComposerModelMenuTrigger
-        provider={activeProvider}
-        accountLabel={activeProviderTab?.name ? activeProviderTab.label : null}
-        // The default account is implied; only another one is worth the room.
-        accountName={activeProviderTab?.dotted ? activeProviderTab.name : null}
-        accountAccentColor={activeProviderTab?.accentColor}
-        modelLabel={composerModelDisplayName(activeProvider, modelLabel)}
-        statusLabel={resolveComposerTraitStatusLabel(currentTraitSelection, t)}
-        contextWindowLabel={activeProvider === "claudeAgent" ? props.contextWindowLabel : null}
-        showsFastBadge={showsComposerFastModeBadge(currentTraitSelection)}
-        showsUltrafastBadge={currentTraitSelection.ultrafastModeEnabled}
-        fastModeNotice={activeProvider === "claudeAgent" ? props.fastModeNotice : null}
-        collapseAccountName={props.collapseAccountName}
-        hideContextWindowLabel={props.hideContextWindowLabel}
-        disabled={props.disabled}
-        isMenuOpen={isMenuOpen}
-        openPlaceholderLabel={usesEffortSlider ? "Select effort" : null}
-        shortcutLabel={props.shortcutLabel}
-      />
+      {trigger}
       <ComposerPickerMenuPopup
         align="start"
         side="top"
@@ -759,14 +913,7 @@ export function ComposerModelPicker(props: ComposerModelPickerProps) {
           />
         </div>
       </ComposerPickerMenuPopup>
-      {/* Rendered by the menu root, so it survives the popup closing. */}
-      {signInAccount ? (
-        <ProviderGuidedSignIn
-          key={String(signInAccount.instanceId)}
-          account={signInAccount}
-          onClosed={() => setSignInAccount(null)}
-        />
-      ) : null}
+      {guidedSignIn}
     </Menu>
   );
 }

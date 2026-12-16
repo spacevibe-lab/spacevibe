@@ -14,6 +14,8 @@ export function ModelStarButton(props: {
   label: string;
   onToggle: () => void;
   iconClassName?: string;
+  /** Extra classes for the hit area, e.g. a model tile's placement and reveal. */
+  className?: string;
 }) {
   const Icon = props.starred ? StarFilledIcon : StarIcon;
   return (
@@ -25,6 +27,7 @@ export function ModelStarButton(props: {
         "inline-flex size-5 shrink-0 cursor-pointer items-center justify-center text-[var(--color-text-foreground-tertiary)] transition-colors hover:bg-[color-mix(in_srgb,var(--foreground)_5%,transparent)] hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring/60",
         COMPOSER_PICKER_RADIUS_CLASS_NAME,
         props.starred && "text-amber-400 hover:text-amber-300",
+        props.className,
       )}
       onClick={(event) => {
         event.preventDefault();
