@@ -42,6 +42,7 @@ import {
 import { McpConnectorsSettingsPanel } from "../components/settings/McpConnectorsSettingsPanel";
 import { ModelsSettingsPanel } from "../components/settings/ModelsSettingsPanel";
 import { ProvidersSettingsPanel } from "../components/settings/providers/ProvidersSettingsPanel";
+import { SkillsPageSection } from "../components/settings/SkillsPageSection";
 import { SkillsSettingsPanel } from "../components/settings/SkillsSettingsPanel";
 import { UsageSettingsPanel } from "../components/settings/UsageSettingsPanel";
 import { AboutSettingsView } from "../components/settings/views/AboutSettingsView";
@@ -155,11 +156,15 @@ function SettingsRouteView() {
     typeof routeSearch.account === "string"
       ? routeSearch.account
       : null;
-  // An open account replaces its page, as it replaced the Accounts page. A computer's own
-  // frame shows only the sections that computer owns.
+  // An open account replaces its page, as it replaced the Accounts page. Otherwise the
+  // accounts sit inside the agent cards, so the Accounts block draws nothing on the page. A
+  // computer's own frame shows only the sections that computer owns.
   const pageLayout: SettingsPageLayout = activePage
     ? new Map(
-        (settingsAccountTarget ? (["accounts"] as const) : activePage.sections)
+        (settingsAccountTarget
+          ? (["accounts"] as const)
+          : activePage.sections.filter((section) => section !== "accounts")
+        )
           .filter((section) => isController || isHostSettingsSection(section))
           .map((section, index) => [section, index]),
       )
@@ -263,7 +268,7 @@ function SettingsRouteView() {
           </div>
         );
       case "skills":
-        return <SkillsSettingsPanel />;
+        return pageLayout ? <SkillsPageSection /> : <SkillsSettingsPanel />;
       case "usage":
         return <UsageSettingsPanel overviewExtra={<UsageLimitSettingsSection {...binding} />} />;
       default:
@@ -426,8 +431,29 @@ function SettingsRouteView() {
                       defaults={defaults}
                       updateSettings={updateSettings}
                       resetEpoch={resetEpoch}
+                      {...(pageLayout
+                        ? { layout: "page" as const, part: "gitWriting" as const }
+                        : {})}
                     />
                   </SettingsSectionBlock>
+                  {/* The Models group closes the Agents page, after Skills; it is the same
+                      panel drawing its other group. */}
+                  {pageLayout ? (
+                    <div
+                      hidden={!pageLayout.has("models")}
+                      style={pageLayout.has("models") ? { order: pageLayout.size } : undefined}
+                    >
+                      <ModelsSettingsPanel
+                        active={isSectionVisible("models")}
+                        settings={settings}
+                        defaults={defaults}
+                        updateSettings={updateSettings}
+                        resetEpoch={resetEpoch}
+                        layout="page"
+                        part="models"
+                      />
+                    </div>
+                  ) : null}
                   <SettingsSectionBlock layout={pageLayout} section="accounts">
                     <AccountsSettingsPanel
                       active={isSectionVisible("accounts")}
@@ -449,6 +475,12 @@ function SettingsRouteView() {
                       updateSettingsAndWait={updateSettingsAndWait}
                       resetEpoch={resetEpoch}
                       onManageAccounts={manageAccounts}
+                      {...(pageLayout
+                        ? {
+                            layout: "page" as const,
+                            onOpenAccount: (id: string) => openAccount(id),
+                          }
+                        : {})}
                     />
                   </SettingsSectionBlock>
                   <SettingsSectionBlock layout={pageLayout} section="connectors">

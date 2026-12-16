@@ -106,7 +106,16 @@ export function ModelsSettingsPanel({
   updateSettings,
   resetEpoch,
   active,
-}: AppSettingsBinding & { readonly resetEpoch: number; readonly active: boolean }) {
+  layout,
+  part,
+}: AppSettingsBinding & {
+  readonly resetEpoch: number;
+  readonly active: boolean;
+  /** "page" draws the Agents page groups ("Git writing", "Models") with their hints. */
+  readonly layout?: "page";
+  /** On a page, which group this copy draws, so another group can sit between the two. */
+  readonly part?: "gitWriting" | "models";
+}) {
   const { t } = useTranslation();
 
   const serverConfigQuery = useQuery(serverConfigQueryOptions());
@@ -119,6 +128,9 @@ export function ModelsSettingsPanel({
     Partial<Record<ProviderKind, string | null>>
   >({});
   const [showAllCustomModels, setShowAllCustomModels] = useState(false);
+  // On a page the slug editor opens from the row's Add button.
+  const [customModelEditorOpen, setCustomModelEditorOpen] = useState(false);
+  const page = layout === "page";
   const enabledCustomModelProviderSettings = useMemo(
     () =>
       CUSTOM_MODEL_EDITOR_PROVIDER_SETTINGS.filter(
@@ -132,6 +144,7 @@ export function ModelsSettingsPanel({
     setCustomModelInputByProvider({});
     setCustomModelErrorByProvider({});
     setShowAllCustomModels(false);
+    setCustomModelEditorOpen(false);
   });
 
   const { textGenerationModel, textGenerationProvider, textGenerationProviderInstanceId } =
@@ -224,6 +237,13 @@ export function ModelsSettingsPanel({
       ),
     [enabledCustomModelProviderSettings, settings],
   );
+  // "Codex: slug-a, slug-b · Claude: slug-c", the page row's hint.
+  const savedCustomModelSummary = enabledCustomModelProviderSettings
+    .flatMap((config) => {
+      const slugs = getCustomModelsForProvider(settings, config.provider);
+      return slugs.length > 0 ? [`${config.title}: ${slugs.join(", ")}`] : [];
+    })
+    .join(" · ");
   const visibleCustomModelRows = savedCustomModelRows.slice(0, 5);
   const overflowCustomModelRows = savedCustomModelRows.slice(5);
 
@@ -313,228 +333,288 @@ export function ModelsSettingsPanel({
     settings.sourceControlWritingStyle !== defaults.sourceControlWritingStyle ||
     settings.sourceControlCustomInstructions !== defaults.sourceControlCustomInstructions;
 
+  // The slug editor and saved list; a page opens it from Add, the old page always shows it.
+  const customModelEditor = (
+    <>
+      {selectedCustomModelProviderSettings ? (
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+          <Select
+            value={activeCustomModelProvider}
+            onValueChange={(value) => {
+              if (isCustomModelEditorProvider(value)) {
+                setSelectedCustomModelProvider(value);
+              }
+            }}
+          >
+            <SelectTrigger
+              size="sm"
+              className="w-full sm:w-40"
+              aria-label={t("settings:customModelProvider")}
+            >
+              <SelectValue>{selectedCustomModelProviderSettings.title}</SelectValue>
+            </SelectTrigger>
+            <SettingsSelectPopup align="start">
+              {enabledCustomModelProviderSettings.map((config) => (
+                <SelectItem hideIndicator key={config.provider} value={config.provider}>
+                  {config.title}
+                </SelectItem>
+              ))}
+            </SettingsSelectPopup>
+          </Select>
+          <Input
+            id="custom-model-slug"
+            aria-labelledby="setting-saved-model-slugs-title"
+            size="sm"
+            variant="soft"
+            value={selectedCustomModelInput}
+            onChange={(event) => {
+              const value = event.target.value;
+              setCustomModelInputByProvider((existing) => ({
+                ...existing,
+                [activeCustomModelProvider]: value,
+              }));
+              if (selectedCustomModelError) {
+                setCustomModelErrorByProvider((existing) => ({
+                  ...existing,
+                  [activeCustomModelProvider]: null,
+                }));
+              }
+            }}
+            onKeyDown={(event) => {
+              if (event.key !== "Enter") return;
+              event.preventDefault();
+              addCustomModel(activeCustomModelProvider);
+            }}
+            placeholder={selectedCustomModelProviderSettings.example}
+            spellCheck={false}
+          />
+          <Button
+            className="shrink-0"
+            variant="outline"
+            onClick={() => addCustomModel(activeCustomModelProvider)}
+          >
+            <PlusIcon className="size-3.5" />
+            {t("workspace:models_add")}
+          </Button>
+        </div>
+      ) : (
+        <p className="text-ui text-muted-foreground">
+          {t("settings:enableAProviderInSettingsProvidersToAddCustom")}
+        </p>
+      )}
+
+      {selectedCustomModelError ? (
+        <p className="mt-2 text-ui leading-snug text-destructive">
+          {t(selectedCustomModelError, { limit: MAX_CUSTOM_MODEL_LENGTH })}
+        </p>
+      ) : null}
+
+      {savedCustomModelRows.length > 0 ? (
+        <div className={cn("mt-3", SETTINGS_INSET_LIST_CLASS_NAME)}>
+          {visibleCustomModelRows.map((row) => renderCustomModelRow(row, true))}
+          {overflowCustomModelRows.length > 0 ? (
+            <>
+              <DisclosureRegion open={showAllCustomModels}>
+                <div>{overflowCustomModelRows.map((row) => renderCustomModelRow(row, false))}</div>
+              </DisclosureRegion>
+              <button
+                type="button"
+                className="mt-2 text-ui leading-snug text-muted-foreground transition-colors hover:text-foreground"
+                aria-expanded={showAllCustomModels}
+                onClick={() => setShowAllCustomModels((value) => !value)}
+              >
+                {showAllCustomModels
+                  ? t("workspace:timeline_showLess")
+                  : t("settings:showMore", { value0: overflowCustomModelRows.length })}
+              </button>
+            </>
+          ) : null}
+        </div>
+      ) : null}
+    </>
+  );
+  const writingStyleRow = (
+    <SettingsRow
+      id="setting-source-control-writing-style"
+      title="settings:sourceControlWritingStyle"
+      description={page ? "settings:agents_writingStyleHint" : t(writingOption.description)}
+      resetAction={
+        isWritingStyleDirty ? (
+          <SettingResetButton
+            label={t("settings:sourceControlWritingStyle2")}
+            onClick={() =>
+              updateSettings({
+                sourceControlWritingStyle: defaults.sourceControlWritingStyle,
+                sourceControlCustomInstructions: defaults.sourceControlCustomInstructions,
+              })
+            }
+          />
+        ) : null
+      }
+      control={
+        <SettingsSelectControl
+          value={settings.sourceControlWritingStyle}
+          onValueChange={(value) => {
+            const option = SOURCE_CONTROL_WRITING_OPTIONS.find((option) => option.value === value);
+            if (option) updateSettings({ sourceControlWritingStyle: option.value });
+          }}
+          ariaLabel={t("settings:sourceControlWritingStyle")}
+          triggerClassName="w-full sm:w-60"
+          valueContent={t(writingOption.label)}
+        >
+          {SOURCE_CONTROL_WRITING_OPTIONS.map((option) => (
+            <SelectItem hideIndicator key={option.value} value={option.value}>
+              {t(option.label)}
+            </SelectItem>
+          ))}
+        </SettingsSelectControl>
+      }
+    >
+      <DisclosureRegion open={settings.sourceControlWritingStyle === "custom"}>
+        <DebouncedSettingTextarea
+          key={resetEpoch}
+          className="mt-3 [&_textarea]:min-h-28 [&_textarea]:resize-y"
+          aria-label={t("settings:customSourceControlWritingInstructions")}
+          placeholder={t("settings:keepTitlesConciseUseShortBulletPointsInDescriptions")}
+          maxLength={MAX_SOURCE_CONTROL_CUSTOM_INSTRUCTIONS_LENGTH}
+          value={settings.sourceControlCustomInstructions}
+          onCommit={(value) => updateSettings({ sourceControlCustomInstructions: value })}
+        />
+      </DisclosureRegion>
+    </SettingsRow>
+  );
+  const attributionRow = (
+    <BooleanSettingRow
+      settings={settings}
+      defaults={defaults}
+      updateSettings={updateSettings}
+      id="setting-spacevibe-attribution"
+      settingKey="gitAttributionEnabled"
+      title="settings:addSpaceVibeAttribution"
+      description={
+        page
+          ? "settings:agents_attributionHint"
+          : "settings:addsCreatedWithSpaceVibeToTheEndOfPullRequests"
+      }
+      resetLabel="settings:addSpaceVibeAttribution2"
+      ariaLabel="settings:addSpaceVibeAttributionToPullRequests"
+    />
+  );
+  const gitWritingModelRow = (
+    <SettingsRow
+      id="setting-git-writing-model"
+      title="settings:changed_gitWritingModel"
+      description={page ? undefined : "settings:usedForGeneratedCommitMessagesPRTitlesAndBranch"}
+      resetAction={
+        isGitTextGenerationModelDirty ? (
+          <SettingResetButton
+            label={t("settings:gitWritingModel")}
+            onClick={() =>
+              updateSettings({
+                textGenerationProvider: defaults.textGenerationProvider,
+                textGenerationProviderInstanceId: defaults.textGenerationProviderInstanceId,
+                textGenerationModel: defaults.textGenerationModel,
+              })
+            }
+          />
+        ) : null
+      }
+      control={
+        <SettingsSelectControl
+          value={currentGitTextGenerationValue}
+          onValueChange={(value) => {
+            if (!value) return;
+            const [instanceId, provider, ...modelParts] = value.split(":");
+            const model = modelParts.join(":");
+            if (!instanceId || !provider || !model) return;
+            updateSettings({
+              textGenerationProvider: provider as ProviderKind,
+              textGenerationProviderInstanceId: instanceId,
+              textGenerationModel: model,
+            });
+          }}
+          ariaLabel={t("settings:gitTextGenerationModel")}
+          triggerClassName="w-full sm:w-52"
+          valueContent={selectedGitTextGenerationModelLabel}
+        >
+          {gitTextGenerationPickerOptions.map(({ instance, key, option, value }) => (
+            <SelectItem hideIndicator key={key} value={value}>
+              {instance.label} / {option.name}
+            </SelectItem>
+          ))}
+        </SettingsSelectControl>
+      }
+    />
+  );
+  const customModelsRow = (
+    <SettingsRow
+      id="setting-saved-model-slugs"
+      title="settings:models_savedModelSlugs"
+      description={
+        page
+          ? savedCustomModelSummary || t("settings:agents_savedSlugsEmpty")
+          : "settings:addCustomModelSlugsForSupportedProviders"
+      }
+      {...(page
+        ? {
+            control: (
+              <Button
+                variant="secondary"
+                className="shrink-0"
+                aria-expanded={customModelEditorOpen}
+                onClick={() => setCustomModelEditorOpen((open) => !open)}
+              >
+                <PlusIcon className="size-3.5" />
+                {t("settings:agents_add")}
+              </Button>
+            ),
+          }
+        : {})}
+      resetAction={
+        savedCustomModelRows.length > 0 ? (
+          <SettingResetButton label={t("settings:customModels")} onClick={resetCustomModels} />
+        ) : null
+      }
+    >
+      {page ? (
+        <DisclosureRegion open={customModelEditorOpen}>
+          <div className="mt-3">{customModelEditor}</div>
+        </DisclosureRegion>
+      ) : (
+        <div className={cn("mt-4 pt-4", SETTINGS_CARD_ROW_DIVIDER_CLASS_NAME)}>
+          {customModelEditor}
+        </div>
+      )}
+    </SettingsRow>
+  );
+
+  if (page) {
+    return part === "models" ? (
+      <SettingsSection title="settings:nav_models" divided={false}>
+        {customModelsRow}
+      </SettingsSection>
+    ) : (
+      <SettingsSection
+        title="settings:agents_gitWriting"
+        description="settings:agents_gitWritingHint"
+        divided={false}
+      >
+        {gitWritingModelRow}
+        {writingStyleRow}
+        {attributionRow}
+      </SettingsSection>
+    );
+  }
+
   return (
     <div className="space-y-6">
       <SettingsSection title="settings:models_generationDefaults">
-        <SettingsRow
-          id="setting-source-control-writing-style"
-          title="settings:sourceControlWritingStyle"
-          description={t(writingOption.description)}
-          resetAction={
-            isWritingStyleDirty ? (
-              <SettingResetButton
-                label={t("settings:sourceControlWritingStyle2")}
-                onClick={() =>
-                  updateSettings({
-                    sourceControlWritingStyle: defaults.sourceControlWritingStyle,
-                    sourceControlCustomInstructions: defaults.sourceControlCustomInstructions,
-                  })
-                }
-              />
-            ) : null
-          }
-          control={
-            <SettingsSelectControl
-              value={settings.sourceControlWritingStyle}
-              onValueChange={(value) => {
-                const option = SOURCE_CONTROL_WRITING_OPTIONS.find(
-                  (option) => option.value === value,
-                );
-                if (option) updateSettings({ sourceControlWritingStyle: option.value });
-              }}
-              ariaLabel={t("settings:sourceControlWritingStyle")}
-              triggerClassName="w-full sm:w-60"
-              valueContent={t(writingOption.label)}
-            >
-              {SOURCE_CONTROL_WRITING_OPTIONS.map((option) => (
-                <SelectItem hideIndicator key={option.value} value={option.value}>
-                  {t(option.label)}
-                </SelectItem>
-              ))}
-            </SettingsSelectControl>
-          }
-        >
-          <DisclosureRegion open={settings.sourceControlWritingStyle === "custom"}>
-            <DebouncedSettingTextarea
-              key={resetEpoch}
-              className="mt-3 [&_textarea]:min-h-28 [&_textarea]:resize-y"
-              aria-label={t("settings:customSourceControlWritingInstructions")}
-              placeholder={t("settings:keepTitlesConciseUseShortBulletPointsInDescriptions")}
-              maxLength={MAX_SOURCE_CONTROL_CUSTOM_INSTRUCTIONS_LENGTH}
-              value={settings.sourceControlCustomInstructions}
-              onCommit={(value) => updateSettings({ sourceControlCustomInstructions: value })}
-            />
-          </DisclosureRegion>
-        </SettingsRow>
-        <BooleanSettingRow
-          settings={settings}
-          defaults={defaults}
-          updateSettings={updateSettings}
-          id="setting-spacevibe-attribution"
-          settingKey="gitAttributionEnabled"
-          title="settings:addSpaceVibeAttribution"
-          description="settings:addsCreatedWithSpaceVibeToTheEndOfPullRequests"
-          resetLabel="settings:addSpaceVibeAttribution2"
-          ariaLabel="settings:addSpaceVibeAttributionToPullRequests"
-        />
-        <SettingsRow
-          id="setting-git-writing-model"
-          title="settings:changed_gitWritingModel"
-          description="settings:usedForGeneratedCommitMessagesPRTitlesAndBranch"
-          resetAction={
-            isGitTextGenerationModelDirty ? (
-              <SettingResetButton
-                label={t("settings:gitWritingModel")}
-                onClick={() =>
-                  updateSettings({
-                    textGenerationProvider: defaults.textGenerationProvider,
-                    textGenerationProviderInstanceId: defaults.textGenerationProviderInstanceId,
-                    textGenerationModel: defaults.textGenerationModel,
-                  })
-                }
-              />
-            ) : null
-          }
-          control={
-            <SettingsSelectControl
-              value={currentGitTextGenerationValue}
-              onValueChange={(value) => {
-                if (!value) return;
-                const [instanceId, provider, ...modelParts] = value.split(":");
-                const model = modelParts.join(":");
-                if (!instanceId || !provider || !model) return;
-                updateSettings({
-                  textGenerationProvider: provider as ProviderKind,
-                  textGenerationProviderInstanceId: instanceId,
-                  textGenerationModel: model,
-                });
-              }}
-              ariaLabel={t("settings:gitTextGenerationModel")}
-              triggerClassName="w-full sm:w-52"
-              valueContent={selectedGitTextGenerationModelLabel}
-            >
-              {gitTextGenerationPickerOptions.map(({ instance, key, option, value }) => (
-                <SelectItem hideIndicator key={key} value={value}>
-                  {instance.label} / {option.name}
-                </SelectItem>
-              ))}
-            </SettingsSelectControl>
-          }
-        />
+        {writingStyleRow}
+        {attributionRow}
+        {gitWritingModelRow}
       </SettingsSection>
 
-      <SettingsSection title="settings:changed_customModels">
-        <SettingsRow
-          id="setting-saved-model-slugs"
-          title="settings:models_savedModelSlugs"
-          description="settings:addCustomModelSlugsForSupportedProviders"
-          resetAction={
-            savedCustomModelRows.length > 0 ? (
-              <SettingResetButton label={t("settings:customModels")} onClick={resetCustomModels} />
-            ) : null
-          }
-        >
-          <div className={cn("mt-4 pt-4", SETTINGS_CARD_ROW_DIVIDER_CLASS_NAME)}>
-            {selectedCustomModelProviderSettings ? (
-              <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-                <Select
-                  value={activeCustomModelProvider}
-                  onValueChange={(value) => {
-                    if (isCustomModelEditorProvider(value)) {
-                      setSelectedCustomModelProvider(value);
-                    }
-                  }}
-                >
-                  <SelectTrigger
-                    size="sm"
-                    className="w-full sm:w-40"
-                    aria-label={t("settings:customModelProvider")}
-                  >
-                    <SelectValue>{selectedCustomModelProviderSettings.title}</SelectValue>
-                  </SelectTrigger>
-                  <SettingsSelectPopup align="start">
-                    {enabledCustomModelProviderSettings.map((config) => (
-                      <SelectItem hideIndicator key={config.provider} value={config.provider}>
-                        {config.title}
-                      </SelectItem>
-                    ))}
-                  </SettingsSelectPopup>
-                </Select>
-                <Input
-                  id="custom-model-slug"
-                  aria-labelledby="setting-saved-model-slugs-title"
-                  size="sm"
-                  variant="soft"
-                  value={selectedCustomModelInput}
-                  onChange={(event) => {
-                    const value = event.target.value;
-                    setCustomModelInputByProvider((existing) => ({
-                      ...existing,
-                      [activeCustomModelProvider]: value,
-                    }));
-                    if (selectedCustomModelError) {
-                      setCustomModelErrorByProvider((existing) => ({
-                        ...existing,
-                        [activeCustomModelProvider]: null,
-                      }));
-                    }
-                  }}
-                  onKeyDown={(event) => {
-                    if (event.key !== "Enter") return;
-                    event.preventDefault();
-                    addCustomModel(activeCustomModelProvider);
-                  }}
-                  placeholder={selectedCustomModelProviderSettings.example}
-                  spellCheck={false}
-                />
-                <Button
-                  className="shrink-0"
-                  variant="outline"
-                  onClick={() => addCustomModel(activeCustomModelProvider)}
-                >
-                  <PlusIcon className="size-3.5" />
-                  {t("workspace:models_add")}
-                </Button>
-              </div>
-            ) : (
-              <p className="text-ui text-muted-foreground">
-                {t("settings:enableAProviderInSettingsProvidersToAddCustom")}
-              </p>
-            )}
-
-            {selectedCustomModelError ? (
-              <p className="mt-2 text-ui leading-snug text-destructive">
-                {t(selectedCustomModelError, { limit: MAX_CUSTOM_MODEL_LENGTH })}
-              </p>
-            ) : null}
-
-            {savedCustomModelRows.length > 0 ? (
-              <div className={cn("mt-3", SETTINGS_INSET_LIST_CLASS_NAME)}>
-                {visibleCustomModelRows.map((row) => renderCustomModelRow(row, true))}
-                {overflowCustomModelRows.length > 0 ? (
-                  <>
-                    <DisclosureRegion open={showAllCustomModels}>
-                      <div>
-                        {overflowCustomModelRows.map((row) => renderCustomModelRow(row, false))}
-                      </div>
-                    </DisclosureRegion>
-                    <button
-                      type="button"
-                      className="mt-2 text-ui leading-snug text-muted-foreground transition-colors hover:text-foreground"
-                      aria-expanded={showAllCustomModels}
-                      onClick={() => setShowAllCustomModels((value) => !value)}
-                    >
-                      {showAllCustomModels
-                        ? t("workspace:timeline_showLess")
-                        : t("settings:showMore", { value0: overflowCustomModelRows.length })}
-                    </button>
-                  </>
-                ) : null}
-              </div>
-            ) : null}
-          </div>
-        </SettingsRow>
-      </SettingsSection>
+      <SettingsSection title="settings:changed_customModels">{customModelsRow}</SettingsSection>
     </div>
   );
 }

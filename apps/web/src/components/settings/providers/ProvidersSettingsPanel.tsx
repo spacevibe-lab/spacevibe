@@ -1,7 +1,8 @@
 // FILE: ProvidersSettingsPanel.tsx
 // Purpose: Settings → Providers. The drag-sortable Agents list with enablement, picker
 //          visibility, provider-wide CLI options, and updates; process priority; and
-//          provider update checks. Accounts live on the Accounts page.
+//          provider update checks. Accounts live on the Accounts page. With the page
+//          layout it draws the Agents page's groups instead (AgentsPageSections).
 // Layer: Settings panel
 // Exports: ProvidersSettingsPanel, ProvidersSettingsPanelProps
 
@@ -23,6 +24,7 @@ import {
   getProviderInstanceOptions,
   type AppSettings,
   type AppSettingsBinding,
+  type ProviderInstanceOption,
 } from "~/appSettings";
 import { setsEqual } from "~/hooks/useStableValue";
 import { useProviderStatusesForLocalConfig } from "~/hooks/useProviderStatusesForLocalConfig";
@@ -30,7 +32,12 @@ import { useRefreshProviderStatusesNow } from "~/hooks/useProviderStatusRefresh"
 import { useTranslation } from "~/i18n";
 import { pluralize } from "~/i18n/pluralize";
 import { Loader2Icon } from "~/lib/icons";
-import { findUsableProviderStatus, providerStatusInstanceKey } from "~/lib/providerAvailability";
+import { isProviderListedOnAccounts, isProviderOnAccountsPage } from "~/lib/providerAccountSummary";
+import {
+  findUsableProviderStatus,
+  providerStatusesByInstance,
+  providerStatusInstanceKey,
+} from "~/lib/providerAvailability";
 import { providerSetupStatusLabel } from "~/lib/providerSetupStatus";
 import {
   hasReconciledServerProviderStatuses,
@@ -51,6 +58,7 @@ import { Button } from "../../ui/button";
 import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "../../ui/collapsible";
 import { DisclosureChevron } from "../../ui/DisclosureChevron";
 import { Switch } from "../../ui/switch";
+import { useProviderUsageByInstance } from "../accounts/useProviderUsageByInstance";
 import { SettingResetButton, useSettingsRestoreSignal } from "../SettingControls";
 import {
   SettingsCard,
@@ -59,6 +67,7 @@ import {
   SettingsSection,
   SettingsSectionShell,
 } from "../SettingsPanelPrimitives";
+import { AgentsPageSections } from "./AgentsPageSections";
 import { ProviderAgentRow } from "./ProviderAgentRow";
 import { ProviderSetupGuideButton } from "./ProviderDocsLinks";
 import {
@@ -90,6 +99,13 @@ export type ProvidersSettingsPanelProps = AppSettingsBinding & {
   readonly updateSettingsAndWait: (patch: Partial<AppSettings>) => Promise<void>;
   /** Opens the Accounts page on one provider's accounts. */
   readonly onManageAccounts: (provider: ProviderKind) => void;
+  /**
+   * "page" draws the Agents page groups (`settings-pages` switch): a card per agent with
+   * its accounts inside, then Agent CLIs.
+   */
+  readonly layout?: "page";
+  /** Opens an account's detail view; used by the page layout's account rows. */
+  readonly onOpenAccount?: (instanceId: string) => void;
 };
 
 export function ProvidersSettingsPanel({
@@ -101,6 +117,8 @@ export function ProvidersSettingsPanel({
   providerTarget = null,
   resetEpoch,
   onManageAccounts,
+  layout,
+  onOpenAccount,
 }: ProvidersSettingsPanelProps) {
   const { t } = useTranslation();
 
@@ -111,6 +129,13 @@ export function ProvidersSettingsPanel({
   const refreshProvidersInFlightRef = useRef(false);
   const providerStatusesReconciled = hasReconciledServerProviderStatuses(queryClient);
   const serverSettingsQuery = useQuery(serverSettingsQueryOptions());
+  const pageLayout = layout === "page";
+  // The page's account rows show usage; one fetch for the page, none while it is closed.
+  const usageByInstance = useProviderUsageByInstance(active && pageLayout);
+  const statusByInstance = useMemo(
+    () => providerStatusesByInstance(localProviderStatuses),
+    [localProviderStatuses],
+  );
   const [openInstallProviders, setOpenInstallProviders] = useState<Record<ProviderKind, boolean>>(
     () => ({
       ...createProviderInstallDisclosureState(settings, defaults),
@@ -121,6 +146,8 @@ export function ProvidersSettingsPanel({
   const providerEnablementMutationInFlightRef = useRef(false);
   const [providerEnablementMutationPending, setProviderEnablementMutationPending] = useState(false);
   const [disabledProvidersOpen, setDisabledProvidersOpen] = useState(false);
+  // The page layout's Not installed fold; its Off fold is `disabledProvidersOpen`.
+  const [notInstalledOpen, setNotInstalledOpen] = useState(false);
   const hiddenProviderSet = useMemo(
     () => new Set<ProviderKind>(settings.hiddenProviders),
     [settings.hiddenProviders],
@@ -215,6 +242,7 @@ export function ProvidersSettingsPanel({
   useSettingsRestoreSignal(resetEpoch, () => {
     setOpenInstallProviders(createClosedProviderInstallDisclosureState());
     setDisabledProvidersOpen(false);
+    setNotInstalledOpen(false);
   });
 
   useEffect(() => {
@@ -223,8 +251,12 @@ export function ProvidersSettingsPanel({
       setDisabledProvidersOpen(true);
     } else {
       setOpenInstallProviders((current) => ({ ...current, [providerTarget]: true }));
+      // On the page an agent whose CLI is missing sits in the Not installed fold.
+      if (pageLayout && statusByInstance.get(providerTarget)?.available === false) {
+        setNotInstalledOpen(true);
+      }
     }
-  }, [active, disabledProviderSet, providerTarget]);
+  }, [active, disabledProviderSet, pageLayout, providerTarget, statusByInstance]);
 
   const handleProviderOrderDragEnd = useCallback(
     (event: DragEndEvent) => {
@@ -291,6 +323,92 @@ export function ProvidersSettingsPanel({
     setOpenInstallProviders(createClosedProviderInstallDisclosureState());
     if (providerEnablementDirty) void updateProviderEnablement([...defaults.disabledProviders]);
   };
+
+  if (pageLayout) {
+    const accounts = getProviderInstanceOptions(settings);
+    const isInstalled = (provider: ProviderKind) =>
+      isProviderListedOnAccounts(provider, statusByInstance, accounts);
+    const installedOptions = enabledProviderOptions.filter((option) =>
+      isInstalled(option.provider),
+    );
+    const accountsByProvider = new Map<ProviderKind, ProviderInstanceOption[]>();
+    for (const account of accounts) {
+      accountsByProvider.set(account.provider, [
+        ...(accountsByProvider.get(account.provider) ?? []),
+        account,
+      ]);
+    }
+    const lastUpdateCheckAt =
+      localProviderStatuses
+        .map((status) => status.versionAdvisory?.checkedAt ?? null)
+        .filter((checkedAt): checkedAt is string => checkedAt !== null)
+        .toSorted()
+        .at(-1) ?? null;
+    const moveProvider = (provider: ProviderKind, direction: -1 | 1) => {
+      const index = installedOptions.findIndex((option) => option.provider === provider);
+      const neighbour = installedOptions[index + direction]?.provider;
+      if (index < 0 || !neighbour) return;
+      const fromIndex = settings.providerOrder.indexOf(provider);
+      const toIndex = settings.providerOrder.indexOf(neighbour);
+      if (fromIndex < 0 || toIndex < 0) return;
+      updateSettings({ providerOrder: arrayMove([...settings.providerOrder], fromIndex, toIndex) });
+    };
+    return (
+      <AgentsPageSections
+        settings={settings}
+        updateSettings={updateSettings}
+        updateSettingsAndWait={updateSettingsAndWait}
+        installedOptions={installedOptions}
+        notInstalledOptions={enabledProviderOptions.filter(
+          (option) => !isInstalled(option.provider),
+        )}
+        offOptions={disabledProviderOptions}
+        configByProvider={providerInstallSettingsByProvider}
+        hiddenProviderSet={hiddenProviderSet}
+        serverSettings={providerUpdateServerSettings}
+        setupStatusByProvider={providerSetupStatusByProvider}
+        providerStatusByProvider={providerStatusByProvider}
+        statusReconciled={providerStatusesReconciled}
+        updatingProviders={updatingProviders}
+        onUpdate={(provider) => void runProviderUpdate(provider)}
+        enablementDisabled={!serverSettingsQuery.data || providerEnablementMutationPending}
+        onEnabledChange={(provider, enabled) =>
+          void updateProviderEnablement(
+            setProviderListMembership(settings.disabledProviders, provider, !enabled),
+          )
+        }
+        onHiddenChange={(provider, hidden) =>
+          updateSettings({
+            hiddenProviders: setProviderListMembership(settings.hiddenProviders, provider, hidden),
+          })
+        }
+        openProviders={openInstallProviders}
+        offOpen={disabledProvidersOpen}
+        onOffOpenChange={setDisabledProvidersOpen}
+        notInstalledOpen={notInstalledOpen}
+        onNotInstalledOpenChange={setNotInstalledOpen}
+        onOpenChange={(provider, open) =>
+          setOpenInstallProviders((existing) => ({ ...existing, [provider]: open }))
+        }
+        sensors={providerVisibilitySensors}
+        onDragEnd={handleProviderOrderDragEnd}
+        onMove={moveProvider}
+        refreshing={refreshingProviders}
+        onRefresh={() => void refreshProviders()}
+        agentsListDirty={agentsListDirty}
+        onResetAgentsList={resetAgentsList}
+        outdatedCount={outdatedProviderCount}
+        accountsByProvider={accountsByProvider}
+        accountsManaged={(provider) =>
+          isProviderOnAccountsPage(provider, settings.disabledProviders)
+        }
+        statusByInstance={statusByInstance}
+        usageByInstance={usageByInstance}
+        onOpenAccount={(instanceId) => onOpenAccount?.(instanceId)}
+        lastUpdateCheckAt={lastUpdateCheckAt}
+      />
+    );
+  }
 
   return (
     <div className="space-y-6">

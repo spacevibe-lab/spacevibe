@@ -60,26 +60,41 @@ export function SettingsCard({
 export function SettingsSectionShell({
   title,
   translateTitle = true,
+  description,
   action,
   id,
   children,
 }: {
   title: string;
   translateTitle?: boolean;
+  /** One line under the heading, a step smaller in the heading's colour (a page group's hint). */
+  description?: string;
   action?: ReactNode;
   id?: string;
   children: ReactNode;
 }) {
   const { t } = useTranslation();
+  const heading = (
+    <h2 className={SETTINGS_SECTION_LABEL_CLASS_NAME}>{translateTitle ? t(title) : title}</h2>
+  );
+  const header =
+    description != null ? (
+      <div className="min-w-0">
+        {heading}
+        <p className="px-2 pb-1 text-ui-sm text-muted-foreground">{t(description)}</p>
+      </div>
+    ) : (
+      heading
+    );
   return (
     <section id={id} className={cn(SETTINGS_PANEL_SECTION_CLASS_NAME, id && "scroll-mt-24")}>
       {action != null ? (
         <div className="flex items-center justify-between gap-2">
-          <h2 className={SETTINGS_SECTION_LABEL_CLASS_NAME}>{translateTitle ? t(title) : title}</h2>
+          {header}
           {action}
         </div>
       ) : (
-        <h2 className={SETTINGS_SECTION_LABEL_CLASS_NAME}>{translateTitle ? t(title) : title}</h2>
+        header
       )}
       {children}
     </section>
@@ -90,14 +105,23 @@ export function SettingsSection({
   title,
   children,
   translateTitle,
+  description,
+  divided,
 }: {
   title: string;
   children: ReactNode;
   translateTitle?: boolean;
+  description?: string;
+  /** False for a page group, whose rows are separated by spacing instead of lines. */
+  divided?: boolean;
 }) {
   return (
-    <SettingsSectionShell title={title} translateTitle={translateTitle ?? true}>
-      <SettingsCard>{children}</SettingsCard>
+    <SettingsSectionShell
+      title={title}
+      translateTitle={translateTitle ?? true}
+      {...(description != null ? { description } : {})}
+    >
+      <SettingsCard {...(divided != null ? { divided } : {})}>{children}</SettingsCard>
     </SettingsSectionShell>
   );
 }
@@ -277,7 +301,11 @@ export function SettingsRow({
   title: ReactNode;
   /** Stable navigation target, independent of display copy and locale. */
   id?: string;
-  description: string;
+  /**
+   * A copy key, or a node for a hint built at render time. Optional only on a page group,
+   * where a row whose name says it all carries no hint.
+   */
+  description?: ReactNode;
   status?: ReactNode;
   resetAction?: ReactNode;
   control?: ReactNode;
@@ -307,7 +335,11 @@ export function SettingsRow({
               {resetAction}
             </span>
           </div>
-          <p className={SETTINGS_CARD_ROW_DESCRIPTION_CLASS_NAME}>{t(description)}</p>
+          {description != null ? (
+            <p className={SETTINGS_CARD_ROW_DESCRIPTION_CLASS_NAME}>
+              {typeof description === "string" ? t(description) : description}
+            </p>
+          ) : null}
           {status ? <div className="pt-1 text-ui-sm text-muted-foreground">{status}</div> : null}
         </div>
         {control ? (

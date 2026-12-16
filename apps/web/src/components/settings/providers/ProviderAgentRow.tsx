@@ -18,16 +18,8 @@ import { CSS } from "@dnd-kit/utilities";
 import type { AppSettings } from "~/appSettings";
 import { useTranslation } from "~/i18n";
 import { NamedIcon } from "~/lib/namedIcons";
-import { providerStatusInstanceKey } from "~/lib/providerAvailability";
 import { providerSetupStatusLabel } from "~/lib/providerSetupStatus";
 import { cn } from "~/lib/utils";
-import {
-  isProviderLatestVersionKnowable,
-  isProviderUpdateActive,
-  shouldOfferProviderUpdateAction,
-  shouldPromptProviderUpdate,
-  shouldShowProviderUpdateStatus,
-} from "~/providerUpdates";
 import {
   SETTINGS_CARD_ROW_CLASS_NAME,
   SETTINGS_CARD_ROW_TITLE_CLASS_NAME,
@@ -41,22 +33,10 @@ import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "../../ui/coll
 import { DisclosureChevron } from "../../ui/DisclosureChevron";
 import { IconButton } from "../../ui/icon-button";
 import { Switch } from "../../ui/switch";
-import { ProviderDocsLinks } from "./ProviderDocsLinks";
-import { ProviderInstallFieldControl } from "./ProviderInstallFieldControl";
-import {
-  isDefaultAccountIdentityField,
-  type ProviderInstallSettings,
-  type ProviderVisibilityOption,
-} from "./providerInstallSettings";
+import { ProviderAgentDetailFields } from "./ProviderAgentDetailFields";
+import { providerAgentState } from "./providerAgentState";
+import type { ProviderInstallSettings, ProviderVisibilityOption } from "./providerInstallSettings";
 import { ProviderUpdateAction } from "./ProviderUpdateAction";
-import { formatProviderVersion, providerUpdateStatusLabel } from "./providerUpdateLabels";
-
-function isProviderPickerProviderEnabled(
-  providerStatus: Pick<ServerProviderStatus, "available"> | null | undefined,
-  isHidden: boolean,
-): boolean {
-  return providerStatus?.available === true && !isHidden;
-}
 
 /**
  * One enabled agent in the Agents list: a drag-sortable row with its setup and CLI
@@ -100,55 +80,28 @@ export function ProviderAgentRow(props: {
   } = useSortable({ id: props.option.provider });
   const provider = props.option.provider;
   const title = props.option.title;
-  const isChecking = !props.statusReconciled || props.setupStatus === undefined;
-  const isAvailable = props.setupStatus?.available === true;
-  const isShownInPicker = isProviderPickerProviderEnabled(
-    props.setupStatus,
-    props.hiddenProviderSet.has(provider),
+  const state = providerAgentState(
+    {
+      provider,
+      settings: props.settings,
+      hiddenProviderSet: props.hiddenProviderSet,
+      serverSettings: props.serverSettings,
+      setupStatus: props.setupStatus,
+      providerStatus: props.providerStatus,
+      statusReconciled: props.statusReconciled,
+      updatingProviders: props.updatingProviders,
+    },
+    t,
   );
-
-  const showProviderUpdateStatus = props.providerStatus
-    ? shouldShowProviderUpdateStatus({
-        provider: props.providerStatus,
-        hiddenProviderSet: props.hiddenProviderSet,
-        serverSettings: props.serverSettings,
-      })
-    : false;
-  const updateAdvisory = props.providerStatus?.versionAdvisory;
-  const providerUpdateSuppressed =
-    updateAdvisory?.status === "behind_latest" && !showProviderUpdateStatus;
-  const currentProviderVersion = formatProviderVersion(props.providerStatus?.version);
-  const providerUpdateLabel = props.providerStatus
-    ? !props.settings.enableProviderUpdateChecks
-      ? currentProviderVersion
-        ? t("settings:current", { value0: currentProviderVersion })
-        : null
-      : providerUpdateSuppressed
-        ? null
-        : providerUpdateStatusLabel(props.providerStatus)
-    : null;
-  const updateActive = Boolean(
-    (props.providerStatus && isProviderUpdateActive(props.providerStatus)) ||
-    props.updatingProviders.has(
-      props.providerStatus ? providerStatusInstanceKey(props.providerStatus) : provider,
-    ),
-  );
-  const showUpdateButton = props.providerStatus
-    ? shouldPromptProviderUpdate(props.providerStatus) &&
-      (showProviderUpdateStatus || updateAdvisory?.status === "unknown")
-    : false;
-  // Self-updating CLIs never report a latest version, so the update stays available
-  // inside the panel rather than as a header badge that can never be satisfied.
-  const showSelfManagedUpdate = props.providerStatus
-    ? shouldOfferProviderUpdateAction(props.providerStatus) &&
-      !isProviderLatestVersionKnowable(props.providerStatus)
-    : false;
-  const setupMessage =
-    props.statusReconciled &&
-    props.setupStatus?.message &&
-    (props.setupStatus.status !== "ready" || props.setupStatus.authStatus !== "authenticated")
-      ? props.setupStatus.message
-      : null;
+  const {
+    isChecking,
+    isAvailable,
+    isShownInPicker,
+    updateAdvisory,
+    providerUpdateLabel,
+    updateActive,
+    showUpdateButton,
+  } = state;
 
   return (
     <div
@@ -253,48 +206,15 @@ export function ProviderAgentRow(props: {
                 }
               />
             </div>
-            {setupMessage ? (
-              <div className="text-ui leading-snug text-muted-foreground">{setupMessage}</div>
-            ) : null}
-            <ProviderDocsLinks
-              docs={props.config?.docs ?? []}
-              setupGuide={{ title, href: props.option.setupDocsHref }}
+            <ProviderAgentDetailFields
+              option={props.option}
+              config={props.config}
+              state={state}
+              providerStatus={props.providerStatus}
+              settings={props.settings}
+              onUpdate={props.onUpdate}
+              updateSettings={props.updateSettings}
             />
-            {showProviderUpdateStatus && updateAdvisory?.status === "behind_latest" ? (
-              <div className="text-ui leading-snug text-muted-foreground">
-                {updateAdvisory.canUpdate && updateAdvisory.updateCommand ? (
-                  <>
-                    <span>{t("settings:command")} </span>
-                    <code className="font-mono">{updateAdvisory.updateCommand}</code>
-                  </>
-                ) : (
-                  t("settings:providers_newerVersionAvailable")
-                )}
-              </div>
-            ) : null}
-            {showSelfManagedUpdate && props.providerStatus ? (
-              <div className="flex items-center justify-between gap-3">
-                <div className="min-w-0 text-ui leading-snug text-muted-foreground">
-                  {title} {t("settings:managesItsOwnReleasesSoSpaceVibeCannotTellWhether")}
-                </div>
-                <ProviderUpdateAction
-                  providerStatus={props.providerStatus}
-                  active={updateActive}
-                  disabled={updateActive}
-                  onUpdate={props.onUpdate}
-                />
-              </div>
-            ) : null}
-            {(props.config?.fields ?? [])
-              .filter((field) => !isDefaultAccountIdentityField(field))
-              .map((field) => (
-                <ProviderInstallFieldControl
-                  key={field.settingsKey}
-                  field={field}
-                  settings={props.settings}
-                  updateSettings={props.updateSettings}
-                />
-              ))}
             <div className="flex items-center justify-between gap-3">
               <div className="min-w-0 text-ui leading-snug text-muted-foreground">
                 {t("settings:accounts_movedToAccounts", { value0: title })}

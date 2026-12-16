@@ -6,8 +6,7 @@
 // Layer: Settings panel
 // Exports: AccountsSettingsPanel, AccountsSettingsPanelProps
 
-import { PROVIDER_DISPLAY_NAMES, type ServerProviderUsageSnapshot } from "@spacevibe/contracts";
-import { useQuery } from "@tanstack/react-query";
+import { PROVIDER_DISPLAY_NAMES } from "@spacevibe/contracts";
 import { useMemo } from "react";
 
 import {
@@ -20,7 +19,6 @@ import { useTranslation } from "~/i18n";
 import { ChevronLeftIcon } from "~/lib/icons";
 import { isProviderListedOnAccounts, isProviderOnAccountsPage } from "~/lib/providerAccountSummary";
 import { providerStatusesByInstance } from "~/lib/providerAvailability";
-import { serverAllProviderUsageQueryOptions } from "~/lib/serverReactQuery";
 
 import { Button } from "../../ui/button";
 import { ProviderUsageCard } from "../ProviderUsageSettingsPanel";
@@ -28,6 +26,7 @@ import { PROVIDER_INSTALL_SETTINGS } from "../providers/providerInstallSettings"
 import { SettingsEmptyState } from "../SettingsPanelPrimitives";
 import { ProviderAccountEditor } from "./ProviderAccountEditor";
 import { ProviderAccountsList } from "./ProviderAccountsList";
+import { useProviderUsageByInstance } from "./useProviderUsageByInstance";
 
 export type AccountsSettingsPanelProps = AppSettingsBinding & {
   readonly active: boolean;
@@ -50,17 +49,7 @@ export function AccountsSettingsPanel({
   const statuses = useProviderStatusesForLocalConfig();
   const statusByInstance = useMemo(() => providerStatusesByInstance(statuses), [statuses]);
   // One usage fetch for the whole page; nothing is fetched while the page is closed.
-  const usageQuery = useQuery(serverAllProviderUsageQueryOptions({ enabled: active }));
-  const usageByInstance = useMemo(
-    () =>
-      new Map<string, ServerProviderUsageSnapshot>(
-        (usageQuery.data ?? []).map((snapshot) => [
-          snapshot.instanceId ?? snapshot.provider,
-          snapshot,
-        ]),
-      ),
-    [usageQuery.data],
-  );
+  const usageByInstance = useProviderUsageByInstance(active);
 
   if (!active) return null;
 
