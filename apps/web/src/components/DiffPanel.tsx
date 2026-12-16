@@ -507,10 +507,11 @@ export default function DiffPanel({
   // jump to file already cover it at panel width; the View menu switch still turns it on.
   const [changeMarkersEnabled, setChangeMarkersEnabled] = useState(!workspaceLayout);
   // Flipping the dev switch re-renders the same mounted pane in the other layout: start over from
-  // that layout's default instead of carrying the rail state across.
-  const [changeMarkersLayout, setChangeMarkersLayout] = useState(workspaceLayout);
-  if (changeMarkersLayout !== workspaceLayout) {
-    setChangeMarkersLayout(workspaceLayout);
+  // that layout's defaults (wrap, change markers) instead of carrying the old layout's state across.
+  const [defaultsLayout, setDefaultsLayout] = useState(workspaceLayout);
+  if (defaultsLayout !== workspaceLayout) {
+    setDefaultsLayout(workspaceLayout);
+    setDiffWordWrap(defaultDiffWordWrap);
     setChangeMarkersEnabled(!workspaceLayout);
   }
   const [scopePickerOpen, setScopePickerOpen] = useState(false);
