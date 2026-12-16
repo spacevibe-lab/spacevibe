@@ -1,5 +1,5 @@
 // FILE: DiffPanel.workspace.browser.tsx
-// Purpose: Browser coverage for the workspace-layout Diff pane (right dock, dev switch on)
+// Purpose: Browser coverage for the workspace-layout Diff pane (the right dock's layout)
 //          and the unchanged classic toolbar when the layout is off.
 // Layer: Focused component integration tests
 
@@ -207,7 +207,7 @@ it("wraps long lines by default in the workspace layout", async () => {
     .toBeChecked();
 });
 
-it("takes the workspace defaults when the switch turns on under an open pane", async () => {
+it("takes the workspace defaults when the layout changes under an open pane", async () => {
   await mountPanel({ patch: TWO_FILE_PATCH, workspaceLayout: false });
   await vi.waitFor(() => {
     expect(document.querySelector('[role="group"][aria-label="Change markers"]')).not.toBeNull();

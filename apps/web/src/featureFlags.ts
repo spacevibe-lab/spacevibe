@@ -48,7 +48,6 @@ export type ToggleFeatureFlagId =
   | "workspace-tokens"
   | "workspace-top-bar"
   | "workspace-right-panel"
-  | "workspace-diff-pane"
   | "workspace-sidebar"
   | "workspace-model-menu";
 
@@ -64,7 +63,6 @@ const DEFAULT_FEATURE_FLAG_STATE: FeatureFlagState = {
   "workspace-tokens": false,
   "workspace-top-bar": false,
   "workspace-right-panel": false,
-  "workspace-diff-pane": false,
   "workspace-sidebar": false,
   "workspace-model-menu": false,
 };
@@ -130,14 +128,6 @@ export const FEATURE_FLAGS: readonly FeatureFlag[] = [
     defaultEnabled: DEFAULT_FEATURE_FLAG_STATE["workspace-right-panel"],
   },
   {
-    id: "workspace-diff-pane",
-    kind: "toggle",
-    label: "Workspace Diff pane",
-    description:
-      "Redesigned Diff pane inside the right panel: one source menu, summary row and unified code. Dev and Canary builds only.",
-    defaultEnabled: DEFAULT_FEATURE_FLAG_STATE["workspace-diff-pane"],
-  },
-  {
     id: "workspace-sidebar",
     kind: "toggle",
     label: "Workspace redesign sidebar",
@@ -199,10 +189,6 @@ function normalizeFeatureFlagState(value: unknown): FeatureFlagState {
       typeof record["workspace-right-panel"] === "boolean"
         ? record["workspace-right-panel"]
         : DEFAULT_FEATURE_FLAG_STATE["workspace-right-panel"],
-    "workspace-diff-pane":
-      typeof record["workspace-diff-pane"] === "boolean"
-        ? record["workspace-diff-pane"]
-        : DEFAULT_FEATURE_FLAG_STATE["workspace-diff-pane"],
     "workspace-sidebar":
       typeof record["workspace-sidebar"] === "boolean"
         ? record["workspace-sidebar"]
@@ -374,26 +360,6 @@ export function useWorkspaceRightPanelEnabled(): boolean {
 /** Non-hook read for the dock store's rehydrate, which runs outside React render. */
 export function readWorkspaceRightPanelEnabled(): boolean {
   return isWorkspaceRightPanelEnabled(readFeatureFlagState());
-}
-
-/**
- * The workspace redesign's Diff pane inside the right panel is built behind this switch, off
- * outside dev and Canary builds whatever the stored flag says.
- */
-export function isWorkspaceDiffPaneEnabled(
-  values: Pick<FeatureFlagState, "workspace-diff-pane">,
-  isDev: boolean = DEV_SWITCHES_AVAILABLE,
-): boolean {
-  return isDev && values["workspace-diff-pane"];
-}
-
-export function useWorkspaceDiffPaneEnabled(): boolean {
-  return isWorkspaceDiffPaneEnabled(useFeatureFlags());
-}
-
-/** Non-hook read for code that runs outside React render. */
-export function readWorkspaceDiffPaneEnabled(): boolean {
-  return isWorkspaceDiffPaneEnabled(readFeatureFlagState());
 }
 
 /**
