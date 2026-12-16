@@ -506,14 +506,6 @@ export default function DiffPanel({
   // The workspace pane starts without the change-marker rail (R12): previous and next change and
   // jump to file already cover it at panel width; the View menu switch still turns it on.
   const [changeMarkersEnabled, setChangeMarkersEnabled] = useState(!workspaceLayout);
-  // If the layout changes under a mounted pane (the header gets hidden or shown), start over from
-  // that layout's defaults (wrap, change markers) instead of carrying the old layout's state across.
-  const [defaultsLayout, setDefaultsLayout] = useState(workspaceLayout);
-  if (defaultsLayout !== workspaceLayout) {
-    setDefaultsLayout(workspaceLayout);
-    setDiffWordWrap(defaultDiffWordWrap);
-    setChangeMarkersEnabled(!workspaceLayout);
-  }
   const [scopePickerOpen, setScopePickerOpen] = useState(false);
   const handleScopePickerOpenChange = useCallback((open: boolean) => {
     setScopePickerOpen((previous) => (previous === open ? previous : open));
