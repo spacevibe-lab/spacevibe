@@ -92,7 +92,7 @@ import { PanelStateMessage } from "./PanelStateMessage";
 import { RightDock } from "./RightDock";
 import { WorkspacePaneSlot } from "./WorkspacePaneSlot";
 import { selectWorkspacePaneAvailability, useWorkspacePaneSlotStore } from "./workspacePaneSlots";
-import { useWorkspaceDiffPaneEnabled, useWorkspaceRightPanelEnabled } from "~/featureFlags";
+import { useWorkspaceRightPanelEnabled } from "~/featureFlags";
 import { SidechatDockPane, useSidechatDockPanePruning } from "./SidechatDockPane";
 import { SubagentsDockPane } from "./SubagentsDockPane";
 import { BackgroundTasksDockPane } from "./BackgroundTasksDockPane";
@@ -253,7 +253,6 @@ export function SingleChatSurface(props: {
   const hasDeviceSupport = useDeviceSupport();
   const canvasAccess = useDesignCanvasAccess();
   const workspaceRightPanelEnabled = useWorkspaceRightPanelEnabled();
-  const workspaceDiffPaneEnabled = useWorkspaceDiffPaneEnabled();
   const workspacePaneAvailability = useWorkspacePaneSlotStore(
     selectWorkspacePaneAvailability(props.threadId),
   );
@@ -995,7 +994,8 @@ export function SingleChatSurface(props: {
             }
             onClosePanel={() => closePane(props.threadId, pane.id)}
             onEditFile={handleEditDiffFileFromDock}
-            workspaceLayout={workspaceDiffPaneEnabled}
+            // The right dock always uses the workspace Diff pane (cut over 2026-12-16).
+            workspaceLayout
             liveRefreshEnabled={context.isActive && dockState.open}
             queriesEnabled={context.isActive && dockState.open}
           />
