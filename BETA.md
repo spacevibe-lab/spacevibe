@@ -115,8 +115,10 @@ The rest of this file is the detailed reference.
 - SpaceVibe data: `~/.spacevibe-beta`
 - Electron profile: `spacevibe-beta`
 - Executable: `spacevibe-beta` (Linux AppImage bundle), `SpaceVibe Beta.app`, `SpaceVibe Beta.exe`
-- Windows installer GUID: `a8e63b48-d4f3-4db5-9e12-368107afe65d` (separate Add/Remove
-  Programs entry; the stable GUID is unchanged)
+- Windows installer GUID: `1ce5d3c3-31fe-4684-a8dc-1d3b086c73dd` (separate Add/Remove
+  Programs entry). Stable and Remote have their own GUIDs; all three were
+  replaced on 2026-12-16, so a Windows install from `v0.1.1` or
+  `v0.1.1-beta.1` keeps a stale Add/Remove Programs entry after the next update.
 
 ## App icon choices
 

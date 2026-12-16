@@ -45,7 +45,7 @@ export const MAC_DEVICE_HELPER_STAGE_PATH = "apps/server/dist/device-helper";
 export const MAC_DEVICE_HELPER_RESOURCE_PATH = "Resources/device-helper";
 export const WINDOWS_INSTALLER_GUID = SPACEVIBE_STABLE_WINDOWS_INSTALLER_GUID;
 // Remote must install alongside Stable and Beta without owning their uninstaller.
-const REMOTE_WINDOWS_INSTALLER_GUID = "7639a24e-c753-4f4c-b4e3-37b259bdc793";
+const REMOTE_WINDOWS_INSTALLER_GUID = "74463e20-fa21-4e95-8d89-e1d4b4e88ae4";
 // Asset catalog name and deployment target of the compiled Icon Composer icon,
 // shared with the dependency-free release catalog fingerprint.
 export { MAC_ICON_ASSET_NAME, MAC_ICON_COMPOSER_DEPLOYMENT_TARGET };
@@ -279,8 +279,8 @@ export function createDesktopPlatformBuildConfig(
 
   return {
     ...nativePackaging,
-    // Keep the Windows product registration stable while the public app ID changes.
-    // This lets NSIS updates replace the existing installation and own its uninstaller.
+    // NSIS keys the Add/Remove Programs entry and the old-version uninstall on this GUID,
+    // so each flavor owns one that no other app uses (see the constants for the history).
     nsis: {
       guid:
         input.flavor === "remote"
