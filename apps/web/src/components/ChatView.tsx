@@ -140,6 +140,7 @@ import {
 import { stripDiffSearchParams } from "../diffRouteSearch";
 import { isDesktopPresentation } from "~/lib/hosts/workspacePresentation";
 import {
+  DEV_SWITCHES_AVAILABLE,
   useFeatureFlags,
   useWorkspaceRightPanelEnabled,
   useWorkspaceTopBarEnabled,
@@ -1623,7 +1624,7 @@ export default function ChatView({
   });
   const enableComputerControl = computerControlMode !== "off";
   const featureFlags = useFeatureFlags();
-  const showDebugTaskBanner = import.meta.env.DEV && featureFlags["show-debug-task-banner"];
+  const showDebugTaskBanner = DEV_SWITCHES_AVAILABLE && featureFlags["show-debug-task-banner"];
 
   const phase = derivePhase(activeThread?.session ?? null);
   const usageLimitInputs = {

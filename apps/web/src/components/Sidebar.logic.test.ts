@@ -357,7 +357,22 @@ describe("debug feature flags menu visibility", () => {
     { isDev: true, hostname: "app.example.com", storageValue: "true", expected: false },
     { isDev: true, hostname: "localhost", storageValue: null, expected: false },
   ])("requires dev mode, localhost, and explicit storage opt-in (%o)", ({ expected, ...input }) => {
-    expect(shouldShowDebugFeatureFlagsMenu(input)).toBe(expected);
+    expect(shouldShowDebugFeatureFlagsMenu({ ...input, isCanary: false })).toBe(expected);
+  });
+
+  it.each([
+    { storageValue: null, expected: true },
+    { storageValue: "true", expected: true },
+    { storageValue: "false", expected: false },
+  ])("shows the menu in the Canary app until it is hidden (%o)", ({ expected, storageValue }) => {
+    expect(
+      shouldShowDebugFeatureFlagsMenu({
+        isDev: false,
+        isCanary: true,
+        hostname: "app",
+        storageValue,
+      }),
+    ).toBe(expected);
   });
 });
 

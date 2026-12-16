@@ -344,7 +344,11 @@ import { ThreadRowQuickActions } from "./ThreadRowQuickActions";
 import { SidebarSectionToolbar } from "./SidebarSectionToolbar";
 import { SidebarGlyph, sidebarGlyphClass } from "./sidebarGlyphs";
 import { SidebarStatusShapeGlyph, SidebarStatusTrailingGlyph } from "./SidebarStatusTrailingGlyph";
-import { useWorkspaceSidebarEnabled } from "../featureFlags";
+import {
+  DEV_SWITCHES_AVAILABLE,
+  IS_CANARY_DESKTOP,
+  useWorkspaceSidebarEnabled,
+} from "../featureFlags";
 import { ThreadArchiveActionButton } from "./ThreadArchiveActionButton";
 import { ThreadPinToggleButton } from "./ThreadPinToggleButton";
 import {
@@ -676,7 +680,7 @@ const ADD_PROJECT_SNAPSHOT_CATCH_UP_MAX_ATTEMPTS = 6;
 const ADD_PROJECT_SNAPSHOT_CATCH_UP_DELAY_MS = 50;
 /** Snap the optimistic segment selection back if the navigation never lands. */
 const EMPTY_PROJECT_SIDEBAR_DATA: ReadonlyMap<ProjectId, SidebarDerivedProjectData> = new Map();
-const DebugFeatureFlagsMenu = import.meta.env.DEV
+const DebugFeatureFlagsMenu = DEV_SWITCHES_AVAILABLE
   ? lazy(() =>
       import("./DebugFeatureFlagsMenu").then((module) => ({
         default: module.DebugFeatureFlagsMenu,
@@ -731,6 +735,7 @@ function readDebugFeatureFlagsMenuVisibility(): boolean {
   try {
     return shouldShowDebugFeatureFlagsMenu({
       isDev: import.meta.env.DEV,
+      isCanary: IS_CANARY_DESKTOP,
       hostname: window.location.hostname,
       storageValue: window.localStorage.getItem(DEBUG_FEATURE_FLAGS_MENU_STORAGE_KEY),
     });
@@ -1786,6 +1791,7 @@ export default function Sidebar() {
 
     const canInstallConsoleCommand = shouldShowDebugFeatureFlagsMenu({
       isDev: import.meta.env.DEV,
+      isCanary: IS_CANARY_DESKTOP,
       hostname: window.location.hostname,
       storageValue: "true",
     });
@@ -1802,7 +1808,8 @@ export default function Sidebar() {
       updateVisibility();
     };
     const hideFeatureFlags = () => {
-      window.localStorage.removeItem(DEBUG_FEATURE_FLAGS_MENU_STORAGE_KEY);
+      // "false" rather than removal: Canary shows the menu unless it was hidden on purpose.
+      window.localStorage.setItem(DEBUG_FEATURE_FLAGS_MENU_STORAGE_KEY, "false");
       updateVisibility();
     };
 

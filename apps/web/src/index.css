@@ -912,7 +912,7 @@
   --radius-user-message: 1rem;
   /* Workspace redesign role colours (DESIGN.md section 9). Each defaults to the fill that plays
      the role today; the runtime theme sets the redesign values for the dark SpaceVibe preset
-     only while the dev-only `workspace-tokens` switch is on. */
+     only while the `workspace-tokens` switch is on (dev builds and Canary). */
   --row-hover: var(--sidebar-accent);
   --open-item: var(--sidebar-selected);
   --terminal-surface: var(--background);
@@ -1132,7 +1132,7 @@
 /* Workspace redesign radius scale (DESIGN.md section 9): 8px for buttons, fields, rows, chips,
    tabs and icon buttons; 12px for menus, popovers and toasts; 16px for cards, the composer and
    dialogs; the pill stays. Dark SpaceVibe preset only (light values are not decided), and only
-   while the dev-only `workspace-tokens` switch is on; `useTheme` sets the attribute. */
+   while the `workspace-tokens` switch is on (dev builds and Canary); `useTheme` sets the attribute. */
 :root.dark[data-workspace-tokens="on"] {
   --radius-step-lg: 0.5rem;
   --radius-step-xl: 0.75rem;

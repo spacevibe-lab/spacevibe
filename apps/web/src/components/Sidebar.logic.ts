@@ -346,11 +346,18 @@ export function isLoopbackHostname(hostname: string): boolean {
   );
 }
 
+/**
+ * Dev builds show the switch menu on localhost after `spacevibeShowFeatureFlags()`. The Canary app
+ * (`spacevibe-canary://app`, not a loopback host) shows it until `spacevibeHideFeatureFlags()`
+ * stores "false", since there is no other way to reach the switches there.
+ */
 export function shouldShowDebugFeatureFlagsMenu(input: {
   readonly isDev: boolean;
+  readonly isCanary: boolean;
   readonly hostname: string;
   readonly storageValue: string | null;
 }): boolean {
+  if (input.isCanary) return input.storageValue !== "false";
   return input.isDev && isLoopbackHostname(input.hostname) && input.storageValue === "true";
 }
 

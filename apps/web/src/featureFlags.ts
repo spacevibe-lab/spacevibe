@@ -1,4 +1,29 @@
+import { desktopFlavorFromProtocol } from "@spacevibe/shared/betaFeatures";
+import type { SpaceVibeDesktopFlavor } from "@spacevibe/shared/desktopIdentity";
 import { useSyncExternalStore } from "react";
+
+/**
+ * Whether the switches for work in progress (the workspace redesign, the outcome-first chat) can
+ * turn on: in dev builds and in the local Canary app, which the owner uses to try `main`. Stable and
+ * Beta keep them off whatever the stored flag says.
+ */
+export function areDevSwitchesAvailable(
+  isDev: boolean,
+  flavor: SpaceVibeDesktopFlavor | "unknown",
+): boolean {
+  return isDev || flavor === "canary";
+}
+
+// The desktop serves the app from its own scheme (`spacevibe-canary:` for Canary), the same signal
+// betaFeatures.ts reads; tests and plain web hosts resolve to "unknown".
+const HOST_FLAVOR = desktopFlavorFromProtocol(
+  typeof window === "undefined" ? undefined : window.location?.protocol,
+  import.meta.env.DEV,
+);
+
+export const IS_CANARY_DESKTOP = HOST_FLAVOR === "canary";
+
+export const DEV_SWITCHES_AVAILABLE = areDevSwitchesAvailable(import.meta.env.DEV, HOST_FLAVOR);
 
 export type FeatureFlag =
   | {
@@ -76,7 +101,8 @@ export const FEATURE_FLAGS: readonly FeatureFlag[] = [
     id: "chat-outcome-first",
     kind: "toggle",
     label: "Outcome-first chat",
-    description: "Lead each turn with what changed and whether checks passed. Dev builds only.",
+    description:
+      "Lead each turn with what changed and whether checks passed. Dev and Canary builds only.",
     defaultEnabled: DEFAULT_FEATURE_FLAG_STATE["chat-outcome-first"],
   },
   {
@@ -84,7 +110,7 @@ export const FEATURE_FLAGS: readonly FeatureFlag[] = [
     kind: "toggle",
     label: "Workspace redesign tokens",
     description:
-      "Dark colours and the 8, 12, 16 radius scale from the workspace redesign. Dev builds only.",
+      "Dark colours and the 8, 12, 16 radius scale from the workspace redesign. Dev and Canary builds only.",
     defaultEnabled: DEFAULT_FEATURE_FLAG_STATE["workspace-tokens"],
   },
   {
@@ -92,7 +118,7 @@ export const FEATURE_FLAGS: readonly FeatureFlag[] = [
     kind: "toggle",
     label: "Workspace redesign top bar",
     description:
-      "Title or lineage row, Git split button, terminal and right panel toggles. Dev builds only.",
+      "Title or lineage row, Git split button, terminal and right panel toggles. Dev and Canary builds only.",
     defaultEnabled: DEFAULT_FEATURE_FLAG_STATE["workspace-top-bar"],
   },
   {
@@ -100,7 +126,7 @@ export const FEATURE_FLAGS: readonly FeatureFlag[] = [
     kind: "toggle",
     label: "Workspace redesign right panel",
     description:
-      "Environment, Design, Hub and Library as right panel tabs instead of header toggles. Dev builds only.",
+      "Environment, Design, Hub and Library as right panel tabs instead of header toggles. Dev and Canary builds only.",
     defaultEnabled: DEFAULT_FEATURE_FLAG_STATE["workspace-right-panel"],
   },
   {
@@ -108,7 +134,7 @@ export const FEATURE_FLAGS: readonly FeatureFlag[] = [
     kind: "toggle",
     label: "Workspace Diff pane",
     description:
-      "Redesigned Diff pane inside the right panel: one source menu, summary row and unified code. Dev builds only.",
+      "Redesigned Diff pane inside the right panel: one source menu, summary row and unified code. Dev and Canary builds only.",
     defaultEnabled: DEFAULT_FEATURE_FLAG_STATE["workspace-diff-pane"],
   },
   {
@@ -116,7 +142,7 @@ export const FEATURE_FLAGS: readonly FeatureFlag[] = [
     kind: "toggle",
     label: "Workspace redesign sidebar",
     description:
-      "Search field, view row, two-line thread rows with status glyphs and footer navigation. Dev builds only.",
+      "Search field, view row, two-line thread rows with status glyphs and footer navigation. Dev and Canary builds only.",
     defaultEnabled: DEFAULT_FEATURE_FLAG_STATE["workspace-sidebar"],
   },
   {
@@ -270,12 +296,12 @@ export function useFeatureFlags(): FeatureFlagState {
 
 /**
  * The outcome-first chat transcript is built behind this switch. It is off
- * outside dev builds whatever the stored flag says, so Stable and Beta keep
+ * outside dev and Canary builds whatever the stored flag says, so Stable and Beta keep
  * the current transcript until the cut-over removes the switch.
  */
 export function isChatOutcomeFirstEnabled(
   values: Pick<FeatureFlagState, "chat-outcome-first">,
-  isDev: boolean = import.meta.env.DEV,
+  isDev: boolean = DEV_SWITCHES_AVAILABLE,
 ): boolean {
   return isDev && values["chat-outcome-first"];
 }
@@ -291,12 +317,12 @@ export function readChatOutcomeFirstEnabled(): boolean {
 
 /**
  * The workspace redesign's dark tokens and radius scale (DESIGN.md section 9) are built behind
- * this switch. Like `chat-outcome-first`, it is off outside dev builds whatever the stored flag
+ * this switch. Like `chat-outcome-first`, it is off outside dev and Canary builds whatever the stored flag
  * says, so Stable and Beta keep the shipped tokens until the cut-over removes the switch.
  */
 export function isWorkspaceTokensEnabled(
   values: Pick<FeatureFlagState, "workspace-tokens">,
-  isDev: boolean = import.meta.env.DEV,
+  isDev: boolean = DEV_SWITCHES_AVAILABLE,
 ): boolean {
   return isDev && values["workspace-tokens"];
 }
@@ -312,11 +338,11 @@ export function readWorkspaceTokensEnabled(): boolean {
 
 /**
  * The workspace redesign's top bar (DESIGN.md section 9) is built behind this switch, off
- * outside dev builds whatever the stored flag says.
+ * outside dev and Canary builds whatever the stored flag says.
  */
 export function isWorkspaceTopBarEnabled(
   values: Pick<FeatureFlagState, "workspace-top-bar">,
-  isDev: boolean = import.meta.env.DEV,
+  isDev: boolean = DEV_SWITCHES_AVAILABLE,
 ): boolean {
   return isDev && values["workspace-top-bar"];
 }
@@ -332,11 +358,11 @@ export function readWorkspaceTopBarEnabled(): boolean {
 
 /**
  * The workspace redesign's right panel tabs (DESIGN.md section 9) are built behind this switch,
- * off outside dev builds whatever the stored flag says.
+ * off outside dev and Canary builds whatever the stored flag says.
  */
 export function isWorkspaceRightPanelEnabled(
   values: Pick<FeatureFlagState, "workspace-right-panel">,
-  isDev: boolean = import.meta.env.DEV,
+  isDev: boolean = DEV_SWITCHES_AVAILABLE,
 ): boolean {
   return isDev && values["workspace-right-panel"];
 }
@@ -352,11 +378,11 @@ export function readWorkspaceRightPanelEnabled(): boolean {
 
 /**
  * The workspace redesign's Diff pane inside the right panel is built behind this switch, off
- * outside dev builds whatever the stored flag says.
+ * outside dev and Canary builds whatever the stored flag says.
  */
 export function isWorkspaceDiffPaneEnabled(
   values: Pick<FeatureFlagState, "workspace-diff-pane">,
-  isDev: boolean = import.meta.env.DEV,
+  isDev: boolean = DEV_SWITCHES_AVAILABLE,
 ): boolean {
   return isDev && values["workspace-diff-pane"];
 }
@@ -372,11 +398,11 @@ export function readWorkspaceDiffPaneEnabled(): boolean {
 
 /**
  * The workspace redesign's sidebar (DESIGN.md section 9) is built behind this switch, off
- * outside dev builds whatever the stored flag says.
+ * outside dev and Canary builds whatever the stored flag says.
  */
 export function isWorkspaceSidebarEnabled(
   values: Pick<FeatureFlagState, "workspace-sidebar">,
-  isDev: boolean = import.meta.env.DEV,
+  isDev: boolean = DEV_SWITCHES_AVAILABLE,
 ): boolean {
   return isDev && values["workspace-sidebar"];
 }
