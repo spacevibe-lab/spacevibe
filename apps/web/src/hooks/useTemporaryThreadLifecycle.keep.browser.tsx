@@ -15,7 +15,11 @@ vi.mock(import("../nativeApi"), async (importOriginal) => ({
 
 import { useComposerDraftStore } from "../composerDraftStore";
 import { useTemporaryThreadStore } from "../temporaryThreadStore";
-import { keepTemporaryThread, useTemporaryThreadLifecycle } from "./useTemporaryThreadLifecycle";
+import {
+  keepTemporaryThread,
+  setDraftThreadTemporary,
+  useTemporaryThreadLifecycle,
+} from "./useTemporaryThreadLifecycle";
 
 const temporaryId = "thread-temporary" as ThreadId;
 const otherId = "thread-other" as ThreadId;
@@ -72,5 +76,40 @@ describe("keepTemporaryThread", () => {
 
     expect(useComposerDraftStore.getState().getDraftThread(temporaryId)).toBeTruthy();
     expect(useTemporaryThreadStore.getState().temporaryThreadIds[temporaryId]).toBeUndefined();
+  });
+});
+
+describe("setDraftThreadTemporary", () => {
+  it.each([
+    ["with the in-memory marker", true],
+    ["after a reload dropped the marker", false],
+  ])("turning Don't save off keeps the chat %s", async (_name, marked) => {
+    registerTemporaryDraft();
+    if (marked) useTemporaryThreadStore.getState().markTemporaryThread(temporaryId);
+    const screen = await render(<Probe activeThreadId={temporaryId} />);
+
+    setDraftThreadTemporary(temporaryId, false);
+    // Let the store change reach the hook before leaving, as a click does.
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    await screen.rerender(<Probe activeThreadId={otherId} />);
+    await new Promise((resolve) => setTimeout(resolve, 300));
+
+    expect(useComposerDraftStore.getState().getDraftThread(temporaryId)).toBeTruthy();
+    expect(useComposerDraftStore.getState().getDraftThread(temporaryId)?.isTemporary).not.toBe(
+      true,
+    );
+  });
+
+  it("turning Don't save on still deletes the chat on leave", async () => {
+    registerTemporaryDraft();
+    useComposerDraftStore.getState().setDraftThreadContext(temporaryId, { isTemporary: false });
+    const screen = await render(<Probe activeThreadId={temporaryId} />);
+
+    setDraftThreadTemporary(temporaryId, true);
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    await screen.rerender(<Probe activeThreadId={otherId} />);
+    await expect
+      .poll(() => useComposerDraftStore.getState().getDraftThread(temporaryId))
+      .toBeFalsy();
   });
 });

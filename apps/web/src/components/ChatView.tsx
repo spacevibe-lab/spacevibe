@@ -266,7 +266,7 @@ import {
   createSidechatSummariesForSourceSelector,
   createThreadSelector,
 } from "../storeSelectors";
-import { keepTemporaryThread } from "../hooks/useTemporaryThreadLifecycle";
+import { keepTemporaryThread, setDraftThreadTemporary } from "../hooks/useTemporaryThreadLifecycle";
 import { shouldOfferTemporaryChatSwitch } from "../lib/temporaryThread";
 import { useTemporaryThreadStore } from "../temporaryThreadStore";
 import { useTerminalStateStore } from "../terminalStateStore";
@@ -845,8 +845,6 @@ export default function ChatView({
   const hasTemporaryThreadMarker = useTemporaryThreadStore((store) =>
     threadId ? store.temporaryThreadIds[threadId] === true : false,
   );
-  const markTemporaryThread = useTemporaryThreadStore((store) => store.markTemporaryThread);
-  const clearTemporaryThread = useTemporaryThreadStore((store) => store.clearTemporaryThread);
   const markWorkflowRunPaused = useWorkflowRunUiStore((store) => store.markPaused);
   const markWorkflowRunDismissed = useWorkflowRunUiStore((store) => store.markDismissed);
   const serverThread = useStore(useMemo(() => createThreadSelector(threadId), [threadId]));
@@ -6182,15 +6180,7 @@ export default function ChatView({
   // Temporary is chosen while starting a chat. Draft metadata covers local reloads;
   // the in-memory marker keeps the badge + auto-delete alive through promotion.
   const isThreadTemporary = draftThread?.isTemporary === true || hasTemporaryThreadMarker;
-  const toggleDraftTemporary = () => {
-    const next = !isThreadTemporary;
-    setDraftThreadContext(threadId, { isTemporary: next });
-    if (next) {
-      markTemporaryThread(threadId);
-    } else {
-      clearTemporaryThread(threadId);
-    }
-  };
+  const toggleDraftTemporary = () => setDraftThreadTemporary(threadId, !isThreadTemporary);
   const keepTemporaryChat = () => keepTemporaryThread(threadId);
   const workspaceTemporaryChatSwitch =
     workspaceComposer &&
