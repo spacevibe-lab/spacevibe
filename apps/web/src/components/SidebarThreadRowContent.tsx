@@ -122,8 +122,7 @@ function ProviderAvatarWithTerminal({
 }
 
 /**
- * The workspace redesign's two-line thread row (DESIGN.md section 9, `workspace-sidebar`
- * switch). Line 1: the child-count chip, the title, the draft pencil and the trailing status
+ * The workspace redesign's two-line thread row (DESIGN.md section 9). Line 1: the child-count chip, the title, the draft pencil and the trailing status
  * slot at the right edge. Line 2: the agent logo in its own colours, the branch (or another context
  * label) and the row chips at the right end; the label truncates first, the chips never do.
  */

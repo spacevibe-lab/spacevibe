@@ -91,7 +91,7 @@ export const SIDEBAR_THREAD_ROW_FIRST_LINE_CENTER_CLASS_NAME =
   "top-[calc(var(--app-density-row-height,1.75rem)/2)]";
 
 /**
- * The workspace redesign's two-line thread row (`workspace-sidebar` switch): a 20px title line
+ * The workspace redesign's two-line thread row: a 20px title line
  * over a 16px meta line with 6px above and below (48px), flush with the project row. Overrides
  * the one-line height and the `pl-8` indent of the base class.
  */

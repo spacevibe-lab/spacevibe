@@ -1,5 +1,5 @@
 // FILE: MessagesTimeline.outcomeFirst.browser.tsx
-// Purpose: Browser regressions for the outcome-first transcript (dev switch): the outcome
+// Purpose: Browser regressions for the outcome-first transcript: the outcome
 //          card per turn, the running card with its steps fold, the provider-error card,
 //          densities, and end-follow while the running card is on screen. With
 //          VITE_OUTCOME_FIRST_SHOTS=<dir> it also writes the state × density × theme × width

@@ -2,7 +2,7 @@
 // Purpose: The right dock's Environment tab body: an empty element that ChatView fills with the
 //          existing panel through a portal (workspacePaneSlots.ts), so the panel keeps its single
 //          owner instead of being rebuilt for the dock.
-// Layer: Chat right-dock UI (dev-only workspace right-panel switch)
+// Layer: Chat right-dock UI
 // Exports: WorkspacePaneSlot
 
 import { useCallback } from "react";

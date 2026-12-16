@@ -66,7 +66,7 @@ interface ChatTranscriptPaneProps {
   /** The newest card with subagents at work; drives the floating "N running" chip. */
   runningSubagentRun?: { entryId: string; runningCount: number } | null;
   subagentThread?: ComponentProps<typeof MessagesTimeline>["subagentThread"];
-  /** Outcome-first transcript (dev switch) only: how much of each turn's work shows. */
+  /** Outcome-first transcript: how much of each turn's work shows. */
   workDensity?: ChatWorkDensity;
   activeTurnStartedAt: string | null;
   agentActivityDetail?: AgentActivityDetail | null;

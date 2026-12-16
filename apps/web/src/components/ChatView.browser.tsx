@@ -2556,22 +2556,27 @@ function percentile(samples: readonly number[], fraction: number): number {
   return ordered[Math.min(ordered.length - 1, Math.floor(ordered.length * fraction))] ?? 0;
 }
 
-async function openHandoffMenu() {
-  const trigger = page.getByRole("button", { name: "Hand off thread" });
-  await expect.element(trigger).toBeEnabled();
-  // The first click can land while the chat is still hydrating and the menu
-  // closes again; reopen until the destinations render.
-  await vi.waitFor(
-    async () => {
-      if (!document.querySelector("[data-handoff-destination]")) {
-        await trigger.click();
-      }
-      expect(document.querySelector("[data-handoff-destination]")).not.toBeNull();
-    },
-    { timeout: 10_000, interval: 500 },
+// Provider handoff lives in the sidebar thread context menu (Handoff submenu), not the header.
+async function chooseThreadHandoff(destination: "this-thread" | "new-thread") {
+  const row = await waitForElement<HTMLElement>(
+    () => document.querySelector("[data-thread-item] [data-thread-entry-point]"),
+    "Expected sidebar thread row",
   );
-  await expect.element(page.getByText("Continue in this thread")).toBeVisible();
-  await expect.element(page.getByText("Continue in a new thread")).toBeVisible();
+  row.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, clientX: 120, clientY: 160 }));
+  const parent = await waitForElement<HTMLElement>(
+    () => contextMenuRows().find((button) => button.textContent?.trim() === "Handoff") ?? null,
+    "Expected Handoff row",
+  );
+  parent.click();
+  const suffix = destination === "this-thread" ? "in this thread" : "in a new thread";
+  const item = await waitForElement<HTMLButtonElement>(
+    () =>
+      Array.from(
+        document.querySelectorAll<HTMLButtonElement>('[data-slot="context-menu-sub-popup"] button'),
+      ).find((button) => button.textContent?.trim() === `Claude ${suffix}`) ?? null,
+    `Expected Claude ${suffix}`,
+  );
+  item.click();
 }
 
 function openEnvironmentPanel() {
@@ -5465,12 +5470,7 @@ describe("ChatView transcript geometry (full app)", () => {
     it("continues in the same thread by rebinding its provider", async () => {
       const mounted = await mountWithCapturedCommands(undefined, respondToHandoff("completed"));
       try {
-        await openHandoffMenu();
-        const sameThreadItem = document.querySelector<HTMLElement>(
-          '[data-handoff-destination="this-thread"]',
-        );
-        expect(sameThreadItem?.textContent).toContain("Claude");
-        sameThreadItem!.click();
+        await chooseThreadHandoff("this-thread");
         await vi.waitFor(() => expect(mounted.commands).toHaveLength(1));
         expect(mounted.commands[0]).toMatchObject({
           type: "thread.meta.update",
@@ -5495,8 +5495,7 @@ describe("ChatView transcript geometry (full app)", () => {
     it("still hands off to a new thread with the imported transcript", async () => {
       const mounted = await mountWithCapturedCommands();
       try {
-        await openHandoffMenu();
-        document.querySelector<HTMLElement>('[data-handoff-destination="new-thread"]')!.click();
+        await chooseThreadHandoff("new-thread");
         await vi.waitFor(() =>
           expect(mounted.commands.some((command) => command.type === "thread.handoff.create")).toBe(
             true,
@@ -6186,7 +6185,7 @@ describe("ChatView transcript geometry (full app)", () => {
   // Other widths are covered by the resize test below, which checks that the
   // collapsed row keeps the same height across the whole viewport matrix.
   it.each([TEXT_VIEWPORT_MATRIX[0]])(
-    "[geometry:linux] clamps long user messages to twelve rendered lines at the $name viewport",
+    "[geometry:linux] clamps long user messages to six rendered lines at the $name viewport",
     async (viewport) => {
       const userText = "x".repeat(3_200);
       const targetMessageId = `msg-user-target-long-${viewport.name}` as MessageId;
@@ -6211,7 +6210,7 @@ describe("ChatView transcript geometry (full app)", () => {
         expect(lineHeightPx).toBeGreaterThan(0);
         expect(clamp.scrollHeight).toBeGreaterThan(clamp.clientHeight);
         expect(
-          Math.abs(clamp.getBoundingClientRect().height - 12 * lineHeightPx),
+          Math.abs(clamp.getBoundingClientRect().height - 6 * lineHeightPx),
         ).toBeLessThanOrEqual(1);
         expect(row.querySelector('button[aria-expanded="false"]')?.textContent).toBe("Show more");
       } finally {
@@ -8206,7 +8205,6 @@ describe("ChatView transcript geometry (full app)", () => {
       for (let frame = 0; frame < 20; frame += 1) {
         await nextFrame();
         expect(findInlineToolsTurnDisclosure()?.getAttribute("aria-expanded")).toBe("false");
-        expect(document.querySelector("[data-settled-turn-collapse-transition='true']")).toBeNull();
         expect(document.body.textContent).not.toContain("Tool 1");
       }
     } finally {
@@ -14563,7 +14561,7 @@ describe("ChatView transcript geometry (full app)", () => {
           document.querySelector<HTMLElement>('[data-testid="new-thread-button"]')!.focus();
           await dispatchConfiguredShortcutWhenReady(window, { key: "o", shiftKey: true });
         } else if (action === "palette") {
-          await page.getByRole("button", { name: /^Search threads/ }).click();
+          await page.getByRole("button", { name: /^Search/ }).click();
           await page.getByPlaceholder("Search chats or run a command").fill("New chat");
           await page.getByRole("option", { name: /^New chat/ }).click();
         } else {
@@ -16890,22 +16888,15 @@ describe("ChatView transcript geometry (full app)", () => {
 
       // Sample across the window the replayed close animation would occupy.
       const startedAt = performance.now();
-      let transitionFrames = 0;
       let toolRowFrames = 0;
       while (performance.now() - startedAt < 800) {
         await nextFrame();
-        if (document.querySelector("[data-settled-turn-collapse-transition='true']")) {
-          transitionFrames += 1;
-        }
         if ((document.body.textContent ?? "").includes("tool-1")) {
           toolRowFrames += 1;
         }
       }
 
-      expect({ transitionFrames, toolRowFrames }).toEqual({
-        transitionFrames: 0,
-        toolRowFrames: 0,
-      });
+      expect(toolRowFrames).toBe(0);
     } finally {
       await mounted.cleanup();
     }
@@ -16948,16 +16939,12 @@ describe("ChatView transcript geometry (full app)", () => {
       });
 
       const startedAt = performance.now();
-      let transitionFrames = 0;
       // Height churn is what the eye reads as "jumping up and down": each frame
       // whose transcript height differs from the previous one is one visible step.
       let heightChangeFrames = 0;
       let previousScrollHeight: number | null = null;
       while (performance.now() - startedAt < 800) {
         await nextFrame();
-        if (document.querySelector("[data-settled-turn-collapse-transition='true']")) {
-          transitionFrames += 1;
-        }
         const container = document.querySelector<HTMLElement>(
           "[data-chat-scroll-container='true']",
         );
@@ -16973,7 +16960,6 @@ describe("ChatView transcript geometry (full app)", () => {
       // The turn must land folded, in one step, with no animated close replay.
       expect(findInlineToolsTurnDisclosure()?.getAttribute("aria-expanded")).toBe("false");
       expect(findInlineToolsTurnDisclosure()?.textContent).toMatch(/^How it got there · 6 steps$/);
-      expect(transitionFrames).toBe(0);
       // One settle step is the floor: the fold itself changes the height once.
       expect(heightChangeFrames).toBeLessThanOrEqual(2);
     } finally {
@@ -17006,19 +16992,14 @@ describe("ChatView transcript geometry (full app)", () => {
         snapshotSequence: fixture.snapshot.snapshotSequence + 1,
       });
 
-      let transitionFrames = 0;
       const startedAt = performance.now();
       while (performance.now() - startedAt < 800) {
         await nextFrame();
-        if (document.querySelector("[data-settled-turn-collapse-transition='true']")) {
-          transitionFrames += 1;
-        }
       }
 
       expect(findInlineToolsTurnDisclosure()?.getAttribute("aria-expanded")).toBe("false");
       expect(findInlineToolsTurnDisclosure()?.textContent).toMatch(/^How it got there · 6 steps$/);
       expect(document.querySelector("[data-working-indicator='true']")).not.toBeNull();
-      expect(transitionFrames).toBe(0);
     } finally {
       await mounted.cleanup();
     }

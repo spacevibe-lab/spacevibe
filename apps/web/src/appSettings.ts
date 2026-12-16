@@ -501,7 +501,7 @@ export const AppSettingsSchema = Schema.Struct({
   followUpBehavior: FollowUpBehavior.pipe(withDefaults(() => DEFAULT_FOLLOW_UP_BEHAVIOR)),
   voiceEnterBehavior: VoiceEnterBehavior.pipe(withDefaults(() => DEFAULT_VOICE_ENTER_BEHAVIOR)),
   enableAssistantStreaming: Schema.Boolean.pipe(withDefaults(() => true)),
-  // Outcome-first transcript only (dev switch): how much of each turn's work shows.
+  // Outcome-first transcript: how much of each turn's work shows.
   chatWorkDensity: ChatWorkDensity.pipe(withDefaults(() => DEFAULT_CHAT_WORK_DENSITY)),
   // After a turn settles, show one predicted next message as ghost text in the
   // empty composer (Tab inserts it as a draft).

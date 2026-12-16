@@ -195,7 +195,7 @@ function applyThemeState(state: ThemeState, suppressTransitions = false) {
   root.setAttribute("data-window-material", cssVariableBuild.material);
   root.setAttribute("data-window-translucency", cssVariableBuild.translucencyScope);
   // Scopes the workspace redesign's radius scale in index.css to the same dark SpaceVibe preset
-  // that takes its colours (dev-only switch).
+  // that takes its colours.
   root.setAttribute("data-workspace-tokens", cssVariableBuild.workspaceTokens ? "on" : "off");
 
   for (const [name, value] of Object.entries(cssVariableBuild.variables)) {

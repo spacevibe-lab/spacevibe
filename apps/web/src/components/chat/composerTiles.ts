@@ -1,6 +1,6 @@
 // FILE: composerTiles.ts
-// Purpose: The workspace composer's controls (DESIGN.md section 9): the context that turns
-//   tiles on for the chat composer, which provides it, and the classes its controls share.
+// Purpose: The composer's controls (DESIGN.md section 9): the context ChatView's composer
+//   provides so shared controls render as tiles, and the classes those controls share.
 //   Controls other surfaces reuse (mic, permission, run-in, computer picker) stay plain
 //   outside it.
 // Layer: Chat composer presentation

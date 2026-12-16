@@ -3,7 +3,7 @@
 //          renders an empty slot element per tab; ChatView portals the existing panel into it.
 //          ChatView also publishes whether a thread can offer the tab, so the dock's `+` menu
 //          lists it only then.
-// Layer: Chat right-dock UI state (dev-only workspace right-panel switch)
+// Layer: Chat right-dock UI state
 // Exports: slot store, slot key helper, availability selector
 
 import { create } from "zustand";

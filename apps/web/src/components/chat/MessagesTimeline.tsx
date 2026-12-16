@@ -1090,7 +1090,6 @@ export const MessagesTimeline = memo(function MessagesTimeline({
     liveSubagentRunEntryIdsProp ?? EMPTY_LIVE_SUBAGENT_RUN_ENTRY_IDS,
     setsEqual,
   );
-  const settledTurnCollapseTransitions = useSettledTurnCollapseTransitions(rows);
   const enteringMessageRowIds = useMessageSendEnterAnimations(rows, enteringUserMessageIds);
   // Latest rows kept in a ref so the imperative scroll controller can look up a message's
   // index lazily without re-installing the controller on every transcript change.
@@ -1848,18 +1847,6 @@ export const MessagesTimeline = memo(function MessagesTimeline({
   };
 
   const renderSettledTurnHeader = (row: Extract<MessagesTimelineRow, { kind: "message" }>) => {
-    const collapsedTurnItems = row.collapsedTurnItems?.filter(
-      (item) =>
-        item.kind !== "work" ||
-        !(
-          item.entry.spacevibeThreadCreation ||
-          item.entry.canvasTurn ||
-          item.entry.computerSetupRequired ||
-          item.entry.computerControlDenied ||
-          isPinnedSubagentRunEntry(item.entry, liveSubagentRunEntryIds)
-        ),
-    );
-    const hasCollapsedWork = Boolean(collapsedTurnItems && collapsedTurnItems.length > 0);
     // A response a background task woke continues the reply above it; its
     // "Resumed: …" line marks where the new part starts even with no work to fold.
     const showsHeaderWithoutWork =
@@ -1879,35 +1866,7 @@ export const MessagesTimeline = memo(function MessagesTimeline({
         </div>
       ) : null;
     }
-    const isCollapsedWorkExpanded = hasCollapsedWork
-      ? (expandedCollapsedWork[row.message.id] ?? false)
-      : false;
-    const settledCollapseTransition = isCollapsedWorkExpanded
-      ? undefined
-      : settledTurnCollapseTransitions[row.message.id];
-    return (
-      <>
-        {settledCollapseTransition && (
-          <div
-            aria-hidden="true"
-            inert
-            // The clone is visual-only for the entire close transition; keep it inert
-            // even while the inner DisclosureRegion starts open for its first frame.
-            className="pointer-events-none mb-3 select-none"
-            data-settled-turn-collapse-transition="true"
-          >
-            <DisclosureRegion
-              open={settledCollapseTransition.open}
-              contentClassName={cn(WORK_ROW_STACK_CLASS_NAME, "pb-2.5")}
-            >
-              {chunkCollapsedTurnItems(settledCollapseTransition.items).map((chunk) =>
-                renderCollapsedTurnChunk(row, chunk, "settling-turn-close"),
-              )}
-            </DisclosureRegion>
-          </div>
-        )}
-      </>
-    );
+    return null;
   };
 
   // The threads a turn created: links in a conversation-only view, the live card otherwise.
@@ -3256,7 +3215,6 @@ export const MessagesTimeline = memo(function MessagesTimeline({
       liveToolCallEntryOnly,
       liveToolCallGroupId,
       pinnedMessageIds,
-      settledTurnCollapseTransitions,
       submittingEditedUserMessageId,
       toolGroupSummaryOverrides,
     }),
@@ -3279,7 +3237,6 @@ export const MessagesTimeline = memo(function MessagesTimeline({
       liveToolCallEntryOnly,
       liveToolCallGroupId,
       pinnedMessageIds,
-      settledTurnCollapseTransitions,
       submittingEditedUserMessageId,
       toolGroupSummaryOverrides,
     ],
@@ -3375,15 +3332,6 @@ export const MessagesTimeline = memo(function MessagesTimeline({
 });
 
 type TimelineMessage = Extract<MessagesTimelineRow, { kind: "message" }>["message"];
-type SettledTurnCollapseTransition = {
-  open: boolean;
-  items: readonly CollapsedTurnItem[];
-};
-type SettledTurnCollapseTimer = {
-  closeFrame: number | null;
-  cleanupTimeout: number | null;
-};
-
 // Reuse stable row references so streaming updates only force React work for
 // rows whose visible content actually changed.
 // The running card's shimmer lives on a descendant of the row wrapper, so the wrapper's
@@ -3517,8 +3465,8 @@ interface WorktreeSetupPresentation {
 }
 
 // Keeps the transient worktree-setup card mounted through one shared-disclosure
-// close animation after ChatView clears the snapshot, mirroring
-// useSettledTurnCollapseTransitions' rAF-flip + delayed-cleanup shape.
+// close animation after ChatView clears the snapshot, with an rAF flip
+// and a delayed cleanup.
 function useWorktreeSetupPresentation(
   worktreeSetup: WorktreeSetupSnapshot | null,
 ): WorktreeSetupPresentation | null {
@@ -3593,203 +3541,6 @@ function reconcileWorktreeSetupPresentation(params: {
       setPresented(null);
     }, DISCLOSURE_TRANSITION_MS + DISCLOSURE_CLEANUP_BUFFER_MS);
   });
-}
-
-// Keeps newly folded turn details mounted for one shared-disclosure close
-// animation, so settled turns do not disappear in one height recalculation.
-function useSettledTurnCollapseTransitions(
-  rows: readonly MessagesTimelineRow[],
-): Readonly<Record<string, SettledTurnCollapseTransition>> {
-  const [transitions, setTransitions] = useState<Record<string, SettledTurnCollapseTransition>>({});
-  const previousAssistantMessageIdsRef = useRef<ReadonlySet<string>>(new Set());
-  const previousCollapsedSignaturesRef = useRef<ReadonlyMap<string, string>>(new Map());
-  const watchedLiveMessageIdsRef = useRef(new Set<string>());
-  const timersRef = useRef(new Map<string, SettledTurnCollapseTimer>());
-
-  const clearTransitionTimer = useCallback((messageId: string) => {
-    const timer = timersRef.current.get(messageId);
-    if (!timer) {
-      return;
-    }
-    if (timer.closeFrame !== null) {
-      window.cancelAnimationFrame(timer.closeFrame);
-    }
-    if (timer.cleanupTimeout !== null) {
-      window.clearTimeout(timer.cleanupTimeout);
-    }
-    timersRef.current.delete(messageId);
-  }, []);
-
-  const scheduleTransitionClose = useCallback(
-    (messageId: string) => {
-      clearTransitionTimer(messageId);
-      const closeFrame = window.requestAnimationFrame(() => {
-        const timer = timersRef.current.get(messageId);
-        if (!timer) {
-          return;
-        }
-        timersRef.current.set(messageId, { ...timer, closeFrame: null });
-        setTransitions((current) => {
-          const transition = current[messageId];
-          if (!transition || !transition.open) {
-            return current;
-          }
-          return {
-            ...current,
-            [messageId]: { ...transition, open: false },
-          };
-        });
-
-        const cleanupTimeout = window.setTimeout(() => {
-          timersRef.current.delete(messageId);
-          setTransitions((current) => {
-            if (!current[messageId]) {
-              return current;
-            }
-            const next = { ...current };
-            delete next[messageId];
-            return next;
-          });
-        }, DISCLOSURE_TRANSITION_MS + DISCLOSURE_CLEANUP_BUFFER_MS);
-        timersRef.current.set(messageId, { closeFrame: null, cleanupTimeout });
-      });
-      timersRef.current.set(messageId, { closeFrame, cleanupTimeout: null });
-    },
-    [clearTransitionTimer],
-  );
-
-  useLayoutEffect(() => {
-    applySettledTurnCollapseTransitions({
-      rows,
-      previousAssistantMessageIdsRef,
-      previousCollapsedSignaturesRef,
-      watchedLiveMessageIdsRef,
-      clearTransitionTimer,
-      scheduleTransitionClose,
-      setTransitions,
-    });
-  }, [clearTransitionTimer, rows, scheduleTransitionClose]);
-
-  useEffect(
-    () => () => {
-      for (const messageId of Array.from(timersRef.current.keys())) {
-        clearTransitionTimer(messageId);
-      }
-    },
-    [clearTransitionTimer],
-  );
-
-  return transitions;
-}
-
-// Detects turns that just folded and drives their close animation. Kept in a module
-// helper (not compiled) so the synchronous open setState stays out of the hook while
-// its ordering against scheduleTransitionClose — which needs the open state committed
-// before it schedules the closing rAF — is preserved exactly.
-function applySettledTurnCollapseTransitions(params: {
-  rows: readonly MessagesTimelineRow[];
-  previousAssistantMessageIdsRef: RefObject<ReadonlySet<string>>;
-  previousCollapsedSignaturesRef: RefObject<ReadonlyMap<string, string>>;
-  watchedLiveMessageIdsRef: RefObject<Set<string>>;
-  clearTransitionTimer: (messageId: string) => void;
-  scheduleTransitionClose: (messageId: string) => void;
-  setTransitions: Dispatch<SetStateAction<Record<string, SettledTurnCollapseTransition>>>;
-}): void {
-  const {
-    rows,
-    previousAssistantMessageIdsRef,
-    previousCollapsedSignaturesRef,
-    watchedLiveMessageIdsRef,
-    clearTransitionTimer,
-    scheduleTransitionClose,
-    setTransitions,
-  } = params;
-  const currentAssistantMessageIds = new Set<string>();
-  const currentCollapsed = new Map<
-    string,
-    { signature: string; items: readonly CollapsedTurnItem[] }
-  >();
-  const watchedLiveMessageIds = watchedLiveMessageIdsRef.current;
-
-  for (const row of rows) {
-    if (row.kind !== "message" || row.message.role !== "assistant") {
-      continue;
-    }
-    const messageId = row.message.id;
-    currentAssistantMessageIds.add(messageId);
-    // Only the assistant row belonging to the live turn has an expanded layout
-    // on screen worth animating away. Thread-wide working state also covers
-    // reconnects, approvals, and newer turns, so it must not qualify history.
-    if (row.assistantTurnInProgress || row.message.streaming) {
-      watchedLiveMessageIds.add(messageId);
-    }
-    if (row.collapsedTurnItems && row.collapsedTurnItems.length > 0) {
-      currentCollapsed.set(messageId, {
-        signature: collapsedTurnItemsSignature(row.collapsedTurnItems),
-        items: row.collapsedTurnItems,
-      });
-    }
-  }
-
-  for (const messageId of watchedLiveMessageIds) {
-    if (!currentAssistantMessageIds.has(messageId)) {
-      watchedLiveMessageIds.delete(messageId);
-    }
-  }
-
-  const previousAssistantMessageIds = previousAssistantMessageIdsRef.current;
-  const previousCollapsedSignatures = previousCollapsedSignaturesRef.current;
-  const startedTransitions: Array<{
-    messageId: string;
-    items: readonly CollapsedTurnItem[];
-  }> = [];
-
-  for (const [messageId, collapsed] of currentCollapsed) {
-    if (
-      watchedLiveMessageIds.has(messageId) &&
-      previousAssistantMessageIds.has(messageId) &&
-      !previousCollapsedSignatures.has(messageId)
-    ) {
-      startedTransitions.push({ messageId, items: collapsed.items });
-    }
-  }
-
-  previousAssistantMessageIdsRef.current = currentAssistantMessageIds;
-  previousCollapsedSignaturesRef.current = new Map(
-    Array.from(currentCollapsed, ([messageId, collapsed]) => [messageId, collapsed.signature]),
-  );
-
-  setTransitions((current) => {
-    let next: Record<string, SettledTurnCollapseTransition> | null = null;
-    const ensureNext = () => {
-      next ??= { ...current };
-      return next;
-    };
-
-    for (const messageId of Object.keys(current)) {
-      if (!currentCollapsed.has(messageId)) {
-        clearTransitionTimer(messageId);
-        delete ensureNext()[messageId];
-      }
-    }
-
-    for (const transition of startedTransitions) {
-      ensureNext()[transition.messageId] = {
-        open: true,
-        items: transition.items,
-      };
-    }
-
-    return next ?? current;
-  });
-
-  for (const transition of startedTransitions) {
-    scheduleTransitionClose(transition.messageId);
-  }
-}
-
-function collapsedTurnItemsSignature(items: readonly CollapsedTurnItem[]): string {
-  return items.map((item) => `${item.kind}:${item.id}`).join("|");
 }
 
 // useStableCallback for an optional handler: presence still follows the prop, so

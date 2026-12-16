@@ -55,8 +55,7 @@ const CONTENT_TAB_FROZEN_SIZE_CLASS_NAME =
 const CONTENT_TAB_ACTIVE_CLASS_NAME =
   "bg-[var(--app-rail-tab-active-surface,var(--color-background-surface))] hover:bg-[var(--app-rail-tab-active-surface,var(--color-background-surface))] shadow-[inset_0_0_0_0.5px_var(--app-rail-inset-border)]";
 
-// Workspace redesign (DESIGN.md section 9), behind the dev-only top-bar and right-panel
-// switches: a 28px chip as wide as its title up to a cap, 13px label and 16px glyph, no
+// Workspace redesign (DESIGN.md section 9): a 28px chip as wide as its title up to a cap, 13px label and 16px glyph, no
 // hairline between tabs, and the active tab on the open-item fill. `chips` also fills the
 // idle tabs with the control tone, as the thread tabs in the top bar are drawn.
 const WORKSPACE_TAB_SIZE_CLASS_NAME =
