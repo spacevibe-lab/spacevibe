@@ -52,7 +52,6 @@ import {
 } from "../theme/theme.logic";
 import { useTranslation } from "~/i18n";
 import { Translation } from "~/i18n/Translation";
-import { useWorkspaceTokensEnabled } from "~/featureFlags";
 
 type ThemePackEditorProps = {
   isActive?: boolean;
@@ -114,7 +113,6 @@ export function ThemePackEditor({
     updateThemePack,
     updateThemeFonts,
   } = useTheme();
-  const workspaceTokens = useWorkspaceTokensEnabled();
   const isActive = isActiveProp ?? resolvedTheme === variant;
   const mode = modeProp ?? themeMode;
 
@@ -122,8 +120,8 @@ export function ThemePackEditor({
   const theme = pack.theme;
   const translucency = translucencyByVariant[variant];
   const previewVariables = useMemo(
-    () => buildThemeCssVariables(pack, variant, { systemUiFont, workspaceTokens }).variables,
-    [pack, variant, systemUiFont, workspaceTokens],
+    () => buildThemeCssVariables(pack, variant, { systemUiFont }).variables,
+    [pack, variant, systemUiFont],
   );
   const defaultTheme = resolveThemePack(DEFAULT_THEME_STATE, variant).theme;
   const codeThemes = useMemo(() => {

@@ -267,7 +267,6 @@ function OutcomeTimeline(props: {
   return (
     <MessagesTimeline
       hasMessages
-      outcomeFirst
       workDensity={props.density}
       {...(props.followLiveOutput ? { followLiveOutput: true } : {})}
       isWorking={isWorking}

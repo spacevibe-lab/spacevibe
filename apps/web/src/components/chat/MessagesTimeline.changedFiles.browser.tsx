@@ -109,7 +109,7 @@ describe("MessagesTimeline changed files", () => {
       }
 
       const expandButton = [...document.querySelectorAll<HTMLButtonElement>("button")].find(
-        (button) => (button.textContent ?? "").includes("Show 3 more files"),
+        (button) => (button.textContent ?? "").includes("3 more files"),
       );
       expect(expandButton).toBeDefined();
       expect(expandButton?.getAttribute("aria-expanded")).toBe("false");

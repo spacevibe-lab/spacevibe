@@ -12,7 +12,6 @@ import { NamedIcon } from "~/lib/namedIcons";
 import {
   ArchiveIcon,
   EllipsisIcon,
-  GlobeIcon,
   NewThreadIcon,
   PencilIcon,
   PinIcon,
@@ -51,14 +50,10 @@ import { SidebarIconButton } from "../SidebarIconButton";
 import { SidebarProjectRowContent } from "../SidebarProjectRowContent";
 import { SidebarSectionToolbar } from "../SidebarSectionToolbar";
 import { SidebarStatusShapeGlyph, SidebarStatusTrailingGlyph } from "../SidebarStatusTrailingGlyph";
-import {
-  SidebarThreadRowContent,
-  SidebarThreadRowTwoLineContent,
-} from "../SidebarThreadRowContent";
+import { SidebarThreadRowTwoLineContent } from "../SidebarThreadRowContent";
 import { RowHoverActions } from "../RowHoverActions";
-import { SidebarRowHoverActions } from "../SidebarRowHoverActions";
 import { ThreadRowQuickActions } from "../ThreadRowQuickActions";
-import { SIDEBAR_TRAILING_ICON_CLASS, sidebarGlyphClass } from "../sidebarGlyphs";
+import { sidebarGlyphClass } from "../sidebarGlyphs";
 import { isThreadSettledForActivity } from "../SidebarActivityView.logic";
 import {
   createSidebarThreadRowGestures,
@@ -68,7 +63,7 @@ import { RenameThreadDialog } from "../RenameThreadDialog";
 import { RenameDialog } from "../RenameDialog";
 import { Menu, MenuItem, MenuSeparator } from "../ui/menu";
 import { ComposerPickerMenuPopup } from "../chat/ComposerPickerMenuPopup";
-import { Kbd, ShortcutKbd } from "../ui/kbd";
+import { ShortcutKbd } from "../ui/kbd";
 import {
   SIDEBAR_CONTEXT_MENU_PANEL_CLASS_NAME,
   SIDEBAR_CONTEXT_MENU_ITEM_CLASS_NAME,
@@ -89,9 +84,7 @@ import {
 import {
   SIDEBAR_HEADER_ROW_CLASS_NAME,
   SIDEBAR_NESTED_LIST_OFFSET_CLASS_NAME,
-  SIDEBAR_ROW_ACTIVE_CLASS_NAME,
   SIDEBAR_ROW_HOVER_CLASS_NAME,
-  SIDEBAR_THREAD_ROW_BASE_CLASS_NAME,
   SIDEBAR_TWO_LINE_THREAD_ROW_CLASS_NAME,
   sidebarHoverRevealHideClassName,
 } from "../../sidebarRowStyles";
@@ -373,26 +366,17 @@ export function WorkspaceThreadActions({
 
 export function WorkspaceThreadRow({
   entry,
-  topLevel: topLevelProp,
   threadJumpLabel,
   renderHoverCard,
-  twoLine,
   contextLabel,
 }: {
   entry: WorkspaceThreadEntry;
-  topLevel?: boolean;
   threadJumpLabel?: string | null;
   /** The rich hover card local chat rows show, when this chat has one. */
   renderHoverCard?: ((anchorId: string) => ReactNode) | undefined;
-  /**
-   * The workspace redesign's row (`workspace-sidebar` switch): the same two lines as a local
-   * thread row, with no computer marker (D49). Without it the classic row stays.
-   */
-  twoLine?: boolean | undefined;
-  /** Two-line only: line 2's text after the agent logo (`project · computer` under Pinned). */
+  /** Line 2's text after the agent logo (`project · computer` under Pinned). */
   contextLabel?: string | null | undefined;
 }) {
-  const topLevel = topLevelProp ?? false;
   const href = useLocation({ select: (location) => location.href });
   const { session, thread } = entry;
   if (!session) return null;
@@ -408,7 +392,7 @@ export function WorkspaceThreadRow({
     envMode: thread.envMode,
     worktreePath: thread.worktreePath,
   });
-  const twoLineContent = (
+  const content = (
     <SidebarThreadRowTwoLineContent
       thread={thread}
       terminalEntryPoint={thread.terminalEntryPoint ?? false}
@@ -441,50 +425,13 @@ export function WorkspaceThreadRow({
       }
     />
   );
-  const content = (
-    <SidebarThreadRowContent
-      thread={thread}
-      terminalEntryPoint={thread.terminalEntryPoint ?? false}
-      terminalStatus={null}
-      terminalCount={0}
-      isActive={active}
-      variant="standard"
-      pendingStatusColorClass={status?.label === "Pending Approval" ? status.colorClass : null}
-      suffix={
-        <>
-          {topLevel ? (
-            <span
-              data-slot="remote-thread-marker"
-              className={cn(
-                "inline-flex min-w-0 max-w-[40%] shrink-0 items-center gap-1.5",
-                sidebarHoverRevealHideClassName("thread-row"),
-              )}
-            >
-              <GlobeIcon
-                className={cn(SIDEBAR_TRAILING_ICON_CLASS, "text-sky-600 dark:text-sky-400")}
-                aria-hidden
-              />
-              <span className="truncate text-ui-xs text-muted-foreground">{hostName}</span>
-            </span>
-          ) : null}
-          <span className={sidebarHoverRevealHideClassName("thread-row")}>
-            {threadJumpLabel ? (
-              <Kbd>{threadJumpLabel}</Kbd>
-            ) : status ? (
-              <SidebarStatusTrailingGlyph status={status} />
-            ) : null}
-          </span>
-        </>
-      }
-    />
-  );
   const label = `${thread.title}, ${hostName}${status ? `, ${status.label}` : ""}`;
   const open = () => openWorkspacePath(session, `/${thread.id}`);
   const hoverAnchorId = `remote:${entry.key}`;
   return (
     <WorkspaceThreadActions entry={entry}>
       {({ rowEvents, quickActions }) => {
-        const row = twoLine ? (
+        const row = (
           <>
             <SidebarMenuSubButton
               render={<button type="button" />}
@@ -498,7 +445,7 @@ export function WorkspaceThreadRow({
               )}
               onClick={open}
             >
-              {twoLineContent}
+              {content}
             </SidebarMenuSubButton>
             {/* The actions replace line 1's status slot, 6px below the row's top. */}
             <RowHoverActions
@@ -508,41 +455,6 @@ export function WorkspaceThreadRow({
             >
               {quickActions}
             </RowHoverActions>
-          </>
-        ) : (
-          <>
-            {topLevel ? (
-              <SidebarMenuButton
-                size="sm"
-                isActive={active}
-                aria-label={label}
-                className={cn(
-                  SIDEBAR_HEADER_ROW_CLASS_NAME,
-                  "gap-1.5 pr-7 group-hover/thread-row:pr-[5rem] group-focus-within/thread-row:pr-[5rem]",
-                  active ? SIDEBAR_ROW_ACTIVE_CLASS_NAME : SIDEBAR_ROW_HOVER_CLASS_NAME,
-                )}
-                onClick={open}
-              >
-                {content}
-              </SidebarMenuButton>
-            ) : (
-              <SidebarMenuSubButton
-                render={<button type="button" />}
-                size="sm"
-                isActive={active}
-                aria-label={label}
-                className={cn(
-                  SIDEBAR_THREAD_ROW_BASE_CLASS_NAME,
-                  "pr-7 group-hover/thread-row:pr-[5rem] group-focus-within/thread-row:pr-[5rem]",
-                )}
-                onClick={open}
-              >
-                {content}
-              </SidebarMenuSubButton>
-            )}
-            <SidebarRowHoverActions threadId={entry.key}>
-              <span className="mr-1.5">{quickActions}</span>
-            </SidebarRowHoverActions>
           </>
         );
         if (!renderHoverCard) {
@@ -585,7 +497,6 @@ export function WorkspaceProjectItem({
   onExtraPagesChange: setExtraPages,
   threadJumpLabels,
   renderThreadHoverCard,
-  redesign,
 }: {
   entry: WorkspaceProjectEntry;
   expanded: boolean;
@@ -599,11 +510,6 @@ export function WorkspaceProjectItem({
   renderThreadHoverCard?: (
     entry: WorkspaceThreadEntry,
   ) => ((anchorId: string) => ReactNode) | undefined;
-  /**
-   * The workspace redesign (`workspace-sidebar` switch): the computer name stays after the
-   * project name with no globe badge, and thread rows are the two-line rows (D49).
-   */
-  redesign?: boolean | undefined;
 }) {
   const { t } = useTranslation();
   const manualSorting = manualSortingProp ?? false;
@@ -691,21 +597,12 @@ export function WorkspaceProjectItem({
         >
           <SidebarProjectRowContent
             icon={
-              redesign ? (
-                <span className="inline-flex size-4 shrink-0">
-                  <WorkspaceProjectIcon entry={entry} expanded={expanded} />
-                </span>
-              ) : (
-                <span className="relative inline-flex size-4 shrink-0">
-                  <WorkspaceProjectIcon entry={entry} expanded={expanded} />
-                  <span className="absolute -right-1 -bottom-0.5 inline-flex rounded-full bg-sidebar">
-                    <GlobeIcon className="size-2.5 text-sky-600 dark:text-sky-400" aria-hidden />
-                  </span>
-                </span>
-              )
+              <span className="inline-flex size-4 shrink-0">
+                <WorkspaceProjectIcon entry={entry} expanded={expanded} />
+              </span>
             }
             label={project.name}
-            {...(redesign ? { labelClassName: "font-medium" } : {})}
+            labelClassName="font-medium"
             hostName={hostName}
             reserveClassName="group-hover/project-header:pr-12 project-header-focus:pr-12"
             trailing={
@@ -763,9 +660,8 @@ export function WorkspaceProjectItem({
                     thread: row.thread,
                     session,
                   })}
-                  twoLine={redesign}
                   // Inside its project a row shows the branch on line 2, as local rows do (D50).
-                  contextLabel={redesign ? row.thread.branch : null}
+                  contextLabel={row.thread.branch}
                 />
               </SidebarMenuSubItem>
             ))}

@@ -12,8 +12,8 @@ import { deriveWorkLogEntries, type WorkLogEntry } from "../../workLog";
 import type { TimelineEntry } from "../../session-logic";
 
 const TOOLTIP_TRIGGER_MARKER = 'data-base-ui-tooltip-trigger=""';
-// Every settled turn opens with a header carrying its final state.
-const TURN_HEADER_MARKER = 'data-turn-header="completed"';
+// Every settled turn folds the work it did behind a "How it got there" disclosure.
+const SETTLED_STEPS_MARKER = 'data-turn-steps-fold="settled"';
 const FORK_SOURCE = {
   sourceThreadId: ThreadId.makeUnsafe("source-thread"),
   sourceTitle: "ciao (2)",
@@ -299,11 +299,14 @@ describe("MessagesTimeline", () => {
         }
       />,
     );
-    expect(markup).not.toContain(TURN_HEADER_MARKER);
-    expect(markup).toContain("Resumed: “Delayed echo” finished · ");
-    expect(markup).toContain('class="tabular-nums">2s</span>');
-    expect(markup.indexOf("Launched.")).toBeLessThan(markup.indexOf("Resumed:"));
-    expect(markup.match(/data-turn-header="live"/g)).toHaveLength(1);
+    // The running card owns the live clock; no settled header interrupts the replies.
+    expect(markup).not.toContain(SETTLED_STEPS_MARKER);
+    expect(markup.indexOf("Launched.")).toBeLessThan(markup.indexOf("Echo done."));
+    expect(markup.indexOf("Echo done.")).toBeLessThan(
+      markup.indexOf('data-turn-outcome="running"'),
+    );
+    expect(markup.match(/data-turn-outcome="running"/g)).toHaveLength(1);
+    expect(markup).toContain('data-running-turn-timer="true"');
   });
 
   it.each(["stopped", "interrupted"] as const)(
@@ -753,8 +756,9 @@ describe("MessagesTimeline", () => {
       />,
     );
 
-    expect(markup).toContain("Compacting context");
-    expect(markup).toContain(">Working for <");
+    // The compaction step folds into the running card's steps; the card keeps its label.
+    expect(markup).toContain('data-working-state="thinking"');
+    expect(markup).toContain("Steps so far · 1 step");
   });
 
   it("does not reserve a timestamp footer between live status updates and Thinking", async () => {
@@ -798,7 +802,7 @@ describe("MessagesTimeline", () => {
       />,
     );
 
-    expect(markup).toContain("Tasks updated");
+    expect(markup).toContain("Steps so far · 1 step");
     expect(markup).toContain("Thinking");
     expect(markup).not.toContain(formatShortTimestamp(assistantCreatedAt, "locale"));
   });
@@ -839,7 +843,7 @@ describe("MessagesTimeline", () => {
     );
 
     expect(markup).toContain(formatShortTimestamp("2026-03-17T19:12:29.000Z", "locale"));
-    expect(markup).toContain("Worked for 1.0s");
+    expect(markup).toContain("How it got there · 1 step");
     expect(markup).not.toContain("data-scroll-anchor-ignore");
     expect(markup).not.toContain(
       `${formatShortTimestamp("2026-03-17T19:12:29.000Z", "locale")} • 1.0s`,
@@ -964,11 +968,10 @@ describe("MessagesTimeline", () => {
         />,
       );
 
-      // The indicator claims nothing: the run folds to its settled summary.
+      // The indicator claims nothing: the run folds into the card's steps.
       expect(markup).not.toContain('data-working-tool-call="true"');
-      expect(markup).toContain("Ran 2 commands");
-      expect(markup).toContain('data-tool-group-running="true">1 running<');
-      expect(markup).toContain(`<span>${workingLabel}</span>`);
+      expect(markup).toContain("Steps so far · 2 steps");
+      expect(markup).toContain(`>${workingLabel}</span>`);
     },
   );
 
@@ -987,7 +990,10 @@ describe("MessagesTimeline", () => {
     const indicator = workingIndicatorMarkup(markup);
     expect(indicator).toContain('data-working-state="label"');
     expect(indicator).toContain("shimmer-group");
-    expect(indicator).toMatch(/data-working-state="label"><span aria-hidden="true"[^>]*><svg/);
+    expect(indicator).toMatch(
+      /data-working-indicator="true"[^>]*><span[^>]*><span aria-hidden="true"[^>]*><svg/,
+    );
+    expect(indicator).toContain(">Loading</span>");
   });
 
   it.each(["Waiting for approval", "Waiting for your answer"] as const)(
@@ -1008,7 +1014,9 @@ describe("MessagesTimeline", () => {
       expect(indicator).toContain('data-working-state="waiting"');
       expect(indicator).not.toContain("shimmer-group");
       expect(indicator).toMatch(
-        new RegExp(`data-working-state="waiting"><span>${workingLabel}</span></div>`),
+        new RegExp(
+          `data-working-indicator="true"[^>]*><span[^>]*><span[^>]*>${workingLabel}</span></span>`,
+        ),
       );
     },
   );
@@ -1025,7 +1033,9 @@ describe("MessagesTimeline", () => {
       />,
     );
 
-    expect(markup).toMatch(/data-working-state="thinking"><span>Thinking<\/span><\/div>/);
+    expect(markup).toMatch(
+      /data-working-indicator="true"[^>]*><span[^>]*><span[^>]*>Thinking<\/span><\/span>/,
+    );
     expect(workingIndicatorMarkup(markup)).toContain("shimmer-group");
   });
 
@@ -1042,8 +1052,8 @@ describe("MessagesTimeline", () => {
     );
 
     expect(markup).toContain('data-working-state="thinking"');
-    // The run is one click away in the transcript, not unmounted while it runs.
-    expect(markup).toContain("Ran 2 commands");
+    // The run is one click away in the card's fold, not unmounted while it runs.
+    expect(markup).toContain("Steps so far · 2 steps");
     expect(markup).toContain('aria-expanded="false"');
     expect(markup).not.toContain("git status");
     expect(markup).not.toContain("git diff");
@@ -1091,7 +1101,7 @@ describe("MessagesTimeline", () => {
     );
 
     expect(markup).not.toContain('data-timeline-row-kind="working"');
-    expect(markup).toContain("Ran 2 commands");
+    expect(markup).toContain("2 commands, ");
     expect(markup).toContain('data-tool-group-running="true">1 running<');
     expect(markup).not.toContain("git status");
   });
@@ -1143,7 +1153,7 @@ describe("MessagesTimeline", () => {
       />,
     );
 
-    expect(markup).toContain("Worked for ");
+    expect(markup).toContain("How it got there · 2 steps");
     expect(markup).toContain(">done</p>");
     // Trailing work folds into the terminal reply's collapsed disclosure rather
     // than leaving a detached work row at the end of the transcript.
@@ -1218,7 +1228,8 @@ describe("MessagesTimeline", () => {
       />,
     );
 
-    expect(markup).toContain("Edited");
+    expect(markup).toContain("Changed 1 file");
+    expect(markup).toContain('data-edited-file-row="true"');
     expect(markup).toContain("MessagesTimeline.test.tsx");
     expect(markup).toContain("+1");
     expect(markup).toContain("-1");
@@ -1571,8 +1582,8 @@ describe("MessagesTimeline", () => {
     );
 
     // The original MCP tool call is preserved inside the settled turn's
-    // turn header disclosure; the recap is an additional final artifact.
-    expect(markup).toContain(TURN_HEADER_MARKER);
+    // steps disclosure; the recap is an additional final artifact.
+    expect(markup).toContain(SETTLED_STEPS_MARKER);
     expect(markup).toContain('data-spacevibe-thread-creation-card="true"');
     expect(markup.split('data-spacevibe-thread-creation-card="true"')).toHaveLength(2);
     expect(markup).toContain("2 threads");
@@ -1638,7 +1649,7 @@ describe("MessagesTimeline", () => {
       </QueryClientProvider>,
     );
 
-    expect(markup).toContain(TURN_HEADER_MARKER);
+    expect(markup).toContain(SETTLED_STEPS_MARKER);
     expect(markup.match(/Computer control needs Screen Recording/g)).toHaveLength(1);
     expect(markup.indexOf("SpaceVibe needs macOS permissions first.")).toBeLessThan(
       markup.indexOf("Computer control needs Screen Recording"),
@@ -1709,10 +1720,9 @@ describe("MessagesTimeline", () => {
       />,
     );
 
-    // The tool work collapses, but the changed-files summary stays anchored at
-    // the end of the turn with every file from the turn diff.
-    expect(markup).toContain(TURN_HEADER_MARKER);
-    expect(markup).toContain("Edited 2 files");
+    // The tool work folds, but the outcome card keeps every file from the turn diff.
+    expect(markup).toContain(SETTLED_STEPS_MARKER);
+    expect(markup).toContain("Changed 2 files");
     expect(markup).toContain("apps/web/src/components/chat/MessagesTimeline.test.tsx");
     expect(markup).toContain("apps/web/src/components/chat/MessagesTimeline.tsx");
     expect(markup).toContain("+1");
@@ -1781,7 +1791,7 @@ describe("MessagesTimeline", () => {
       />,
     );
 
-    expect(markup).toContain("Edited");
+    expect(markup).toContain("Changed 2 files");
     expect(markup).toContain("ProviderHealth.ts");
     expect(markup).toContain("ChatView.tsx");
     expect(markup).toContain("+63");

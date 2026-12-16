@@ -31,6 +31,8 @@ describe("resolveRightDockLauncherItems", () => {
         hasWorkspace: true,
         hasGitRepository: true,
         hasReview: true,
+        hasEnvironment: false,
+        hasDesign: false,
       }).map(({ kind }) => kind),
     ).toEqual(["diff", "terminal", "browser", "explorer", "sidechat", "git"]);
   });
@@ -41,6 +43,8 @@ describe("resolveRightDockLauncherItems", () => {
         hasWorkspace: false,
         hasGitRepository: false,
         hasReview: false,
+        hasEnvironment: false,
+        hasDesign: false,
       }).map(({ kind }) => kind),
     ).toEqual(["terminal", "browser", "sidechat"]);
   });
@@ -51,6 +55,8 @@ describe("resolveRightDockLauncherItems", () => {
         hasWorkspace: true,
         hasGitRepository: true,
         hasReview: false,
+        hasEnvironment: false,
+        hasDesign: false,
       }).map(({ kind }) => kind),
     ).toEqual(["terminal", "browser", "explorer", "sidechat", "git"]);
   });
@@ -63,6 +69,8 @@ describe("resolveRightDockLauncherItems", () => {
         hasWorkspace: true,
         hasGitRepository: false,
         hasReview: false,
+        hasEnvironment: false,
+        hasDesign: false,
         hasDeviceSupport: true,
       }).map(({ kind }) => kind),
     ).toEqual(["terminal", "browser", "explorer", "sidechat", "device"]);
@@ -72,20 +80,25 @@ describe("resolveRightDockLauncherItems", () => {
         hasWorkspace: true,
         hasGitRepository: false,
         hasReview: false,
+        hasEnvironment: false,
+        hasDesign: false,
         hasDeviceSupport: false,
       }).map(({ kind }) => kind),
     ).not.toContain("device");
   });
 });
 
-describe("resolveRightDockLauncherItems under the workspace right-panel switch", () => {
-  const base = { hasWorkspace: true, hasGitRepository: true, hasReview: true } as const;
+describe("resolveRightDockLauncherItems Environment and Design", () => {
+  const base = {
+    hasWorkspace: true,
+    hasGitRepository: true,
+    hasReview: true,
+    hasEnvironment: true,
+    hasDesign: true,
+  } as const;
 
   it("adds Environment and Design after the everyday tools", () => {
-    const items = resolveRightDockLauncherItems({
-      ...base,
-      workspaceRightPanel: { hasEnvironment: true, hasDesign: true },
-    });
+    const items = resolveRightDockLauncherItems(base);
     expect(items.map(({ kind }) => kind)).toEqual([
       "diff",
       "terminal",
@@ -100,17 +113,13 @@ describe("resolveRightDockLauncherItems under the workspace right-panel switch",
   });
 
   it("leaves Design out while canvas access is unknown", () => {
-    const items = resolveRightDockLauncherItems({
-      ...base,
-      workspaceRightPanel: { hasEnvironment: true, hasDesign: false },
-    });
+    const items = resolveRightDockLauncherItems({ ...base, hasDesign: false });
     expect(items.some((item) => item.kind === "canvas")).toBe(false);
   });
 
-  it("keeps the current list when the switch is off", () => {
-    expect(
-      resolveRightDockLauncherItems({ ...base, workspaceRightPanel: null }).map(({ kind }) => kind),
-    ).toEqual(["diff", "terminal", "browser", "explorer", "sidechat", "git"]);
+  it("leaves Environment out where the chat does not show it", () => {
+    const items = resolveRightDockLauncherItems({ ...base, hasEnvironment: false });
+    expect(items.some((item) => item.kind === "environment")).toBe(false);
   });
 });
 

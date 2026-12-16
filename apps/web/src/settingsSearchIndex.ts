@@ -6,7 +6,7 @@
 
 import { GROUPS_ON } from "~/betaFeatures";
 import { isElectron } from "~/env";
-import { readChatOutcomeFirstEnabled, readWorkspaceTopBarEnabled } from "~/featureFlags";
+import { readWorkspaceTopBarEnabled } from "~/featureFlags";
 import { rankProviderDiscoveryItems } from "~/lib/providerDiscovery";
 import { providerAccountQualifiedLabel } from "~/lib/providerInstancePresentation";
 import { getNavigatorPlatform, isLinuxPlatform, isWindowsPlatform } from "~/lib/utils";
@@ -213,8 +213,6 @@ export const ROW_APPLIES: Readonly<Record<string, (context: SettingsSearchContex
     settingsPagesEnabled !== true || recoveryToolsOffered === true,
   // The Hubs section toggle exists only while Hubs are on (hidden on every host, D48).
   "setting-hubs": () => GROUPS_ON,
-  // Only shown while the dev-only outcome-first transcript switch is on.
-  "setting-chat-work-density": () => readChatOutcomeFirstEnabled(),
   // Only the desktop app can keep the machine awake for remote access.
   "setting-stay-awake-for-remote-access": () =>
     typeof window !== "undefined" && Boolean(window.desktopBridge?.keepAwake),

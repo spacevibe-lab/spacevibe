@@ -1,5 +1,5 @@
 // FILE: workspaceSidebarViews.logic.ts
-// Purpose: The workspace redesign's sidebar views (D45, `workspace-sidebar` switch): which
+// Purpose: The workspace sidebar's views (D45): which
 // threads each flat view lists and in what order.
 // Layer: Pure sidebar logic
 // Exports: view ids, their storage key and schema, and the Recent and Done list builders.

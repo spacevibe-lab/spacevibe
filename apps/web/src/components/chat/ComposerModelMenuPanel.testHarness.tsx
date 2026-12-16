@@ -16,7 +16,6 @@ import {
   useComposerThreadDraft,
   useEffectiveComposerModelState,
 } from "../../composerDraftStore";
-import { setFeatureFlagEnabled } from "../../featureFlags";
 import { STARRED_MODELS_STORAGE_KEY, type StarredModel } from "../../lib/starredModels";
 import { type ProviderModelOption } from "../../providerModelOptions";
 import { ComposerModelPicker } from "./ComposerModelPicker";
@@ -120,7 +119,6 @@ function Harness({ provider: providerProp, model: modelProp, ...props }: Harness
         provider={provider}
         model={modelProp ?? ((selectedModel ?? GPT_5_5) as ModelSlug)}
         lockedProvider={null}
-        effortControl="slider"
         providers={[readyProvider("codex"), readyProvider("claudeAgent")]}
         modelOptionsByProvider={MODEL_OPTIONS_BY_PROVIDER}
         onProviderModelChange={vi.fn()}
@@ -181,13 +179,10 @@ export function wheelOver(element: Element, deltaY: number): boolean {
 
 export function installModelMenuTestLifecycle() {
   beforeEach(async () => {
-    setFeatureFlagEnabled("workspace-model-menu", true);
     await page.viewport(1024, 900);
   });
 
   afterEach(async () => {
-    setFeatureFlagEnabled("workspace-model-menu", false);
-    localStorage.removeItem("spacevibe:feature-flags");
     document.body.innerHTML = "";
     localStorage.removeItem(COMPOSER_DRAFT_STORAGE_KEY);
     localStorage.removeItem(STARRED_MODELS_STORAGE_KEY);

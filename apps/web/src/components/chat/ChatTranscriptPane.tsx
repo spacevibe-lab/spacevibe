@@ -26,7 +26,6 @@ import {
   type MessageTrailAudioSource,
   type TimestampFormat,
 } from "../../appSettings";
-import { useChatOutcomeFirstEnabled } from "../../featureFlags";
 import { type TurnDiffSummary, type WorktreeSetupSnapshot } from "../../types";
 import { ArrowDownIcon } from "~/lib/icons";
 import { cn } from "~/lib/utils";
@@ -178,7 +177,6 @@ export const ChatTranscriptPane = memo(function ChatTranscriptPane({
   subagentRun,
   runningSubagentRun,
   subagentThread,
-  collapseFinishedTurns,
   workDensity,
   activeTurnStartedAt,
   agentActivityDetail,
@@ -270,7 +268,6 @@ export const ChatTranscriptPane = memo(function ChatTranscriptPane({
   findHighlightStore: findHighlightStoreProp,
 }: ChatTranscriptPaneProps) {
   const { t } = useTranslation();
-  const outcomeFirst = useChatOutcomeFirstEnabled();
 
   // The composer floats over the transcript's bottom edge, so the scroll-to-bottom
   // affordance rides above it on the same inset the transcript content uses.
@@ -427,8 +424,6 @@ export const ChatTranscriptPane = memo(function ChatTranscriptPane({
               activeTurnId={activeTurnId ?? null}
               activeTurnInProgress={activeTurnInProgress}
               {...(liveSubagentRunEntryIds ? { liveSubagentRunEntryIds } : {})}
-              collapseFinishedTurns={collapseFinishedTurns !== false}
-              outcomeFirst={outcomeFirst}
               {...(workDensity ? { workDensity } : {})}
               activeTurnStartedAt={activeTurnStartedAt}
               listRef={listRef}

@@ -33,7 +33,6 @@ import {
   type DiffRenderMode,
   DiffRenderModeSchema,
 } from "~/diffRenderMode";
-import { useChatOutcomeFirstEnabled } from "~/featureFlags";
 import { useLocalStorage } from "~/hooks/useLocalStorage";
 import { useTranslation } from "~/i18n";
 
@@ -84,7 +83,6 @@ export function ChatsSettingsView(
   const page = layout === "page";
   const { settings, defaults, updateSettings } = binding;
   const { t } = useTranslation();
-  const chatOutcomeFirstEnabled = useChatOutcomeFirstEnabled();
   const [defaultDiffRenderMode, setDefaultDiffRenderMode] = useLocalStorage(
     DIFF_RENDER_MODE_STORAGE_KEY,
     DEFAULT_DIFF_RENDER_MODE,
@@ -249,7 +247,7 @@ export function ChatsSettingsView(
     />
   );
 
-  const chatWorkDensityRow = chatOutcomeFirstEnabled ? (
+  const chatWorkDensityRow = (
     <SettingsRow
       id="setting-chat-work-density"
       title="settings:chatWorkDensity"
@@ -271,7 +269,7 @@ export function ChatsSettingsView(
         />
       }
     />
-  ) : null;
+  );
 
   const moveSentMessagesToTopRow = (
     <BooleanSettingRow
