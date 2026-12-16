@@ -413,10 +413,13 @@ describe("+ menu", () => {
 });
 
 describe("temporary tile", () => {
-  it("is a pressed icon-only tile that keeps the chat", async () => {
+  it("is an icon-only action tile that keeps the chat", async () => {
     const onKeep = vi.fn();
     await mount(true, <ComposerTemporaryTile onKeep={onKeep} />);
-    const tile = page.getByRole("button", { name: "Keep this chat", pressed: true });
+    const tile = page.getByRole("button", {
+      name: "Not saved: deleted when you leave. Click to keep it.",
+    });
+    expect(tile.element().hasAttribute("aria-pressed")).toBe(false);
     expect(box(tile.element())).toEqual({ width: 28, height: 28, radius: "8px" });
     await tile.click();
     expect(onKeep).toHaveBeenCalledOnce();
@@ -424,7 +427,9 @@ describe("temporary tile", () => {
 
   it("shows its tooltip on hover", async () => {
     await mount(true, <ComposerTemporaryTile onKeep={() => {}} />);
-    await page.getByRole("button", { name: "Keep this chat" }).hover();
+    await page
+      .getByRole("button", { name: "Not saved: deleted when you leave. Click to keep it." })
+      .hover();
     await expect
       .element(page.getByText("Not saved: deleted when you leave. Click to keep it."))
       .toBeVisible();

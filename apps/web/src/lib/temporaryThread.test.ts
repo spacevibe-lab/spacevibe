@@ -4,7 +4,10 @@
 
 import { ProjectId, ThreadId } from "@spacevibe/contracts";
 import { describe, expect, it } from "vitest";
-import { resolveTemporaryThreadIdToDelete } from "./temporaryThread";
+import {
+  resolveTemporaryThreadIdToDelete,
+  shouldOfferTemporaryChatSwitch,
+} from "./temporaryThread";
 
 const PROJECT_ID = ProjectId.makeUnsafe("project-temporary");
 const THREAD_A = ThreadId.makeUnsafe("thread-a");
@@ -85,5 +88,41 @@ describe("resolveTemporaryThreadIdToDelete", () => {
         draftThreadsByThreadId: {},
       }),
     ).toBe(THREAD_A);
+  });
+});
+
+describe("shouldOfferTemporaryChatSwitch", () => {
+  it("offers the switch only on a local draft with no messages that is not a sidechat", () => {
+    expect(
+      shouldOfferTemporaryChatSwitch({
+        isLocalDraftThread: true,
+        isSidechat: false,
+        messageCount: 0,
+      }),
+    ).toBe(true);
+  });
+
+  it("never offers it in a saved thread, a draft with messages or a sidechat", () => {
+    expect(
+      shouldOfferTemporaryChatSwitch({
+        isLocalDraftThread: false,
+        isSidechat: false,
+        messageCount: 0,
+      }),
+    ).toBe(false);
+    expect(
+      shouldOfferTemporaryChatSwitch({
+        isLocalDraftThread: true,
+        isSidechat: false,
+        messageCount: 2,
+      }),
+    ).toBe(false);
+    expect(
+      shouldOfferTemporaryChatSwitch({
+        isLocalDraftThread: true,
+        isSidechat: true,
+        messageCount: 0,
+      }),
+    ).toBe(false);
   });
 });

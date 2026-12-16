@@ -888,7 +888,6 @@
   "thisVisualStoppedBecauseItCouldNotStayIsolated": "This visual stopped because it could not stay isolated.",
   "stopDesktopForThisTurnAgentContinuesWithoutTools": "Stop desktop for this turn, agent continues without tools",
   "noWindowIsRaisedTheAgentContinuesInThe": "No window is raised; the agent continues in the background",
-  "temporaryChat_keepAction": "Keep this chat",
   "temporaryChat_tooltipKeep": "Not saved: deleted when you leave. Click to keep it.",
   "pauseWorkflowResumeReplaysCompletedAgentsFromCache": "Pause workflow (resume replays completed agents from cache)",
   "proposedPlan_workspaceUnavailableDesc": "This thread does not have a workspace path to download into.",

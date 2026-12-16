@@ -267,6 +267,7 @@ import {
   createThreadSelector,
 } from "../storeSelectors";
 import { keepTemporaryThread } from "../hooks/useTemporaryThreadLifecycle";
+import { shouldOfferTemporaryChatSwitch } from "../lib/temporaryThread";
 import { useTemporaryThreadStore } from "../temporaryThreadStore";
 import { useTerminalStateStore } from "../terminalStateStore";
 import { getThreadFromState } from "../threadDerivation";
@@ -6193,9 +6194,11 @@ export default function ChatView({
   const keepTemporaryChat = () => keepTemporaryThread(threadId);
   const workspaceTemporaryChatSwitch =
     workspaceComposer &&
-    isLocalDraftThread &&
-    !activeThreadIsSidechat &&
-    activeThread.messages.length === 0
+    shouldOfferTemporaryChatSwitch({
+      isLocalDraftThread,
+      isSidechat: activeThreadIsSidechat,
+      messageCount: activeThread.messages.length,
+    })
       ? {
           enabled: isThreadTemporary,
           onToggle: isThreadTemporary ? keepTemporaryChat : toggleDraftTemporary,

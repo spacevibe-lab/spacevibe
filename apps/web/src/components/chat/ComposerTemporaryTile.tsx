@@ -1,6 +1,6 @@
 // FILE: ComposerTemporaryTile.tsx
 // Purpose: The workspace composer's mark for a temporary chat: an icon-only tile at the end of
-//   the context row, which keeps the chat when pressed.
+//   the context row, which keeps the chat when clicked.
 // Layer: Chat composer presentation
 // Depends on: shared button and tooltip primitives.
 
@@ -21,8 +21,8 @@ export function ComposerTemporaryTile(props: { onKeep: () => void }) {
             size="icon-sm"
             variant="tile"
             className={COMPOSER_TILE_ICON_CLASS_NAME}
-            aria-pressed={true}
-            aria-label={t("chat:temporaryChat_keepAction")}
+            // An action, not a toggle: the name says the chat is not saved and what a click does.
+            aria-label={t("chat:temporaryChat_tooltipKeep")}
             data-composer-temporary-tile=""
             onClick={props.onKeep}
           />
