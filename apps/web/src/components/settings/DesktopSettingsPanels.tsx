@@ -66,8 +66,14 @@ export function NotificationsSettingsPanel({
   defaults,
   updateSettings,
   active,
-}: AppSettingsBinding & { readonly active: boolean }) {
+  layout,
+}: AppSettingsBinding & {
+  readonly active: boolean;
+  /** "page": the Notifications group on the Chats page, with its shorter hints. */
+  readonly layout?: "page" | undefined;
+}) {
   const { t } = useTranslation();
+  const page = layout === "page";
 
   const [browserNotificationPermission, setBrowserNotificationPermission] = useState(
     readBrowserNotificationPermissionState,
@@ -149,98 +155,121 @@ export function NotificationsSettingsPanel({
 
   if (!active) return null;
 
+  const rows = (
+    <>
+      <SettingsRow
+        id="setting-activity-toasts"
+        title="settings:changed_activityToasts"
+        description={page ? undefined : "settings:showAnInAppToastWhenAChatOr"}
+        resetAction={
+          settings.enableTaskCompletionToasts !== defaults.enableTaskCompletionToasts ? (
+            <SettingResetButton
+              label={t("settings:activityToasts")}
+              onClick={() =>
+                updateSettings({
+                  enableTaskCompletionToasts: defaults.enableTaskCompletionToasts,
+                })
+              }
+            />
+          ) : null
+        }
+        control={
+          <Switch
+            checked={settings.enableTaskCompletionToasts}
+            onCheckedChange={(checked) =>
+              updateSettings({ enableTaskCompletionToasts: Boolean(checked) })
+            }
+            aria-label={t("settings:activityToastNotifications")}
+          />
+        }
+      />
+
+      <SettingsRow
+        id="setting-desktop-notifications"
+        title="settings:changed_desktopNotifications"
+        description={
+          page
+            ? "settings:chats_desktopNotificationsHint"
+            : "settings:showAnOSNotificationWhenAChatOrManaged"
+        }
+        status={buildNotificationSettingsSupportText(browserNotificationPermission)}
+        resetAction={
+          settings.enableSystemTaskCompletionNotifications !==
+          defaults.enableSystemTaskCompletionNotifications ? (
+            <SettingResetButton
+              label={t("settings:desktopNotifications")}
+              onClick={() =>
+                updateSettings({
+                  enableSystemTaskCompletionNotifications:
+                    defaults.enableSystemTaskCompletionNotifications,
+                })
+              }
+            />
+          ) : null
+        }
+        control={
+          <div className="flex w-full items-center gap-2 sm:w-auto sm:justify-end">
+            <Button size="xs" variant="outline" onClick={() => void sendTestNotification()}>
+              {t("workspace:test")}
+            </Button>
+            <Switch
+              checked={settings.enableSystemTaskCompletionNotifications}
+              onCheckedChange={(checked) => {
+                void setSystemNotificationsEnabled(Boolean(checked));
+              }}
+              aria-label={t("settings:desktopActivityNotifications")}
+            />
+          </div>
+        }
+      />
+
+      <SettingsRow
+        id="setting-wait-for-subagents"
+        title="settings:waitForSubagents"
+        description={
+          page
+            ? "settings:chats_waitForSubagentsHint"
+            : "settings:alertOnceTheAgentAndAllOfItsBackground"
+        }
+        resetAction={
+          settings.notifyAfterSubagentsFinish !== defaults.notifyAfterSubagentsFinish ? (
+            <SettingResetButton
+              label={t("settings:waitForSubagents2")}
+              onClick={() =>
+                updateSettings({
+                  notifyAfterSubagentsFinish: defaults.notifyAfterSubagentsFinish,
+                })
+              }
+            />
+          ) : null
+        }
+        control={
+          <Switch
+            checked={settings.notifyAfterSubagentsFinish}
+            onCheckedChange={(checked) =>
+              updateSettings({ notifyAfterSubagentsFinish: Boolean(checked) })
+            }
+            aria-label={t("settings:waitForSubagentsBeforeAlerting")}
+          />
+        }
+      />
+    </>
+  );
+
+  if (page) {
+    return (
+      <SettingsSection
+        title="settings:nav_notifications"
+        description="settings:chats_notificationsHint"
+        divided={false}
+      >
+        {rows}
+      </SettingsSection>
+    );
+  }
   return (
     <div className="space-y-6">
-      <SettingsSection title="settings:notifications_activityAlerts">
-        <SettingsRow
-          id="setting-activity-toasts"
-          title="settings:changed_activityToasts"
-          description="settings:showAnInAppToastWhenAChatOr"
-          resetAction={
-            settings.enableTaskCompletionToasts !== defaults.enableTaskCompletionToasts ? (
-              <SettingResetButton
-                label={t("settings:activityToasts")}
-                onClick={() =>
-                  updateSettings({
-                    enableTaskCompletionToasts: defaults.enableTaskCompletionToasts,
-                  })
-                }
-              />
-            ) : null
-          }
-          control={
-            <Switch
-              checked={settings.enableTaskCompletionToasts}
-              onCheckedChange={(checked) =>
-                updateSettings({ enableTaskCompletionToasts: Boolean(checked) })
-              }
-              aria-label={t("settings:activityToastNotifications")}
-            />
-          }
-        />
-
-        <SettingsRow
-          id="setting-desktop-notifications"
-          title="settings:changed_desktopNotifications"
-          description="settings:showAnOSNotificationWhenAChatOrManaged"
-          status={buildNotificationSettingsSupportText(browserNotificationPermission)}
-          resetAction={
-            settings.enableSystemTaskCompletionNotifications !==
-            defaults.enableSystemTaskCompletionNotifications ? (
-              <SettingResetButton
-                label={t("settings:desktopNotifications")}
-                onClick={() =>
-                  updateSettings({
-                    enableSystemTaskCompletionNotifications:
-                      defaults.enableSystemTaskCompletionNotifications,
-                  })
-                }
-              />
-            ) : null
-          }
-          control={
-            <div className="flex w-full items-center gap-2 sm:w-auto sm:justify-end">
-              <Button size="xs" variant="outline" onClick={() => void sendTestNotification()}>
-                {t("workspace:test")}
-              </Button>
-              <Switch
-                checked={settings.enableSystemTaskCompletionNotifications}
-                onCheckedChange={(checked) => {
-                  void setSystemNotificationsEnabled(Boolean(checked));
-                }}
-                aria-label={t("settings:desktopActivityNotifications")}
-              />
-            </div>
-          }
-        />
-
-        <SettingsRow
-          id="setting-wait-for-subagents"
-          title="settings:waitForSubagents"
-          description="settings:alertOnceTheAgentAndAllOfItsBackground"
-          resetAction={
-            settings.notifyAfterSubagentsFinish !== defaults.notifyAfterSubagentsFinish ? (
-              <SettingResetButton
-                label={t("settings:waitForSubagents2")}
-                onClick={() =>
-                  updateSettings({
-                    notifyAfterSubagentsFinish: defaults.notifyAfterSubagentsFinish,
-                  })
-                }
-              />
-            ) : null
-          }
-          control={
-            <Switch
-              checked={settings.notifyAfterSubagentsFinish}
-              onCheckedChange={(checked) =>
-                updateSettings({ notifyAfterSubagentsFinish: Boolean(checked) })
-              }
-              aria-label={t("settings:waitForSubagentsBeforeAlerting")}
-            />
-          }
-        />
-      </SettingsSection>
+      <SettingsSection title="settings:notifications_activityAlerts">{rows}</SettingsSection>
     </div>
   );
 }

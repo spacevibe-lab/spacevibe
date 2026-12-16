@@ -40,7 +40,7 @@ export const SETTINGS_ROW_SOURCES: ReadonlyArray<{
 }> = [
   {
     file: "src/components/settings/views/GeneralSettingsView.tsx",
-    owners: { GeneralSettingsView: "general" },
+    owners: { GeneralSettingsView: "general", NewThreadsSettingRow: "general" },
   },
   {
     file: "src/components/settings/views/LayoutSettingsView.tsx",
@@ -48,7 +48,11 @@ export const SETTINGS_ROW_SOURCES: ReadonlyArray<{
   },
   {
     file: "src/components/settings/views/AppearanceSettingsView.tsx",
-    owners: { AppearanceSettingsView: "appearance", MessageTrailMicrophoneRow: "appearance" },
+    owners: {
+      AppearanceSettingsView: "appearance",
+      MessageTrailRows: "appearance",
+      MessageTrailMicrophoneRow: "appearance",
+    },
   },
   {
     file: "src/components/settings/views/ChatsSettingsView.tsx",
@@ -68,7 +72,7 @@ export const SETTINGS_ROW_SOURCES: ReadonlyArray<{
   },
   {
     file: "src/components/KeepAwakeControls.tsx",
-    owners: { KeepAwakeSettingsSection: "general", RemoteAccessKeepAwakeRow: "general" },
+    owners: { KeepAwakeRow: "general", RemoteAccessKeepAwakeRow: "general" },
   },
   {
     file: "src/components/settings/DesktopSettingsPanels.tsx",

@@ -1,7 +1,7 @@
 import type { KeepAwakeMode, ServerKeepAwakeState } from "@spacevibe/contracts";
 import type { ReactNode } from "react";
 
-import type { DesktopKeepAwake } from "~/hooks/useDesktopKeepAwake";
+import { useDesktopKeepAwake, type DesktopKeepAwake } from "~/hooks/useDesktopKeepAwake";
 import { remoteAccessErrorMessage } from "~/lib/hosts/remoteAccess";
 import { localizedKeepAwakeModeOptions, keepAwakeStatusLabel } from "~/lib/keepAwake";
 import { SettingResetButton, SettingsSegmentedControl } from "./settings/SettingControls";
@@ -28,37 +28,67 @@ export function KeepAwakeSettingsSection({
   extraRows?: ReactNode;
 }) {
   const { t } = useTranslation();
-  const options = localizedKeepAwakeModeOptions(t);
 
   if (!state?.available) {
     return extraRows ? <SettingsSection title={t(title)}>{extraRows}</SettingsSection> : null;
   }
   return (
     <SettingsSection title={t(title)}>
-      <SettingsRow
-        id="setting-keep-computer-awake"
-        title={t("settings:keepAwakeTitle")}
-        description={t("settings:keepAwakeDescription")}
-        status={state.error ?? keepAwakeStatusLabel(state, t)}
-        resetAction={
-          mode !== defaultMode ? (
-            <SettingResetButton
-              label={t("common:keepComputerAwake2")}
-              onClick={() => onSelectMode(defaultMode)}
-            />
-          ) : null
-        }
-        control={
-          <SettingsSegmentedControl
-            value={mode}
-            onValueChange={onSelectMode}
-            ariaLabel={t("settings:keepAwakeTitle")}
-            options={options}
-          />
-        }
+      <KeepAwakeRow
+        state={state}
+        mode={mode}
+        defaultMode={defaultMode}
+        onSelectMode={onSelectMode}
       />
       {extraRows}
     </SettingsSection>
+  );
+}
+
+/**
+ * Keep computer awake: Always, While agents work or Never. Draws nothing when this computer
+ * cannot hold itself awake. On a page its live state is the hint.
+ */
+export function KeepAwakeRow({
+  state,
+  mode,
+  defaultMode,
+  onSelectMode,
+  layout,
+}: {
+  state: ServerKeepAwakeState | null;
+  mode: KeepAwakeMode;
+  defaultMode: KeepAwakeMode;
+  onSelectMode: (mode: KeepAwakeMode) => void;
+  layout?: "page";
+}) {
+  const { t } = useTranslation();
+  const options = localizedKeepAwakeModeOptions(t);
+  if (!state?.available) return null;
+  const status = state.error ?? keepAwakeStatusLabel(state, t);
+  return (
+    <SettingsRow
+      id="setting-keep-computer-awake"
+      title={t("settings:keepAwakeTitle")}
+      description={layout === "page" ? status : t("settings:keepAwakeDescription")}
+      {...(layout === "page" ? {} : { status })}
+      resetAction={
+        mode !== defaultMode ? (
+          <SettingResetButton
+            label={t("common:keepComputerAwake2")}
+            onClick={() => onSelectMode(defaultMode)}
+          />
+        ) : null
+      }
+      control={
+        <SettingsSegmentedControl
+          value={mode}
+          onValueChange={onSelectMode}
+          ariaLabel={t("settings:keepAwakeTitle")}
+          options={options}
+        />
+      }
+    />
   );
 }
 
@@ -95,5 +125,19 @@ export function RemoteAccessKeepAwakeRow({ keepAwake }: { keepAwake: DesktopKeep
         />
       }
     />
+  );
+}
+
+/**
+ * The Devices page's Power group: the remote-access keep-awake, which only matters to a
+ * computer that other devices reach. Draws nothing outside the desktop app.
+ */
+export function RemoteAccessPowerSection() {
+  const keepAwake = useDesktopKeepAwake();
+  if (!keepAwake.state) return null;
+  return (
+    <SettingsSection title="settings:general_power" divided={false}>
+      <RemoteAccessKeepAwakeRow keepAwake={keepAwake} />
+    </SettingsSection>
   );
 }

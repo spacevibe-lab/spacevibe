@@ -1,18 +1,41 @@
 import { describe, expect, it } from "vitest";
 
 import { SETTINGS_SECTION_IDS, settingsPageSearch } from "./settingsNavigation";
+import { GENERATED_SETTINGS_SEARCH_ROWS } from "./settingsSearchRows.generated";
 import {
   DEFAULT_SETTINGS_PAGE,
   resolveSettingsPage,
   resolveSettingsScrollTarget,
+  SETTINGS_PAGE_BLOCKS,
+  SETTINGS_ROW_PAGES,
+  SETTINGS_SECTION_PAGE_BLOCKS,
+  isComposedSettingsPage,
   settingsPageForSection,
   settingsPageNavSearch,
   settingsRouteSection,
   settingsPages,
   settingsSectionBlockId,
+  settingsSectionOrder,
 } from "./settingsPages";
 
 describe("settings pages", () => {
+  it("moves only rows the settings search knows", () => {
+    const targets = new Set(GENERATED_SETTINGS_SEARCH_ROWS.map((row) => row.target));
+    for (const target of Object.keys(SETTINGS_ROW_PAGES)) expect(targets).toContain(target);
+  });
+
+  it("places a whole-section group on its own page's group list", () => {
+    for (const [section, block] of Object.entries(SETTINGS_SECTION_PAGE_BLOCKS)) {
+      const page = settingsPageForSection(section as keyof typeof SETTINGS_SECTION_PAGE_BLOCKS);
+      expect(isComposedSettingsPage(page)).toBe(true);
+      if (!isComposedSettingsPage(page)) continue;
+      expect(SETTINGS_PAGE_BLOCKS[page]).toContain(block);
+    }
+    expect(settingsSectionOrder("chats", "notifications", 1)).toBe(2);
+    expect(settingsSectionOrder("system", "advanced", 2)).toBe(4);
+    expect(settingsSectionOrder("agents", "skills", 3)).toBe(3);
+  });
+
   it("puts every section on exactly one page", () => {
     const pages = settingsPages(() => true);
     for (const section of SETTINGS_SECTION_IDS) {
@@ -40,6 +63,16 @@ describe("settings pages", () => {
     expect(resolveSettingsPage({ section: "providers" })).toBe("agents");
     expect(resolveSettingsPage({ section: "layout", page: "agents" })).toBe("appearance");
     expect(resolveSettingsPage({ section: "not-a-section" })).toBe("system");
+    // A row drawn on another page than its section's goes by its anchor.
+    expect(resolveSettingsPage({ section: "general", target: "setting-new-threads" })).toBe(
+      "chats",
+    );
+    expect(
+      resolveSettingsPage({ section: "appearance", target: "setting-message-trail-sound" }),
+    ).toBe("chats");
+    expect(resolveSettingsPage({ section: "general", target: "setting-time-format" })).toBe(
+      "system",
+    );
   });
 
   it("reads the page param, and falls back to the default page", () => {

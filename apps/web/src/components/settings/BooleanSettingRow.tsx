@@ -22,7 +22,8 @@ type BooleanSettingProps = AppSettingsBinding & {
   readonly id: string;
   /** Catalog keys; translated here. */
   readonly title: string;
-  readonly description: string;
+  /** Left out on a page row whose title says it all. */
+  readonly description?: string | undefined;
   /** What the reset button names ("Reset {resetLabel} to default"). */
   readonly resetLabel: string;
   readonly ariaLabel: string;
@@ -67,7 +68,12 @@ export function BooleanSettingRow(props: BooleanSettingProps) {
 }
 
 /** Compact twin for a SettingsToggleGroup; Restore defaults covers its reset. */
-export function BooleanSettingToggle(props: Omit<BooleanSettingProps, "resetLabel">) {
+export function BooleanSettingToggle(
+  props: Omit<BooleanSettingProps, "resetLabel" | "description"> & {
+    /** The toggle's hover hint, so it is required here. */
+    readonly description: string;
+  },
+) {
   const { t } = useTranslation();
   const setting = booleanSettingState(props);
   return (
