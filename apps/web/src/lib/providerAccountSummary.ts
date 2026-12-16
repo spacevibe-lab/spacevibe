@@ -1,7 +1,7 @@
 // FILE: providerAccountSummary.ts
-// Purpose: What the settings sidebar needs to know about agent accounts — how many still
-//          need a sign-in (the Accounts badge) and each account's searchable name, email,
-//          and agent — without loading the settings panels.
+// Purpose: What the settings sidebar needs to know about agent accounts — which still
+//          need a sign-in (the Accounts badge, Settings › Overview) and each account's
+//          searchable name, email, and agent — without loading the settings panels.
 // Layer: UI support
 // Exports: summarizeProviderAccounts, isProviderOnAccountsPage, isProviderListedOnAccounts
 
@@ -25,6 +25,8 @@ import type { SettingsSearchAccount } from "~/settingsSearchIndex";
 export interface ProviderAccountSummary {
   /** Enabled accounts of enabled agents whose CLI reports no sign-in. */
   readonly needingSignIn: number;
+  /** Those accounts, in the Accounts page's order. */
+  readonly accountsNeedingSignIn: ReadonlyArray<ProviderInstanceOption>;
   readonly searchAccounts: ReadonlyArray<SettingsSearchAccount>;
 }
 
@@ -67,10 +69,12 @@ export function summarizeProviderAccounts(
       isProviderOnAccountsPage(account.provider, settings.disabledProviders) &&
       isProviderListedOnAccounts(account.provider, statusByInstance, allAccounts),
   );
-  let needingSignIn = 0;
+  const accountsNeedingSignIn: ProviderInstanceOption[] = [];
   const searchAccounts = accounts.map((account) => {
     const status = statusByInstance.get(String(account.instanceId));
-    if (providerAccountNeedsSignIn({ status, enabled: account.enabled })) needingSignIn += 1;
+    if (providerAccountNeedsSignIn({ status, enabled: account.enabled })) {
+      accountsNeedingSignIn.push(account);
+    }
     return {
       instanceId: String(account.instanceId),
       label: account.label,
@@ -78,5 +82,5 @@ export function summarizeProviderAccounts(
       identity: providerAccountIdentityLabel(status),
     };
   });
-  return { needingSignIn, searchAccounts };
+  return { needingSignIn: accountsNeedingSignIn.length, accountsNeedingSignIn, searchAccounts };
 }

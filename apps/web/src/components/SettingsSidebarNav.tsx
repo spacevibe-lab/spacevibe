@@ -8,6 +8,7 @@
 import { type KeyboardEvent as ReactKeyboardEvent, type ReactNode, useState } from "react";
 
 import { NamedIcon } from "~/lib/namedIcons";
+import { useSettingsNeedsYou } from "./settings/overview/useSettingsNeedsYou";
 import { cn } from "~/lib/utils";
 import { Badge } from "./ui/badge";
 import { SearchInput } from "./ui/search-input";
@@ -122,21 +123,24 @@ function SettingsNavRow(props: {
 
 function SettingsNavGroup(props: {
   id: string;
-  label: string;
+  /** Null for entries above the groups (Overview), which need no heading. */
+  label: string | null;
   hideLabel?: boolean | undefined;
   children: ReactNode;
 }) {
   return (
     <section
-      aria-labelledby={`settings-nav-${props.id}`}
+      aria-labelledby={props.label === null ? undefined : `settings-nav-${props.id}`}
       className={SETTINGS_SIDEBAR_SECTION_CLASS_NAME}
     >
-      <h2
-        id={`settings-nav-${props.id}`}
-        className={props.hideLabel ? "sr-only" : SETTINGS_SIDEBAR_SECTION_LABEL_CLASS_NAME}
-      >
-        {props.label}
-      </h2>
+      {props.label === null ? null : (
+        <h2
+          id={`settings-nav-${props.id}`}
+          className={props.hideLabel ? "sr-only" : SETTINGS_SIDEBAR_SECTION_LABEL_CLASS_NAME}
+        >
+          {props.label}
+        </h2>
+      )}
       <ul className={cn("flex flex-col", SETTINGS_SIDEBAR_LIST_GAP_CLASS_NAME)}>
         {props.children}
       </ul>
@@ -156,6 +160,14 @@ function SignInCountBadge(props: { count: number; title: string }) {
       {props.count}
     </Badge>
   );
+}
+
+/** What Settings › Overview lists under "Needs you"; mounted only with the pages switch. */
+function NeedsYouCountBadge() {
+  const { t } = useTranslation();
+  const count = useSettingsNeedsYou().length;
+  if (count === 0) return null;
+  return <SignInCountBadge count={count} title={t("settings:overview_needsYouCount", { count })} />;
 }
 
 export function SettingsSidebarNav(props: {
@@ -239,32 +251,25 @@ export function SettingsSidebarNav(props: {
       ) : (
         <nav aria-label={t("settings:settings_sections")} className="flex flex-col">
           {props.pages
-            ? SETTINGS_PAGE_GROUPS.map((group) => {
-                const pages = SETTINGS_PAGES.filter((page) => page.group === group.id);
+            ? [{ id: "top", label: null }, ...SETTINGS_PAGE_GROUPS].map((group) => {
+                const pages = SETTINGS_PAGES.filter((page) => (page.group ?? "top") === group.id);
                 if (pages.length === 0) return null;
                 return (
-                  <SettingsNavGroup key={group.id} id={group.id} label={t(group.label)}>
-                    {pages.map((page) => {
-                      const signInCount =
-                        page.id === "agents" ? (props.accountsNeedingSignIn ?? 0) : 0;
-                      return (
-                        <SettingsNavRow
-                          key={page.id}
-                          isActive={page.id === props.pages?.activePage}
-                          icon={page.icon}
-                          label={t(page.label)}
-                          trailing={
-                            signInCount > 0 ? (
-                              <SignInCountBadge
-                                count={signInCount}
-                                title={t("settings:accounts_needSignIn", { count: signInCount })}
-                              />
-                            ) : null
-                          }
-                          onSelect={() => props.pages?.onSelectPage(page.id)}
-                        />
-                      );
-                    })}
+                  <SettingsNavGroup
+                    key={group.id}
+                    id={group.id}
+                    label={group.label === null ? null : t(group.label)}
+                  >
+                    {pages.map((page) => (
+                      <SettingsNavRow
+                        key={page.id}
+                        isActive={page.id === props.pages?.activePage}
+                        icon={page.icon}
+                        label={t(page.label)}
+                        trailing={page.id === "overview" ? <NeedsYouCountBadge /> : null}
+                        onSelect={() => props.pages?.onSelectPage(page.id)}
+                      />
+                    ))}
                   </SettingsNavGroup>
                 );
               })

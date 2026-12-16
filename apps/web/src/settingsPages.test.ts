@@ -32,6 +32,8 @@ describe("settings pages", () => {
       "appsnap",
     ]);
     expect(pages.some((page) => page.id === "usage")).toBe(false);
+    // Overview declares no sections, so availability never drops it.
+    expect(settingsPages(() => false).map((page) => page.id)).toEqual(["overview"]);
   });
 
   it("lets a section in the URL pick its page, so old deep links keep working", () => {
@@ -61,7 +63,8 @@ describe("settings pages", () => {
     expect(settingsRouteSection({ page: "agents" })).toBe("accounts");
     expect(settingsRouteSection({ page: "tools" })).toBe("connectors");
     expect(settingsRouteSection({ page: "chats" })).toBe("behavior");
-    expect(settingsRouteSection({})).toBe("accounts");
+    expect(settingsRouteSection({ page: "overview" })).toBe("general");
+    expect(settingsRouteSection({})).toBe("general");
   });
 
   it("routes a link by the section it names, so this computer's tools open locally", () => {

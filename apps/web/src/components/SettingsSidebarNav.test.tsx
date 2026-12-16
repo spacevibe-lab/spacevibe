@@ -3,7 +3,7 @@
 // Layer: Component rendering tests
 // Depends on: SettingsSidebarNav, the settings search index, and React server rendering.
 
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import {
   SETTINGS_SEARCH_ENTRIES,
@@ -11,6 +11,11 @@ import {
   settingsSearchEntryTarget,
   settingsSearchEntryTitle,
 } from "../settingsSearchIndex";
+
+// Overview's count reads live provider queries; the render test only checks where it sits.
+vi.mock("./settings/overview/useSettingsNeedsYou", () => ({
+  useSettingsNeedsYou: () => [{ kind: "sign-in" }, { kind: "update" }],
+}));
 
 function keepAwakeSearchTargets(keepAwakeAvailable: boolean) {
   return rankSettingsSearchEntries("keep computer awake", SETTINGS_SEARCH_ENTRIES.length, {
@@ -103,7 +108,7 @@ describe("account search", () => {
 });
 
 describe("SettingsSidebarNav pages", () => {
-  it("lists the nine pages under three group labels, the open page current", async () => {
+  it("lists Overview with its count, then the nine pages under three group labels", async () => {
     const { renderToStaticMarkup } = await import("react-dom/server");
     const { SettingsSidebarNav } = await import("./SettingsSidebarNav");
     const html = renderToStaticMarkup(
@@ -117,9 +122,10 @@ describe("SettingsSidebarNav pages", () => {
     const text = html.replace(/<[^>]+>/g, "|");
     const labels = text.split("|").filter((part) => part.trim().length > 0);
     expect(labels).toEqual([
+      "Overview",
+      "2",
       "Agents and tools",
       "Agents",
-      "2",
       "Usage",
       "Tools",
       "Workspace",
