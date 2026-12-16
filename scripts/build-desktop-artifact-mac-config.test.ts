@@ -263,8 +263,8 @@ describe("createDesktopPlatformBuildConfig", () => {
       window: { width: 642, height: 406 },
       iconSize: 128,
       contents: [
-        { x: 172, y: 135, type: "file" },
-        { x: 514, y: 241, type: "link", path: "/Applications" },
+        { x: 180, y: 180, type: "file" },
+        { x: 462, y: 180, type: "link", path: "/Applications" },
       ],
       sign: false,
       writeUpdateInfo: false,
