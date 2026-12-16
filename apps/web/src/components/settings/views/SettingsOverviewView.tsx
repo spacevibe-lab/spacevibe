@@ -45,7 +45,6 @@ import { createThreadShellsSelector } from "~/storeSelectors";
 import { getRailUsageAccounts } from "../../AppRailUsage.logic";
 import { ProviderIcon } from "../../ProviderIcon";
 import { Button } from "../../ui/button";
-import { UsageProgressTrack } from "../../UsageProgressTrack";
 import { useProviderAccountSignIn } from "../accounts/providerAccountShared";
 import { controllableOtherComputers } from "../ConnectionsOtherComputers";
 import { selectLowestUsageRows, summarizeOverviewAgents } from "../overview/settingsOverview.logic";
@@ -58,7 +57,7 @@ import {
 } from "../providers/providerUpdateLabels";
 import { useProviderUpdateRunner } from "../providers/useProviderUpdates";
 import { SettingsCard, SettingsListRow, SettingsSectionShell } from "../SettingsPanelPrimitives";
-import { providerUsageProgressTrackProps } from "~/lib/providerUsageDisplay";
+import { UsageLeftMeter } from "../UsageLeftMeter";
 import { rateLimitWindowDisplayLabel } from "~/lib/rateLimits";
 
 const FIGURE_CLASS_NAME = "text-ui-lg font-medium text-foreground";
@@ -314,35 +313,18 @@ function UsageFigures(props: { settings: AppSettings }) {
   return (
     <>
       <span className="flex flex-col gap-2">
-        {rows.map(({ key, label, row }) => {
-          // A plain meter: grey, and the warning colour once a quarter or less is left.
-          const low = row.remainingTone !== "healthy";
-          return (
-            <span key={key} className="flex min-w-0 items-center gap-3">
-              <span className="min-w-0 flex-1 truncate text-ui text-foreground">
-                {label}
-                <span className="text-muted-foreground">
-                  {" · "}
-                  {rateLimitWindowDisplayLabel(row.label, t)}
-                </span>
-              </span>
-              <UsageProgressTrack
-                {...providerUsageProgressTrackProps(row)}
-                markerPercent={null}
-                className="h-1 w-16 shrink-0 bg-foreground/10"
-                fillClassName={low ? "bg-warning" : "bg-muted-foreground"}
-              />
-              <span
-                className={cn(
-                  "w-16 shrink-0 text-right text-ui-sm tabular-nums",
-                  low ? "text-warning" : "text-muted-foreground",
-                )}
-              >
-                {row.leftText}
+        {rows.map(({ key, label, row }) => (
+          <span key={key} className="flex min-w-0 items-center gap-3">
+            <span className="min-w-0 flex-1 truncate text-ui text-foreground">
+              {label}
+              <span className="text-muted-foreground">
+                {" · "}
+                {rateLimitWindowDisplayLabel(row.label, t)}
               </span>
             </span>
-          );
-        })}
+            <UsageLeftMeter row={row} />
+          </span>
+        ))}
       </span>
       <span className="pt-1 text-ui-sm text-muted-foreground">
         {t("settings:overview_usageCaption")}

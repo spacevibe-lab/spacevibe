@@ -2,8 +2,8 @@
 // Purpose: Text for an agent CLI's version and update state: the version shown beside it,
 //          the update outcome, the failure to report, and the name to report it under.
 // Layer: Settings model
-// Exports: formatProviderVersion, providerUpdateStatusLabel, providerUpdateFailureMessage,
-//          providerStatusDisplayName
+// Exports: formatProviderVersion, providerUpdateStatusLabel, providerVersionLabel,
+//          providerUpdateFailureMessage, providerStatusDisplayName
 
 import { PROVIDER_DISPLAY_NAMES, type ServerProviderStatus } from "@spacevibe/contracts";
 
@@ -17,6 +17,32 @@ export function formatProviderVersion(value: string | null | undefined): string 
 }
 
 export function providerUpdateStatusLabel(provider: ServerProviderStatus): string | null {
+  const label = providerUpdateProgressLabel(provider);
+  if (label !== null) return label;
+  const currentVersion = formatProviderVersion(provider.version);
+  return currentVersion ? t("settings:current", { value0: currentVersion }) : null;
+}
+
+/**
+ * The version an agent card shows after its status: an update in progress or its outcome,
+ * "v1.2.3 → v1.3.0" when behind, otherwise the bare version ("v1.2.3").
+ */
+export function providerVersionLabel(provider: ServerProviderStatus): string | null {
+  const advisory = provider.versionAdvisory;
+  const currentVersion = formatProviderVersion(advisory?.currentVersion);
+  const latestVersion = formatProviderVersion(advisory?.latestVersion);
+  if (
+    (provider.updateState === undefined || provider.updateState.status === "idle") &&
+    advisory?.status === "behind_latest" &&
+    currentVersion &&
+    latestVersion
+  ) {
+    return t("settings:agents_versionBehind", { current: currentVersion, latest: latestVersion });
+  }
+  return providerUpdateProgressLabel(provider) ?? formatProviderVersion(provider.version);
+}
+
+function providerUpdateProgressLabel(provider: ServerProviderStatus): string | null {
   const state = provider.updateState?.status;
   if (state === "queued") return t("settings:updateQueued");
   if (state === "running") return t("settings:providers_updating");
@@ -31,8 +57,7 @@ export function providerUpdateStatusLabel(provider: ServerProviderStatus): strin
       ? t("settings:symbol", { value0: currentVersion, value1: latestVersion })
       : t("settings:latest", { value0: latestVersion });
   }
-  const currentVersion = formatProviderVersion(provider.version);
-  return currentVersion ? t("settings:current", { value0: currentVersion }) : null;
+  return null;
 }
 
 export function providerUpdateFailureMessage(
