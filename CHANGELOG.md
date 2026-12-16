@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.1.2 — 2026-12-16
+
+macOS builds are signed and notarized. Windows builds are not signed yet. Same changes as 0.1.2-beta.1, plus the dark-theme Diff contrast fix.
+
+### Changed
+
+- The Diff tab in the right panel has a new layout: one source menu (Changes, Turns, Compare with) with the Git button beside it, the file count with previous and next change, jump to file and view options on a second row, and no close button (the tab closes it). Long lines wrap and files stack by default; both stay switchable in view options. File rows drop the file-type icon, and the change-marker rail starts off. Split panes and the editor rail keep the classic Diff.
+- The macOS DMG window has SpaceVibe artwork.
+
+### Fixed
+
+- The Windows installers use their own GUIDs. Before, installing or updating SpaceVibe could uninstall another app that shared them, and the reverse. A Windows install of 0.1.1 keeps a stale Add/Remove Programs entry after this update.
+- In the dark theme, the Diff tab's removed-line counts (−N) meet 4.5:1 contrast.
+
 ## 0.1.1 — 2026-12-16
 
 **First signed SpaceVibe release.** macOS builds are signed and notarized. Windows builds are not signed yet. Same changes as 0.1.1-beta.1.
