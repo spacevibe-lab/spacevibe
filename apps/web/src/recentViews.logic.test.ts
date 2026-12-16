@@ -131,6 +131,27 @@ describe("recent view MRU logic", () => {
     ).toBeNull();
   });
 
+  it("keeps the Settings page so reopening it lands on the same page", () => {
+    const settingsView = (search: { settingsSection?: string; settingsPage?: string }) =>
+      deriveCurrentRecentView({
+        pathname: "/settings",
+        routeThreadId: null,
+        activeThreadId: null,
+        ...search,
+      });
+
+    expect(settingsView({ settingsPage: "storage" })).toEqual({
+      kind: "settings",
+      page: "storage",
+    });
+    expect(settingsView({ settingsSection: "models", settingsPage: "storage" })).toEqual({
+      kind: "settings",
+      section: "models",
+    });
+    expect(recentViewKey({ kind: "settings", page: "storage" })).toBe("settings:page:storage");
+    expect(recentViewKey({ kind: "settings", section: "models" })).toBe("settings:models");
+  });
+
   it("prefers terminal visual identity over thread provider for display icons", () => {
     const terminalThreadId = threadId("thread-terminal");
     const project = { id: projectId("project-1"), name: "SpaceVibe" } as Project;

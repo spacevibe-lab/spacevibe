@@ -46,7 +46,8 @@ function normalizeRecentView(input: unknown): RecentView | null {
 
   if (record.kind === "settings") {
     const section = normalizeOptionalId(record.section);
-    return { kind: "settings", ...(section ? { section } : {}) };
+    const page = section ? undefined : normalizeOptionalId(record.page);
+    return { kind: "settings", ...(section ? { section } : {}), ...(page ? { page } : {}) };
   }
 
   if (record.kind === "plugins") {

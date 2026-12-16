@@ -45,10 +45,15 @@ export const CURSOR_PARAMETERIZED_MODEL_PICKER_CAPABILITIES = {
 
 export interface CursorAcpRuntimeInput extends Omit<
   AcpSessionRuntimeOptions,
-  "authMethodId" | "clientCapabilities" | "spawn"
+  "authMethodId" | "clientCapabilities" | "resolveAuthMethodId" | "spawn"
 > {
   readonly childProcessSpawner: ChildProcessSpawner.ChildProcessSpawner["Service"];
   readonly cursorSettings: CursorAcpRuntimeCursorSettings | null | undefined;
+  /**
+   * Allow `cursor_login`, which can open a browser. Only user-started sessions
+   * set this; discovery and background text generation never do.
+   */
+  readonly allowInteractiveLogin?: boolean;
 }
 
 export interface CursorAcpModelSelectionErrorContext {
@@ -143,14 +148,24 @@ export const makeCursorAcpRuntime = (
   input: CursorAcpRuntimeInput,
 ): Effect.Effect<AcpSessionRuntimeShape, AcpErrors.AcpError, Scope.Scope> =>
   Effect.gen(function* () {
+    const { allowInteractiveLogin, ...runtimeInput } = input;
     const acpContext = yield* Layer.build(
       AcpSessionRuntime.layer({
-        ...input,
+        ...runtimeInput,
         spawn: buildCursorAcpSpawnInput(input.cursorSettings, input.cwd),
         // Authenticate on demand only: always-auth makes cursor-agent re-open the
         // OAuth login page on every session start (#1341); same pattern as Devin.
         authPolicy: "on-demand",
-        authMethodId: "cursor_login",
+        resolveAuthMethodId: () =>
+          allowInteractiveLogin === true
+            ? Effect.succeed("cursor_login")
+            : Effect.fail(
+                new AcpErrors.AcpRequestError({
+                  code: -32602,
+                  errorMessage: "Cursor is not signed in.",
+                  data: { detail: "Run `cursor-agent login` to sign in." },
+                }),
+              ),
         authenticateMeta: { headless: true },
         clientCapabilities: CURSOR_PARAMETERIZED_MODEL_PICKER_CAPABILITIES,
       }).pipe(

@@ -101,3 +101,37 @@ describe("account search", () => {
     expect(byAgent.some((entry) => entry.id === "accounts:account:claudeAgent")).toBe(true);
   });
 });
+
+describe("SettingsSidebarNav pages", () => {
+  it("lists the nine pages under three group labels, the open page current", async () => {
+    const { renderToStaticMarkup } = await import("react-dom/server");
+    const { SettingsSidebarNav } = await import("./SettingsSidebarNav");
+    const html = renderToStaticMarkup(
+      <SettingsSidebarNav
+        activeSection="general"
+        onSelectSection={() => {}}
+        accountsNeedingSignIn={2}
+        pages={{ activePage: "agents", onSelectPage: () => {} }}
+      />,
+    );
+    const text = html.replace(/<[^>]+>/g, "|");
+    const labels = text.split("|").filter((part) => part.trim().length > 0);
+    expect(labels).toEqual([
+      "Agents and tools",
+      "Agents",
+      "2",
+      "Usage",
+      "Tools",
+      "Workspace",
+      "Chats",
+      "Appearance",
+      "Keyboard shortcuts",
+      "This computer",
+      "Devices",
+      "Storage",
+      "System",
+    ]);
+    expect(html.match(/aria-current="page"/g)).toHaveLength(1);
+    expect(html).toMatch(/aria-current="page"[^>]*>(?:(?!<\/button>).)*Agents/);
+  });
+});

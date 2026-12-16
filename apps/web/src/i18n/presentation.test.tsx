@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 
+import { SettingsSection } from "../components/settings/SettingsPanelPrimitives";
 import { formatDayAwareTimestamp } from "../timestampFormat";
 
 describe("locale-aware presentation", () => {
@@ -11,8 +12,7 @@ describe("locale-aware presentation", () => {
   });
 });
 
-it("keeps project names that match translation keys unchanged in settings groups", async () => {
-  const { SettingsSection } = await import("../components/settings/SettingsPanelPrimitives");
+it("keeps project names that match translation keys unchanged in settings groups", () => {
   expect(
     renderToStaticMarkup(
       <SettingsSection title="workspace:toast_settings" translateTitle={false}>

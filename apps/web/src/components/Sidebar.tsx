@@ -347,8 +347,10 @@ import { SidebarStatusShapeGlyph, SidebarStatusTrailingGlyph } from "./SidebarSt
 import {
   DEV_SWITCHES_AVAILABLE,
   IS_CANARY_DESKTOP,
+  useSettingsPagesEnabled,
   useWorkspaceSidebarEnabled,
 } from "../featureFlags";
+import { resolveSettingsPage, settingsPageNavSearch } from "../settingsPages";
 import { ThreadArchiveActionButton } from "./ThreadArchiveActionButton";
 import { ThreadPinToggleButton } from "./ThreadPinToggleButton";
 import {
@@ -1745,11 +1747,13 @@ export default function Sidebar() {
   });
   const routeSearch = useDiffRouteSearch();
   const settingsSectionSearch = useSearch({ strict: false }) as Record<string, unknown>;
-  const activeSettingsSection = normalizeSettingsSection(
+  const settingsSurfaceSearch: Record<string, unknown> =
     workspaceSurfaceHref === null
-      ? settingsSectionSearch.section
-      : new URLSearchParams(workspaceSurfaceHref.split("?")[1] ?? "").get("section"),
-  );
+      ? settingsSectionSearch
+      : Object.fromEntries(new URLSearchParams(workspaceSurfaceHref.split("?")[1] ?? ""));
+  const activeSettingsSection = normalizeSettingsSection(settingsSurfaceSearch.section);
+  const settingsPagesEnabled = useSettingsPagesEnabled();
+  const activeSettingsPage = resolveSettingsPage(settingsSurfaceSearch);
   const activeSplitView = useSplitViewStore(
     useMemo(() => selectSplitView(routeSearch.splitViewId ?? null), [routeSearch.splitViewId]),
   );
@@ -8871,6 +8875,24 @@ export default function Sidebar() {
                   activeSection={activeSettingsSection}
                   accountsNeedingSignIn={settingsAccountSummary?.needingSignIn}
                   searchContext={{ accounts: settingsAccountSummary?.searchAccounts }}
+                  pages={
+                    settingsPagesEnabled
+                      ? {
+                          activePage: activeSettingsPage,
+                          onSelectPage: (page) => {
+                            void navigate({
+                              to: "/settings",
+                              search: (previous) => ({
+                                ...(workspaceSurfaceHref === null
+                                  ? previous
+                                  : { computer: settingsSectionSearch.environment }),
+                                ...settingsPageNavSearch(page),
+                              }),
+                            });
+                          },
+                        }
+                      : undefined
+                  }
                   onSelectSection={(section, options) => {
                     void navigate({
                       to: "/settings",

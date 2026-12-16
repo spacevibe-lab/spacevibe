@@ -77,12 +77,14 @@ export function useRecentViewSwitcher(input: UseRecentViewSwitcherInput) {
   const routeSplitViewId =
     typeof routeSearch.splitViewId === "string" ? routeSearch.splitViewId : undefined;
   const settingsSection = typeof routeSearch.section === "string" ? routeSearch.section : undefined;
+  const settingsPage = typeof routeSearch.page === "string" ? routeSearch.page : undefined;
   const currentRecentView = deriveCurrentRecentView({
     pathname,
     routeThreadId,
     activeThreadId: routeThreadId ? (input.activeContextThreadId ?? routeThreadId) : null,
     splitViewId: routeSplitViewId,
     settingsSection,
+    settingsPage,
   });
   const currentRecentViewKey = currentRecentView ? recentViewKey(currentRecentView) : null;
   const recentThreadIds = recentViews.flatMap((view) =>
@@ -260,7 +262,8 @@ export function useRecentViewSwitcher(input: UseRecentViewSwitcherInput) {
       case "settings":
         void navigate({
           to: "/settings",
-          search: () => (view.section ? { section: view.section } : {}),
+          search: () =>
+            view.section ? { section: view.section } : view.page ? { page: view.page } : {},
         });
         return;
       case "plugins":

@@ -851,6 +851,7 @@ export function makeDroidAdapter(
 
           const acp = yield* makeDroidAcpRuntime({
             droidSettings: effectiveDroidSettings,
+            allowInteractiveLogin: true,
             childProcessSpawner,
             cwd,
             ...(resumeSessionId ? { resumeSessionId } : {}),

@@ -325,6 +325,28 @@ describe("resolveDroidAcpAuthMethodId", () => {
     expect(id).toBe("device-pairing");
   });
 
+  it("refuses device-pairing when interactive login is not allowed", async () => {
+    delete process.env.FACTORY_API_KEY;
+    const error = await Effect.runPromise(
+      resolveDroidAcpAuthMethodId(initializeWithAuthMethods(["device-pairing"]), process.env, {
+        allowInteractiveLogin: false,
+      }).pipe(Effect.flip),
+    );
+    expect(error).toBeInstanceOf(AcpErrors.AcpRequestError);
+    expect(error.message).toContain("not signed in");
+  });
+
+  it("still uses the API key when interactive login is not allowed", async () => {
+    const id = await Effect.runPromise(
+      resolveDroidAcpAuthMethodId(
+        initializeWithAuthMethods(["factory-api-key", "device-pairing"]),
+        { FACTORY_API_KEY: "fk-test" },
+        { allowInteractiveLogin: false },
+      ),
+    );
+    expect(id).toBe("factory-api-key");
+  });
+
   it("fails when no auth method is available", async () => {
     delete process.env.FACTORY_API_KEY;
     const error = await Effect.runPromise(
