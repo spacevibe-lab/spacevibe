@@ -192,6 +192,8 @@ A near-monochrome palette with a single pink accent that follows the user's chos
 
 **The Signal-Only Accent Rule.** Accent marks one primary action per region, the current selection and focus. It never fills a panel, header, banner or large background.
 
+**The Neutral Switch Rule.** A switch's on state is a neutral grey track (the foreground at 60% over the control fill, about #a6a6a6 in dark and #696969 in light) with a white thumb; off is the faint track (the foreground at 20%) with a 1px line. Never the accent, in settings, menus and the composer alike. Why: a settings page with a dozen switches on reads as a wall of pink, against the Signal-Only Accent Rule. Source: owner, 2026-12-12; the dark value follows the approved Settings screens, the light one is derived. `apps/web/src/components/ui/switch.test.ts` fails when a checked class names the accent.
+
 **The On-Fill Text Rule.** Text and icons on the solid accent fill (solid button, send) are white on SpaceVibe's own pink, in dark (3.7:1) as in light. Why: the label is a short 500-weight word on a 32px fill, and Uniswap ships the same pairing. A user-picked accent goes through the AA clamp in `pickReadablePrimaryForeground` (`apps/web/src/theme/theme.logic.ts`), which switches to dark ink below 4.5:1, because the app cannot vet a colour it has never seen. `apps/web/src/theme/theme.logic.test.ts` pins both.
 
 **The Token-Not-Hex Rule.** Components read colour roles (`bg-primary`, `text-muted-foreground`, `--status-*`), never a hex value, because the user's theme and accent replace the reference palette at runtime.
