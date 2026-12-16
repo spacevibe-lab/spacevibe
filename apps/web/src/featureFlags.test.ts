@@ -10,6 +10,7 @@ vi.mock("react", () => ({
 import {
   areDevSwitchesAvailable,
   isWorkspaceDiffPaneEnabled,
+  isWorkspaceModelMenuEnabled,
   isWorkspaceRightPanelEnabled,
   isWorkspaceSidebarEnabled,
   isWorkspaceTokensEnabled,
@@ -98,5 +99,13 @@ describe("workspace sidebar dev switch", () => {
     expect(isWorkspaceSidebarEnabled({ "workspace-sidebar": true }, false)).toBe(false);
     expect(isWorkspaceSidebarEnabled({ "workspace-sidebar": false }, true)).toBe(false);
     expect(isWorkspaceSidebarEnabled({ "workspace-sidebar": true }, true)).toBe(true);
+  });
+});
+
+describe("workspace model menu dev switch", () => {
+  it("is off outside dev builds whatever the stored flag says", () => {
+    expect(isWorkspaceModelMenuEnabled({ "workspace-model-menu": true }, false)).toBe(false);
+    expect(isWorkspaceModelMenuEnabled({ "workspace-model-menu": false }, true)).toBe(false);
+    expect(isWorkspaceModelMenuEnabled({ "workspace-model-menu": true }, true)).toBe(true);
   });
 });

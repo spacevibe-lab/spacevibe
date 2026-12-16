@@ -2,7 +2,7 @@
 // Purpose: Silently check the visible catalog; expose a retry only after failure.
 // Layer: Chat picker UI
 
-import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
 import type { ProviderInstanceId, ProviderKind } from "@spacevibe/contracts";
 import type { ProviderModelCatalog } from "../../hooks/useProviderModelCatalog";
 import { RefreshCwIcon } from "~/lib/icons";
@@ -15,6 +15,9 @@ export function ModelCatalogRefresh(props: {
   instanceId: ProviderInstanceId;
   onRefresh: ProviderModelCatalog["refreshModels"];
   silent?: boolean;
+  /** The model menu's tile header: a failure takes the header's right slot, and this shows
+   *  there while there is none. */
+  header?: { fallback: ReactNode };
 }) {
   const { t } = useTranslation();
 
@@ -57,6 +60,30 @@ export function ModelCatalogRefresh(props: {
       inFlight.current = false;
     };
   }, [provider, instanceId]);
+
+  if (props.header) {
+    if (!failed) return props.header.fallback;
+    return (
+      <div className="flex min-w-0 items-center gap-1">
+        <span
+          role="status"
+          className="min-w-0 truncate text-ui-sm text-[var(--color-text-foreground-secondary)]"
+        >
+          {pending ? t("chat:checkingForModels") : t("chat:couldnTUpdateModels")}
+        </span>
+        <Button
+          type="button"
+          variant="ghost"
+          size="xs"
+          className="shrink-0 rounded-md text-ui-sm sm:text-ui-sm"
+          disabled={pending}
+          onClick={() => void refresh("now")}
+        >
+          {t("common:common_retry")}
+        </Button>
+      </div>
+    );
+  }
 
   if (!failed || props.silent) return null;
 

@@ -12,7 +12,13 @@ import {
   buildStarredModelOptionsPatch,
   buildStarredTabRows,
   composerModelDisplayName,
+  modelMenuEffortShortLabel,
   modelPickerShortcutRowIndex,
+  resolveModelMakerId,
+  resolveModelMenuContextLabel,
+  resolveModelMenuDisplayTab,
+  resolveModelMenuEffortBar,
+  resolveModelMenuGridStep,
 } from "./ComposerModelPicker.logic";
 import { getComposerTraitSelection } from "./composerTraits";
 
@@ -108,6 +114,26 @@ describe("account-scoped starred presets", () => {
       ["codex_work", "GPT-5.5 (work)", true],
     ]);
     expect(rows[1]?.detail?.startsWith("Work")).toBe(true);
+  });
+
+  it("matches a query across provider and account when no provider label is passed", () => {
+    const rows = buildStarredTabRows({
+      starredModels: [CODEX_HIGH_FAST, WORK_HIGH_FAST],
+      modelOptionsFor: () => [{ slug: "gpt-5.5", name: "GPT-5.5" }],
+      accountLabelFor: (instanceId) => (instanceId === "codex_work" ? "Work" : undefined),
+      query: "codex work",
+      current: {
+        provider: "codex",
+        instanceId: "codex",
+        model: "gpt-5.5",
+        effort: "high",
+        fastMode: true,
+        thinking: null,
+      },
+      effortLevelsFor: () => [],
+    });
+
+    expect(rows.map((row) => row.instanceId)).toEqual(["codex_work"]);
   });
 });
 
@@ -229,5 +255,196 @@ describe("composerModelDisplayName", () => {
     expect(composerModelDisplayName("claudeAgent", "Claude")).toBe("Claude");
     expect(composerModelDisplayName("cursor", "Claude 4 Sonnet")).toBe("Claude 4 Sonnet");
     expect(composerModelDisplayName("opencode", "GPT-5")).toBe("GPT-5");
+  });
+});
+
+describe("model menu makers", () => {
+  it.each([
+    ["gpt-5.5", "GPT-5.5", "openai"],
+    ["claude-opus-4-8", "Claude Opus 4.8", "anthropic"],
+    ["gemini-3-pro", "Gemini 3 Pro", "google"],
+    ["grok-4", "Grok 4", "xai"],
+    ["openrouter/deepseek/deepseek-v4", "DeepSeek V4", "deepseek"],
+    ["kimi-k2.5", "Kimi K2.5", "moonshot"],
+  ])("resolves %s", (slug, name, maker) => {
+    expect(resolveModelMakerId({ slug, name })).toBe(maker);
+  });
+
+  it("returns null for a maker it does not know, so the tile draws the neutral glyph", () => {
+    expect(resolveModelMakerId({ slug: "private-model", name: "Private Model" })).toBeNull();
+  });
+});
+
+describe("resolveModelMenuContextLabel", () => {
+  const base = {
+    caps: {},
+    contextWindow: null,
+    contextWindowDescriptor: null,
+    contextWindowOptions: [],
+  };
+  const label = (patch: object) =>
+    resolveModelMenuContextLabel({ ...base, ...patch } as unknown as Parameters<
+      typeof resolveModelMenuContextLabel
+    >[0]);
+
+  it("prefers the selected context-window option", () => {
+    expect(
+      label({
+        contextWindow: "1m",
+        contextWindowDescriptor: { id: "contextWindow" },
+        contextWindowOptions: [{ value: "1m", label: "1m" }],
+      }),
+    ).toBe("1M");
+  });
+
+  it("falls back to the reported token count", () => {
+    expect(label({ caps: { contextWindowTokens: 200_000 } })).toBe("200K");
+    expect(label({ caps: { contextWindowTokens: 1_000_000 } })).toBe("1M");
+  });
+
+  it("shows nothing when the model reports no size", () => {
+    expect(label({})).toBeNull();
+  });
+});
+
+const levels = (...values: string[]) => values.map((value) => ({ value, label: value }));
+
+describe("resolveModelMenuEffortBar", () => {
+  const selection = (
+    values: string[],
+    patch: Partial<Parameters<typeof resolveModelMenuEffortBar>[1]> = {},
+  ): Parameters<typeof resolveModelMenuEffortBar>[1] => ({
+    effort: "medium",
+    effortLevels: levels(...values),
+    promptInjectedValues: [],
+    ultrathinkPromptControlled: false,
+    ...patch,
+  });
+
+  it("draws one segment per API level", () => {
+    const bar = resolveModelMenuEffortBar("codex", selection(["low", "medium", "high"]));
+    expect(bar?.steps.map((level) => level.value)).toEqual(["low", "medium", "high"]);
+    expect(bar?.extras).toEqual([]);
+    expect(bar?.locked).toBe(false);
+  });
+
+  it("moves prompt and mode efforts behind the Ultra segment", () => {
+    const bar = resolveModelMenuEffortBar(
+      "claudeAgent",
+      selection(["low", "high", "ultrathink", "ultracode"], {
+        promptInjectedValues: ["ultrathink"],
+      }),
+    );
+    expect(bar?.steps.map((level) => level.value)).toEqual(["low", "high"]);
+    expect(bar?.extras.map((level) => level.value)).toEqual(["ultrathink", "ultracode"]);
+  });
+
+  it("locks on the pinned level while Ultrathink is in the prompt", () => {
+    const bar = resolveModelMenuEffortBar(
+      "claudeAgent",
+      selection(["low", "high", "ultrathink"], {
+        promptInjectedValues: ["ultrathink"],
+        ultrathinkPromptControlled: true,
+      }),
+    );
+    expect(bar?.activeValue).toBe("ultrathink");
+    expect(bar?.locked).toBe(true);
+  });
+
+  it("leaves OpenCode, empty ladders and over-long ladders as trait rows", () => {
+    expect(resolveModelMenuEffortBar("opencode", selection(["low", "high"]))).toBeNull();
+    expect(resolveModelMenuEffortBar("codex", selection([]))).toBeNull();
+    expect(
+      resolveModelMenuEffortBar("codex", selection(["a", "b", "c", "d", "e", "f", "g", "h"])),
+    ).toBeNull();
+  });
+});
+
+describe("modelMenuEffortShortLabel", () => {
+  const translate = ((key: string) => key) as unknown as Parameters<
+    typeof modelMenuEffortShortLabel
+  >[1];
+
+  it("shortens the long standard labels", () => {
+    expect(modelMenuEffortShortLabel({ value: "medium", label: "Medium" }, translate)).toBe(
+      "chat:modelMenuEffortShortMedium",
+    );
+    expect(modelMenuEffortShortLabel({ value: "xhigh", label: "Extra High" }, translate)).toBe(
+      "chat:modelMenuEffortShortExtraHigh",
+    );
+  });
+
+  it("keeps a provider's own label for the same value", () => {
+    expect(modelMenuEffortShortLabel({ value: "medium", label: "Balanced" }, translate)).toBe(
+      "Balanced",
+    );
+    expect(modelMenuEffortShortLabel({ value: "high", label: "High" }, translate)).toBe("High");
+  });
+});
+
+const counts = (values: Record<string, number>) => (tab: string) => values[tab] ?? 0;
+
+describe("resolveModelMenuDisplayTab", () => {
+  const order = ["starred", "codex", "claude"] as const;
+
+  it("stays on the open tab while it has matches", () => {
+    expect(
+      resolveModelMenuDisplayTab({
+        tab: "codex",
+        order,
+        countFor: counts({ codex: 1, claude: 3 }),
+      }),
+    ).toBe("codex");
+  });
+
+  it("moves to the first tab with matches", () => {
+    expect(
+      resolveModelMenuDisplayTab<(typeof order)[number]>({
+        tab: "codex",
+        order,
+        countFor: counts({ claude: 3 }),
+      }),
+    ).toBe("claude");
+  });
+
+  it("stays put when nothing matches anywhere", () => {
+    expect(resolveModelMenuDisplayTab({ tab: "codex", order, countFor: counts({}) })).toBe("codex");
+  });
+});
+
+describe("resolveModelMenuGridStep", () => {
+  // Two columns, then a group label gap before the last, lone tile.
+  const tiles = [
+    { top: 0, left: 0 },
+    { top: 0, left: 200 },
+    { top: 50, left: 0 },
+    { top: 50, left: 200 },
+    { top: 130, left: 0 },
+  ];
+
+  it.each([
+    [0, "ArrowRight", 1],
+    [0, "ArrowDown", 2],
+    [1, "ArrowDown", 3],
+    [3, "ArrowDown", 4],
+    [4, "ArrowDown", 4],
+    [4, "ArrowUp", 2],
+    [3, "ArrowUp", 1],
+    [2, "ArrowLeft", 1],
+    [0, "ArrowLeft", 0],
+    [4, "ArrowRight", 4],
+    [2, "Home", 0],
+    [2, "End", 4],
+  ] as const)("from %i with %s goes to %i", (index, key, expected) => {
+    expect(resolveModelMenuGridStep(tiles, index, key)).toBe(expected);
+  });
+
+  it("leaves the grid going up from the first row", () => {
+    expect(resolveModelMenuGridStep(tiles, 1, "ArrowUp")).toBeNull();
+  });
+
+  it("starts at the first tile when none is focused", () => {
+    expect(resolveModelMenuGridStep(tiles, -1, "ArrowDown")).toBe(0);
+    expect(resolveModelMenuGridStep([], -1, "ArrowDown")).toBeNull();
   });
 });
