@@ -861,7 +861,7 @@ export function buildThemeCssVariables(
     windowTranslucency?: DesktopWindowTranslucency | null;
     systemUiFont?: boolean;
     translucency?: WindowTranslucency;
-    /** The dev-only `workspace-tokens` switch (see `isWorkspaceTokensEnabled`). */
+    /** The `workspace-tokens` switch, dev builds and Canary only (see `isWorkspaceTokensEnabled`). */
     workspaceTokens?: boolean;
   },
 ): ThemeCssVariableBuild {

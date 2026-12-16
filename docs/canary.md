@@ -63,6 +63,15 @@ SPACEVIBE_CANARY_SOURCE=/path/to/source \
 bun run canary:update
 ```
 
+## Work-in-progress switches
+
+The switches for work still being built (the workspace redesign's `workspace-*` regions and
+`chat-outcome-first`) turn on in dev builds and in Canary, never in Stable or Beta
+(`DEV_SWITCHES_AVAILABLE` in `apps/web/src/featureFlags.ts`). Canary shows the switch menu at the
+bottom of the sidebar; run `spacevibeHideFeatureFlags()` in its developer tools (View › Toggle
+Developer Tools) to hide it, `spacevibeShowFeatureFlags()` to bring it back. Switch state lives in
+Canary's own profile, so it never reaches Stable.
+
 ## Running Dev beside Canary
 
 Use a named dev instance and a separate home:

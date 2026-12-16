@@ -9,7 +9,11 @@ import type { ThreadId } from "@spacevibe/contracts";
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 
-import { readWorkspaceRightPanelEnabled, subscribeFeatureFlags } from "./featureFlags";
+import {
+  DEV_SWITCHES_AVAILABLE,
+  readWorkspaceRightPanelEnabled,
+  subscribeFeatureFlags,
+} from "./featureFlags";
 import { randomUUID } from "./lib/utils";
 import {
   type OpenPaneInput,
@@ -161,8 +165,9 @@ export const useRightDockStore = create<RightDockStore>()(
   ),
 );
 
-// The workspace right-panel switch is dev-only; flipping it off closes its panes live.
-if (import.meta.env.DEV) {
+// The workspace right-panel switch turns on in dev builds and Canary only; flipping it off closes
+// its panes live.
+if (DEV_SWITCHES_AVAILABLE) {
   const unsubscribe = subscribeFeatureFlags(() => {
     if (!readWorkspaceRightPanelEnabled()) {
       useRightDockStore.getState().removeWorkspaceRightPanelPanes();
