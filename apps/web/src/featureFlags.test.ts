@@ -9,7 +9,6 @@ vi.mock("react", () => ({
 
 import {
   areDevSwitchesAvailable,
-  isWorkspaceDiffPaneEnabled,
   isWorkspaceModelMenuEnabled,
   isWorkspaceRightPanelEnabled,
   isWorkspaceComposerEnabled,
@@ -84,14 +83,6 @@ describe("workspace right panel dev switch", () => {
     expect(isWorkspaceRightPanelEnabled({ "workspace-right-panel": true }, false)).toBe(false);
     expect(isWorkspaceRightPanelEnabled({ "workspace-right-panel": false }, true)).toBe(false);
     expect(isWorkspaceRightPanelEnabled({ "workspace-right-panel": true }, true)).toBe(true);
-  });
-});
-
-describe("workspace Diff pane dev switch", () => {
-  it("is off outside dev builds whatever the stored flag says", () => {
-    expect(isWorkspaceDiffPaneEnabled({ "workspace-diff-pane": true }, false)).toBe(false);
-    expect(isWorkspaceDiffPaneEnabled({ "workspace-diff-pane": false }, true)).toBe(false);
-    expect(isWorkspaceDiffPaneEnabled({ "workspace-diff-pane": true }, true)).toBe(true);
   });
 });
 

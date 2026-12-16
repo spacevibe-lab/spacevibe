@@ -457,7 +457,7 @@ interface DiffPanelProps {
   /** When false, skip git/diff fetches (e.g. right dock collapsed or pane hidden). */
   queriesEnabled?: boolean;
   hideHeader?: boolean;
-  /** Redesigned right-dock layout behind the dev-only switch. */
+  /** The redesigned layout the right dock uses; split panes and the editor rail keep the classic one. */
   workspaceLayout?: boolean;
   onRenderableFilesChange?: (files: ReadonlyArray<FileDiffMetadata>, isLoading: boolean) => void;
   onEditorDiffOptionsChange?: (control: ReactNode | null) => void;
@@ -506,14 +506,6 @@ export default function DiffPanel({
   // The workspace pane starts without the change-marker rail (R12): previous and next change and
   // jump to file already cover it at panel width; the View menu switch still turns it on.
   const [changeMarkersEnabled, setChangeMarkersEnabled] = useState(!workspaceLayout);
-  // Flipping the dev switch re-renders the same mounted pane in the other layout: start over from
-  // that layout's defaults (wrap, change markers) instead of carrying the old layout's state across.
-  const [defaultsLayout, setDefaultsLayout] = useState(workspaceLayout);
-  if (defaultsLayout !== workspaceLayout) {
-    setDefaultsLayout(workspaceLayout);
-    setDiffWordWrap(defaultDiffWordWrap);
-    setChangeMarkersEnabled(!workspaceLayout);
-  }
   const [scopePickerOpen, setScopePickerOpen] = useState(false);
   const handleScopePickerOpenChange = useCallback((open: boolean) => {
     setScopePickerOpen((previous) => (previous === open ? previous : open));

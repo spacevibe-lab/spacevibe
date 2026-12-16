@@ -345,7 +345,7 @@ describe("createDesktopPlatformBuildConfig", () => {
       { from: "apps/desktop/resources/cloudflared", to: "cloudflared" },
     ]);
     assert.deepStrictEqual(win.asarUnpack, ["node_modules/node-pty/**"]);
-    assert.equal(WINDOWS_INSTALLER_GUID, "368107a8-afe6-5db5-ab3b-d4f331684868");
+    assert.equal(WINDOWS_INSTALLER_GUID, "3604b1d3-98be-43be-86ea-845f4074536c");
     assert.deepStrictEqual(win.nsis, {
       guid: WINDOWS_INSTALLER_GUID,
     });

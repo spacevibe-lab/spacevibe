@@ -320,7 +320,7 @@ describe("import marker files", () => {
 
 describe("detection constants", () => {
   it("keeps the Windows beta GUID stable", () => {
-    expect(BETA_WINDOWS_UNINSTALL_GUID).toBe("a8e63b48-d4f3-4db5-9e12-368107afe65d");
+    expect(BETA_WINDOWS_UNINSTALL_GUID).toBe("1ce5d3c3-31fe-4684-a8dc-1d3b086c73dd");
   });
 });
 

@@ -11,9 +11,12 @@ export const BETA_IMPORT_RESULT_FILE_NAME = "import-result.json";
 
 /**
  * electron-builder NSIS `guid` for beta builds. The uninstall registry key is
- * the raw GUID (no braces — see app-builder-lib NsisTarget / multiUser.nsh).
+ * the raw GUID (no braces; see app-builder-lib NsisTarget / multiUser.nsh).
+ * Never reuse a GUID another app ships: the installer runs whatever uninstaller
+ * that key names. All three flavor GUIDs were replaced on 2026-12-16 because the
+ * inherited ones were still in use by the app this one was forked from.
  */
-export const SPACEVIBE_BETA_WINDOWS_INSTALLER_GUID = "a8e63b48-d4f3-4db5-9e12-368107afe65d";
+export const SPACEVIBE_BETA_WINDOWS_INSTALLER_GUID = "1ce5d3c3-31fe-4684-a8dc-1d3b086c73dd";
 
 /** Public release listing; the newest `v*-beta.N` prerelease is the current beta build. */
 export const SPACEVIBE_BETA_RELEASES_URL =
@@ -24,7 +27,7 @@ export const SPACEVIBE_STABLE_RELEASES_URL =
   "https://github.com/spacevibe-lab/spacevibe/releases/latest";
 
 /** electron-builder NSIS `guid` for stable (production) builds. */
-export const SPACEVIBE_STABLE_WINDOWS_INSTALLER_GUID = "368107a8-afe6-5db5-ab3b-d4f331684868";
+export const SPACEVIBE_STABLE_WINDOWS_INSTALLER_GUID = "3604b1d3-98be-43be-86ea-845f4074536c";
 
 /** GitHub API releases endpoint probed for the newest `v*-beta.N` tag. */
 export const SPACEVIBE_BETA_RELEASES_API_URL =

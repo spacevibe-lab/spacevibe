@@ -1,5 +1,5 @@
 // FILE: DiffPanel.workspace.browser.tsx
-// Purpose: Browser coverage for the workspace-layout Diff pane (right dock, dev switch on)
+// Purpose: Browser coverage for the workspace-layout Diff pane (the right dock's layout)
 //          and the unchanged classic toolbar when the layout is off.
 // Layer: Focused component integration tests
 
@@ -205,32 +205,6 @@ it("wraps long lines by default in the workspace layout", async () => {
   await expect
     .element(page.getByRole("menuitemcheckbox", { name: "Wrap long lines" }))
     .toBeChecked();
-});
-
-it("takes the workspace defaults when the switch turns on under an open pane", async () => {
-  await mountPanel({ patch: TWO_FILE_PATCH, workspaceLayout: false });
-  await vi.waitFor(() => {
-    expect(document.querySelector('[role="group"][aria-label="Change markers"]')).not.toBeNull();
-  });
-
-  await screen!.rerender(
-    <QueryClientProvider client={queryClient!}>
-      <div style={{ width: 480, height: 640 }}>
-        <DiffPanel
-          threadId={THREAD.id}
-          panelState={{ panel: "diff", diffTurnId: null, diffFilePath: null }}
-          workspaceLayout
-        />
-      </div>
-    </QueryClientProvider>,
-  );
-  await openViewOptions();
-  await expect
-    .element(page.getByRole("menuitemcheckbox", { name: "Wrap long lines" }))
-    .toBeChecked();
-  await expect
-    .element(page.getByRole("menuitemcheckbox", { name: "Change markers" }))
-    .not.toBeChecked();
 });
 
 it("starts stacked without a stored mode and lets a stored per-thread mode win", async () => {
