@@ -840,6 +840,7 @@ export function makeCursorAdapter(
 
           const acp = yield* makeCursorAcpRuntime({
             cursorSettings: effectiveCursorSettings,
+            allowInteractiveLogin: true,
             childProcessSpawner,
             cwd,
             ...(resumeSessionId ? { resumeSessionId } : {}),

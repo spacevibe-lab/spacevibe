@@ -47,6 +47,11 @@ export interface DroidAcpRuntimeInput extends Omit<
 > {
   readonly childProcessSpawner: ChildProcessSpawner.ChildProcessSpawner["Service"];
   readonly droidSettings: DroidAcpRuntimeSettings | null | undefined;
+  /**
+   * Allow device-pairing login, which opens a browser. Only user-started
+   * sessions set this; discovery and background text generation never do.
+   */
+  readonly allowInteractiveLogin?: boolean;
 }
 
 export interface DroidAcpModelSelectionErrorContext {
@@ -148,11 +153,22 @@ export function buildDroidAcpSpawnInput(
 export const resolveDroidAcpAuthMethodId = (
   initializeResult: Acp.InitializeResponse,
   environment: NodeJS.ProcessEnv = process.env,
+  options: { readonly allowInteractiveLogin?: boolean } = { allowInteractiveLogin: true },
 ): Effect.Effect<string, AcpErrors.AcpError> =>
   Effect.gen(function* () {
     const authMethodIds = availableAuthMethodIds(initializeResult);
     if (hasDroidApiKeyEnv(environment) && authMethodIds.has(DROID_API_KEY_AUTH_METHOD_ID)) {
       return DROID_API_KEY_AUTH_METHOD_ID;
+    }
+    if (options.allowInteractiveLogin !== true) {
+      return yield* new AcpErrors.AcpRequestError({
+        code: -32602,
+        errorMessage: "Droid is not signed in.",
+        data: {
+          authMethods: [...authMethodIds],
+          detail: "Run `droid` to sign in, or set FACTORY_API_KEY.",
+        },
+      });
     }
     if (authMethodIds.has(DROID_DEVICE_PAIRING_AUTH_METHOD_ID)) {
       return DROID_DEVICE_PAIRING_AUTH_METHOD_ID;
@@ -171,16 +187,21 @@ export const makeDroidAcpRuntime = (
   input: DroidAcpRuntimeInput,
 ): Effect.Effect<AcpSessionRuntimeShape, AcpErrors.AcpError, Scope.Scope> =>
   Effect.gen(function* () {
+    const { allowInteractiveLogin, ...runtimeInput } = input;
     const acpContext = yield* Layer.build(
       AcpSessionRuntime.layer({
-        ...input,
+        ...runtimeInput,
         spawn: buildDroidAcpSpawnInput(input.droidSettings, input.cwd),
         authPolicy: "on-demand",
         resolveAuthMethodId: (initializeResult) =>
-          resolveDroidAcpAuthMethodId(initializeResult, {
-            ...process.env,
-            ...(input.droidSettings?.environment ?? {}),
-          }),
+          resolveDroidAcpAuthMethodId(
+            initializeResult,
+            {
+              ...process.env,
+              ...(input.droidSettings?.environment ?? {}),
+            },
+            { allowInteractiveLogin: allowInteractiveLogin === true },
+          ),
         authenticateMeta: { headless: true },
       }).pipe(
         Layer.provide(
