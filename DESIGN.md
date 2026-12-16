@@ -318,7 +318,7 @@ Outcome first: each agent turn says whether it worked and what changed before th
 - **Running row.** One card row of fixed height (40px): what the agent is doing now ("Running `bun run lint`", "Editing", "Reading", or "Thinking") and the turn timer in a fixed right slot, so nothing below it moves while it counts.
 - **Density.** Settings › Chats › Work detail: Compact (default; steps behind the fold), Thinking (reasoning shown, tool runs grouped), Full (every step on its own row). It is never changed from the chat screen.
 - **Prompt.** The user's prompt sits on the column's left edge in `--muted-foreground`, no bubble, clamped at 6 lines with Show more whenever the clamp cuts. Chat text keeps its sizes, line heights and weights.
-- **Header slots.** The diff badge and the labelled git button keep one 112px width each (`w-28`); counts of 1,000 or more shorten to "1.2k" (`lib/formatShortCount.ts`). Commit and Push stay in place, disabled, while a turn runs: tooltip "Wait for the agent to finish", a press shows "The agent is still working" with Stop.
+- **Header slots.** The diff badge keeps a 112px width (`w-28`); the labelled git button is at least 112px (`min-w-28`) and grows only when a longer label would otherwise spill past its border; counts of 1,000 or more shorten to "1.2k" (`lib/formatShortCount.ts`). Commit and Push stay in place, disabled, while a turn runs: tooltip "Wait for the agent to finish", a press shows "The agent is still working" with Stop.
 
 #### Diff pane
 

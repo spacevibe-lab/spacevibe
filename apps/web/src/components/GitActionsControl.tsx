@@ -463,7 +463,7 @@ export default function GitActionsControl({
       ? (quickAction.hint ?? "This action is currently unavailable.")
       : null;
   const fixedQuickActionWidthClassName =
-    fixedQuickActionWidthProp && !hideQuickActionLabelProp ? "w-28 justify-center" : undefined;
+    fixedQuickActionWidthProp && !hideQuickActionLabelProp ? "min-w-28 justify-center" : undefined;
   const pendingDefaultBranchActionCopy = pendingDefaultBranchAction
     ? resolveDefaultBranchActionDialogCopy({
         action: pendingDefaultBranchAction.action,
