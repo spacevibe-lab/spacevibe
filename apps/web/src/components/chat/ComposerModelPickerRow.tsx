@@ -299,6 +299,7 @@ export function ComposerModelPickerTile(props: {
             <MenuItem
               data-model-tile=""
               aria-current={row.selected ? "true" : undefined}
+              aria-keyshortcuts="S"
               aria-label={detail ? `${row.name}, ${detail}` : row.name}
               label={row.name}
               disabled={disabled}

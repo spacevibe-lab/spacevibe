@@ -150,7 +150,7 @@ export const FEATURE_FLAGS: readonly FeatureFlag[] = [
     kind: "toggle",
     label: "Workspace redesign model menu",
     description:
-      "Agent rail, two-column model tiles and a segmented effort bar in the composer model menu. Dev builds only.",
+      "Agent rail, two-column model tiles and a segmented effort bar in the composer model menu. Dev and Canary builds only.",
     defaultEnabled: DEFAULT_FEATURE_FLAG_STATE["workspace-model-menu"],
   },
 ];
@@ -413,11 +413,11 @@ export function useWorkspaceSidebarEnabled(): boolean {
 
 /**
  * The workspace redesign's composer model menu is built behind this switch, off outside dev
- * builds whatever the stored flag says.
+ * and Canary builds whatever the stored flag says.
  */
 export function isWorkspaceModelMenuEnabled(
   values: Pick<FeatureFlagState, "workspace-model-menu">,
-  isDev: boolean = import.meta.env.DEV,
+  isDev: boolean = DEV_SWITCHES_AVAILABLE,
 ): boolean {
   return isDev && values["workspace-model-menu"];
 }

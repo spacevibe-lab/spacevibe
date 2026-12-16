@@ -65,10 +65,10 @@ function useShortcutModifierHeld(): boolean {
   return held;
 }
 
-type Region = "search" | "rail" | "header" | "grid" | "footer";
+type Region = "search" | "rail" | "add" | "header" | "grid" | "footer";
 
 // Tab order of the menu; a region with nothing to focus is skipped.
-const REGION_ORDER: ReadonlyArray<Region> = ["search", "rail", "header", "grid", "footer"];
+const REGION_ORDER: ReadonlyArray<Region> = ["search", "rail", "add", "header", "grid", "footer"];
 
 const FOCUSABLE_SELECTOR =
   'input, button:not(:disabled), [role="menuitem"]:not([data-disabled]), [data-slot="menu-sub-trigger-base"]:not([data-disabled])';
@@ -185,8 +185,26 @@ function handleMenuKeyDown(event: ReactKeyboardEvent<HTMLElement>, onEnterSearch
     return;
   }
 
+  if (region === "add") {
+    if (event.key === "ArrowRight") {
+      consume();
+      regionTarget(popup, "grid")?.focus();
+      return;
+    }
+    // Enter and Space are the button's own.
+    event.stopPropagation();
+    return;
+  }
+
   if (region === "grid") {
     const tile = target.closest<HTMLElement>("[data-model-tile]");
+    // S stars or unstars the focused tile: its star button sits beside the menu item, out of
+    // the arrow-key path.
+    if (tile && (event.key === "s" || event.key === "S")) {
+      consume();
+      tile.parentElement?.querySelector<HTMLElement>("button[aria-pressed]")?.click();
+      return;
+    }
     if (tile && GRID_KEYS.has(event.key)) {
       consume();
       const tiles = [...popup.querySelectorAll<HTMLElement>("[data-model-tile]")];
@@ -390,7 +408,7 @@ export function ComposerModelMenuPanel(props: {
     <ComposerPickerMenuPopup
       align="start"
       side="top"
-      className="w-[min(30rem,92vw)] rounded-[calc(var(--radius-md)+4px)] bg-popover"
+      className="w-[min(30rem,92vw)] rounded-[var(--radius-menu)] bg-popover"
       {...{ [MODEL_PICKER_POPUP_ATTRIBUTE]: "" }}
       onKeyDownCapture={(event) => handleMenuKeyDown(event, props.onSelectFirst)}
     >

@@ -462,7 +462,7 @@ export function ComposerModelPickerRail(props: {
       </div>
       {/* Outside the list, so it stays reachable however far the agents scroll. */}
       {props.onAddProviders ? (
-        <div className="mt-auto">
+        <div className="mt-auto" data-model-menu-region="add">
           <RailButton
             label={t("chat:modelMenuAddAgent")}
             tooltip={t("chat:modelMenuAddAgent")}

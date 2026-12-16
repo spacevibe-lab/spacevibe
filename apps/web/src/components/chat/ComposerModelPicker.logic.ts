@@ -253,7 +253,9 @@ export function buildStarredTabRows(input: {
       formatProviderModelOptionName({ provider: entry.provider, slug: entry.model });
     if (
       input.query.length > 0 &&
-      !`${name} ${entry.model} ${entry.provider} ${providerLabel ?? ""} ${accountLabel ?? ""}`
+      ![name, entry.model, entry.provider, providerLabel, accountLabel]
+        .filter(Boolean)
+        .join(" ")
         .toLowerCase()
         .includes(input.query)
     ) {

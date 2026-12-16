@@ -275,6 +275,27 @@ describe("model menu tiles", () => {
     }
   });
 
+  it("stars the focused tile with S and reaches Add agent with Tab", async () => {
+    const screen = await mountMenu({}, { reasoningEffort: "high" });
+    try {
+      const search = page.getByRole("searchbox", { name: "Search all models" });
+      await expect.element(search).toHaveFocus();
+      await userEvent.keyboard("{Tab}");
+      await expect.element(railTab("Codex")).toHaveFocus();
+      await userEvent.keyboard("{Tab}");
+      await expect.element(page.getByRole("button", { name: "Add agent" })).toHaveFocus();
+
+      (tile(/GPT-5\.5/u).element() as HTMLElement).focus();
+      await userEvent.keyboard("s");
+      expect(JSON.parse(localStorage.getItem(STARRED_MODELS_STORAGE_KEY) ?? "[]")).toEqual([
+        { provider: "codex", model: GPT_5_5, effort: "high", fastMode: false, thinking: null },
+      ]);
+      expect(menuRoot()).not.toBeNull();
+    } finally {
+      await screen.unmount();
+    }
+  });
+
   it("keeps a retired preset removable while blocking clicks and shortcuts", async () => {
     const onProviderModelChange = vi.fn();
     const screen = await mountMenu(

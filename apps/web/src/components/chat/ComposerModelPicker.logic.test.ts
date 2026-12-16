@@ -115,6 +115,26 @@ describe("account-scoped starred presets", () => {
     ]);
     expect(rows[1]?.detail?.startsWith("Work")).toBe(true);
   });
+
+  it("matches a query across provider and account when no provider label is passed", () => {
+    const rows = buildStarredTabRows({
+      starredModels: [CODEX_HIGH_FAST, WORK_HIGH_FAST],
+      modelOptionsFor: () => [{ slug: "gpt-5.5", name: "GPT-5.5" }],
+      accountLabelFor: (instanceId) => (instanceId === "codex_work" ? "Work" : undefined),
+      query: "codex work",
+      current: {
+        provider: "codex",
+        instanceId: "codex",
+        model: "gpt-5.5",
+        effort: "high",
+        fastMode: true,
+        thinking: null,
+      },
+      effortLevelsFor: () => [],
+    });
+
+    expect(rows.map((row) => row.instanceId)).toEqual(["codex_work"]);
+  });
 });
 
 describe("OMP picker rows", () => {
