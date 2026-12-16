@@ -12,7 +12,7 @@ import type {
 import { pluralize } from "~/i18n/pluralize";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useVirtualizer } from "@tanstack/react-virtual";
-import { GitBranchIcon, PlusIcon } from "~/lib/icons";
+import { ChevronDownIcon, GitBranchIcon, PlusIcon } from "~/lib/icons";
 import {
   type CSSProperties,
   useCallback,
@@ -70,6 +70,11 @@ import {
   EnvironmentRowChevron,
 } from "./chat/environment/EnvironmentRow";
 import { COMPOSER_TOOLBAR_PICKER_TRIGGER_CLASS_NAME } from "./chat/composerPickerStyles";
+import {
+  COMPOSER_TILE_NAME_CLASS_NAME,
+  composerTileTriggerClassName,
+  useComposerTiles,
+} from "./chat/composerTiles";
 import { ELEVATED_HOVER_SURFACE_CLASS_NAME } from "../surfaceStyles";
 import type { ThreadWorkspacePatch } from "../types";
 import { t, useTranslation } from "~/i18n";
@@ -401,6 +406,7 @@ export function BranchToolbarBranchSelector({
 
   const variant = variantProp ?? "toolbar";
   const isPanel = variant === "panel";
+  const tiles = useComposerTiles() && !isPanel;
   const queryClient = useQueryClient();
   const [isBranchMenuOpen, setIsBranchMenuOpen] = useState(false);
   const [isCreateBranchDialogOpen, setIsCreateBranchDialogOpen] = useState(false);
@@ -891,7 +897,11 @@ export function BranchToolbarBranchSelector({
         className={
           isPanel
             ? ENVIRONMENT_ROW_CLASS_NAME
-            : `${COMPOSER_TOOLBAR_PICKER_TRIGGER_CLASS_NAME} min-w-0 disabled:cursor-not-allowed disabled:opacity-50`
+            : tiles
+              ? composerTileTriggerClassName(
+                  `${COMPOSER_TILE_NAME_CLASS_NAME} justify-start disabled:cursor-not-allowed disabled:opacity-50`,
+                )
+              : `${COMPOSER_TOOLBAR_PICKER_TRIGGER_CLASS_NAME} min-w-0 disabled:cursor-not-allowed disabled:opacity-50`
         }
         disabled={(branchesQuery.isLoading && branches.length === 0) || isBranchActionPending}
       >
@@ -901,6 +911,14 @@ export function BranchToolbarBranchSelector({
             label={triggerLabel}
             trailing={<EnvironmentRowChevron />}
           />
+        ) : tiles ? (
+          <>
+            <GitBranchIcon className="size-3.5 shrink-0 text-muted-foreground" />
+            <span className="min-w-0 flex-1 truncate text-left" title={triggerLabel}>
+              {triggerLabel}
+            </span>
+            <ChevronDownIcon aria-hidden="true" className="size-3 shrink-0 text-muted-foreground" />
+          </>
         ) : (
           <>
             <GitBranchIcon className="size-3.5 shrink-0" />

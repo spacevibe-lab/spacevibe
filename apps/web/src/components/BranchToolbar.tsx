@@ -8,7 +8,7 @@ import type {
   ThreadId,
   RuntimeMode,
 } from "@spacevibe/contracts";
-import { HandIcon, WorktreeIcon } from "~/lib/icons";
+import { HandIcon, Key01Icon, LockIcon, UnlockIcon, WorktreeIcon } from "~/lib/icons";
 import { NamedIcon } from "~/lib/namedIcons";
 import { useCallback, useMemo, useState, type ReactNode } from "react";
 import { useAppSettings } from "~/appSettings";
@@ -38,6 +38,11 @@ import {
 } from "./BranchToolbarBranchSelector";
 import { COMPOSER_PICKER_TRIGGER_TEXT_CLASS_NAME } from "./chat/composerPickerStyles";
 import {
+  COMPOSER_TILE_ICON_CLASS_NAME,
+  COMPOSER_TILE_STATIC_CLASS_NAME,
+  useComposerTiles,
+} from "./chat/composerTiles";
+import {
   ENVIRONMENT_ROW_CLASS_NAME,
   ENVIRONMENT_ROW_ICON_CLASS_NAME,
   EnvironmentRowBody,
@@ -49,6 +54,7 @@ import { ComposerEnvironmentPicker } from "./chat/ComposerEnvironmentPicker";
 import { Button } from "./ui/button";
 import { Collapsible, CollapsiblePanel } from "./ui/collapsible";
 import { DisclosureChevron } from "./ui/DisclosureChevron";
+import { Tooltip, TooltipPopup, TooltipTrigger } from "./ui/tooltip";
 import {
   Menu,
   MenuItem,
@@ -64,6 +70,18 @@ function WorktreeGlyph({ className }: { className?: string }) {
   return <WorktreeIcon className={className} />;
 }
 
+/** The workspace composer's glyph for each permission level: closed, keyed, open. */
+function TileRuntimeModeIcon({ mode }: { mode: RuntimeMode }) {
+  const className = "size-3.5 shrink-0 opacity-100";
+  return mode === "full-access" ? (
+    <UnlockIcon className={cn(className, "text-[var(--runtime-full-access-accent)]")} />
+  ) : mode === "auto" ? (
+    <Key01Icon className={cn(className, "text-muted-foreground")} />
+  ) : (
+    <LockIcon className={cn(className, "text-muted-foreground")} />
+  );
+}
+
 function RuntimeModeMenuItem({
   mode,
   provider,
@@ -76,7 +94,31 @@ function RuntimeModeMenuItem({
   accent?: boolean;
 }) {
   const { t } = useTranslation();
-  const presentation = runtimeModePresentation(mode, provider, t);
+  const tiles = useComposerTiles();
+  const presentation = runtimeModePresentation(mode, provider, t, { workspaceComposer: tiles });
+  if (tiles) {
+    return (
+      <MenuRadioItem
+        value={mode}
+        preserveChildLayout
+        closeOnClick
+        className="runtime-mode-menu-item data-checked:bg-[var(--color-background-button-secondary-hover)]"
+      >
+        <span className="grid w-full min-w-0 flex-1 grid-cols-[0.875rem_minmax(0,1fr)] items-start gap-x-2">
+          <span className="flex h-5 items-center justify-center">
+            <TileRuntimeModeIcon mode={mode} />
+          </span>
+          <span className="flex min-w-0 flex-col">
+            <span>{presentation.label}</span>
+            {/* Secondary, not muted: the selected row's fill takes muted text under 4.5:1. */}
+            <span className="text-ui-sm leading-snug font-normal text-[var(--color-text-foreground-secondary)]">
+              {presentation.description}
+            </span>
+          </span>
+        </span>
+      </MenuRadioItem>
+    );
+  }
   return (
     <MenuRadioItem
       value={mode}
@@ -158,6 +200,8 @@ export function RuntimeUsageControls({
   hideLabel: hideLabelProp,
 }: RuntimeUsageControlsProps) {
   const { t } = useTranslation();
+  const tiles = useComposerTiles();
+  const [menuOpen, setMenuOpen] = useState(false);
 
   const autoModeAvailable =
     provider !== undefined &&
@@ -166,6 +210,7 @@ export function RuntimeUsageControls({
     runtimeMode ?? "approval-required",
     provider,
     t,
+    { workspaceComposer: tiles },
   );
   const runtimeModePending = activeRuntimeMode !== undefined && activeRuntimeMode !== runtimeMode;
   const pendingDescription = runtimeModePending
@@ -174,50 +219,94 @@ export function RuntimeUsageControls({
       })
     : "";
   const hideLabel = hideLabelProp ?? false;
+  const tileLabel = runtimeModePending
+    ? t("common:permissionsTooltipNextTurn", { value0: runtimePresentation.label })
+    : t("common:permissionsTooltip", { value0: runtimePresentation.label });
   return (
     <div className={cn("flex items-center gap-1.5 text-muted-foreground", className)}>
       {runtimeMode && onRuntimeModeChange ? (
-        <Menu>
-          <MenuTrigger
-            render={
-              <Button
-                size="sm"
-                variant="chrome"
-                className={cn(
-                  "min-w-0 shrink-0 justify-start gap-1.5 whitespace-nowrap px-2 [&_svg]:mx-0 sm:px-2.5",
-                  COMPOSER_PICKER_TRIGGER_TEXT_CLASS_NAME,
-                  // Neutral label; only the shield carries the level's colour.
-                  "text-[var(--color-text-foreground)]",
-                )}
-                title={t("common:clickToChangePermissions", {
-                  value0: runtimePresentation.label,
-                  value1: runtimePresentation.description,
-                  value2: pendingDescription,
-                })}
-              />
-            }
-          >
-            <span className="inline-flex items-center gap-1.5">
-              {runtimeMode === "full-access" ? (
-                <NamedIcon
-                  name="shield-access"
-                  className="size-3.5 shrink-0 text-[var(--runtime-full-access-accent)]"
-                />
-              ) : runtimeMode === "auto" ? (
-                <NamedIcon name="shield-code" className="size-3.5 shrink-0 text-muted-foreground" />
-              ) : (
-                <HandIcon className="size-3.5 shrink-0 text-muted-foreground" />
+        <Menu {...(tiles ? { onOpenChange: setMenuOpen } : {})}>
+          {tiles ? (
+            <Tooltip>
+              <TooltipTrigger
+                render={
+                  <MenuTrigger
+                    render={
+                      <Button
+                        size="icon-sm"
+                        variant="tile"
+                        className={COMPOSER_TILE_ICON_CLASS_NAME}
+                        aria-label={tileLabel}
+                        data-composer-permission-tile={runtimeMode}
+                      />
+                    }
+                  />
+                }
+              >
+                <TileRuntimeModeIcon mode={runtimeMode} />
+                {runtimeModePending ? (
+                  <span
+                    aria-hidden="true"
+                    data-composer-permission-pending=""
+                    className="absolute top-1 right-1 size-1.5 rounded-full bg-[var(--runtime-full-access-accent)]"
+                  />
+                ) : null}
+              </TooltipTrigger>
+              {menuOpen ? null : (
+                <TooltipPopup side="top" sideOffset={6} variant="picker">
+                  {tileLabel}
+                </TooltipPopup>
               )}
-              <span className={cn("truncate", hideLabel ? "sr-only" : "@max-[480px]:sr-only")}>
-                {runtimePresentation.label}
-                {runtimeModePending ? t("common:nextTurn") : ""}
+            </Tooltip>
+          ) : (
+            <MenuTrigger
+              render={
+                <Button
+                  size="sm"
+                  variant="chrome"
+                  className={cn(
+                    "min-w-0 shrink-0 justify-start gap-1.5 whitespace-nowrap px-2 [&_svg]:mx-0 sm:px-2.5",
+                    COMPOSER_PICKER_TRIGGER_TEXT_CLASS_NAME,
+                    // Neutral label; only the shield carries the level's colour.
+                    "text-[var(--color-text-foreground)]",
+                  )}
+                  title={t("common:clickToChangePermissions", {
+                    value0: runtimePresentation.label,
+                    value1: runtimePresentation.description,
+                    value2: pendingDescription,
+                  })}
+                />
+              }
+            >
+              <span className="inline-flex items-center gap-1.5">
+                {runtimeMode === "full-access" ? (
+                  <NamedIcon
+                    name="shield-access"
+                    className="size-3.5 shrink-0 text-[var(--runtime-full-access-accent)]"
+                  />
+                ) : runtimeMode === "auto" ? (
+                  <NamedIcon
+                    name="shield-code"
+                    className="size-3.5 shrink-0 text-muted-foreground"
+                  />
+                ) : (
+                  <HandIcon className="size-3.5 shrink-0 text-muted-foreground" />
+                )}
+                <span className={cn("truncate", hideLabel ? "sr-only" : "@max-[480px]:sr-only")}>
+                  {runtimePresentation.label}
+                  {runtimeModePending ? t("common:nextTurn") : ""}
+                </span>
               </span>
-            </span>
-          </MenuTrigger>
+            </MenuTrigger>
+          )}
           <ComposerPickerMenuPopup
             align="start"
             side="top"
-            className="runtime-mode-menu w-[26rem] min-w-[26rem]"
+            className={
+              tiles
+                ? "runtime-mode-menu !w-[min(20rem,92vw)] !min-w-[min(20rem,92vw)]"
+                : "runtime-mode-menu w-[26rem] min-w-[26rem]"
+            }
           >
             <MenuRadioGroup
               className="flex flex-col gap-1"
@@ -277,12 +366,16 @@ export default function BranchToolbar({
   fixedLocalWorkspaceCwd,
 }: BranchToolbarProps) {
   const { t } = useTranslation();
+  const composerTiles = useComposerTiles();
 
   const handoffBusy = handoffBusyProp ?? false;
   const variant = variantProp ?? "toolbar";
   const showBranchSelector = showBranchSelectorProp ?? true;
   const showEnvironmentPicker = showEnvironmentPickerProp ?? true;
   const isPanel = variant === "panel";
+  // The workspace composer reads branch first, then where the chat runs, and lays both
+  // tiles out in its own wrapping row.
+  const tiles = composerTiles && !isPanel;
   const setThreadWorkspaceAction = useStore((store) => store.setThreadWorkspace);
   const draftThread = useComposerDraftStore((store) => store.getDraftThread(threadId));
   const setDraftThreadContext = useComposerDraftStore((store) => store.setDraftThreadContext);
@@ -482,73 +575,88 @@ export default function BranchToolbar({
 
   if (!activeThreadId || !activeProject) return null;
 
+  const environmentControl = !showEnvironmentPicker ? null : showEnvPicker ? (
+    <ComposerEnvironmentPicker
+      environmentPresentation={environmentPresentation}
+      onEnvModeChange={onEnvModeChange}
+      canSwitchToWorktree={canSwitchToWorktree}
+      canHandoffToLocal={canHandoffToLocal}
+      canHandoffToWorktree={canHandoffToWorktree}
+      onHandoffToLocal={onHandoffToLocal}
+      onHandoffToWorktree={onHandoffToWorktree}
+      handoffBusy={handoffBusy}
+      isPanel={isPanel}
+    >
+      {/* Rate limits are noise while drafting a new chat — no session has run yet. */}
+      {hasServerThread ? (
+        <>
+          <MenuSeparator />
+
+          <Collapsible open={rateLimitsOpen} onOpenChange={setRateLimitsOpen}>
+            <MenuItem closeOnClick={false} onClick={() => setRateLimitsOpen((open) => !open)}>
+              <NamedIcon name="clock" className="size-3.5 text-muted-foreground" />
+              <span className="min-w-0 flex-1 truncate">{t("common:rateLimitsRemaining")}</span>
+              <DisclosureChevron open={rateLimitsOpen} className="text-muted-foreground" />
+            </MenuItem>
+            <CollapsiblePanel>
+              <ProviderUsagePanelContent
+                provider={activeProvider}
+                rateLimits={usageSummary.rateLimits}
+                usageLines={usageSummary.usageLines}
+                notice={usageSummary.usageNotice}
+                isLoading={usageSummary.isLoading}
+                resetCredits={usageSummary.resetCredits}
+                resetCreditsSurface="popover"
+                learnMoreHref={usageSummary.learnMoreHref}
+                showTitle={false}
+                showLearnMore={true}
+                className="px-2 pb-1 pt-1"
+              />
+            </CollapsiblePanel>
+          </Collapsible>
+        </>
+      ) : null}
+    </ComposerEnvironmentPicker>
+  ) : isPanel ? (
+    <div className={cn(ENVIRONMENT_ROW_CLASS_NAME, "cursor-default hover:bg-transparent")}>
+      <EnvironmentRowBody
+        icon={<WorktreeGlyph className={ENVIRONMENT_ROW_ICON_CLASS_NAME} />}
+        label={environmentPresentation.shortLabel}
+      />
+    </div>
+  ) : tiles ? (
+    <span data-composer-run-in="" className={cn(COMPOSER_TILE_STATIC_CLASS_NAME, "shrink-0")}>
+      <WorktreeGlyph className="size-3.5 text-muted-foreground" />
+      {environmentPresentation.shortLabel}
+    </span>
+  ) : (
+    <span className="inline-flex items-center gap-2 px-1.5 text-ui-sm font-normal text-muted-foreground">
+      <WorktreeGlyph className="size-3.5" />
+      {environmentPresentation.shortLabel}
+    </span>
+  );
+
   return (
     <div
       className={cn(
         isPanel
           ? "flex w-full flex-col gap-0.5"
-          : "mx-auto flex w-full items-center justify-between px-3 pb-1.5 pt-1",
-        className,
+          : tiles
+            ? "contents"
+            : "mx-auto flex w-full items-center justify-between px-3 pb-1.5 pt-1",
+        !tiles && className,
       )}
     >
-      <div className={isPanel ? "flex flex-col gap-0.5" : "flex w-full min-w-0 items-center gap-2"}>
-        {!showEnvironmentPicker ? null : showEnvPicker ? (
-          <ComposerEnvironmentPicker
-            environmentPresentation={environmentPresentation}
-            onEnvModeChange={onEnvModeChange}
-            canSwitchToWorktree={canSwitchToWorktree}
-            canHandoffToLocal={canHandoffToLocal}
-            canHandoffToWorktree={canHandoffToWorktree}
-            onHandoffToLocal={onHandoffToLocal}
-            onHandoffToWorktree={onHandoffToWorktree}
-            handoffBusy={handoffBusy}
-            isPanel={isPanel}
-          >
-            {/* Rate limits are noise while drafting a new chat — no session has run yet. */}
-            {hasServerThread ? (
-              <>
-                <MenuSeparator />
-
-                <Collapsible open={rateLimitsOpen} onOpenChange={setRateLimitsOpen}>
-                  <MenuItem closeOnClick={false} onClick={() => setRateLimitsOpen((open) => !open)}>
-                    <NamedIcon name="clock" className="size-3.5 text-muted-foreground" />
-                    <span className="min-w-0 flex-1 truncate">
-                      {t("common:rateLimitsRemaining")}
-                    </span>
-                    <DisclosureChevron open={rateLimitsOpen} className="text-muted-foreground" />
-                  </MenuItem>
-                  <CollapsiblePanel>
-                    <ProviderUsagePanelContent
-                      provider={activeProvider}
-                      rateLimits={usageSummary.rateLimits}
-                      usageLines={usageSummary.usageLines}
-                      notice={usageSummary.usageNotice}
-                      isLoading={usageSummary.isLoading}
-                      resetCredits={usageSummary.resetCredits}
-                      resetCreditsSurface="popover"
-                      learnMoreHref={usageSummary.learnMoreHref}
-                      showTitle={false}
-                      showLearnMore={true}
-                      className="px-2 pb-1 pt-1"
-                    />
-                  </CollapsiblePanel>
-                </Collapsible>
-              </>
-            ) : null}
-          </ComposerEnvironmentPicker>
-        ) : isPanel ? (
-          <div className={cn(ENVIRONMENT_ROW_CLASS_NAME, "cursor-default hover:bg-transparent")}>
-            <EnvironmentRowBody
-              icon={<WorktreeGlyph className={ENVIRONMENT_ROW_ICON_CLASS_NAME} />}
-              label={environmentPresentation.shortLabel}
-            />
-          </div>
-        ) : (
-          <span className="inline-flex items-center gap-2 px-1.5 text-ui-sm font-normal text-muted-foreground">
-            <WorktreeGlyph className="size-3.5" />
-            {environmentPresentation.shortLabel}
-          </span>
-        )}
+      <div
+        className={
+          isPanel
+            ? "flex flex-col gap-0.5"
+            : tiles
+              ? "contents"
+              : "flex w-full min-w-0 items-center gap-2"
+        }
+      >
+        {tiles ? null : environmentControl}
 
         {showBranchSelector ? (
           /* ChatView stays mounted while the route switches threads. Reset the selector's
@@ -570,6 +678,7 @@ export default function BranchToolbar({
             {...(onComposerFocusRequest ? { onComposerFocusRequest } : {})}
           />
         ) : null}
+        {tiles ? environmentControl : null}
       </div>
     </div>
   );

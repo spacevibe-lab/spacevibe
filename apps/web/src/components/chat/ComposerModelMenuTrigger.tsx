@@ -22,6 +22,11 @@ import {
   COMPOSER_MUTED_ACCENT_TEXT_CLASS_NAME,
   COMPOSER_PICKER_TRIGGER_TEXT_CLASS_NAME,
 } from "./composerPickerStyles";
+import {
+  COMPOSER_TILE_INSET_CLASS_NAME,
+  COMPOSER_TILE_LABEL_CLASS_NAME,
+  useComposerTiles,
+} from "./composerTiles";
 import { getProviderIconClassName } from "./ProviderModelPicker";
 import { useTranslation } from "~/i18n";
 
@@ -59,6 +64,7 @@ export function ComposerModelMenuTrigger(props: {
   shortcutLabel?: string | null | undefined;
 }) {
   const { t } = useTranslation();
+  const tiles = useComposerTiles();
 
   const freezesLabel = props.isMenuOpen && Boolean(props.openPlaceholderLabel);
   // Opening must not move the trigger at all: Base UI opens on mousedown and cancels the
@@ -89,17 +95,38 @@ export function ComposerModelMenuTrigger(props: {
   const triggerButton = (
     <Button
       size="sm"
-      variant="chrome"
+      variant={tiles ? "tile" : "chrome"}
       disabled={props.disabled ?? false}
       className={cn(
-        "min-w-0 max-w-full shrink justify-start gap-1.5 whitespace-nowrap px-2 sm:px-2.5 [&_svg]:mx-0",
-        COMPOSER_PICKER_TRIGGER_TEXT_CLASS_NAME,
-        COMPOSER_TOOLBAR_CAPSULE_HOVER_CLASS_NAME,
+        "min-w-0 max-w-full shrink justify-start gap-1.5 whitespace-nowrap",
+        tiles
+          ? COMPOSER_TILE_LABEL_CLASS_NAME
+          : [
+              "px-2 sm:px-2.5 [&_svg]:mx-0",
+              COMPOSER_PICKER_TRIGGER_TEXT_CLASS_NAME,
+              COMPOSER_TOOLBAR_CAPSULE_HOVER_CLASS_NAME,
+            ],
       )}
       aria-label={t("chat:modelEffort_changeModelAndReasoning")}
       {...(hiddenTriggerTitle.length > 0 ? { title: hiddenTriggerTitle } : {})}
     />
   );
+
+  // Tiles put the bolt in its own badge after the effort pill, in the full-access accent.
+  const speedBadgeToneClassName = tiles
+    ? "text-[var(--runtime-full-access-accent)]"
+    : "text-[var(--color-text-foreground)]";
+  const speedBadge = label.showsUltrafastBadge ? (
+    <>
+      <UltrafastModeIcon className={speedBadgeToneClassName} />
+      <span className="sr-only">{t("chat:traitsPicker_ultrafast")}</span>
+    </>
+  ) : label.showsFastBadge ? (
+    <FastModeBadgeIcon
+      notice={props.fastModeNotice}
+      className={cn(tiles ? "size-3" : "size-3.5", "shrink-0 opacity-100", speedBadgeToneClassName)}
+    />
+  ) : null;
 
   const triggerContent = (
     <span className="flex min-w-0 items-center gap-1.5">
@@ -139,24 +166,26 @@ export function ComposerModelMenuTrigger(props: {
           >
             {label.modelLabel}
           </span>
-          {label.showsUltrafastBadge ? (
-            <>
-              <UltrafastModeIcon className="text-[var(--color-text-foreground)]" />
-              <span className="sr-only">{t("chat:traitsPicker_ultrafast")}</span>
-            </>
-          ) : label.showsFastBadge ? (
-            <FastModeBadgeIcon
-              notice={props.fastModeNotice}
-              className="size-3.5 shrink-0 text-[var(--color-text-foreground)] opacity-100"
-            />
-          ) : null}
+          {tiles ? null : speedBadge}
           {label.statusLabel ? (
-            <>
-              <span aria-hidden="true" className={TRIGGER_TRAIT_LABEL_CLASS_NAME}>
-                ·
+            tiles ? (
+              <span
+                data-composer-effort-pill=""
+                className={cn(COMPOSER_TILE_INSET_CLASS_NAME, "px-1.5")}
+              >
+                {label.statusLabel}
               </span>
-              <span className={TRIGGER_TRAIT_LABEL_CLASS_NAME}>{label.statusLabel}</span>
-            </>
+            ) : (
+              <>
+                <span aria-hidden="true" className={TRIGGER_TRAIT_LABEL_CLASS_NAME}>
+                  ·
+                </span>
+                <span className={TRIGGER_TRAIT_LABEL_CLASS_NAME}>{label.statusLabel}</span>
+              </>
+            )
+          ) : null}
+          {tiles && speedBadge ? (
+            <span className={cn(COMPOSER_TILE_INSET_CLASS_NAME, "w-5")}>{speedBadge}</span>
           ) : null}
           {label.contextWindowLabel ? (
             <span

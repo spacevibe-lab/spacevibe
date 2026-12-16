@@ -7,6 +7,7 @@
 import { memo, useEffect, useRef, type ReactNode } from "react";
 
 import { cn } from "~/lib/utils";
+import { SWITCH_THUMB_CLASS_NAME, SWITCH_TRACK_CLASS_NAME } from "../ui/switch";
 import {
   Command,
   CommandGroup,
@@ -42,6 +43,11 @@ export type ComposerMenuPanelRow = {
   /** Right-aligned metadata (path, scope, shortcut, chevron, check). */
   trailing?: ReactNode;
   disabled?: boolean;
+  /** `tiles` appearance: dimmed text on a second line under the title. */
+  description?: string | null;
+  /** The row is an on/off setting. A `switch` draws one at the row's end; a `check` leaves
+   *  the mark to `trailing`. Both expose `aria-checked`. */
+  toggle?: { kind: "switch" | "check"; checked: boolean };
 };
 
 export type ComposerMenuPanelGroup = {
@@ -61,7 +67,10 @@ export function ComposerMenuPanel(props: {
   status?: ReactNode;
   listClassName?: string;
   surfaceClassName?: string;
+  /** `tiles`: the workspace composer's menu rows (28px, ink titles, groups split by space). */
+  appearance?: "tiles";
 }) {
+  const tiles = props.appearance === "tiles";
   const rowRefs = useRef<Record<string, HTMLElement | null>>({});
   const hasRows = props.groups.some((group) => group.rows.length > 0);
   const activeRowId = props.activeRowId;
@@ -87,7 +96,13 @@ export function ComposerMenuPanel(props: {
           <CommandList className={cn("max-h-72 scroll-py-1 p-1", props.listClassName)}>
             {props.groups.map((group, groupIndex) => (
               <div key={group.id}>
-                {groupIndex > 0 ? <CommandSeparator className="my-0.5" /> : null}
+                {groupIndex > 0 ? (
+                  tiles ? (
+                    <div aria-hidden="true" className="h-2" />
+                  ) : (
+                    <CommandSeparator className="my-0.5" />
+                  )
+                ) : null}
                 <CommandGroup>
                   {group.label ? (
                     <CommandGroupLabel className={COMPOSER_MENU_PANEL_GROUP_LABEL_CLASS_NAME}>
@@ -98,6 +113,7 @@ export function ComposerMenuPanel(props: {
                     <ComposerMenuPanelItem
                       key={row.id}
                       row={row}
+                      tiles={tiles}
                       isActive={props.activeRowId === row.id}
                       rowRef={(node) => {
                         rowRefs.current[row.id] = node;
@@ -125,12 +141,14 @@ export function ComposerMenuPanel(props: {
 // `rowRef` alone. Do not collapse these back into a `props` parameter.
 const ComposerMenuPanelItem = memo(function ComposerMenuPanelItem({
   row,
+  tiles,
   isActive,
   rowRef,
   onHighlight,
   onSelect,
 }: {
   row: ComposerMenuPanelRow;
+  tiles: boolean;
   isActive: boolean;
   rowRef: (node: HTMLElement | null) => void;
   onHighlight: (rowId: string | null) => void;
@@ -141,8 +159,15 @@ const ComposerMenuPanelItem = memo(function ComposerMenuPanelItem({
       ref={rowRef}
       value={row.id}
       disabled={row.disabled ?? false}
+      {...(row.toggle
+        ? {
+            "aria-checked": row.toggle.checked,
+            ...(row.toggle.kind === "switch" ? { role: "switch" } : {}),
+          }
+        : {})}
       className={cn(
         COMPOSER_COMMAND_MENU_ITEM_CLASS_NAME,
+        tiles && "min-h-7 rounded-md pointer-coarse:min-h-11",
         isActive && COMPOSER_COMMAND_MENU_ITEM_ACTIVE_CLASS_NAME,
         row.disabled && "cursor-default opacity-70 hover:bg-transparent",
       )}
@@ -168,8 +193,26 @@ const ComposerMenuPanelItem = memo(function ComposerMenuPanelItem({
         </span>
       )}
       <div className="min-w-0 flex flex-1 items-center gap-3">
-        <div className="min-w-0 flex flex-1 items-center gap-1.5 overflow-hidden">
-          <span className="shrink-0 text-ui-sm font-medium text-muted-foreground">{row.title}</span>
+        <div
+          className={cn(
+            "min-w-0 flex flex-1 overflow-hidden",
+            tiles ? "flex-col" : "items-center gap-1.5",
+          )}
+        >
+          <span
+            className={
+              tiles
+                ? "truncate text-ui text-[var(--color-text-foreground)]"
+                : "shrink-0 text-ui-sm font-medium text-muted-foreground"
+            }
+          >
+            {row.title}
+          </span>
+          {row.description ? (
+            <span className="text-ui-sm leading-4 text-[var(--color-text-foreground-secondary)]">
+              {row.description}
+            </span>
+          ) : null}
           {row.secondary ? (
             <span className="truncate text-ui-sm text-[var(--color-text-foreground-tertiary)]">
               {row.secondary}
@@ -181,6 +224,24 @@ const ComposerMenuPanelItem = memo(function ComposerMenuPanelItem({
             {row.trailing}
           </span>
         )}
+        {row.toggle?.kind === "switch" ? (
+          // Drawn only: the row itself is the switch.
+          <span
+            aria-hidden="true"
+            className={cn(
+              SWITCH_TRACK_CLASS_NAME,
+              "[--thumb-size:--spacing(3)] sm:[--thumb-size:--spacing(3)]",
+            )}
+            {...(row.toggle.checked ? { "data-checked": "" } : { "data-unchecked": "" })}
+          >
+            <span
+              className={cn(
+                SWITCH_THUMB_CLASS_NAME,
+                row.toggle.checked && "translate-x-[calc(var(--thumb-size)-4px)]",
+              )}
+            />
+          </span>
+        ) : null}
       </div>
     </CommandItem>
   );

@@ -1,7 +1,7 @@
 // FILE: useTemporaryThreadLifecycle.ts
 // Purpose: Deletes temporary threads when focus leaves them.
 // Layer: Web route lifecycle hook
-// Exports: useTemporaryThreadLifecycle
+// Exports: useTemporaryThreadLifecycle, keepTemporaryThread
 
 import type { ThreadId } from "@spacevibe/contracts";
 import { useEffect, useRef } from "react";
@@ -15,6 +15,22 @@ import { useStore } from "../store";
 import { useTemporaryThreadStore } from "../temporaryThreadStore";
 import { useTerminalStateStore } from "../terminalStateStore";
 import { getThreadFromState } from "../threadDerivation";
+
+/**
+ * Turns a temporary chat back into a saved one. The hook below re-reads "was temporary" only
+ * when the marker store changes, and a reload drops the marker while the draft keeps its flag,
+ * so this marks before it clears: clearing alone would change nothing and the hook would still
+ * delete the chat on leave.
+ */
+export function keepTemporaryThread(threadId: ThreadId): void {
+  const drafts = useComposerDraftStore.getState();
+  if (drafts.getDraftThread(threadId)) {
+    drafts.setDraftThreadContext(threadId, { isTemporary: false });
+  }
+  const temporary = useTemporaryThreadStore.getState();
+  temporary.markTemporaryThread(threadId);
+  temporary.clearTemporaryThread(threadId);
+}
 
 export function useTemporaryThreadLifecycle(activeThreadId: ThreadId | null): void {
   const clearDraftThread = useComposerDraftStore((store) => store.clearDraftThread);

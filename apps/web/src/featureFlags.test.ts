@@ -12,6 +12,7 @@ import {
   isWorkspaceDiffPaneEnabled,
   isWorkspaceModelMenuEnabled,
   isWorkspaceRightPanelEnabled,
+  isWorkspaceComposerEnabled,
   isWorkspaceSidebarEnabled,
   isWorkspaceTokensEnabled,
   isWorkspaceTopBarEnabled,
@@ -99,6 +100,12 @@ describe("workspace sidebar dev switch", () => {
     expect(isWorkspaceSidebarEnabled({ "workspace-sidebar": true }, false)).toBe(false);
     expect(isWorkspaceSidebarEnabled({ "workspace-sidebar": false }, true)).toBe(false);
     expect(isWorkspaceSidebarEnabled({ "workspace-sidebar": true }, true)).toBe(true);
+  });
+
+  it("keeps the workspace composer off outside dev builds", () => {
+    expect(isWorkspaceComposerEnabled({ "workspace-composer": true }, false)).toBe(false);
+    expect(isWorkspaceComposerEnabled({ "workspace-composer": false }, true)).toBe(false);
+    expect(isWorkspaceComposerEnabled({ "workspace-composer": true }, true)).toBe(true);
   });
 });
 

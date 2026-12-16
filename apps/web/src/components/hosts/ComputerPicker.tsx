@@ -19,6 +19,7 @@ import { isHostSettingsSection, type SettingsSectionId } from "../../settingsNav
 import { PickerTriggerButton } from "../chat/PickerTriggerButton";
 import { ComposerPickerMenuPopup } from "../chat/ComposerPickerMenuPopup";
 import { COMPOSER_TOOLBAR_CHIP_TRIGGER_CLASS_NAME } from "../chat/composerPickerStyles";
+import { composerTileTriggerClassName, useComposerTiles } from "../chat/composerTiles";
 import { Menu, MenuItem, MenuSeparator, MenuTrigger } from "../ui/menu";
 import { toastManager } from "../ui/toast";
 import { settleAfter } from "~/lib/settle";
@@ -368,8 +369,11 @@ export function NewChatComputerPicker() {
   const { computers, sessions, localId, currentId, navigate, reconnect } = useWorkspaceComputers();
   const { handleNewChat } = useHandleNewChat();
   const [busy, setBusy] = useState(false);
+  const tiles = useComposerTiles();
   const frame = readWorkspaceFrame();
   if (readExecutionContext()?.controller.capabilities.remoteConnections !== true) return null;
+  // The workspace composer shows where the chat runs only once there is a second computer.
+  if (tiles && computers.length < 2) return null;
   const select = async (environmentId: string) => {
     if (busy || environmentId === currentId) return;
     setBusy(true);
@@ -405,9 +409,11 @@ export function NewChatComputerPicker() {
       onManage={() => navigate("/settings?section=connections")}
       onReconnect={reconnect}
       // Same icon, primary text, capsule hover and no chevron as the project chip beside it.
-      triggerClassName={COMPOSER_TOOLBAR_CHIP_TRIGGER_CLASS_NAME}
+      triggerClassName={
+        tiles ? composerTileTriggerClassName("shrink-0") : COMPOSER_TOOLBAR_CHIP_TRIGGER_CLASS_NAME
+      }
       triggerIcon={<DeviceComputerIcon className="size-3.5" />}
-      hideChevron
+      hideChevron={!tiles}
     />
   );
 }

@@ -8,6 +8,7 @@ import { Loader2Icon, MicIcon } from "~/lib/icons";
 import { cn } from "~/lib/utils";
 import { Button } from "../ui/button";
 import { COMPOSER_ACTION_CIRCLE_CLASS_NAME } from "./composerPickerStyles";
+import { COMPOSER_TILE_ICON_CLASS_NAME, useComposerTiles } from "./composerTiles";
 
 export const ComposerVoiceButton = function ComposerVoiceButton(props: {
   /** `circle`: plain icon beside the send button (chat composers). */
@@ -23,6 +24,7 @@ export const ComposerVoiceButton = function ComposerVoiceButton(props: {
 
   const isBusy = props.isTranscribing || props.isStarting === true;
   const circle = props.appearance === "circle";
+  const tiles = useComposerTiles() && circle;
   const label = props.isTranscribing
     ? t("chat:composer_transcribingVoice")
     : props.isStarting
@@ -34,8 +36,14 @@ export const ComposerVoiceButton = function ComposerVoiceButton(props: {
   return (
     <Button
       size="icon-sm"
-      variant={circle ? "circle" : "ghost"}
-      className={circle ? COMPOSER_ACTION_CIRCLE_CLASS_NAME : "shrink-0 rounded-md"}
+      variant={tiles ? "tile" : circle ? "circle" : "ghost"}
+      className={
+        tiles
+          ? COMPOSER_TILE_ICON_CLASS_NAME
+          : circle
+            ? COMPOSER_ACTION_CIRCLE_CLASS_NAME
+            : "shrink-0 rounded-md"
+      }
       disabled={props.disabled || isBusy}
       aria-label={label}
       title={label}
