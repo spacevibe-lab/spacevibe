@@ -5,6 +5,7 @@ import { CheckIcon, ChevronDownIcon, HandoffIcon, WorktreeIcon } from "~/lib/ico
 import { NamedIcon } from "~/lib/namedIcons";
 import type { ThreadEnvironmentPresentation } from "~/lib/threadEnvironment";
 import { COMPOSER_TOOLBAR_PICKER_TRIGGER_CLASS_NAME } from "./composerPickerStyles";
+import { composerTileTriggerClassName, useComposerTiles } from "./composerTiles";
 import { ComposerPickerMenuPopup } from "./ComposerPickerMenuPopup";
 import {
   ENVIRONMENT_ROW_CLASS_NAME,
@@ -79,6 +80,12 @@ export function ComposerEnvironmentPicker({
   children,
 }: ComposerEnvironmentPickerProps) {
   const { t } = useTranslation();
+  const tiles = useComposerTiles() && !isPanel;
+  // A worktree that does not exist yet is named for what sending will do.
+  const tileLabel =
+    environmentPresentation.workspaceState === "worktree-pending"
+      ? t("chat:general_newWorktree")
+      : environmentPresentation.shortLabel;
 
   const envGlyph = (className: string) =>
     environmentPresentation.mode === "local" ? (
@@ -93,10 +100,13 @@ export function ComposerEnvironmentPicker({
         render={
           <button
             type="button"
+            {...(tiles ? { "data-composer-run-in": "" } : {})}
             className={
               isPanel
                 ? ENVIRONMENT_ROW_CLASS_NAME
-                : `${COMPOSER_TOOLBAR_PICKER_TRIGGER_CLASS_NAME} shrink-0`
+                : tiles
+                  ? composerTileTriggerClassName("shrink-0")
+                  : `${COMPOSER_TOOLBAR_PICKER_TRIGGER_CLASS_NAME} shrink-0`
             }
           />
         }
@@ -107,6 +117,12 @@ export function ComposerEnvironmentPicker({
             label={environmentPresentation.shortLabel}
             trailing={<EnvironmentRowChevron />}
           />
+        ) : tiles ? (
+          <>
+            {envGlyph("size-3.5 text-muted-foreground")}
+            {tileLabel}
+            <ChevronDownIcon aria-hidden="true" className="size-3 text-muted-foreground" />
+          </>
         ) : (
           <>
             {envGlyph("size-3.5")}

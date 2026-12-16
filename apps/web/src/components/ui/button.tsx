@@ -102,6 +102,13 @@ const buttonVariants = cva(
           "rounded-full border-transparent bg-transparent text-[var(--color-text-foreground)] transition-colors focus-visible:ring-[color:var(--color-border-focus)] focus-visible:ring-offset-0 [:hover,[data-pressed]]:bg-[var(--color-background-button-secondary-hover)]",
         // The composer's send (and its in-place stop): the accent fill, dimmed while disabled.
         send: "rounded-full border-transparent bg-[var(--primary)] text-[var(--primary-foreground)] transition-[transform,opacity] duration-150 hover:scale-105 disabled:opacity-20 disabled:hover:scale-100",
+        // Workspace redesign composer (DESIGN.md section 9): a filled control on the field role,
+        // with the open-item fill layered over it on hover and while its menu is open.
+        tile: "border-transparent bg-[var(--color-background-control-opaque)] text-[var(--color-text-foreground)] transition-colors focus-visible:ring-[color:var(--color-border-focus)] focus-visible:ring-offset-0 [:hover,[data-pressed],[data-popup-open],[aria-expanded=true]]:[background-image:linear-gradient(var(--open-item),var(--open-item))]",
+        // That composer's square send (and its in-place stop): the accent fill, the neutral
+        // tile tone while disabled.
+        "tile-send":
+          "border-transparent bg-[var(--primary)] text-[var(--primary-foreground)] transition-colors focus-visible:ring-[color:var(--color-border-focus)] [:hover,[data-pressed]]:bg-primary-hover disabled:bg-[var(--color-background-control-opaque)] disabled:text-muted-foreground disabled:opacity-100 disabled:[background-image:linear-gradient(var(--open-item),var(--open-item))]",
         // Second tier: accent text on a low-opacity accent fill. Colours come from the
         // `--primary-tint*` tokens in index.css, which follow the user's accent.
         tint: "border-transparent bg-primary-tint text-primary-tint-foreground [:hover,[data-pressed]]:bg-primary-tint-hover",

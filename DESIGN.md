@@ -292,7 +292,7 @@ The sidebar and right dock are the only two cards in the frame: 16px radius, 1px
 
 #### Composer
 
-The prompt input of the chat column. It sits on the panel background so it lifts off the flat main column.
+The prompt input of the chat column. It sits on the panel background so it lifts off the flat main column. The rules below are the shipped composer; with the dev-only `workspace-composer` switch on, its controls, context row, `+` menu and tray follow **Composer** in [9. Approved direction](#9-approved-direction-workspace-redesign) instead.
 
 - **Empty landing.** One card directly under the heading "What are we building?", centred, at most 560px wide, with no logo above the heading, no project name in it and no grey tray. Inside a thread the composer keeps its place at the bottom and its tray.
 - **Context row.** Under the landing card, centred: project, branch, "New worktree", "Don't save", in that order. The project and branch chips truncate first; the two toggles never shrink.
@@ -448,10 +448,10 @@ Built behind the same switch, for the dark SpaceVibe preset only: `[data-workspa
 
 | Radius | Roles                                                              | Replaces                  |
 | ------ | ------------------------------------------------------------------ | ------------------------- |
-| 8px    | Buttons, fields, rows, chips, tabs, tooltips, icon buttons         | 10px buttons, 12px fields |
+| 8px    | Buttons, fields, rows, chips, tabs, tooltips, icon buttons, send   | 10px buttons, 12px fields |
 | 12px   | Menus, popovers, toasts, the outcome card                          | 14px menus                |
 | 16px   | Sidebar card, right panel card, composer, dialogs, the user bubble | 22px dialogs              |
-| Pill   | Send, the solid primary button                                     | Same                      |
+| Pill   | The solid primary button (the composer's send is an 8px square)    | Same                      |
 
 ### Frame
 
@@ -477,7 +477,14 @@ Built behind the same switch, for the dark SpaceVibe preset only: `[data-workspa
   - **Right-panel toggle.** Carries the rate-limit attention dot that the Environment toggle carries today.
   - **Leaves the top bar.** Project scripts (they run from Environment › Actions and their keybindings), handoff (the composer model picker switches the agent on the next send; the thread context menu keeps both handoff kinds), open in editor and provider usage (Environment › Editor and Usage), the design canvas and the Environment toggle (both become right-panel tabs). The Hub and Library toggles go with Hubs (D48). Find in thread keeps its ⌘F bar; it was never a top-bar control.
 - **User prompt.** A right-aligned bubble (#242426, 16px radius, at most 80% of the lane). Replaces the outcome-first "no bubble" prompt line.
-- **Composer.** As in [Composer](#composer), with a context strip under it: branch and worktree controls.
+- **Composer.** Built behind the dev-only `workspace-composer` switch (`apps/web/src/featureFlags.ts`; `components/chat/composerTiles.ts`), on the landing and inside a thread. What [Composer](#composer) says about the card, the landing heading and the placeholder stands; the controls change:
+  - **Tiles.** Every control is a 28px tile with an 8px radius on the field fill, with the open-item fill layered over it on hover and while its menu is open (`Button variant="tile"`). Keyboard focus is the standard ring. There is no tray and no single-row layout.
+  - **Action row.** Left: `+`, the Plan or Debug tile while that mode is on (a click returns to normal), the model tile, the permission tile, then the context meter and the plan sidebar button when they exist. Right: the mic, then a 32px square send: neutral while there is nothing to send, the accent once there is (`Button variant="tile-send"`). Stop and Resume take the same square; Next question, Submit answers and the Implement split keep their labels at 32px with the 8px radius. Nothing moves below the card when the composer is narrow.
+  - **Model tile.** Maker logo, model name, then the effort in an inner pill on the open-item fill (8px radius, secondary text) and, while Fast is on, a bolt badge in `--runtime-full-access-accent`. Only the model name truncates.
+  - **Permission tile.** Icon only: `lock` for Ask for approval, `key-round` for Approve for me, `lock-open` in `--runtime-full-access-accent` for Full access (the level's name here; "Unrestricted" goes at cut-over). The accessible name and tooltip read "Permissions: <level>"; a change that waits for the next turn adds "Applies next turn" and a corner dot. The popover is 320px: icon, name and description per level, descriptions in `--color-text-foreground-secondary` so the selected row stays at 4.5:1.
+  - **Context tiles.** Centred under the card, wrapping: the computer (only when a second computer is connected), project, branch, then where the chat runs: "Local" or "New worktree" (an existing worktree reads "Worktree"). Without git, the project tile alone. Project and branch keep at least 120px before the row wraps, then end in "…". Inside a thread the same strip holds branch and run-in.
+  - **`+` menu.** 280px, 12px radius, 28px rows, two groups split by space. Files and folders, Attach app, Goal with its description; then Plan mode and Debug mode as one-of check rows, Fast mode and Temporary chat as switches. Temporary chat shows only for a draft with no messages.
+  - **Temporary chat.** While on, an icon-only tile in the accent text colour ends the context row, and the thread's context strip after the first send. It is an action, not a toggle: its accessible name is its tooltip ("Not saved: deleted when you leave. Click to keep it."), and a click keeps the chat.
 - **Outcome card.** Ships with the redesign (D52): the `chat-outcome-first` switch turns on at the same cut-over as the workspace switches, so the done state shows the card from [Chat transcript](#chat-transcript), at the 12px radius in Radii. Before that cut-over the outcome-first spec finishes its open items (real-instance screenshots) and the owner accepts it; until then the card stays behind its dev-only switch.
 - **Terminal.** A 240px strip across the bottom of the main column, #171717 (the terminal token), no line above it, a row of terminal tabs with new and close. ⌘J and the top-bar terminal toggle open it in place of today's full-column overlay, with the chat still visible. The overlay's terminal-only layout becomes a maximize button on the strip that grows it to the full column and back. The strip keeps what the overlay terminal has today: several terminals as tabs, terminal search, scroll to bottom, Add to chat from a selection, session exit and retire handling. The right-panel Terminal pane kind stays in the `+` menu for a terminal beside the chat (D51).
 - **Right panel.** Tabs are the open panes, as the code already works: icon and label each, the active tab on the open-item fill with a close button, `+` for Add panel, overflow into a trailing button, maximize and collapse at the right end. Tab labels keep the code's names ("Diff", "Explorer"); the `+` menu uses the names the empty panel's launcher already shows (Review, Files, Source control), so both entry points read the same. This section covers the panel's frame, the Environment pane and how Design opens; the contents of every other pane kind belong to a separate "Right panel contents" spec (D71), and the Diff drawn in the mocks is a sketch, not a build target. The `+` menu adds these pane kinds:

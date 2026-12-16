@@ -49,7 +49,8 @@ export type ToggleFeatureFlagId =
   | "workspace-top-bar"
   | "workspace-right-panel"
   | "workspace-sidebar"
-  | "workspace-model-menu";
+  | "workspace-model-menu"
+  | "workspace-composer";
 
 type FeatureFlagState = Record<ToggleFeatureFlagId, boolean>;
 
@@ -65,6 +66,7 @@ const DEFAULT_FEATURE_FLAG_STATE: FeatureFlagState = {
   "workspace-right-panel": false,
   "workspace-sidebar": false,
   "workspace-model-menu": false,
+  "workspace-composer": false,
 };
 
 export const FEATURE_FLAGS: readonly FeatureFlag[] = [
@@ -143,6 +145,14 @@ export const FEATURE_FLAGS: readonly FeatureFlag[] = [
       "Agent rail, two-column model tiles and a segmented effort bar in the composer model menu. Dev and Canary builds only.",
     defaultEnabled: DEFAULT_FEATURE_FLAG_STATE["workspace-model-menu"],
   },
+  {
+    id: "workspace-composer",
+    kind: "toggle",
+    label: "Workspace redesign composer",
+    description:
+      "Tile controls, square send, context tiles under the card and the redesigned + menu. Dev and Canary builds only.",
+    defaultEnabled: DEFAULT_FEATURE_FLAG_STATE["workspace-composer"],
+  },
 ];
 
 const listeners = new Set<() => void>();
@@ -197,6 +207,10 @@ function normalizeFeatureFlagState(value: unknown): FeatureFlagState {
       typeof record["workspace-model-menu"] === "boolean"
         ? record["workspace-model-menu"]
         : DEFAULT_FEATURE_FLAG_STATE["workspace-model-menu"],
+    "workspace-composer":
+      typeof record["workspace-composer"] === "boolean"
+        ? record["workspace-composer"]
+        : DEFAULT_FEATURE_FLAG_STATE["workspace-composer"],
   };
 }
 
@@ -390,4 +404,19 @@ export function isWorkspaceModelMenuEnabled(
 
 export function useWorkspaceModelMenuEnabled(): boolean {
   return isWorkspaceModelMenuEnabled(useFeatureFlags());
+}
+
+/**
+ * The workspace redesign's composer (DESIGN.md section 9) is built behind this switch, off
+ * outside dev and Canary builds whatever the stored flag says.
+ */
+export function isWorkspaceComposerEnabled(
+  values: Pick<FeatureFlagState, "workspace-composer">,
+  isDev: boolean = DEV_SWITCHES_AVAILABLE,
+): boolean {
+  return isDev && values["workspace-composer"];
+}
+
+export function useWorkspaceComposerEnabled(): boolean {
+  return isWorkspaceComposerEnabled(useFeatureFlags());
 }

@@ -41,6 +41,12 @@ const RUNTIME_MODE_PRESENTATION_KEYS = {
   },
 } as const;
 
+/** The workspace composer's wording for full access, until the switch is cut over. */
+const WORKSPACE_COMPOSER_FULL_ACCESS_KEYS = {
+  label: "settings:runtimeFullAccessLabel",
+  description: "settings:runtimeFullAccess",
+} as const;
+
 /**
  * Where a mode maps onto a provider's own mechanism, say what that provider does. Claude and
  * Codex implement the three modes differently (Claude Code's permission modes vs Codex's
@@ -65,8 +71,12 @@ export function runtimeModePresentation(
   mode: RuntimeMode,
   provider: ProviderKind | undefined,
   translate: typeof t = t,
+  options?: { readonly workspaceComposer?: boolean },
 ): { readonly label: string; readonly description: string } {
-  const presentation = RUNTIME_MODE_PRESENTATION_KEYS[mode];
+  const presentation =
+    mode === "full-access" && options?.workspaceComposer
+      ? WORKSPACE_COMPOSER_FULL_ACCESS_KEYS
+      : RUNTIME_MODE_PRESENTATION_KEYS[mode];
   const descriptionKey = provider
     ? PROVIDER_RUNTIME_MODE_DESCRIPTION_KEYS[provider]?.[mode]
     : undefined;

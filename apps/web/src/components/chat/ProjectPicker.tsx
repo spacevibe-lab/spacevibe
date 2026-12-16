@@ -31,6 +31,11 @@ import { SpaceIcon } from "../SpaceIcon";
 import { PickerPanelShell } from "./PickerPanelShell";
 import { PickerTriggerButton } from "./PickerTriggerButton";
 import {
+  COMPOSER_TILE_LABEL_CLASS_NAME,
+  COMPOSER_TILE_NAME_CLASS_NAME,
+  useComposerTiles,
+} from "./composerTiles";
+import {
   PICKER_PANEL_ACTION_ROW_CLASS_NAME,
   PICKER_PANEL_GROUP_LABEL_CLASS_NAME,
   PICKER_PANEL_PLAIN_SEARCH_INPUT_CLASS_NAME,
@@ -169,6 +174,7 @@ export const ProjectPicker = memo(function ProjectPicker({
   searchPlaceholder: searchPlaceholderProp,
 }: ProjectPickerProps) {
   const { t } = useTranslation();
+  const tiles = useComposerTiles();
 
   const align = alignProp ?? "start";
   const side = sideProp ?? "bottom";
@@ -627,7 +633,12 @@ export const ProjectPicker = memo(function ProjectPicker({
       {renderTrigger ? (
         <ComboboxTrigger render={renderTrigger} />
       ) : (
-        <div className="group/project-picker-trigger relative inline-flex min-w-0 max-w-full">
+        <div
+          className={cn(
+            "group/project-picker-trigger relative inline-flex",
+            tiles ? COMPOSER_TILE_NAME_CLASS_NAME : "min-w-0 max-w-full",
+          )}
+        >
           <ComboboxTrigger
             render={
               <PickerTriggerButton
@@ -644,9 +655,19 @@ export const ProjectPicker = memo(function ProjectPicker({
                   />
                 }
                 label={triggerLabel}
-                hideChevron
-                {...(triggerVariant ? { variant: triggerVariant } : {})}
-                {...(triggerClassName ? { className: triggerClassName } : {})}
+                hideChevron={!tiles}
+                {...(tiles
+                  ? {
+                      variant: "tile" as const,
+                      className: cn(
+                        COMPOSER_TILE_LABEL_CLASS_NAME,
+                        "w-full max-w-none shrink text-[var(--color-text-foreground)] sm:max-w-none",
+                      ),
+                    }
+                  : {
+                      ...(triggerVariant ? { variant: triggerVariant } : {}),
+                      ...(triggerClassName ? { className: triggerClassName } : {}),
+                    })}
               />
             }
           />

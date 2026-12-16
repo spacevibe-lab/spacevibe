@@ -22,6 +22,7 @@ import {
   GoalIcon,
   ListTodoIcon,
   PaperclipIcon,
+  TemporaryThreadIcon,
   WindowIcon,
 } from "~/lib/icons";
 import { cn } from "~/lib/utils";
@@ -31,6 +32,7 @@ import {
   type ComposerMenuPanelGroup,
   type ComposerMenuPanelRow,
 } from "./ComposerMenuPanel";
+import { useComposerTiles } from "./composerTiles";
 import { useAppSnapWindows } from "./useAppSnapWindows";
 import { t, useTranslation } from "~/i18n";
 
@@ -45,10 +47,12 @@ const ROW_GOAL = "extras:goal";
 const ROW_PLAN = "extras:mode:plan";
 const ROW_DEBUG = "extras:mode:debug";
 const ROW_FAST = "extras:fast";
+const ROW_TEMPORARY = "extras:temporary";
 const ROW_BACK = "extras:back";
 const WINDOW_ROW_PREFIX = "extras:window:";
 
 const CHECK = <CheckIcon className="size-3.5 text-muted-foreground" />;
+const TILE_CHECK = <CheckIcon className="size-3.5 text-[var(--color-text-foreground)]" />;
 
 function toggleSecondary(label: string, enabled: boolean): string {
   return `Turn ${label} ${enabled ? "off" : "on"}`;
@@ -74,8 +78,11 @@ export function ComposerExtrasPanel(props: {
   onInsertGoal: () => void;
   onClose: () => void;
   panelId: string;
+  /** Workspace composer only: the Temporary chat switch, passed for a draft with no messages. */
+  temporaryChat?: { enabled: boolean; onToggle: () => void } | null;
 }) {
   const { t } = useTranslation();
+  const tiles = useComposerTiles();
 
   const inputId = useId();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -108,6 +115,102 @@ export function ComposerExtrasPanel(props: {
     setActiveRowId(ROW_WINDOW);
   };
 
+  const windowRows: ComposerMenuPanelRow[] = !appSnap.available
+    ? []
+    : [
+        frontmostWindow
+          ? {
+              id: ROW_WINDOW,
+              icon: windowGlyph(frontmostWindow),
+              title: t("chat:attach", {
+                value0: frontmostWindow.appName?.trim() || t("chat:window"),
+              }),
+              disabled: appSnap.busy,
+              trailing: (
+                <button
+                  type="button"
+                  aria-label={t("chat:chooseAnotherWindow")}
+                  className={cn(
+                    "-mr-1 flex size-5 items-center justify-center rounded-md text-[var(--color-text-foreground-tertiary)] transition-colors",
+                    "hover:bg-[var(--color-background-button-secondary)] hover:text-muted-foreground",
+                  )}
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    openWindows();
+                  }}
+                >
+                  <ChevronRightIcon className="size-3.5" />
+                </button>
+              ),
+            }
+          : {
+              id: ROW_WINDOW,
+              icon: <WindowIcon className={GLYPH} />,
+              title: t("chat:attachWindow"),
+              ...(tiles ? {} : { secondary: "Capture an open app window" }),
+              trailing: <ChevronRightIcon className="size-3.5" />,
+            },
+      ];
+
+  const tileGroups: ComposerMenuPanelGroup[] = [
+    {
+      id: "add",
+      rows: [
+        {
+          id: ROW_FILES,
+          icon: <PaperclipIcon className={GLYPH} />,
+          title: t("chat:filesAndFolders"),
+        },
+        ...windowRows,
+        {
+          id: ROW_GOAL,
+          icon: <GoalIcon className={GLYPH} />,
+          title: t("chat:goal"),
+          description: "Set a goal to keep pursuing",
+        },
+      ],
+    },
+    {
+      id: "modes",
+      rows: [
+        {
+          id: ROW_PLAN,
+          icon: <ListTodoIcon className={GLYPH} />,
+          title: t("chat:composerExtras_planMode"),
+          toggle: { kind: "check", checked: props.interactionMode === "plan" },
+          trailing: props.interactionMode === "plan" ? TILE_CHECK : null,
+        },
+        {
+          id: ROW_DEBUG,
+          icon: <BugIcon className={GLYPH} />,
+          title: t("chat:debugMode2"),
+          toggle: { kind: "check", checked: props.interactionMode === "debug" },
+          trailing: props.interactionMode === "debug" ? TILE_CHECK : null,
+        },
+        ...(props.supportsFastMode
+          ? [
+              {
+                id: ROW_FAST,
+                icon: <FastModeIcon className={GLYPH} />,
+                title: t("chat:sessionStatus_fastMode"),
+                toggle: { kind: "switch" as const, checked: props.fastModeEnabled },
+              },
+            ]
+          : []),
+        ...(props.temporaryChat
+          ? [
+              {
+                id: ROW_TEMPORARY,
+                icon: <TemporaryThreadIcon className={GLYPH} />,
+                title: t("chat:temporaryChat_ariaLabel"),
+                toggle: { kind: "switch" as const, checked: props.temporaryChat.enabled },
+              },
+            ]
+          : []),
+      ],
+    },
+  ];
+
   const groups: ComposerMenuPanelGroup[] =
     view === "windows"
       ? [
@@ -124,86 +227,53 @@ export function ComposerExtrasPanel(props: {
             ],
           },
         ]
-      : [
-          {
-            id: "add",
-            label: t("workspace:models_add"),
-            rows: [
-              {
-                id: ROW_FILES,
-                icon: <PaperclipIcon className={GLYPH} />,
-                title: t("chat:filesAndFolders"),
-              },
-              ...(appSnap.available
-                ? [
-                    frontmostWindow
-                      ? {
-                          id: ROW_WINDOW,
-                          icon: windowGlyph(frontmostWindow),
-                          title: t("chat:attach", {
-                            value0: frontmostWindow.appName?.trim() || t("chat:window"),
-                          }),
-                          disabled: appSnap.busy,
-                          trailing: (
-                            <button
-                              type="button"
-                              aria-label={t("chat:chooseAnotherWindow")}
-                              className={cn(
-                                "-mr-1 flex size-5 items-center justify-center rounded-md text-[var(--color-text-foreground-tertiary)] transition-colors",
-                                "hover:bg-[var(--color-background-button-secondary)] hover:text-muted-foreground",
-                              )}
-                              onClick={(event) => {
-                                event.stopPropagation();
-                                openWindows();
-                              }}
-                            >
-                              <ChevronRightIcon className="size-3.5" />
-                            </button>
-                          ),
-                        }
-                      : {
-                          id: ROW_WINDOW,
-                          icon: <WindowIcon className={GLYPH} />,
-                          title: t("chat:attachWindow"),
-                          secondary: "Capture an open app window",
-                          trailing: <ChevronRightIcon className="size-3.5" />,
-                        },
-                  ]
-                : []),
-              {
-                id: ROW_GOAL,
-                icon: <GoalIcon className={GLYPH} />,
-                title: t("chat:goal"),
-                secondary: "Set a goal to keep pursuing",
-              },
-              {
-                id: ROW_PLAN,
-                icon: <ListTodoIcon className={GLYPH} />,
-                title: t("chat:composerExtras_planMode"),
-                secondary: toggleSecondary("plan mode", props.interactionMode === "plan"),
-                trailing: props.interactionMode === "plan" ? CHECK : null,
-              },
-              {
-                id: ROW_DEBUG,
-                icon: <BugIcon className={GLYPH} />,
-                title: t("chat:debugMode2"),
-                secondary: toggleSecondary("debug mode", props.interactionMode === "debug"),
-                trailing: props.interactionMode === "debug" ? CHECK : null,
-              },
-              ...(props.supportsFastMode
-                ? [
-                    {
-                      id: ROW_FAST,
-                      icon: <FastModeIcon className={GLYPH} />,
-                      title: t("chat:sessionStatus_fastMode"),
-                      secondary: toggleSecondary("fast mode", props.fastModeEnabled),
-                      trailing: props.fastModeEnabled ? CHECK : null,
-                    },
-                  ]
-                : []),
-            ],
-          },
-        ];
+      : tiles
+        ? tileGroups
+        : [
+            {
+              id: "add",
+              label: t("workspace:models_add"),
+              rows: [
+                {
+                  id: ROW_FILES,
+                  icon: <PaperclipIcon className={GLYPH} />,
+                  title: t("chat:filesAndFolders"),
+                },
+                ...windowRows,
+                {
+                  id: ROW_GOAL,
+                  icon: <GoalIcon className={GLYPH} />,
+                  title: t("chat:goal"),
+                  secondary: "Set a goal to keep pursuing",
+                },
+                {
+                  id: ROW_PLAN,
+                  icon: <ListTodoIcon className={GLYPH} />,
+                  title: t("chat:composerExtras_planMode"),
+                  secondary: toggleSecondary("plan mode", props.interactionMode === "plan"),
+                  trailing: props.interactionMode === "plan" ? CHECK : null,
+                },
+                {
+                  id: ROW_DEBUG,
+                  icon: <BugIcon className={GLYPH} />,
+                  title: t("chat:debugMode2"),
+                  secondary: toggleSecondary("debug mode", props.interactionMode === "debug"),
+                  trailing: props.interactionMode === "debug" ? CHECK : null,
+                },
+                ...(props.supportsFastMode
+                  ? [
+                      {
+                        id: ROW_FAST,
+                        icon: <FastModeIcon className={GLYPH} />,
+                        title: t("chat:sessionStatus_fastMode"),
+                        secondary: toggleSecondary("fast mode", props.fastModeEnabled),
+                        trailing: props.fastModeEnabled ? CHECK : null,
+                      },
+                    ]
+                  : []),
+              ],
+            },
+          ];
 
   const selectableRowIds = groups.flatMap((group) =>
     group.rows.filter((row) => !row.disabled).map((row) => row.id),
@@ -245,6 +315,11 @@ export function ComposerExtrasPanel(props: {
     }
     if (rowId === ROW_FAST) {
       props.onToggleFastMode();
+      props.onClose();
+      return;
+    }
+    if (rowId === ROW_TEMPORARY) {
+      props.temporaryChat?.onToggle();
       props.onClose();
       return;
     }
@@ -357,6 +432,13 @@ export function ComposerExtrasPanel(props: {
         onChange={handleFileInputChange}
       />
       <ComposerMenuPanel
+        {...(tiles
+          ? {
+              appearance: "tiles" as const,
+              surfaceClassName: "w-[17.5rem] max-w-full rounded-xl",
+              listClassName: "max-h-96",
+            }
+          : {})}
         groups={groups}
         activeRowId={highlightedRowId}
         onHighlightRow={setActiveRowId}

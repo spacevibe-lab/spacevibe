@@ -89,6 +89,22 @@ describe("runtimeModePresentation", () => {
     expect(runtimeModePresentation("auto", "codex").label).toBe("Approve for me");
   });
 
+  it("names full access for the workspace composer and leaves the other levels alone", () => {
+    const options = { workspaceComposer: true };
+    expect(runtimeModePresentation("full-access", "cursor", undefined, options)).toEqual({
+      label: "Full access",
+      description:
+        "Runs every action without asking, with access to the internet and any file on your computer",
+    });
+    expect(runtimeModePresentation("full-access", "codex", undefined, options)).toEqual({
+      label: "Full access",
+      description: runtimeModePresentation("full-access", "codex").description,
+    });
+    expect(runtimeModePresentation("approval-required", "codex", undefined, options)).toEqual(
+      runtimeModePresentation("approval-required", "codex"),
+    );
+  });
+
   it("keeps the generic wording for other providers", () => {
     expect(runtimeModePresentation("full-access", "cursor")).toEqual({
       label: "Unrestricted",

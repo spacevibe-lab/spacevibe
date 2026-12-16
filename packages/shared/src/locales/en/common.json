@@ -1041,6 +1041,8 @@
   "skillsNeedAWorkspacePathOpenAProjectOr": "Skills need a workspace path. Open a project or thread first.",
   "theGoalIsCharactersKeepItWithin": "The goal is {{value0}} characters; keep it within {{value1}}.",
   "thisPermanentlyClearsConversationHistoryForThisThread": "This permanently clears conversation history for this thread.",
+  "permissionsTooltip": "Permissions: {{value0}}",
+  "permissionsTooltipNextTurn": "Permissions: {{value0}}. Applies next turn",
   "clickToChangePermissions": "{{value0}}: {{value1}}.{{value2}} Click to change permissions.",
   "aPreviousResetIsUnconfirmedRetryChecksTheSame": "A previous reset is unconfirmed. Retry checks the same attempt.",
   "startAFreshThreadAndClearTheCurrentConversation": "Start a fresh thread and clear the current conversation context",

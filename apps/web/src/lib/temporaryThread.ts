@@ -22,3 +22,16 @@ export function resolveTemporaryThreadIdToDelete(input: {
   }
   return previousThreadId;
 }
+
+/**
+ * The composer offers the Temporary chat switch only while a chat can still be made
+ * temporary: a local draft that is not a sidechat and has no messages. Offering it in a saved
+ * thread would let one click delete that thread's history when the user leaves.
+ */
+export function shouldOfferTemporaryChatSwitch(input: {
+  isLocalDraftThread: boolean;
+  isSidechat: boolean;
+  messageCount: number;
+}): boolean {
+  return input.isLocalDraftThread && !input.isSidechat && input.messageCount === 0;
+}
