@@ -21,6 +21,8 @@ export type RecentView =
   | {
       kind: "settings";
       section?: string | undefined;
+      /** A Settings page (`settings-pages` switch); a section, when present, wins. */
+      page?: string | undefined;
     }
   | {
       kind: "plugins";
@@ -81,7 +83,11 @@ export function recentViewKey(view: RecentView): string {
         ? `thread:${view.threadId}:split:${view.splitViewId}`
         : `thread:${view.threadId}`;
     case "settings":
-      return view.section ? `settings:${view.section}` : "settings";
+      return view.section
+        ? `settings:${view.section}`
+        : view.page
+          ? `settings:page:${view.page}`
+          : "settings";
     case "plugins":
       return "plugins";
   }
@@ -93,14 +99,17 @@ export function deriveCurrentRecentView(input: {
   activeThreadId: ThreadId | null;
   splitViewId?: string | undefined;
   settingsSection?: string | undefined;
+  settingsPage?: string | undefined;
 }): RecentView | null {
   const splitViewId = normalizeOptionalId(input.splitViewId);
 
   if (input.pathname === "/settings") {
     const section = normalizeOptionalId(input.settingsSection);
+    const page = section ? undefined : normalizeOptionalId(input.settingsPage);
     return {
       kind: "settings",
       ...(section ? { section } : {}),
+      ...(page ? { page } : {}),
     };
   }
 
@@ -267,7 +276,10 @@ export function buildRecentViewDisplayEntries(input: {
           ...base,
           icon: { kind: "settings" },
           title: "Settings",
-          subtitle: view.section ? (SETTINGS_LABELS[view.section] ?? view.section) : "App settings",
+          subtitle:
+            (view.section ?? view.page)
+              ? (SETTINGS_LABELS[view.section ?? view.page!] ?? view.section ?? view.page!)
+              : "App settings",
         };
       case "plugins":
         return {

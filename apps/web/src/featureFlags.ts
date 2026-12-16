@@ -50,7 +50,8 @@ export type ToggleFeatureFlagId =
   | "workspace-right-panel"
   | "workspace-sidebar"
   | "workspace-model-menu"
-  | "workspace-composer";
+  | "workspace-composer"
+  | "settings-pages";
 
 type FeatureFlagState = Record<ToggleFeatureFlagId, boolean>;
 
@@ -67,6 +68,7 @@ const DEFAULT_FEATURE_FLAG_STATE: FeatureFlagState = {
   "workspace-sidebar": false,
   "workspace-model-menu": false,
   "workspace-composer": false,
+  "settings-pages": false,
 };
 
 export const FEATURE_FLAGS: readonly FeatureFlag[] = [
@@ -153,6 +155,14 @@ export const FEATURE_FLAGS: readonly FeatureFlag[] = [
       "Tile controls, square send, context tiles under the card and the redesigned + menu. Dev and Canary builds only.",
     defaultEnabled: DEFAULT_FEATURE_FLAG_STATE["workspace-composer"],
   },
+  {
+    id: "settings-pages",
+    kind: "toggle",
+    label: "Settings redesign pages",
+    description:
+      "Settings as nine pages in three groups instead of 21 sections. Dev and Canary builds only.",
+    defaultEnabled: DEFAULT_FEATURE_FLAG_STATE["settings-pages"],
+  },
 ];
 
 const listeners = new Set<() => void>();
@@ -211,6 +221,10 @@ function normalizeFeatureFlagState(value: unknown): FeatureFlagState {
       typeof record["workspace-composer"] === "boolean"
         ? record["workspace-composer"]
         : DEFAULT_FEATURE_FLAG_STATE["workspace-composer"],
+    "settings-pages":
+      typeof record["settings-pages"] === "boolean"
+        ? record["settings-pages"]
+        : DEFAULT_FEATURE_FLAG_STATE["settings-pages"],
   };
 }
 
@@ -419,4 +433,20 @@ export function isWorkspaceComposerEnabled(
 
 export function useWorkspaceComposerEnabled(): boolean {
   return isWorkspaceComposerEnabled(useFeatureFlags());
+}
+
+export function isSettingsPagesEnabled(
+  values: Pick<FeatureFlagState, "settings-pages">,
+  isDev: boolean = DEV_SWITCHES_AVAILABLE,
+): boolean {
+  return isDev && values["settings-pages"];
+}
+
+export function useSettingsPagesEnabled(): boolean {
+  return isSettingsPagesEnabled(useFeatureFlags());
+}
+
+/** Non-hook read for code outside React (search entries, route helpers). */
+export function readSettingsPagesEnabled(): boolean {
+  return isSettingsPagesEnabled(readFeatureFlagState());
 }
