@@ -5,7 +5,7 @@
 // Layer: UI component
 // Exports: SettingsSidebarNav
 
-import { type KeyboardEvent as ReactKeyboardEvent, useState } from "react";
+import { type KeyboardEvent as ReactKeyboardEvent, type ReactNode, useState } from "react";
 
 import { NamedIcon } from "~/lib/namedIcons";
 import { cn } from "~/lib/utils";
@@ -18,6 +18,7 @@ import {
   SETTINGS_NAV_ITEMS,
   type SettingsSectionId,
 } from "../settingsNavigation";
+import { SETTINGS_PAGE_GROUPS, SETTINGS_PAGES, type SettingsPageId } from "../settingsPages";
 import {
   rankSettingsSearchEntries,
   settingsSearchEntryTarget,
@@ -88,12 +89,88 @@ function SettingsSearchResultRow(props: {
   );
 }
 
+/** One nav entry; shared by the section list and the page list so both rows stay one shape. */
+function SettingsNavRow(props: {
+  isActive: boolean;
+  icon: string;
+  label: string;
+  trailing?: ReactNode;
+  onSelect: () => void;
+}) {
+  return (
+    <li>
+      <button
+        type="button"
+        aria-current={props.isActive ? "page" : undefined}
+        className={cn(
+          SETTINGS_SIDEBAR_ITEM_CLASS_NAME,
+          props.isActive
+            ? SETTINGS_SIDEBAR_ROW_FILL_ACTIVE_CLASS_NAME
+            : SETTINGS_SIDEBAR_ROW_FILL_HOVER_CLASS_NAME,
+        )}
+        onClick={props.onSelect}
+      >
+        <SidebarLeadingIcon size="sm" tone="text-inherit">
+          <NamedIcon name={props.icon} className={SETTINGS_SIDEBAR_ICON_CLASS_NAME} />
+        </SidebarLeadingIcon>
+        <span className={SETTINGS_SIDEBAR_ITEM_LABEL_CLASS_NAME}>{props.label}</span>
+        {props.trailing}
+      </button>
+    </li>
+  );
+}
+
+function SettingsNavGroup(props: {
+  id: string;
+  label: string;
+  hideLabel?: boolean | undefined;
+  children: ReactNode;
+}) {
+  return (
+    <section
+      aria-labelledby={`settings-nav-${props.id}`}
+      className={SETTINGS_SIDEBAR_SECTION_CLASS_NAME}
+    >
+      <h2
+        id={`settings-nav-${props.id}`}
+        className={props.hideLabel ? "sr-only" : SETTINGS_SIDEBAR_SECTION_LABEL_CLASS_NAME}
+      >
+        {props.label}
+      </h2>
+      <ul className={cn("flex flex-col", SETTINGS_SIDEBAR_LIST_GAP_CLASS_NAME)}>
+        {props.children}
+      </ul>
+    </section>
+  );
+}
+
+function SignInCountBadge(props: { count: number; title: string }) {
+  return (
+    <Badge
+      variant="warning"
+      size="sm"
+      className="ml-auto rounded-full px-1.5 font-normal tabular-nums"
+      title={props.title}
+      aria-label={props.title}
+    >
+      {props.count}
+    </Badge>
+  );
+}
+
 export function SettingsSidebarNav(props: {
   activeSection: SettingsSectionId;
   onSelectSection: (section: SettingsSectionId, options?: { target?: string }) => void;
   searchContext?: SettingsSearchContext | undefined;
   /** Accounts that are enabled but not signed in; badges the pinned Accounts row. */
   accountsNeedingSignIn?: number | undefined;
+  /** With the `settings-pages` switch: the page list replaces the section list. */
+  pages?:
+    | {
+        activePage: SettingsPageId;
+        onSelectPage: (page: SettingsPageId) => void;
+      }
+    | undefined;
 }) {
   const { t } = useTranslation();
   const keepAwakeAvailable = useKeepAwakeState()?.available === true;
@@ -161,83 +238,83 @@ export function SettingsSidebarNav(props: {
         )
       ) : (
         <nav aria-label={t("settings:settings_sections")} className="flex flex-col">
-          {SETTINGS_NAV_GROUPS.map((group) => {
-            const items = SETTINGS_NAV_ITEMS.filter((item) => item.group === group.id);
-            if (items.length === 0) {
-              return null;
-            }
-
-            return (
-              <section
-                key={group.id}
-                aria-labelledby={`settings-nav-${group.id}`}
-                className={SETTINGS_SIDEBAR_SECTION_CLASS_NAME}
-              >
-                <h2
-                  id={`settings-nav-${group.id}`}
-                  className={
-                    group.hideLabel ? "sr-only" : SETTINGS_SIDEBAR_SECTION_LABEL_CLASS_NAME
-                  }
-                >
-                  {t(group.label)}
-                </h2>
-                <ul className={cn("flex flex-col", SETTINGS_SIDEBAR_LIST_GAP_CLASS_NAME)}>
-                  {items.map((item) => {
-                    const isActive = item.id === props.activeSection;
-                    const signInCount =
-                      item.id === "accounts" ? (props.accountsNeedingSignIn ?? 0) : 0;
-                    return (
-                      <li key={item.id}>
-                        <button
-                          type="button"
-                          aria-current={isActive ? "page" : undefined}
-                          className={cn(
-                            SETTINGS_SIDEBAR_ITEM_CLASS_NAME,
-                            isActive
-                              ? SETTINGS_SIDEBAR_ROW_FILL_ACTIVE_CLASS_NAME
-                              : SETTINGS_SIDEBAR_ROW_FILL_HOVER_CLASS_NAME,
-                          )}
-                          onClick={() => props.onSelectSection(item.id)}
-                        >
-                          <SidebarLeadingIcon size="sm" tone="text-inherit">
-                            <NamedIcon
-                              name={item.icon}
-                              className={SETTINGS_SIDEBAR_ICON_CLASS_NAME}
-                            />
-                          </SidebarLeadingIcon>
-                          <span className={SETTINGS_SIDEBAR_ITEM_LABEL_CLASS_NAME}>
-                            {t(item.label)}
-                          </span>
-                          {item.badge ? (
-                            <Badge
-                              variant="outline"
-                              size="sm"
-                              className="ml-auto rounded-full px-1.5 font-normal text-muted-foreground"
-                            >
-                              {t(item.badge)}
-                            </Badge>
-                          ) : null}
-                          {signInCount > 0 ? (
-                            <Badge
-                              variant="warning"
-                              size="sm"
-                              className="ml-auto rounded-full px-1.5 font-normal tabular-nums"
-                              title={t("settings:accounts_needSignIn", { count: signInCount })}
-                              aria-label={t("settings:accounts_needSignIn", {
-                                count: signInCount,
-                              })}
-                            >
-                              {signInCount}
-                            </Badge>
-                          ) : null}
-                        </button>
-                      </li>
-                    );
-                  })}
-                </ul>
-              </section>
-            );
-          })}
+          {props.pages
+            ? SETTINGS_PAGE_GROUPS.map((group) => {
+                const pages = SETTINGS_PAGES.filter((page) => page.group === group.id);
+                if (pages.length === 0) return null;
+                return (
+                  <SettingsNavGroup key={group.id} id={group.id} label={t(group.label)}>
+                    {pages.map((page) => {
+                      const signInCount =
+                        page.id === "agents" ? (props.accountsNeedingSignIn ?? 0) : 0;
+                      return (
+                        <SettingsNavRow
+                          key={page.id}
+                          isActive={page.id === props.pages?.activePage}
+                          icon={page.icon}
+                          label={t(page.label)}
+                          trailing={
+                            signInCount > 0 ? (
+                              <SignInCountBadge
+                                count={signInCount}
+                                title={t("settings:accounts_needSignIn", { count: signInCount })}
+                              />
+                            ) : null
+                          }
+                          onSelect={() => props.pages?.onSelectPage(page.id)}
+                        />
+                      );
+                    })}
+                  </SettingsNavGroup>
+                );
+              })
+            : SETTINGS_NAV_GROUPS.map((group) => {
+                const items = SETTINGS_NAV_ITEMS.filter((item) => item.group === group.id);
+                if (items.length === 0) return null;
+                return (
+                  <SettingsNavGroup
+                    key={group.id}
+                    id={group.id}
+                    label={t(group.label)}
+                    hideLabel={group.hideLabel}
+                  >
+                    {items.map((item) => {
+                      const signInCount =
+                        item.id === "accounts" ? (props.accountsNeedingSignIn ?? 0) : 0;
+                      return (
+                        <SettingsNavRow
+                          key={item.id}
+                          isActive={item.id === props.activeSection}
+                          icon={item.icon}
+                          label={t(item.label)}
+                          trailing={
+                            <>
+                              {item.badge ? (
+                                <Badge
+                                  variant="outline"
+                                  size="sm"
+                                  className="ml-auto rounded-full px-1.5 font-normal text-muted-foreground"
+                                >
+                                  {t(item.badge)}
+                                </Badge>
+                              ) : null}
+                              {signInCount > 0 ? (
+                                <SignInCountBadge
+                                  count={signInCount}
+                                  title={t("settings:accounts_needSignIn", {
+                                    count: signInCount,
+                                  })}
+                                />
+                              ) : null}
+                            </>
+                          }
+                          onSelect={() => props.onSelectSection(item.id)}
+                        />
+                      );
+                    })}
+                  </SettingsNavGroup>
+                );
+              })}
         </nav>
       )}
     </div>

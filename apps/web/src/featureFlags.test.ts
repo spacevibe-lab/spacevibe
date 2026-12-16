@@ -11,6 +11,7 @@ import {
   areDevSwitchesAvailable,
   isWorkspaceModelMenuEnabled,
   isWorkspaceRightPanelEnabled,
+  isSettingsPagesEnabled,
   isWorkspaceComposerEnabled,
   isWorkspaceSidebarEnabled,
   isWorkspaceTokensEnabled,
@@ -105,5 +106,13 @@ describe("workspace model menu dev switch", () => {
     expect(isWorkspaceModelMenuEnabled({ "workspace-model-menu": true }, false)).toBe(false);
     expect(isWorkspaceModelMenuEnabled({ "workspace-model-menu": false }, true)).toBe(false);
     expect(isWorkspaceModelMenuEnabled({ "workspace-model-menu": true }, true)).toBe(true);
+  });
+});
+
+describe("settings pages dev switch", () => {
+  it("is off outside dev builds whatever the stored flag says", () => {
+    expect(isSettingsPagesEnabled({ "settings-pages": true }, false)).toBe(false);
+    expect(isSettingsPagesEnabled({ "settings-pages": false }, true)).toBe(false);
+    expect(isSettingsPagesEnabled({ "settings-pages": true }, true)).toBe(true);
   });
 });

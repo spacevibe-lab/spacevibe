@@ -6,6 +6,7 @@
 import { MCP_CONNECTORS_BETA_FEATURE } from "@spacevibe/shared/betaFeatures";
 
 import { isBetaFeatureOn } from "~/betaFeatures";
+import { readSettingsPagesEnabled } from "~/featureFlags";
 import { KEYBINDINGS_ICON_NAME } from "~/lib/icons";
 
 export const SETTINGS_SECTION_IDS = [
@@ -301,8 +302,12 @@ export function providerAccountAnchorId(instanceId: string): string {
  */
 export function settingsPageSearch(section: SettingsSectionId | undefined, target?: string) {
   return {
-    section: section === "general" ? undefined : section,
+    // General is the default page only without the `settings-pages` switch; with it, the
+    // default is another page, so General has to be named.
+    section: section === "general" && !readSettingsPagesEnabled() ? undefined : section,
     target,
+    // A section names its page (settingsPages.ts), so a page picked earlier must not outlive it.
+    page: undefined,
     account: undefined,
     provider: undefined,
   };
