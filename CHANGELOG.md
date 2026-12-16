@@ -2,7 +2,7 @@
 
 ## 0.1.2 — 2026-12-16
 
-macOS builds are signed and notarized. Windows builds are not signed yet. Same changes as 0.1.2-beta.1, plus the dark-theme Diff contrast fix.
+macOS builds are signed and notarized. Windows builds are not signed yet. Same changes as 0.1.2-beta.2.
 
 ### Changed
 
@@ -13,6 +13,7 @@ macOS builds are signed and notarized. Windows builds are not signed yet. Same c
 
 - The Windows installers use their own GUIDs. Before, installing or updating SpaceVibe could uninstall another app that shared them, and the reverse. A Windows install of 0.1.1 keeps a stale Add/Remove Programs entry after this update.
 - In the dark theme, the Diff tab's removed-line counts (−N) meet 4.5:1 contrast.
+- Turning Don't save off on a new chat after the app reloads now keeps the chat. Before, leaving it still deleted the chat.
 
 ## 0.1.1 — 2026-12-16
 
