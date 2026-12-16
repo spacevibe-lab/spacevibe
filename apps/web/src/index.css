@@ -1077,7 +1077,7 @@
     --ring: var(--color-neutral-500);
     --destructive-foreground: var(--color-red-400);
     --diff-added-text: #00a240;
-    --diff-removed-text: #e02e2a;
+    --diff-removed-text: #f47067;
     --diff-added-number: #34d058;
     --diff-removed-number: #f47067;
     --chart-1: oklch(0.87 0 0);
