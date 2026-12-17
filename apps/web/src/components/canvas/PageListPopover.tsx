@@ -16,7 +16,7 @@ import { Button } from "../ui/button";
 import { IconButton } from "../ui/icon-button";
 import { CanvasAgentIconSlot, CanvasAgentIndicator } from "./editor/CanvasAgentActivity";
 import { CanvasPageGlyph } from "./canvasPageIcons";
-import { Menu, MenuGroup, MenuItem, MenuSeparator, MenuTrigger } from "../ui/menu";
+import { Menu, MenuGroup, MenuItem, MenuTrigger } from "../ui/menu";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { TreeRowRenameInput } from "../ui/TreeRow";
 
@@ -146,9 +146,7 @@ export function PageListPopover({
                   data-page-divider=""
                   className="py-1"
                   onContextMenu={readOnly ? undefined : contextMenu(page.id)}
-                >
-                  <MenuSeparator className="my-0" />
-                </div>
+                />
               );
             const selected = page.id === currentId;
             if (renamingId === page.id)

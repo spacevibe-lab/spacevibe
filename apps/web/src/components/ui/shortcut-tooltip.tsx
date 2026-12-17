@@ -1,10 +1,10 @@
-// FILE: ShortcutTooltip.tsx
-// Purpose: A canvas control's tooltip content: its name, then its shortcut in the app's key
-//          cap when it has one (the floating toolbar, the inspector's buttons).
-// Layer: Canvas editor UI
+// FILE: shortcut-tooltip.tsx
+// Purpose: A control's tooltip content: its name, then its shortcut in the app's key
+//          cap when it has one (canvas toolbar and inspector, navigation, debug controls).
+// Layer: Shared UI primitive
 // Exports: ShortcutTooltip
 
-import { ShortcutKbd } from "../../ui/kbd";
+import { ShortcutKbd } from "./kbd";
 
 export function ShortcutTooltip({
   label,

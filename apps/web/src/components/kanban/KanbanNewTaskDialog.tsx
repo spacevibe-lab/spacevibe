@@ -40,6 +40,7 @@ import { Button } from "~/components/ui/button";
 import { ChatComputerLabel } from "~/components/hosts/ComputerPicker";
 import {
   Dialog,
+  DialogClose,
   DialogDescription,
   DialogHeader,
   DialogPanel,
@@ -570,6 +571,9 @@ export function KanbanNewTaskDialog({
                 />
                 {t("common:sendAsGoal")}
               </label>
+              <DialogClose render={<Button size="sm" variant="outline" />}>
+                {t("common:app_close")}
+              </DialogClose>
               <Button size="sm" onClick={handleCreateRequest} disabled={!canCreate}>
                 {isCreating
                   ? t("common:kanban_creating")

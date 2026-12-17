@@ -26,6 +26,7 @@ import { openCatalogCheckout } from "~/lib/projectCatalog/navigation";
 import { PROJECT_COLORS, projectColorValue } from "~/lib/projectAppearance";
 import {
   Dialog,
+  DialogCloseFooter,
   DialogPopup,
   DialogHeader,
   DialogTitle,
@@ -411,6 +412,7 @@ export function ProjectCatalogDialog({ onClose }: { onClose: () => void }) {
             ))}
           </section>
         </DialogPanel>
+        <DialogCloseFooter />
       </DialogPopup>
     </Dialog>
   );

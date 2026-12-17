@@ -15,12 +15,11 @@ import { cn } from "~/lib/utils";
 // notably the dismiss "X") clickable in the desktop app. Toasts render at the
 // top edge over Electron's draggable titlebar region; without this the OS
 // captures clicks in that band for window dragging and the X stops working.
-const NOTIFICATION_SURFACE_BASE_CLASS_NAME =
-  "border border-border bg-popover/94 [--notification-fg:var(--popover-foreground)] text-[var(--notification-fg)] shadow-[shadow:var(--shadow-elevated)] backdrop-blur-xl before:hidden [-webkit-app-region:no-drag]";
+const NOTIFICATION_SURFACE_BASE_CLASS_NAME = `${FLOATING_OVERLAY_SURFACE_CLASS_NAME} [--notification-fg:var(--popover-foreground)] text-[var(--notification-fg)] before:hidden [-webkit-app-region:no-drag]`;
 
-export const COMPACT_NOTIFICATION_SURFACE_CLASS_NAME = `w-max max-w-[min(calc(100vw-2rem),28rem)] rounded-[var(--radius-card)] ${NOTIFICATION_SURFACE_BASE_CLASS_NAME}`;
+export const COMPACT_NOTIFICATION_SURFACE_CLASS_NAME = `w-max max-w-[min(calc(100vw-2rem),28rem)] rounded-[var(--radius-toast)] ${NOTIFICATION_SURFACE_BASE_CLASS_NAME}`;
 
-export const EXPANDED_NOTIFICATION_SURFACE_CLASS_NAME = `w-full rounded-[var(--radius-card)] ${NOTIFICATION_SURFACE_BASE_CLASS_NAME}`;
+export const EXPANDED_NOTIFICATION_SURFACE_CLASS_NAME = `w-full rounded-[var(--radius-toast)] ${NOTIFICATION_SURFACE_BASE_CLASS_NAME}`;
 
 // The icon carries the tone color while the copy stays on the neutral
 // `--notification-fg`, so tones only need to set `--notification-icon-fg`.
@@ -38,17 +37,12 @@ const ERROR_NOTIFICATION_TONE_CLASS_NAME =
 
 export function notificationSurfaceClassName(options: {
   compact: boolean;
-  floating?: boolean;
   tone?: NotificationTone;
 }): string {
   return cn(
     options.compact
       ? COMPACT_NOTIFICATION_SURFACE_CLASS_NAME
       : EXPANDED_NOTIFICATION_SURFACE_CLASS_NAME,
-    options.floating && FLOATING_OVERLAY_SURFACE_CLASS_NAME,
     options.tone === "error" && ERROR_NOTIFICATION_TONE_CLASS_NAME,
-    options.floating &&
-      options.tone === "error" &&
-      "[--app-overlay-surface:color-mix(in_srgb,var(--destructive)_5%,var(--popover))] dark:[--app-overlay-surface:color-mix(in_srgb,var(--destructive)_8%,var(--popover))]",
   );
 }

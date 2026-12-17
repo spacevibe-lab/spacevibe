@@ -21,6 +21,7 @@ import { useIsMobile } from "~/hooks/useMediaQuery";
 import { getLocalStorageItem, setLocalStorageItem } from "~/hooks/useLocalStorage";
 import { Schema } from "effect";
 import { useTranslation } from "~/i18n";
+import { registerMainColumnElement } from "~/lib/mainColumnStage";
 
 const SIDEBAR_WIDTH = "16rem";
 const SIDEBAR_WIDTH_MOBILE = "calc(100vw - var(--spacing(3)))";
@@ -779,12 +780,25 @@ function SidebarInset({
   className,
   children,
   surfaceClassName,
+  ref,
   ...props
 }: React.ComponentProps<"main"> & {
   surfaceClassName?: string;
 }) {
+  // Register with the main-column stage (lib/mainColumnStage.ts) so dialogs centre on this column.
+  const unregister = React.useRef<(() => void) | null>(null);
+  const setRef = React.useCallback(
+    (element: HTMLElement | null) => {
+      unregister.current?.();
+      unregister.current = element ? registerMainColumnElement(element) : null;
+      if (typeof ref === "function") ref(element);
+      else if (ref) ref.current = element;
+    },
+    [ref],
+  );
   return (
     <main
+      ref={setRef}
       className={cn(
         // Keep caller layout classes on the outer shell so route-level height and
         // overflow constraints still apply after the inner-surface refactor.

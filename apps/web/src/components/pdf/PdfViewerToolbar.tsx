@@ -21,7 +21,7 @@ import { ComposerPickerMenuPopup } from "../chat/ComposerPickerMenuPopup";
 import { ChatHeaderButton, ChatHeaderIconButton } from "../chat/chatHeaderControls";
 import { OpenInPicker } from "../chat/OpenInPicker";
 import { Badge } from "../ui/badge";
-import { Menu, MenuRadioGroup, MenuRadioItem, MenuSeparator, MenuTrigger } from "../ui/menu";
+import { Menu, MenuRadioGroup, MenuRadioItem, MenuGroup, MenuTrigger } from "../ui/menu";
 import { useTranslation } from "~/i18n";
 
 interface PdfViewerToolbarProps {
@@ -131,17 +131,20 @@ export const PdfViewerToolbar = function PdfViewerToolbar(props: PdfViewerToolba
                   }
                 }}
               >
-                <MenuRadioItem value="fit-width">{t("common:fitWidth")}</MenuRadioItem>
-                <MenuRadioItem value="fit-page">{t("common:fitPage")}</MenuRadioItem>
-                <MenuSeparator className="mx-1" />
-                {PDF_ZOOM_PRESETS.map((preset) => {
-                  const percent = String(Math.round(preset * 100));
-                  return (
-                    <MenuRadioItem key={percent} value={percent}>
-                      {percent}%
-                    </MenuRadioItem>
-                  );
-                })}
+                <MenuGroup>
+                  <MenuRadioItem value="fit-width">{t("common:fitWidth")}</MenuRadioItem>
+                  <MenuRadioItem value="fit-page">{t("common:fitPage")}</MenuRadioItem>
+                </MenuGroup>
+                <MenuGroup>
+                  {PDF_ZOOM_PRESETS.map((preset) => {
+                    const percent = String(Math.round(preset * 100));
+                    return (
+                      <MenuRadioItem key={percent} value={percent}>
+                        {percent}%
+                      </MenuRadioItem>
+                    );
+                  })}
+                </MenuGroup>
               </MenuRadioGroup>
             </ComposerPickerMenuPopup>
           </Menu>

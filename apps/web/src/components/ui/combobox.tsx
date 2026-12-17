@@ -7,7 +7,7 @@ import * as React from "react";
 import { cn } from "~/lib/utils";
 import { Input } from "~/components/ui/input";
 import { ScrollArea } from "~/components/ui/scroll-area";
-import { APP_TRANSLUCENT_POPUP_SURFACE_BASE_CLASS_NAME } from "../chat/composerPickerStyles";
+import { APP_POPUP_SURFACE_BASE_CLASS_NAME } from "../chat/composerPickerStyles";
 import { useTranslation } from "~/i18n";
 
 const ComboboxContext = React.createContext<{
@@ -179,9 +179,9 @@ function ComboboxPopup({
       >
         <span
           className={cn(
-            APP_TRANSLUCENT_POPUP_SURFACE_BASE_CLASS_NAME,
+            APP_POPUP_SURFACE_BASE_CLASS_NAME,
             "relative flex max-h-full min-w-(--anchor-width) max-w-(--available-width) origin-(--transform-origin) not-dark:bg-clip-padding transition-[scale,opacity]",
-            "rounded-[var(--radius-menu)] shadow-[shadow:var(--shadow-elevated)]",
+            "rounded-[var(--radius-menu)]",
             className,
           )}
         >
@@ -226,16 +226,6 @@ function ComboboxItem({
         <CheckIcon className="size-3" />
       </ComboboxPrimitive.ItemIndicator>
     </ComboboxPrimitive.Item>
-  );
-}
-
-function ComboboxSeparator({ className, ...props }: ComboboxPrimitive.Separator.Props) {
-  return (
-    <ComboboxPrimitive.Separator
-      className={cn("mx-2 my-1 h-px bg-border last:hidden", className)}
-      data-slot="combobox-separator"
-      {...props}
-    />
   );
 }
 
@@ -384,7 +374,6 @@ export {
   ComboboxTrigger,
   ComboboxPopup,
   ComboboxItem,
-  ComboboxSeparator,
   ComboboxGroup,
   ComboboxGroupLabel,
   ComboboxEmpty,

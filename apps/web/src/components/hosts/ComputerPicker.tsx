@@ -20,7 +20,7 @@ import { PickerTriggerButton } from "../chat/PickerTriggerButton";
 import { ComposerPickerMenuPopup } from "../chat/ComposerPickerMenuPopup";
 import { COMPOSER_TOOLBAR_CHIP_TRIGGER_CLASS_NAME } from "../chat/composerPickerStyles";
 import { composerTileTriggerClassName, useComposerTiles } from "../chat/composerTiles";
-import { Menu, MenuItem, MenuSeparator, MenuTrigger } from "../ui/menu";
+import { Menu, MenuItem, MenuGroup, MenuTrigger } from "../ui/menu";
 import { toastManager } from "../ui/toast";
 import { settleAfter } from "~/lib/settle";
 
@@ -228,8 +228,9 @@ export function ComputerPicker({
         )}
         {onManage ? (
           <>
-            <MenuSeparator />
-            <MenuItem onClick={onManage}>Connect a computer…</MenuItem>
+            <MenuGroup>
+              <MenuItem onClick={onManage}>Connect a computer…</MenuItem>
+            </MenuGroup>
           </>
         ) : null}
       </ComposerPickerMenuPopup>

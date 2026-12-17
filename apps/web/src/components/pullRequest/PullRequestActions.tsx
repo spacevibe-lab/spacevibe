@@ -15,7 +15,7 @@ import type { ComponentProps } from "react";
 
 import { MENU_ICON_CLASS_NAME } from "~/components/chat/composerPickerStyles";
 import { Button } from "~/components/ui/button";
-import { MenuItem, MenuRadioGroup, MenuRadioItem, MenuSeparator } from "~/components/ui/menu";
+import { MenuItem, MenuRadioGroup, MenuRadioItem, MenuGroup } from "~/components/ui/menu";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "~/components/ui/tooltip";
 import { ChatBubbleIcon, HammerIcon, LinkIcon, LoaderIcon } from "~/lib/icons";
 import { cn } from "~/lib/utils";
@@ -240,81 +240,88 @@ export function PullRequestActionMenuItems({
     <>
       {open ? (
         <>
-          <PullRequestDraftStateItems
-            isDraft={detail.isDraft}
-            disabled={actionPending}
-            onChange={onStateChange}
-          />
-          <MenuSeparator />
+          <MenuGroup>
+            <PullRequestDraftStateItems
+              isDraft={detail.isDraft}
+              disabled={actionPending}
+              onChange={onStateChange}
+            />
+          </MenuGroup>
         </>
       ) : null}
       {/* The merge method is a preference for the action, not a second action. Hidden while
           blocked: every method would fail. */}
       {open && !detail.isDraft && mergeBlocker === null && mergeMethods.length > 0 ? (
         <>
-          <MenuRadioGroup
-            value={selectedMergeMethod}
-            onValueChange={(value) => onMergeMethodChange(value as PullRequestMergeMethod)}
-          >
-            {mergeMethods.map((method) => (
-              <MenuRadioItem key={method} value={method} disabled={actionPending}>
-                <MergeIcon className={MENU_ICON_CLASS_NAME} />
-                <span className="capitalize">{method}</span>
-              </MenuRadioItem>
-            ))}
-          </MenuRadioGroup>
-          <MenuSeparator />
+          <MenuGroup>
+            <MenuRadioGroup
+              value={selectedMergeMethod}
+              onValueChange={(value) => onMergeMethodChange(value as PullRequestMergeMethod)}
+            >
+              {mergeMethods.map((method) => (
+                <MenuRadioItem key={method} value={method} disabled={actionPending}>
+                  <MergeIcon className={MENU_ICON_CLASS_NAME} />
+                  <span className="capitalize">{method}</span>
+                </MenuRadioItem>
+              ))}
+            </MenuRadioGroup>
+          </MenuGroup>
         </>
       ) : null}
-      {host === "dock" ? (
-        <>
-          <MenuItem onClick={() => copyPullRequestLink(detail.url)}>
-            <LinkIcon className={MENU_ICON_CLASS_NAME} />
-            <span>{t("computer:panel_copyLink")}</span>
-          </MenuItem>
-          <SendToAgentMenuItems
-            sendTargets={sendTargets}
-            sending={preparingThread === "send"}
-            disabled={preparingThread !== null}
-            onSendToAgent={onSendToAgent}
-          />
-          {onAsk ? (
-            <MenuItem onClick={onAsk} disabled={askPending}>
-              <ChatBubbleIcon className={MENU_ICON_CLASS_NAME} />
-              <span>{t("git:askInASideChat")}</span>
+      <MenuGroup>
+        {host === "dock" ? (
+          <>
+            <MenuItem onClick={() => copyPullRequestLink(detail.url)}>
+              <LinkIcon className={MENU_ICON_CLASS_NAME} />
+              <span>{t("computer:panel_copyLink")}</span>
             </MenuItem>
-          ) : null}
-        </>
-      ) : null}
-      <MenuItem onClick={onFixFindings} disabled={preparingThread !== null}>
-        <HammerIcon className={MENU_ICON_CLASS_NAME} />
-        <span>
-          {preparingThread === "findings" ? t("git:preparingFindings") : t("git:fixFindings")}
-        </span>
-      </MenuItem>
-      {/* Beside Fix findings: the same kind of hand-off, offered only while there is a conflict
-          to resolve, which is also when Merge is blocked. */}
-      {open && detail.mergeability === "conflicting" ? (
-        <MenuItem onClick={onResolveConflicts} disabled={preparingThread !== null}>
-          <ConflictIcon className={MENU_ICON_CLASS_NAME} />
+            <SendToAgentMenuItems
+              sendTargets={sendTargets}
+              sending={preparingThread === "send"}
+              disabled={preparingThread !== null}
+              onSendToAgent={onSendToAgent}
+            />
+            {onAsk ? (
+              <MenuItem onClick={onAsk} disabled={askPending}>
+                <ChatBubbleIcon className={MENU_ICON_CLASS_NAME} />
+                <span>{t("git:askInASideChat")}</span>
+              </MenuItem>
+            ) : null}
+          </>
+        ) : null}
+        <MenuItem onClick={onFixFindings} disabled={preparingThread !== null}>
+          <HammerIcon className={MENU_ICON_CLASS_NAME} />
           <span>
-            {preparingThread === "conflicts"
-              ? t("git:preparingConflicts")
-              : t("git:resolveConflicts")}
+            {preparingThread === "findings" ? t("git:preparingFindings") : t("git:fixFindings")}
           </span>
         </MenuItem>
-      ) : null}
-      {detail.state !== "merged" ? <MenuSeparator /> : null}
-      {open ? (
-        <MenuItem variant="destructive" disabled={actionPending} onClick={onClose}>
-          <ClosedIcon className={MENU_ICON_CLASS_NAME} />
-          <span>{t("git:closePullRequest")}</span>
-        </MenuItem>
-      ) : detail.state === "closed" ? (
-        <MenuItem disabled={actionPending} onClick={onReopen}>
-          <OpenIcon className={MENU_ICON_CLASS_NAME} />
-          <span>{t("git:reopenPullRequest")}</span>
-        </MenuItem>
+        {/* Beside Fix findings: the same kind of hand-off, offered only while there is a conflict
+          to resolve, which is also when Merge is blocked. */}
+        {open && detail.mergeability === "conflicting" ? (
+          <MenuItem onClick={onResolveConflicts} disabled={preparingThread !== null}>
+            <ConflictIcon className={MENU_ICON_CLASS_NAME} />
+            <span>
+              {preparingThread === "conflicts"
+                ? t("git:preparingConflicts")
+                : t("git:resolveConflicts")}
+            </span>
+          </MenuItem>
+        ) : null}
+      </MenuGroup>
+      {detail.state !== "merged" ? (
+        <MenuGroup>
+          {open ? (
+            <MenuItem variant="destructive" disabled={actionPending} onClick={onClose}>
+              <ClosedIcon className={MENU_ICON_CLASS_NAME} />
+              <span>{t("git:closePullRequest")}</span>
+            </MenuItem>
+          ) : (
+            <MenuItem disabled={actionPending} onClick={onReopen}>
+              <OpenIcon className={MENU_ICON_CLASS_NAME} />
+              <span>{t("git:reopenPullRequest")}</span>
+            </MenuItem>
+          )}
+        </MenuGroup>
       ) : null}
     </>
   );

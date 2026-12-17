@@ -20,6 +20,7 @@ import {
 import { Button } from "~/components/ui/button";
 import {
   Dialog,
+  DialogCloseFooter,
   DialogHeader,
   DialogPanel,
   DialogPopup,
@@ -100,6 +101,7 @@ function MemoryDocumentDialog(props: {
             <ChatMarkdown text={content} cwd={undefined} className="pull-request-prose" />
           )}
         </DialogPanel>
+        <DialogCloseFooter />
       </DialogPopup>
     </Dialog>
   );

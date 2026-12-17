@@ -108,7 +108,7 @@ import {
   ComposerPickerMenuSubPopup,
 } from "../../chat/ComposerPickerMenuPopup";
 import { canvasShortcutLabelFor } from "../editor/canvasShortcuts";
-import { ShortcutTooltip } from "../editor/ShortcutTooltip";
+import { ShortcutTooltip } from "~/components/ui/shortcut-tooltip";
 import {
   containerSize,
   insetOf,

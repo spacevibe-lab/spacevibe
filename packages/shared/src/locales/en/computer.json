@@ -221,7 +221,7 @@
   "selectAnElementToAnnotate": "Select an element to annotate",
   "thisPageCouldNotBeLoaded": "This page could not be loaded",
   "failed2": "{{label}} failed: {{message}}",
-  "cancelElementSelectionEsc": "Cancel element selection (Esc)",
+  "cancelElementSelection": "Cancel element selection",
   "computerStatusIsUnavailable": "Computer status is unavailable",
   "revealPasswordFor": "Reveal password for {{value0}}",
   "shutDownASimulatorToStart": "Shut down a simulator to start",

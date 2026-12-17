@@ -13,6 +13,7 @@ import type { ThreadId } from "@spacevibe/contracts";
 import { useNavigate } from "@tanstack/react-router";
 
 import { IconButton } from "~/components/ui/icon-button";
+import { ShortcutTooltip } from "~/components/ui/shortcut-tooltip";
 import { stripDiffSearchParams } from "~/diffRouteSearch";
 import { useNowMs } from "~/hooks/useNowMs";
 import { BackgroundTrayIcon, BackToParentIcon, StopIcon } from "~/lib/icons";
@@ -149,7 +150,9 @@ function ActiveSubagentRow({
           {showBackground ? (
             <IconButton
               label={t("chat:runInBackground", { value0: item.primaryLabel })}
-              tooltip={t("chat:runInBackgroundCtrlB")}
+              tooltip={
+                <ShortcutTooltip label={t("chat:runInBackgroundTooltip")} shortcut="Ctrl+B" />
+              }
               onClick={() => onBackground(item)}
             >
               <BackgroundTrayIcon className="size-3.5" />

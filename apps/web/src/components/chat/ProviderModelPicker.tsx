@@ -24,7 +24,7 @@ import {
   MenuItem,
   MenuRadioGroup,
   MenuRadioItem,
-  MenuSeparator,
+  MenuGroup,
   MenuSub,
   MenuSubTrigger,
   MenuTrigger,
@@ -537,49 +537,50 @@ export const ProviderModelMenuItems = function ProviderModelMenuItems(
       provider === "codex" || provider === "claudeAgent" ? t("chat:accounts") : t("chat:profiles");
     return (
       <>
-        <div className="px-2.5 pb-1 pt-1.5 text-ui leading-snug text-muted-foreground">
-          {sectionLabel}
-        </div>
-        <MenuRadioGroup
-          value={selectedInstanceId}
-          onValueChange={(value) => {
-            if (!props.disabled && value) {
-              handleInstanceChange(provider, value);
-            }
-          }}
-        >
-          {selectedInstanceIsMissing ? (
-            <MenuRadioItem value={selectedInstanceId} disabled>
-              <span className="truncate">{t("settings:missingAccount")}</span>
-              <span className="ms-auto text-ui-xs text-muted-foreground">
-                {t("chat:providerModelPicker_unavailable")}
-              </span>
-            </MenuRadioItem>
-          ) : null}
-          {instances.map((instance) => {
-            const availability = resolveInstanceAvailability(instance);
-            return (
-              <MenuRadioItem
-                key={instance.instanceId}
-                value={instance.instanceId}
-                disabled={availability.disabled}
-              >
-                <span className="truncate">{instance.label}</span>
-                {availability.identity ? (
-                  <span className="min-w-0 truncate text-ui-xs text-muted-foreground">
-                    {availability.identity}
-                  </span>
-                ) : null}
-                {availability.label ? (
-                  <span className="ms-auto text-ui-xs text-muted-foreground">
-                    {availability.label}
-                  </span>
-                ) : null}
+        <MenuGroup>
+          <div className="px-2.5 pb-1 pt-1.5 text-ui leading-snug text-muted-foreground">
+            {sectionLabel}
+          </div>
+          <MenuRadioGroup
+            value={selectedInstanceId}
+            onValueChange={(value) => {
+              if (!props.disabled && value) {
+                handleInstanceChange(provider, value);
+              }
+            }}
+          >
+            {selectedInstanceIsMissing ? (
+              <MenuRadioItem value={selectedInstanceId} disabled>
+                <span className="truncate">{t("settings:missingAccount")}</span>
+                <span className="ms-auto text-ui-xs text-muted-foreground">
+                  {t("chat:providerModelPicker_unavailable")}
+                </span>
               </MenuRadioItem>
-            );
-          })}
-        </MenuRadioGroup>
-        <MenuSeparator />
+            ) : null}
+            {instances.map((instance) => {
+              const availability = resolveInstanceAvailability(instance);
+              return (
+                <MenuRadioItem
+                  key={instance.instanceId}
+                  value={instance.instanceId}
+                  disabled={availability.disabled}
+                >
+                  <span className="truncate">{instance.label}</span>
+                  {availability.identity ? (
+                    <span className="min-w-0 truncate text-ui-xs text-muted-foreground">
+                      {availability.identity}
+                    </span>
+                  ) : null}
+                  {availability.label ? (
+                    <span className="ms-auto text-ui-xs text-muted-foreground">
+                      {availability.label}
+                    </span>
+                  ) : null}
+                </MenuRadioItem>
+              );
+            })}
+          </MenuRadioGroup>
+        </MenuGroup>
       </>
     );
   };
@@ -779,143 +780,150 @@ export const ProviderModelMenuItems = function ProviderModelMenuItems(
 
   return (
     <>
-      {visibleAvailableProviderOptions.map((option) => {
-        const OptionIcon = PROVIDER_ICON_COMPONENT_BY_PROVIDER[option.value];
-        const accounts = getProviderInstances(option.value).filter((instance) => instance.enabled);
-        if (props.showProviderInstanceChoices !== false && accounts.length > 1) {
-          // Several accounts: each is its own entry, like another provider would be.
-          return accounts.map((account) => {
-            const accountAvailability = resolveInstanceAvailability(account);
-            const accountLabel = providerAccountQualifiedLabel(option.label, account.label);
-            const accountIcon = (
-              <span className="relative flex shrink-0">
+      <MenuGroup>
+        {visibleAvailableProviderOptions.map((option) => {
+          const OptionIcon = PROVIDER_ICON_COMPONENT_BY_PROVIDER[option.value];
+          const accounts = getProviderInstances(option.value).filter(
+            (instance) => instance.enabled,
+          );
+          if (props.showProviderInstanceChoices !== false && accounts.length > 1) {
+            // Several accounts: each is its own entry, like another provider would be.
+            return accounts.map((account) => {
+              const accountAvailability = resolveInstanceAvailability(account);
+              const accountLabel = providerAccountQualifiedLabel(option.label, account.label);
+              const accountIcon = (
+                <span className="relative flex shrink-0">
+                  <OptionIcon
+                    aria-hidden="true"
+                    className={cn(
+                      "size-3 shrink-0",
+                      accountAvailability.disabled && "opacity-80",
+                      providerIconClassName(option.value, "text-muted-foreground"),
+                    )}
+                  />
+                  <ProviderAccountDot
+                    accentColor={account.accentColor}
+                    className="absolute -top-0.5 -right-1 size-1.5"
+                  />
+                </span>
+              );
+              if (accountAvailability.disabled) {
+                const canOpenProviderSettings = accountAvailability.label === "Sign in";
+                return (
+                  <MenuItem
+                    key={account.instanceId}
+                    disabled={!canOpenProviderSettings}
+                    onClick={
+                      canOpenProviderSettings
+                        ? () => appHistory.push("/settings?section=providers")
+                        : undefined
+                    }
+                  >
+                    {accountIcon}
+                    <span className="truncate">{accountLabel}</span>
+                    <span className="ms-auto text-ui-sm text-muted-foreground">
+                      {accountAvailability.label}
+                    </span>
+                  </MenuItem>
+                );
+              }
+              return (
+                <MenuSub key={account.instanceId}>
+                  <MenuSubTrigger>
+                    {accountIcon}
+                    <span className="truncate">{accountLabel}</span>
+                    {accountAvailability.identity ? (
+                      <span className="ms-auto min-w-0 truncate text-ui-xs text-muted-foreground">
+                        {accountAvailability.identity}
+                      </span>
+                    ) : null}
+                  </MenuSubTrigger>
+                  <ComposerPickerMenuSubPopup
+                    fixedWidth
+                    className={COMPOSER_PICKER_MODEL_SUBMENU_HEIGHT_CLASS_NAME}
+                  >
+                    {renderModelRadioGroup(option.value, account.instanceId)}
+                  </ComposerPickerMenuSubPopup>
+                </MenuSub>
+              );
+            });
+          }
+          const availability = resolveProviderOptionAvailability(option.value);
+          if (availability.disabled) {
+            const canOpenProviderSettings = availability.label === "Sign in";
+            return (
+              <MenuItem
+                key={option.value}
+                disabled={!canOpenProviderSettings}
+                onClick={
+                  canOpenProviderSettings
+                    ? () => appHistory.push("/settings?section=providers")
+                    : undefined
+                }
+              >
+                <OptionIcon
+                  aria-hidden="true"
+                  className={cn(
+                    "size-3 shrink-0 opacity-80",
+                    providerIconClassName(option.value, "text-muted-foreground"),
+                  )}
+                />
+                <span>{option.label}</span>
+                <span className="ms-auto text-ui-sm text-muted-foreground">
+                  {availability.label}
+                </span>
+              </MenuItem>
+            );
+          }
+          return (
+            <MenuSub key={option.value}>
+              <MenuSubTrigger>
                 <OptionIcon
                   aria-hidden="true"
                   className={cn(
                     "size-3 shrink-0",
-                    accountAvailability.disabled && "opacity-80",
                     providerIconClassName(option.value, "text-muted-foreground"),
                   )}
                 />
-                <ProviderAccountDot
-                  accentColor={account.accentColor}
-                  className="absolute -top-0.5 -right-1 size-1.5"
-                />
-              </span>
-            );
-            if (accountAvailability.disabled) {
-              const canOpenProviderSettings = accountAvailability.label === "Sign in";
-              return (
-                <MenuItem
-                  key={account.instanceId}
-                  disabled={!canOpenProviderSettings}
-                  onClick={
-                    canOpenProviderSettings
-                      ? () => appHistory.push("/settings?section=providers")
-                      : undefined
-                  }
-                >
-                  {accountIcon}
-                  <span className="truncate">{accountLabel}</span>
-                  <span className="ms-auto text-ui-sm text-muted-foreground">
-                    {accountAvailability.label}
-                  </span>
-                </MenuItem>
-              );
-            }
-            return (
-              <MenuSub key={account.instanceId}>
-                <MenuSubTrigger>
-                  {accountIcon}
-                  <span className="truncate">{accountLabel}</span>
-                  {accountAvailability.identity ? (
-                    <span className="ms-auto min-w-0 truncate text-ui-xs text-muted-foreground">
-                      {accountAvailability.identity}
-                    </span>
-                  ) : null}
-                </MenuSubTrigger>
-                <ComposerPickerMenuSubPopup
-                  fixedWidth
-                  className={COMPOSER_PICKER_MODEL_SUBMENU_HEIGHT_CLASS_NAME}
-                >
-                  {renderModelRadioGroup(option.value, account.instanceId)}
-                </ComposerPickerMenuSubPopup>
-              </MenuSub>
-            );
-          });
-        }
-        const availability = resolveProviderOptionAvailability(option.value);
-        if (availability.disabled) {
-          const canOpenProviderSettings = availability.label === "Sign in";
-          return (
-            <MenuItem
-              key={option.value}
-              disabled={!canOpenProviderSettings}
-              onClick={
-                canOpenProviderSettings
-                  ? () => appHistory.push("/settings?section=providers")
-                  : undefined
-              }
-            >
-              <OptionIcon
-                aria-hidden="true"
-                className={cn(
-                  "size-3 shrink-0 opacity-80",
-                  providerIconClassName(option.value, "text-muted-foreground"),
-                )}
-              />
-              <span>{option.label}</span>
-              <span className="ms-auto text-ui-sm text-muted-foreground">{availability.label}</span>
-            </MenuItem>
+                {option.label}
+              </MenuSubTrigger>
+              <ComposerPickerMenuSubPopup
+                fixedWidth
+                className={COMPOSER_PICKER_MODEL_SUBMENU_HEIGHT_CLASS_NAME}
+              >
+                {renderProviderInstanceRadioGroup(option.value)}
+                {renderModelRadioGroup(option.value)}
+              </ComposerPickerMenuSubPopup>
+            </MenuSub>
           );
-        }
-        return (
-          <MenuSub key={option.value}>
-            <MenuSubTrigger>
-              <OptionIcon
-                aria-hidden="true"
-                className={cn(
-                  "size-3 shrink-0",
-                  providerIconClassName(option.value, "text-muted-foreground"),
-                )}
-              />
-              {option.label}
-            </MenuSubTrigger>
-            <ComposerPickerMenuSubPopup
-              fixedWidth
-              className={COMPOSER_PICKER_MODEL_SUBMENU_HEIGHT_CLASS_NAME}
+        })}
+      </MenuGroup>
+      {visibleUnsupportedProviderInstances.length > 0 ? (
+        <MenuGroup>
+          {visibleUnsupportedProviderInstances.map((providerStatus) => (
+            <MenuItem
+              key={providerStatus.instanceId ?? providerStatus.driver ?? providerStatus.provider}
+              disabled
             >
-              {renderProviderInstanceRadioGroup(option.value)}
-              {renderModelRadioGroup(option.value)}
-            </ComposerPickerMenuSubPopup>
-          </MenuSub>
-        );
-      })}
-      {visibleUnsupportedProviderInstances.length > 0 ? <MenuSeparator /> : null}
-      {visibleUnsupportedProviderInstances.map((providerStatus) => (
-        <MenuItem
-          key={providerStatus.instanceId ?? providerStatus.driver ?? providerStatus.provider}
-          disabled
-        >
-          <span className="truncate">
-            {providerStatus.displayName ??
-              providerStatus.instanceId ??
-              providerStatus.driver ??
-              providerStatus.provider}
-          </span>
-          <span className="ms-auto text-ui-xs text-muted-foreground">
-            {t("chat:missingDriver")}
-          </span>
-        </MenuItem>
-      ))}
-      {visibleAvailableProviderOptions.length > 0 ||
-      visibleUnsupportedProviderInstances.length > 0 ? (
-        <MenuSeparator />
+              <span className="truncate">
+                {providerStatus.displayName ??
+                  providerStatus.instanceId ??
+                  providerStatus.driver ??
+                  providerStatus.provider}
+              </span>
+              <span className="ms-auto text-ui-xs text-muted-foreground">
+                {t("chat:missingDriver")}
+              </span>
+            </MenuItem>
+          ))}
+        </MenuGroup>
       ) : null}
-      <MenuItem onClick={() => appHistory.push("/settings?section=providers")}>
-        <PlusIcon aria-hidden="true" className="size-3 shrink-0 text-muted-foreground" />
-        <span>{t("chat:addProviders")}</span>
-      </MenuItem>
+      <MenuGroup>
+        <MenuItem onClick={() => appHistory.push("/settings?section=providers")}>
+          <PlusIcon aria-hidden="true" className="size-3 shrink-0 text-muted-foreground" />
+          <span>{t("chat:addProviders")}</span>
+        </MenuItem>
+      </MenuGroup>
     </>
   );
 };

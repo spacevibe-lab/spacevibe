@@ -9,6 +9,7 @@ import { goBackInAppHistory, goForwardInAppHistory, useAppNavigationState } from
 import { isDesktopPresentation } from "~/lib/hosts/workspacePresentation";
 import { cn, isMacNavigatorPlatform } from "~/lib/utils";
 import { Button } from "./ui/button";
+import { ShortcutTooltip } from "./ui/shortcut-tooltip";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "./ui/tooltip";
 import { useTranslation } from "~/i18n";
 
@@ -48,8 +49,7 @@ export function AppNavigationButtons({ className }: { className?: string }) {
           <ArrowLeftIcon className="size-4" />
         </TooltipTrigger>
         <TooltipPopup side="bottom">
-          {t("common:back")}
-          {backShortcutLabel})
+          <ShortcutTooltip label={t("common:back")} shortcut={backShortcutLabel} />
         </TooltipPopup>
       </Tooltip>
       <Tooltip>
@@ -69,8 +69,7 @@ export function AppNavigationButtons({ className }: { className?: string }) {
           <ArrowRightIcon className="size-4" />
         </TooltipTrigger>
         <TooltipPopup side="bottom">
-          {t("common:forward")}
-          {forwardShortcutLabel})
+          <ShortcutTooltip label={t("common:forward")} shortcut={forwardShortcutLabel} />
         </TooltipPopup>
       </Tooltip>
     </div>

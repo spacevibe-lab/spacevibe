@@ -106,7 +106,7 @@ export function ExecutionFolderPicker({
         if (!open && !creating) onClose(null);
       }}
     >
-      <DialogPopup showCloseButton={!creating}>
+      <DialogPopup>
         <DialogHeader>
           <DialogTitle>Choose a folder on {label}</DialogTitle>
           <DialogDescription>

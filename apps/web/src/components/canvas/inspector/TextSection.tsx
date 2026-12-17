@@ -32,14 +32,14 @@ import {
   MenuItem,
   MenuRadioGroup,
   MenuRadioItem,
-  MenuSeparator,
+  MenuGroup,
   MenuSub,
   MenuSubTrigger,
   MenuTrigger,
 } from "../../ui/menu";
 import { Popover, PopoverPopup, PopoverTitle, PopoverTrigger } from "../../ui/popover";
 import { canvasShortcutLabelFor } from "../editor/canvasShortcuts";
-import { ShortcutTooltip } from "../editor/ShortcutTooltip";
+import { ShortcutTooltip } from "~/components/ui/shortcut-tooltip";
 import { ColorField } from "./ColorField";
 import { FontPicker, useCanvasFontCatalog } from "./FontPicker";
 import {
@@ -632,45 +632,48 @@ export function UnderlineSection({ model: selected }: { model: InspectorModel })
               }
             />
             <ComposerPickerMenuPopup align="end">
-              <RadioSubmenu
-                label={t("workspace:canvasInspectorUnderlineShape")}
-                value={single(shape) as keyof typeof SHAPE_KEYS | null}
-                options={(Object.keys(SHAPE_KEYS) as Array<keyof typeof SHAPE_KEYS>).map(
-                  (value) => ({ value, label: t(SHAPE_KEYS[value]) }),
-                )}
-                onChange={(value) =>
-                  commit({ "text-decoration-style": value === "solid" ? null : value })
-                }
-              />
-              <RadioSubmenu
-                label={t("workspace:canvasInspectorUnderlinePlacement")}
-                value={single(line)}
-                options={DECORATION_LINES.map((value) => ({
-                  value,
-                  label: t(DECORATION_KEYS[value]),
-                }))}
-                onChange={(value) =>
-                  commit({ "text-decoration": null, "text-decoration-line": value })
-                }
-              />
-              <RadioSubmenu
-                label={t("workspace:canvasInspectorUnderlineOverlap")}
-                value={single(skip)}
-                options={[
-                  { value: "auto" as const, label: t("workspace:canvasInspectorSkipInk") },
-                  { value: "none" as const, label: t("workspace:canvasInspectorDrawOver") },
-                ]}
-                onChange={(value) =>
-                  commit({ "text-decoration-skip-ink": value === "auto" ? null : "none" })
-                }
-              />
-              <MenuSeparator />
-              <MenuItem
-                disabled={!declaresColor}
-                onClick={() => commit({ "text-decoration-color": null })}
-              >
-                {t("workspace:canvasInspectorResetColor")}
-              </MenuItem>
+              <MenuGroup>
+                <RadioSubmenu
+                  label={t("workspace:canvasInspectorUnderlineShape")}
+                  value={single(shape) as keyof typeof SHAPE_KEYS | null}
+                  options={(Object.keys(SHAPE_KEYS) as Array<keyof typeof SHAPE_KEYS>).map(
+                    (value) => ({ value, label: t(SHAPE_KEYS[value]) }),
+                  )}
+                  onChange={(value) =>
+                    commit({ "text-decoration-style": value === "solid" ? null : value })
+                  }
+                />
+                <RadioSubmenu
+                  label={t("workspace:canvasInspectorUnderlinePlacement")}
+                  value={single(line)}
+                  options={DECORATION_LINES.map((value) => ({
+                    value,
+                    label: t(DECORATION_KEYS[value]),
+                  }))}
+                  onChange={(value) =>
+                    commit({ "text-decoration": null, "text-decoration-line": value })
+                  }
+                />
+                <RadioSubmenu
+                  label={t("workspace:canvasInspectorUnderlineOverlap")}
+                  value={single(skip)}
+                  options={[
+                    { value: "auto" as const, label: t("workspace:canvasInspectorSkipInk") },
+                    { value: "none" as const, label: t("workspace:canvasInspectorDrawOver") },
+                  ]}
+                  onChange={(value) =>
+                    commit({ "text-decoration-skip-ink": value === "auto" ? null : "none" })
+                  }
+                />
+              </MenuGroup>
+              <MenuGroup>
+                <MenuItem
+                  disabled={!declaresColor}
+                  onClick={() => commit({ "text-decoration-color": null })}
+                >
+                  {t("workspace:canvasInspectorResetColor")}
+                </MenuItem>
+              </MenuGroup>
             </ComposerPickerMenuPopup>
           </Menu>
         )

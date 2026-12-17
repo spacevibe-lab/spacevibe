@@ -28,10 +28,7 @@ export function ProjectImportDialog() {
         if (!next && !busy) close();
       }}
     >
-      <DialogPopup
-        showCloseButton
-        className="h-[min(660px,85dvh)] max-w-[1040px] overflow-hidden max-sm:h-[85dvh]"
-      >
+      <DialogPopup className="h-[min(660px,85dvh)] max-w-[1040px] overflow-hidden max-sm:h-[85dvh]">
         {open ? (
           <ProjectImportPanel
             onBusyChange={setBusy}

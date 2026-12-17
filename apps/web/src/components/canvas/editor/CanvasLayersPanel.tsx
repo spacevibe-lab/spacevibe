@@ -44,7 +44,7 @@ import { CanvasAgentIconSlot } from "./CanvasAgentActivity";
 import { pasteIntoCanvas, readClipboard } from "./canvasClipboard";
 import { showCanvasContextMenu } from "./canvasContextMenu";
 import { canvasMenuShortcut, canvasShortcutLabelFor } from "./canvasShortcuts";
-import { ShortcutTooltip } from "./ShortcutTooltip";
+import { ShortcutTooltip } from "~/components/ui/shortcut-tooltip";
 import { useCanvasEditor } from "./CanvasEditorContext";
 import {
   LAYER_AUTOSCROLL_EDGE,

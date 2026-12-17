@@ -11,7 +11,7 @@ import { cn } from "~/lib/utils";
 import { SNOOZE_PRESETS, type SnoozeDuration } from "~/lib/threadSnooze";
 import { SnoozeCountdown } from "../SnoozeCountdown";
 import { SnoozeUntilDialog } from "../SnoozeUntilDialog";
-import { Menu, MenuItem, MenuSeparator, MenuTrigger } from "../ui/menu";
+import { Menu, MenuItem, MenuGroup, MenuTrigger } from "../ui/menu";
 import { ComposerPickerMenuPopup } from "./ComposerPickerMenuPopup";
 import { COMPOSER_INLINE_ACTION_PILL_CLASS_NAME } from "./composerPickerStyles";
 import { COMPOSER_NOTICE_CONTENT_CLASS_NAME } from "./composerStackedPanelStyles";
@@ -56,13 +56,16 @@ export function ComposerSnoozeNotice({
           {t("chat:changeTime")}
         </MenuTrigger>
         <ComposerPickerMenuPopup align="end" side="top" sideOffset={6}>
-          {SNOOZE_PRESETS.map((preset) => (
-            <MenuItem key={preset.id} onClick={() => onReschedule(preset.duration)}>
-              {t(preset.labelKey)}
-            </MenuItem>
-          ))}
-          <MenuSeparator />
-          <MenuItem onClick={() => setDialogOpen(true)}>{t("workspace:pickDateTime")}</MenuItem>
+          <MenuGroup>
+            {SNOOZE_PRESETS.map((preset) => (
+              <MenuItem key={preset.id} onClick={() => onReschedule(preset.duration)}>
+                {t(preset.labelKey)}
+              </MenuItem>
+            ))}
+          </MenuGroup>
+          <MenuGroup>
+            <MenuItem onClick={() => setDialogOpen(true)}>{t("workspace:pickDateTime")}</MenuItem>
+          </MenuGroup>
         </ComposerPickerMenuPopup>
       </Menu>
       <SnoozeUntilDialog

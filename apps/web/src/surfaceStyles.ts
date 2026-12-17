@@ -60,8 +60,11 @@ export const MUTED_LABEL_TEXT_COLOR = "var(--color-text-foreground-tertiary)";
 export const GLASS_RAISED_SURFACE_CLASS_NAME = "app-glass-raised";
 
 /**
- * Marks a floating overlay (menu, picker, popover, tooltip, toast). It takes the shared
- * overlay fill from index.css, and on a translucent window the page is cut out from under it
- * (see lib/glassOverlayCutout.ts), which finds overlays by this class.
+ * The one material of every floating surface (menu, select, combobox, popover, tooltip, hover
+ * card, toast): the theme's popover fill at full opacity, a 1px `--border` ring and
+ * `--shadow-elevated`, no blur and no translucency. Radius comes from the role of the surface
+ * (`--radius-menu`, `--radius-toast`, the tooltip's 8px), never from here. Dialogs and the
+ * palette take `--shadow-dialog` instead and do not use this.
  */
-export const FLOATING_OVERLAY_SURFACE_CLASS_NAME = "app-popup-surface";
+export const FLOATING_OVERLAY_SURFACE_CLASS_NAME =
+  "border border-border bg-popover text-popover-foreground shadow-[shadow:var(--shadow-elevated)]";

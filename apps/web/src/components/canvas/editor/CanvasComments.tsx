@@ -17,10 +17,10 @@ import { POPOVER_ENTER_MOTION_CLASS } from "~/lib/disclosureMotion";
 import { cn, isMacNavigatorPlatform } from "~/lib/utils";
 import { ensureNativeApi } from "~/nativeApi";
 import { ComposerPickerMenuPopup } from "../../chat/ComposerPickerMenuPopup";
-import { APP_TRANSLUCENT_POPUP_SURFACE_CLASS_NAME } from "../../chat/composerPickerStyles";
+import { APP_POPUP_SURFACE_CLASS_NAME } from "../../chat/composerPickerStyles";
 import { Button } from "../../ui/button";
 import { IconButton } from "../../ui/icon-button";
-import { Menu, MenuItem, MenuSeparator, MenuShortcut, MenuTrigger } from "../../ui/menu";
+import { Menu, MenuItem, MenuGroup, MenuShortcut, MenuTrigger } from "../../ui/menu";
 import { Textarea } from "../../ui/textarea";
 import { toastManager } from "../../ui/toast";
 import { useCanvasEditorStore } from "../canvasStores";
@@ -393,10 +393,10 @@ function CommentSurface({
       className={cn(
         // The app's popover, filled solid: the card floats over the user's design, whose
         // colors would otherwise show through.
-        APP_TRANSLUCENT_POPUP_SURFACE_CLASS_NAME,
+        APP_POPUP_SURFACE_CLASS_NAME,
         // It opens as the app's popovers do (reduced motion: at once).
         POPOVER_ENTER_MOTION_CLASS,
-        "pointer-events-auto absolute flex text-ui-sm [--app-overlay-surface:var(--popover)]",
+        "pointer-events-auto absolute flex text-ui-sm",
         className,
       )}
       style={style}
@@ -656,11 +656,12 @@ function CommentThreadCard({
             <ComposerPickerMenuPopup align="start">
               {canAsk && (
                 <>
-                  <MenuItem onClick={() => void send(true)}>
-                    {t("workspace:canvasCommentAskAgent")}
-                    <MenuShortcut>{mac ? "⌘↵" : "Ctrl ↵"}</MenuShortcut>
-                  </MenuItem>
-                  <MenuSeparator />
+                  <MenuGroup>
+                    <MenuItem onClick={() => void send(true)}>
+                      {t("workspace:canvasCommentAskAgent")}
+                      <MenuShortcut>{mac ? "⌘↵" : "Ctrl ↵"}</MenuShortcut>
+                    </MenuItem>
+                  </MenuGroup>
                 </>
               )}
               <MenuItem

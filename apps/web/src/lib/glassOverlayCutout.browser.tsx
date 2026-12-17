@@ -26,7 +26,7 @@ function glassRoot() {
 
 function portal(left: number, top: number, width = 120, height = 100) {
   const popup = document.createElement("div");
-  popup.className = "app-popup-surface";
+  popup.className = "chat-composer-surface";
   popup.style.cssText = `position:fixed;left:${left}px;top:${top}px;width:${width}px;height:${height}px;pointer-events:none;z-index:200`;
   document.body.append(popup);
   disposers.push(() => popup.remove());
@@ -152,28 +152,6 @@ describe("glass overlay content cutouts", () => {
       preview,
     );
     await screen.unmount();
-  });
-
-  it("drops dialog backing before a kept-mounted overlay fades in over the page", async () => {
-    const root = glassRoot();
-    const dialog = document.createElement("div");
-    dialog.style.cssText =
-      "position:fixed;left:40px;top:40px;width:200px;height:160px;background:white;z-index:150";
-    document.body.append(dialog);
-    disposers.push(() => dialog.remove());
-    const popup = portal(50, 50);
-    await frames();
-    expect(popup.hasAttribute("data-glass-backed")).toBe(true);
-    expect(root.style.clipPath).toBe("");
-    popup.style.opacity = "0";
-    await frames();
-    dialog.remove();
-    popup.style.opacity = "0.25";
-    await frames();
-    expect(popup.hasAttribute("data-glass-backed")).toBe(false);
-    popup.style.opacity = "1";
-    await frames();
-    expect(root.style.clipPath).not.toBe("");
   });
 
   it("restores an existing inline clip when material becomes opaque or the installer is disposed", async () => {

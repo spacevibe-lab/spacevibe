@@ -34,7 +34,7 @@ import {
   Menu,
   MenuCheckboxItem,
   MenuItem,
-  MenuSeparator,
+  MenuGroup,
   MenuShortcut,
   MenuTrigger,
 } from "../../ui/menu";
@@ -43,7 +43,7 @@ import { Tooltip, TooltipPopup, TooltipTrigger } from "../../ui/tooltip";
 import { useCanvasEditorStore, type CanvasTool } from "../canvasStores";
 import { useCanvasEditor } from "./CanvasEditorContext";
 import { CanvasZoomField } from "./CanvasZoomField";
-import { ShortcutTooltip } from "./ShortcutTooltip";
+import { ShortcutTooltip } from "~/components/ui/shortcut-tooltip";
 import type { CanvasLiveCamera } from "./canvasCamera";
 import { canvasHistoryFor } from "./canvasHistory";
 import { canvasShortcutLabel, canvasShortcutLabelFor } from "./canvasShortcuts";
@@ -371,24 +371,26 @@ export function CanvasZoomMenu({
         <TooltipPopup side={variant === "default" ? "top" : "bottom"}>{zoomLabel}</TooltipPopup>
       </Tooltip>
       <ComposerPickerMenuPopup align="end" className="w-54">
-        <CanvasZoomField
-          autoFocus
-          zoom={viewport.zoom}
-          className="mb-1"
-          onZoom={(value) => {
-            zoom.zoomTo(value);
-            setOpen(false);
-          }}
-        />
-        {zoomCommands.map(zoomMenuItem)}
-        <MenuSeparator />
-        {fitCommands.map(zoomMenuItem)}
-        <MenuSeparator />
-        {/* The ⇧C state: comment pins on the canvas. */}
-        <MenuCheckboxItem checked={!commentsHidden} onCheckedChange={() => toggleComments()}>
-          {t("workspace:canvasZoomShowComments")}
-          <MenuShortcut>{canvasShortcutLabelFor({ id: "toggle-comments" })}</MenuShortcut>
-        </MenuCheckboxItem>
+        <MenuGroup>
+          <CanvasZoomField
+            autoFocus
+            zoom={viewport.zoom}
+            className="mb-1"
+            onZoom={(value) => {
+              zoom.zoomTo(value);
+              setOpen(false);
+            }}
+          />
+          {zoomCommands.map(zoomMenuItem)}
+        </MenuGroup>
+        <MenuGroup>{fitCommands.map(zoomMenuItem)}</MenuGroup>
+        <MenuGroup>
+          {/* The ⇧C state: comment pins on the canvas. */}
+          <MenuCheckboxItem checked={!commentsHidden} onCheckedChange={() => toggleComments()}>
+            {t("workspace:canvasZoomShowComments")}
+            <MenuShortcut>{canvasShortcutLabelFor({ id: "toggle-comments" })}</MenuShortcut>
+          </MenuCheckboxItem>
+        </MenuGroup>
       </ComposerPickerMenuPopup>
     </Menu>
   );

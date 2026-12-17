@@ -47,7 +47,6 @@ import {
   ComboboxItem,
   ComboboxList,
   ComboboxPopup,
-  ComboboxSeparator,
   ComboboxTrigger,
 } from "../ui/combobox";
 import { useWorkspacePathsStore } from "../../workspacePathsStore";
@@ -748,7 +747,6 @@ export const ProjectPicker = memo(function ProjectPicker({
                 .reduce((count, candidate) => count + candidate.items.length, 0);
               return (
                 <Fragment key={group.key}>
-                  {groupIndex > 0 ? <ComboboxSeparator /> : null}
                   <ComboboxGroup>
                     <ComboboxGroupLabel
                       className={cn(
@@ -766,9 +764,6 @@ export const ProjectPicker = memo(function ProjectPicker({
                 </Fragment>
               );
             })}
-            {filteredActiveFolderOptions.length > 0 && filteredLocalFolderOptions.length > 0 ? (
-              <ComboboxSeparator />
-            ) : null}
             {filteredLocalFolderOptions.length > 0 ? (
               <ComboboxGroup>
                 <ComboboxGroupLabel className={PICKER_PANEL_GROUP_LABEL_CLASS_NAME}>

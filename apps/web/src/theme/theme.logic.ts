@@ -933,7 +933,6 @@ export function buildThemeCssVariables(
   const overlaySurface = wholeWindowGlass
     ? raisedGlassSurface
     : `color-mix(in srgb, var(--popover) ${OVERLAY_OPACITY}%, transparent)`;
-  const composerPickerMenuSurface = overlaySurface;
   const composerFocusBorder = buildComposerFocusBorder(
     pack,
     variant,
@@ -984,8 +983,6 @@ export function buildThemeCssVariables(
     // NOTE: this gates window-vibrancy frosting only. The composer's own glass
     // (`.chat-composer-surface`, index.css) frosts page content, not the window
     // material, so — like the floating menus — it stays on across platforms.
-    "--app-composer-picker-backdrop-filter": material === "translucent" ? "blur(32px)" : "none",
-    "--app-composer-picker-surface": composerPickerMenuSurface,
     "--app-overlay-surface": overlaySurface,
     // The coat an overlay sits on once the page is cut out from under it. Whole-window glass
     // already paints it on the body; sidebar-only glass has no body coat, so the overlay

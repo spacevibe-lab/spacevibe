@@ -12,14 +12,7 @@ import { memo, useCallback, useMemo, useState } from "react";
 
 import { SettingsIcon, UserIcon } from "~/lib/icons";
 import { resolveProviderInstanceLabel } from "~/lib/providerInstancePresentation";
-import {
-  Menu,
-  MenuItem,
-  MenuRadioGroup,
-  MenuRadioItem,
-  MenuSeparator,
-  MenuTrigger,
-} from "../ui/menu";
+import { Menu, MenuItem, MenuRadioGroup, MenuRadioItem, MenuGroup, MenuTrigger } from "../ui/menu";
 import { ComposerPickerMenuPopup } from "./ComposerPickerMenuPopup";
 import { PickerTriggerButton } from "./PickerTriggerButton";
 import {
@@ -108,58 +101,61 @@ export const ProviderInstancePicker = memo(function ProviderInstancePicker(
         <span className="sr-only">{triggerLabel}</span>
       </MenuTrigger>
       <ComposerPickerMenuPopup align="start" fixedWidth>
-        <div className="px-2.5 pb-1 pt-1 text-ui leading-snug text-muted-foreground">
-          {pickerSectionLabel(props.provider)}
-        </div>
-        <MenuRadioGroup
-          value={props.selectedProviderInstanceId}
-          onValueChange={handleInstanceChange}
-        >
-          {!selectedInstance ? (
-            <MenuRadioItem value={props.selectedProviderInstanceId} disabled>
-              <span className="truncate">{t("settings:missingAccount")}</span>
-              <span className="ms-auto text-ui-xs text-muted-foreground">
-                {t("chat:providerModelPicker_unavailable")}
-              </span>
-            </MenuRadioItem>
-          ) : null}
-          {instances.map((instance) => {
-            const availability = instance.enabled
-              ? resolveLiveProviderAvailability(
-                  findProviderStatusForInstance({
-                    providers: props.providers,
-                    provider: instance.provider,
-                    instanceId: instance.instanceId,
-                  }),
-                )
-              : { disabled: true, label: t("chat:disabled") };
-            const lockedSibling =
-              props.selectionLocked && instance.instanceId !== props.selectedProviderInstanceId;
-            const statusLabel = lockedSibling ? t("chat:sections_newThread") : availability.label;
-            return (
-              <MenuRadioItem
-                key={instance.instanceId}
-                value={instance.instanceId}
-                disabled={availability.disabled || lockedSibling}
-              >
-                <span className="truncate">{instance.label}</span>
-                {statusLabel ? (
-                  <span className="ms-auto text-ui-xs text-muted-foreground">{statusLabel}</span>
-                ) : null}
+        <MenuGroup>
+          <div className="px-2.5 pb-1 pt-1 text-ui leading-snug text-muted-foreground">
+            {pickerSectionLabel(props.provider)}
+          </div>
+          <MenuRadioGroup
+            value={props.selectedProviderInstanceId}
+            onValueChange={handleInstanceChange}
+          >
+            {!selectedInstance ? (
+              <MenuRadioItem value={props.selectedProviderInstanceId} disabled>
+                <span className="truncate">{t("settings:missingAccount")}</span>
+                <span className="ms-auto text-ui-xs text-muted-foreground">
+                  {t("chat:providerModelPicker_unavailable")}
+                </span>
               </MenuRadioItem>
-            );
-          })}
-        </MenuRadioGroup>
-        <MenuSeparator />
-        <MenuItem
-          onClick={() => {
-            setOpen(false);
-            props.onManageAccounts();
-          }}
-        >
-          <SettingsIcon aria-hidden="true" className="size-3.5 text-muted-foreground" />
-          {manageLabel(props.provider)}
-        </MenuItem>
+            ) : null}
+            {instances.map((instance) => {
+              const availability = instance.enabled
+                ? resolveLiveProviderAvailability(
+                    findProviderStatusForInstance({
+                      providers: props.providers,
+                      provider: instance.provider,
+                      instanceId: instance.instanceId,
+                    }),
+                  )
+                : { disabled: true, label: t("chat:disabled") };
+              const lockedSibling =
+                props.selectionLocked && instance.instanceId !== props.selectedProviderInstanceId;
+              const statusLabel = lockedSibling ? t("chat:sections_newThread") : availability.label;
+              return (
+                <MenuRadioItem
+                  key={instance.instanceId}
+                  value={instance.instanceId}
+                  disabled={availability.disabled || lockedSibling}
+                >
+                  <span className="truncate">{instance.label}</span>
+                  {statusLabel ? (
+                    <span className="ms-auto text-ui-xs text-muted-foreground">{statusLabel}</span>
+                  ) : null}
+                </MenuRadioItem>
+              );
+            })}
+          </MenuRadioGroup>
+        </MenuGroup>
+        <MenuGroup>
+          <MenuItem
+            onClick={() => {
+              setOpen(false);
+              props.onManageAccounts();
+            }}
+          >
+            <SettingsIcon aria-hidden="true" className="size-3.5 text-muted-foreground" />
+            {manageLabel(props.provider)}
+          </MenuItem>
+        </MenuGroup>
       </ComposerPickerMenuPopup>
     </Menu>
   );

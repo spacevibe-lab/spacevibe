@@ -94,10 +94,11 @@ import { ButtonGroup, ButtonGroupSeparator } from "./ui/button-group";
 import { IconButton } from "./ui/icon-button";
 import { ComposerPickerMenuPopup } from "./chat/ComposerPickerMenuPopup";
 import { Input } from "./ui/input";
-import { Menu, MenuItem, MenuSeparator, MenuTrigger } from "./ui/menu";
+import { Menu, MenuItem, MenuGroup, MenuTrigger } from "./ui/menu";
 import { Skeleton } from "./ui/skeleton";
 import { toastManager } from "./ui/toast";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "./ui/tooltip";
+import { ShortcutTooltip } from "./ui/shortcut-tooltip";
 import { useTranslation } from "~/i18n";
 import { settleAttempt } from "~/lib/settle";
 
@@ -176,9 +177,11 @@ export function BrowserAnnotationButton(props: {
         <NamedIcon name="window-cursor" className="size-3.5" />
       </TooltipTrigger>
       <TooltipPopup side="bottom">
-        {props.controller.active
-          ? t("computer:cancelElementSelectionEsc")
-          : t("computer:selectAnElementToAnnotate")}
+        {props.controller.active ? (
+          <ShortcutTooltip label={t("computer:cancelElementSelection")} shortcut="Esc" />
+        ) : (
+          t("computer:selectAnElementToAnnotate")
+        )}
       </TooltipPopup>
     </Tooltip>
   );
@@ -2007,35 +2010,38 @@ export function BrowserPanel({
               side="bottom"
               className={BROWSER_ACTION_MENU_PANEL_CLASS_NAME}
             >
-              <MenuItem className={BROWSER_ACTION_MENU_ITEM_CLASS_NAME} onClick={onCreateTab}>
-                <BrowserActionMenuIcon icon={PlusIcon} />
-                <span>{t("computer:panel_newTab")}</span>
-              </MenuItem>
-              <MenuItem
-                className={BROWSER_ACTION_MENU_ITEM_CLASS_NAME}
-                disabled={!activeTab}
-                onClick={onCaptureScreenshot}
-              >
-                <BrowserActionMenuIcon icon={Camera01Icon} />
-                <span>{t("computer:panel_captureScreenshot")}</span>
-              </MenuItem>
-              <MenuItem
-                className={BROWSER_ACTION_MENU_ITEM_CLASS_NAME}
-                disabled={!activeTab}
-                onClick={() => {
-                  if (!ensureLiveRuntime()) return;
-                  if (!api || !activeTab) return;
-                  void api.shell.openExternal(activeTab.url);
-                }}
-              >
-                <BrowserActionMenuIcon icon={ExternalLinkIcon} />
-                <span>{t("computer:panel_openExternally")}</span>
-              </MenuItem>
-              <MenuSeparator />
-              <MenuItem className={BROWSER_ACTION_MENU_ITEM_CLASS_NAME} onClick={onClosePanel}>
-                <BrowserActionMenuIcon icon={XIcon} />
-                <span>{t("computer:panel_closeBrowserPanel")}</span>
-              </MenuItem>
+              <MenuGroup>
+                <MenuItem className={BROWSER_ACTION_MENU_ITEM_CLASS_NAME} onClick={onCreateTab}>
+                  <BrowserActionMenuIcon icon={PlusIcon} />
+                  <span>{t("computer:panel_newTab")}</span>
+                </MenuItem>
+                <MenuItem
+                  className={BROWSER_ACTION_MENU_ITEM_CLASS_NAME}
+                  disabled={!activeTab}
+                  onClick={onCaptureScreenshot}
+                >
+                  <BrowserActionMenuIcon icon={Camera01Icon} />
+                  <span>{t("computer:panel_captureScreenshot")}</span>
+                </MenuItem>
+                <MenuItem
+                  className={BROWSER_ACTION_MENU_ITEM_CLASS_NAME}
+                  disabled={!activeTab}
+                  onClick={() => {
+                    if (!ensureLiveRuntime()) return;
+                    if (!api || !activeTab) return;
+                    void api.shell.openExternal(activeTab.url);
+                  }}
+                >
+                  <BrowserActionMenuIcon icon={ExternalLinkIcon} />
+                  <span>{t("computer:panel_openExternally")}</span>
+                </MenuItem>
+              </MenuGroup>
+              <MenuGroup>
+                <MenuItem className={BROWSER_ACTION_MENU_ITEM_CLASS_NAME} onClick={onClosePanel}>
+                  <BrowserActionMenuIcon icon={XIcon} />
+                  <span>{t("computer:panel_closeBrowserPanel")}</span>
+                </MenuItem>
+              </MenuGroup>
             </ComposerPickerMenuPopup>
           </Menu>
         </ButtonGroup>

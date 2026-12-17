@@ -80,14 +80,7 @@ import {
   DialogPopup,
   DialogTitle,
 } from "~/components/ui/dialog";
-import {
-  Menu,
-  MenuGroup,
-  MenuGroupLabel,
-  MenuItem,
-  MenuSeparator,
-  MenuTrigger,
-} from "~/components/ui/menu";
+import { Menu, MenuGroup, MenuGroupLabel, MenuItem, MenuTrigger } from "~/components/ui/menu";
 import { ComposerPickerMenuPopup } from "~/components/chat/ComposerPickerMenuPopup";
 import { Popover, PopoverPopup, PopoverTrigger } from "~/components/ui/popover";
 import { toastManager } from "~/components/ui/toast";
@@ -1518,45 +1511,39 @@ export default function GitActionsControl({
           return <GitPickerMenuRow key={item.id} item={item} />;
         })}
       </MenuGroup>
-      {(gitStatusForActions?.branch === null ||
-        (gitStatusForActions &&
+      <MenuGroup>
+        {gitStatusForActions?.branch === null && (
+          <p className="px-3 py-1.5 text-ui leading-snug text-warning">
+            {t("git:detachedHEADCreateAndCheckoutABranchToEnable")}
+          </p>
+        )}
+        {gitStatusForActions &&
           gitStatusForActions.branch !== null &&
           !gitStatusForActions.hasWorkingTreeChanges &&
           gitStatusForActions.behindCount > 0 &&
-          gitStatusForActions.aheadCount === 0) ||
-        isGitStatusOutOfSync ||
-        gitStatusError) && <MenuSeparator className="mx-3 mt-2" />}
-      {gitStatusForActions?.branch === null && (
-        <p className="px-3 py-1.5 text-ui leading-snug text-warning">
-          {t("git:detachedHEADCreateAndCheckoutABranchToEnable")}
-        </p>
-      )}
-      {gitStatusForActions &&
-        gitStatusForActions.branch !== null &&
-        !gitStatusForActions.hasWorkingTreeChanges &&
-        gitStatusForActions.behindCount > 0 &&
-        gitStatusForActions.aheadCount === 0 && (
-          <p className="px-3 py-1.5 text-ui leading-snug text-warning">
-            {t("git:behindUpstreamPullRebaseFirst")}
+          gitStatusForActions.aheadCount === 0 && (
+            <p className="px-3 py-1.5 text-ui leading-snug text-warning">
+              {t("git:behindUpstreamPullRebaseFirst")}
+            </p>
+          )}
+        {isGitStatusOutOfSync && (
+          <p className="px-3 py-1.5 text-ui leading-snug text-muted-foreground">
+            {t("git:refreshingGitStatus")}
           </p>
         )}
-      {isGitStatusOutOfSync && (
-        <p className="px-3 py-1.5 text-ui leading-snug text-muted-foreground">
-          {t("git:refreshingGitStatus")}
-        </p>
-      )}
-      {isGitStatusRefreshDelayed && !isGitStatusOutOfSync && (
-        <p className="px-3 py-1.5 text-ui leading-snug text-muted-foreground">
-          {isGitStatusFetching ? t("git:refreshingGitStatus") : t("git:gitStatusRefreshDelayed")}
-        </p>
-      )}
-      {gitStatusError && !isGitStatusRefreshDelayed && (
-        <p className="px-3 py-1.5 text-ui leading-snug text-destructive">
-          {gitStatusError instanceof Error
-            ? gitStatusError.message
-            : t("git:gitStatusRefreshFailed")}
-        </p>
-      )}
+        {isGitStatusRefreshDelayed && !isGitStatusOutOfSync && (
+          <p className="px-3 py-1.5 text-ui leading-snug text-muted-foreground">
+            {isGitStatusFetching ? t("git:refreshingGitStatus") : t("git:gitStatusRefreshDelayed")}
+          </p>
+        )}
+        {gitStatusError && !isGitStatusRefreshDelayed && (
+          <p className="px-3 py-1.5 text-ui leading-snug text-destructive">
+            {gitStatusError instanceof Error
+              ? gitStatusError.message
+              : t("git:gitStatusRefreshFailed")}
+          </p>
+        )}
+      </MenuGroup>
     </>
   );
 

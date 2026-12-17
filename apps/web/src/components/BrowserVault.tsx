@@ -5,7 +5,14 @@ import { Key01Icon } from "~/lib/icons";
 import { readNativeApi } from "~/nativeApi";
 import { Button } from "./ui/button";
 import { IconButton } from "./ui/icon-button";
-import { Dialog, DialogHeader, DialogPanel, DialogPopup, DialogTitle } from "./ui/dialog";
+import {
+  Dialog,
+  DialogCloseFooter,
+  DialogHeader,
+  DialogPanel,
+  DialogPopup,
+  DialogTitle,
+} from "./ui/dialog";
 import { DisclosureRegion } from "./ui/DisclosureRegion";
 import { Switch } from "./ui/switch";
 import { BrowserVaultMaster } from "./BrowserVaultMaster";
@@ -132,7 +139,7 @@ export function BrowserVaultDialog() {
     >
       <DialogPopup className="max-w-lg">
         <DialogHeader className="pb-3">
-          <DialogTitle className="flex items-center gap-2 pr-8">
+          <DialogTitle className="flex items-center gap-2">
             <NamedIcon name="key-1" className="size-4 text-muted-foreground" />
             {t("computer:savedLogins")}
           </DialogTitle>
@@ -414,6 +421,7 @@ export function BrowserVaultDialog() {
             </>
           )}
         </DialogPanel>
+        <DialogCloseFooter />
       </DialogPopup>
     </Dialog>
   );

@@ -64,7 +64,7 @@ const ShortcutsDialog = lazy(() => import("../components/ShortcutsDialog"));
 import { readSidebarUiState } from "../components/Sidebar.uiState";
 import { shouldRenderTerminalWorkspace } from "../components/ChatView.logic";
 import { terminalEventDispatcher } from "../components/terminal/terminalEventDispatcher";
-import { Button, dialogActionButtonClassName } from "../components/ui/button";
+import { Button } from "../components/ui/button";
 import { AnchoredToastProvider, ToastProvider, toastManager } from "../components/ui/toast";
 import { useGitProgressToastPreview } from "../components/useGitProgressToastPreview";
 import { resolveAndPersistPreferredEditor } from "../editorPreferences";
@@ -458,11 +458,7 @@ function TransportCompatibilityView({ issue }: { issue: WsCompatibilityError }) 
           {t("common:client")} {APP_VERSION} {t("common:server")} {issue.serverBuild}
         </p>
         <div className="mt-5">
-          <Button
-            size="sm"
-            className={dialogActionButtonClassName}
-            onClick={() => window.location.reload()}
-          >
+          <Button size="sm" onClick={() => window.location.reload()}>
             {t("common:common_reloadApp")}
           </Button>
         </div>
@@ -993,15 +989,10 @@ function RootRouteErrorView({ error, reset }: ErrorComponentProps) {
         <p className="mt-2 text-ui leading-relaxed text-muted-foreground">{message}</p>
 
         <div className="mt-5 flex flex-wrap gap-2">
-          <Button size="sm" className={dialogActionButtonClassName} onClick={() => reset()}>
+          <Button size="sm" onClick={() => reset()}>
             {t("chat:profile_tryAgain")}
           </Button>
-          <Button
-            size="sm"
-            variant="outline"
-            className={dialogActionButtonClassName}
-            onClick={() => window.location.reload()}
-          >
+          <Button size="sm" variant="outline" onClick={() => window.location.reload()}>
             {t("common:common_reloadApp")}
           </Button>
         </div>

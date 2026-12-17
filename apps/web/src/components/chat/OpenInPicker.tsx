@@ -19,7 +19,7 @@ import {
   MenuShortcut,
   MenuTrigger,
   MenuItem,
-  MenuSeparator,
+  MenuGroup,
 } from "../ui/menu";
 import { ComposerPickerMenuPopup } from "./ComposerPickerMenuPopup";
 import {
@@ -336,8 +336,7 @@ function OpenInPickerMenuPopup({
       </MenuRadioGroup>
       {additionalMenuItems ? (
         <>
-          <MenuSeparator />
-          {additionalMenuItems}
+          <MenuGroup>{additionalMenuItems}</MenuGroup>
         </>
       ) : null}
     </ComposerPickerMenuPopup>

@@ -13,7 +13,6 @@ import {
   MenuGroup,
   MenuGroupLabel,
   MenuItem,
-  MenuSeparator,
   MenuTrigger,
 } from "./ui/menu";
 import { useTranslation } from "~/i18n";
@@ -63,27 +62,27 @@ export function AppRailMoreMenu({
         side="right"
         className="max-h-[min(36rem,80vh)] w-64 min-w-64 overflow-y-auto"
       >
-        {onOpenStudio ? (
-          <>
-            <MenuGroup>
-              <MenuItem onClick={onOpenStudio}>{t("common:hubs")}</MenuItem>
-            </MenuGroup>
-            <MenuSeparator />
-          </>
-        ) : null}
         <MenuGroup>
-          <MenuGroupLabel>{t("common:spacesInTheRail")}</MenuGroupLabel>
-          {spaces.map((entry) => (
-            <MenuCheckboxItem
-              key={entry.key}
-              checked={pinnedKeys.has(entry.key)}
-              onCheckedChange={() => onToggleShortcut(entry.key)}
-            >
-              <span className="min-w-0 truncate">{entry.label}</span>
-            </MenuCheckboxItem>
-          ))}
+          {onOpenStudio ? (
+            <>
+              <MenuGroup>
+                <MenuItem onClick={onOpenStudio}>{t("common:hubs")}</MenuItem>
+              </MenuGroup>
+            </>
+          ) : null}
+          <MenuGroup>
+            <MenuGroupLabel>{t("common:spacesInTheRail")}</MenuGroupLabel>
+            {spaces.map((entry) => (
+              <MenuCheckboxItem
+                key={entry.key}
+                checked={pinnedKeys.has(entry.key)}
+                onCheckedChange={() => onToggleShortcut(entry.key)}
+              >
+                <span className="min-w-0 truncate">{entry.label}</span>
+              </MenuCheckboxItem>
+            ))}
+          </MenuGroup>
         </MenuGroup>
-        <MenuSeparator />
         <MenuGroup>
           <MenuGroupLabel>{t("common:projectsInTheRail")}</MenuGroupLabel>
           {projects.length === 0 ? (
@@ -102,7 +101,7 @@ export function AppRailMoreMenu({
             ))
           )}
         </MenuGroup>
-        <MenuSeparator />
+
         <MenuGroup>
           <MenuItem onClick={onCustomize}>{t("common:customize")}</MenuItem>
         </MenuGroup>

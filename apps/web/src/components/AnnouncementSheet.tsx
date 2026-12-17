@@ -58,11 +58,7 @@ export function AnnouncementSheetPopup(props: AnnouncementSheetContent) {
   const sheetRef = useRef<HTMLDivElement>(null);
   return (
     // The dismiss button is the close affordance, so the popup's own X would be a duplicate.
-    <DialogPopup
-      showCloseButton={false}
-      initialFocus={sheetRef}
-      className="max-w-[420px] overflow-hidden rounded-[20px]"
-    >
+    <DialogPopup initialFocus={sheetRef} className="max-w-[420px] overflow-hidden rounded-[20px]">
       {/* Take initial focus here rather than on the first button: the sheet opens
           unprompted at startup, and a ring on the dismiss button points at the wrong
           action. Tab still reaches both buttons and rings them normally. */}
@@ -110,11 +106,7 @@ export function AnnouncementSheetPopup(props: AnnouncementSheetContent) {
 function FeatureAnnouncementPopup(props: AnnouncementSheetContent) {
   const sheetRef = useRef<HTMLDivElement>(null);
   return (
-    <DialogPopup
-      showCloseButton={false}
-      initialFocus={sheetRef}
-      className="max-w-[480px] overflow-hidden rounded-[20px]"
-    >
+    <DialogPopup initialFocus={sheetRef} className="max-w-[480px] overflow-hidden rounded-[20px]">
       <div
         ref={sheetRef}
         tabIndex={-1}

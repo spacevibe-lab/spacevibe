@@ -61,7 +61,7 @@ import {
 } from "../sidebarThreadRowGestures";
 import { RenameThreadDialog } from "../RenameThreadDialog";
 import { RenameDialog } from "../RenameDialog";
-import { Menu, MenuItem, MenuSeparator } from "../ui/menu";
+import { Menu, MenuItem, MenuGroup } from "../ui/menu";
 import { ComposerPickerMenuPopup } from "../chat/ComposerPickerMenuPopup";
 import { ShortcutKbd } from "../ui/kbd";
 import {
@@ -114,6 +114,12 @@ function WorkspaceRowMenu({
   const anchor = useMemo(() => (menu ? createClientPointMenuAnchor(menu.position) : null), [menu]);
   if (!menu || !anchor) return null;
   const available = Boolean(readAvailableWorkspaceNavigation(menu.session)?.sidebar);
+  // An item flagged `separator` starts a new group; the groups are split by space.
+  const itemGroups = items.reduce<(typeof items)[number][][]>((groups, item) => {
+    if (item.separator || groups.length === 0) groups.push([item]);
+    else groups[groups.length - 1]!.push(item);
+    return groups;
+  }, []);
   return (
     <Menu
       open
@@ -129,21 +135,23 @@ function WorkspaceRowMenu({
         sideOffset={0}
         className={SIDEBAR_CONTEXT_MENU_PANEL_CLASS_NAME}
       >
-        {items.map((item) => (
-          <span key={item.label}>
-            {item.separator ? <MenuSeparator /> : null}
-            <MenuItem
-              disabled={!available}
-              className={SIDEBAR_CONTEXT_MENU_ITEM_CLASS_NAME}
-              onClick={() => {
-                onClose();
-                item.onClick();
-              }}
-            >
-              <SidebarContextMenuIcon icon={item.icon} />
-              <span>{item.label}</span>
-            </MenuItem>
-          </span>
+        {itemGroups.map((group) => (
+          <MenuGroup key={group[0]!.label}>
+            {group.map((item) => (
+              <MenuItem
+                key={item.label}
+                disabled={!available}
+                className={SIDEBAR_CONTEXT_MENU_ITEM_CLASS_NAME}
+                onClick={() => {
+                  onClose();
+                  item.onClick();
+                }}
+              >
+                <SidebarContextMenuIcon icon={item.icon} />
+                <span>{item.label}</span>
+              </MenuItem>
+            ))}
+          </MenuGroup>
         ))}
         {children}
       </ComposerPickerMenuPopup>

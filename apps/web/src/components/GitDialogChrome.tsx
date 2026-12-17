@@ -35,7 +35,6 @@ export function GitDialogShell({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogPopup
         className="max-w-md"
-        showCloseButton={false}
         onKeyDown={(event) => {
           if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) {
             event.preventDefault();
