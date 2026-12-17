@@ -90,7 +90,7 @@ the [anonymous reliability lane](diagnostics.md#anonymous-reliability-reports).
 
 ## Usage-limit recovery
 
-**Settings → Providers → Resume after usage limits** enables automatic continuation and defaults to off. Codex and Claude can supply provider-classified terminal quota refusal and a future reset deadline. SpaceVibe waits for every blocking window it can verify; missing, stale, unrelated-account or ambiguous reset information leaves recovery manual. Usage panels and percentage warnings alone never schedule work. Other adapters remain manual until they expose equivalent terminal evidence. Native provider retries keep ownership of their active turn. Claude automatic recovery requires a verified native OAuth account profile on macOS or Linux. Windows policy scope, environment-token/API-key/helper authentication, federation profiles, and unreadable or unsupported native settings remain manual. Codex requires its native account ID; rotating tokens alone never establish durable identity.
+**Settings → Usage → Resume after usage limits** enables automatic continuation and defaults to off. Codex and Claude can supply provider-classified terminal quota refusal and a future reset deadline. SpaceVibe waits for every blocking window it can verify; missing, stale, unrelated-account or ambiguous reset information leaves recovery manual. Usage panels and percentage warnings alone never schedule work. Other adapters remain manual until they expose equivalent terminal evidence. Native provider retries keep ownership of their active turn. Claude automatic recovery requires a verified native OAuth account profile on macOS or Linux. Windows policy scope, environment-token/API-key/helper authentication, federation profiles, and unreadable or unsupported native settings remain manual. Codex requires its native account ID; rotating tokens alone never establish durable identity.
 
 Recovery runs on the execution host, persists across its restart, and sends a guarded continuation rather than replaying the failed prompt or an in-flight tool call. It keeps the selected provider account and model. Account/route changes invalidate the saved binding; unreadable identities remain manual. A timed-out recheck of an already verified account retains its wait for another attempt; a confirmed missing or changed identity cancels it. An identity that was never verified is not adopted later. Stop and disabling the preference cancel pending waits, including a Stop that arrives before the terminal refusal. A repeated refusal with the same or an earlier reset cannot create a tight retry loop. The original failed turn stays failed, and uncertain provider delivery remains blocked for reconciliation.
 
@@ -263,7 +263,7 @@ provider-wide local totals are not used as a fallback for an individual account.
 
 ## Keep SpaceVibe responsive
 
-Settings → Agent providers → **Keep SpaceVibe responsive** is enabled by default in Stable and Beta.
+Settings → Agents → **Keep SpaceVibe responsive** is enabled by default in Stable and Beta.
 SpaceVibe gives newly launched local agent processes a moderate CPU scheduling priority:
 nice +5 on macOS/Linux and Below Normal on Windows. Their children normally inherit it,
 including tests, compilers, and browsers. Processes that explicitly change their own priority
@@ -312,7 +312,7 @@ provider feature is supported through SpaceVibe.
 ## Connect a provider
 
 1. **Install the official runtime.** Use the provider's official installation instructions.
-2. **Open Settings → Providers.** Confirm that the provider is detected and enabled, then select
+2. **Open Settings → Agents.** Confirm that the provider is detected and enabled, then select
    its account and choose **Sign in**. SpaceVibe starts the provider's authentication flow in the
    account environment. Complete any browser, Apple, enterprise, device-code, or credential prompts.
 3. **Check authentication.** SpaceVibe rechecks provider status when the login process exits; for
@@ -347,7 +347,7 @@ CLI and its child processes have exited before SpaceVibe starts a replacement ru
 
 ## Enable or disable providers
 
-In **Settings → Providers → Enabled providers**, turn a provider off to hide it
+In **Settings → Agents → Enabled providers**, turn a provider off to hide it
 from provider and model pickers, ordering, CLI tools, custom model settings, usage
 options, and the plugin library. Its accounts, saved configuration, custom models,
 starred models, and existing threads are preserved; running turns are not interrupted.
@@ -670,14 +670,14 @@ transcript file size and base64 image size are not model token counts.
 
 Embedded Claude Code sends after a long pause without asking, and the first request then re-caches
 the full history once, which on a large session can take several percent of a usage window. SpaceVibe
-therefore asks by default: **Ask before resuming a long idle session** in Settings → Providers → Claude
+therefore asks by default: **Ask before resuming a long idle session** in Settings → Agents → Claude
 is on unless you turn it off, and adds Claude Code's interactive resume prompt (checked against Claude Code
 2.1.296): when Claude's context is at least 100,000 tokens and its last response is at least 70 minutes
 old, whatever the cache state, SpaceVibe holds the next message a person sends before delivering it to the runtime.
 The composer uses Claude Code's wording and choices: **Resume from summary (recommended)** compacts
 first when supported, **Resume full session as-is** sends with the full history, and
 **Don't ask me again** sends as-is and turns off **Ask before resuming a long idle session** in
-Settings → Providers → Claude. **Cancel this send** keeps the message without sending it.
+Settings → Agents → Claude. **Cancel this send** keeps the message without sending it.
 Like Claude Code, which asks only in interactive sessions and never in headless or SDK runs, messages
 from agents (such as a coordinator) and automations are never held, and neither is `/compact`.
 The held message and attachments survive reconnects and
@@ -746,7 +746,7 @@ still use the native task-list tools keep working as before.
 
 Claude Code keeps [Artifacts](https://code.claude.com/docs/en/artifacts) off by default for Agent
 SDK sessions, so `/design` and `/slides` cannot publish until the host opts in. Turn on **Settings →
-Providers → Claude → Artifacts, /design and /slides** and start a new session; SpaceVibe then launches
+Agents → Claude → Artifacts, /design and /slides** and start a new session; SpaceVibe then launches
 Claude with `CLAUDE_CODE_ARTIFACT=1`. Claude's own requirements still apply: a claude.ai login on a
 Pro, Max, Team, or Enterprise plan, Claude Code 2.1.234 or later, and an organization policy that
 allows Artifacts. While Artifacts are off or unavailable, the composer marks both commands with a

@@ -18,7 +18,7 @@ other non-code work.
 > The canonical navigation route is `/hubs`; existing `/groups` and `/studio` links redirect there.
 
 > **Before you begin:** Hubs appear under the **Hubs** tab of the sidebar switcher. If you do
-> not see the tab, open Settings → **Sidebar sections** and turn on **Hubs** ("Show the Hubs
+> not see the tab, open Settings → **Appearance** and turn on **Hubs** ("Show the Hubs
 > tab in the sidebar switcher.").
 
 ## Hub or ordinary thread?
@@ -423,7 +423,7 @@ them with `SPACEVIBE_DOCUMENTS_DIR`.
 - A single Library add is limited to 256 MB. The MEMORY.md index keeps the newest 256 entries.
 - Hub name: 160 characters. Goal: 8,000. Instructions: 16,000.
 - Library remotes must be `https://`, `ssh://`, or `git@host:path`.
-- **No Hubs tab**: turn on Settings → **Sidebar sections** → **Hubs**.
+- **No Hubs tab**: turn on Settings → **Appearance** → **Hubs**.
 - **Restart is greyed out**: resume or unarchive the hub first.
 - **Push failed**: hover the pill to see the error; failed pushes retry with a growing delay up to
   10 minutes.

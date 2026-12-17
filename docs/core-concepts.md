@@ -36,8 +36,8 @@ decoration pauses while its chat is hidden.
 - **Sidebar** — projects, spaces, and tasks. The rail
   is a fixed column of icon tabs for Home, Spaces, Tasks, Code review, Canvas, Automations, and
   Settings, with the thread panel beside it and the route shown as a card inset from the window.
-  Open saved threads appear as tabs across the top of the chat when **Show open threads as tabs in the chat header** is on
-  (Settings › Layout; off by default). Unsent drafts stay out of
+  Open saved threads appear as tabs across the top of the chat when **Thread tabs** is on
+  (Settings › Appearance; off by default). Unsent drafts stay out of
   the tab strip until they become saved threads on the first send. Saved tabs remain
   available to return to while an unsent draft is on screen, including in the editor view.
   The command palette searches titles, project metadata, and settled user/assistant messages
@@ -130,7 +130,7 @@ or an answer, chats still starting, archived chats, native subagents, delegated 
 and managed Hub or automation work are excluded from this fallback; their existing recovery or manual controls
 still apply. This starts a guarded continuation, not a replay of an in-flight tool call.
 
-To keep working on another provider account, add and sign in to it under **Settings → Providers**,
+To keep working on another provider account, add and sign in to it under **Settings → Agents**,
 then use **Hand off thread → Continue in a new thread** and select that account. The new thread
 carries the conversation history and uses the destination account's own credentials. A started
 thread's model picker cannot change its account in place.
@@ -328,10 +328,10 @@ Send waits for selected images to finish preparing. If preparation fails while a
 the message stays unsent and its text and successfully prepared attachments remain in the composer.
 Select a readable image before retrying; a failed intake does not block later valid sends.
 
-Turn off **Settings → General → Move sent messages to top** to keep new messages at the bottom
+Turn off **Settings → Chats → Move sent messages to top** to keep new messages at the bottom
 of the conversation and follow replies as they stream.
 
-**Settings → Providers → Resume after usage limits** is off by default. When enabled, a supported provider's definitive failed turn with a known future reset can schedule a server-owned continuation in the same task. The failed turn remains in the transcript. The task shows its reset time, and **Stop** cancels that recovery episode. The owning computer must be running; desktop, web, and iOS clients can disconnect. A restarted host restores pending waits. It cannot wake a sleeping or powered-off computer. A Stop issued while a send is still being accepted also prevents that send from scheduling a recovery later.
+**Settings → Usage → Resume after usage limits** is off by default. When enabled, a supported provider's definitive failed turn with a known future reset can schedule a server-owned continuation in the same task. The failed turn remains in the transcript. The task shows its reset time, and **Stop** cancels that recovery episode. The owning computer must be running; desktop, web, and iOS clients can disconnect. A restarted host restores pending waits. It cannot wake a sleeping or powered-off computer. A Stop issued while a send is still being accepted also prevents that send from scheduling a recovery later.
 
 The continuation checks the saved conversation and workspace before repeating operations. Already accepted user messages take priority. Manual sends, Stop, pause, archive/delete, goal changes, model/account/route changes, or disabling the setting cancel the pending recovery; re-enabling does not restore cancelled waits. Unknown resets, an uncertain delivery, and providers still performing their own retry remain under existing manual or native recovery controls. Unsent composer drafts stay on their client.
 
@@ -391,7 +391,7 @@ A sidechat can also stand alone, with no source chat: **Ask** on a Code review i
 that pull request or issue. It has no transcript to import and no permissions to inherit, so it
 starts in Ask for approval, runs in the project's own checkout without switching branches, and
 is told to treat the item's text as untrusted reference data. Like any sidechat it stays out of
-the thread list and expires after the inactivity window set in Settings → Conversation
+the thread list and expires after the inactivity window set in Settings → Chats
 (1 hour by default, 24 hours, or never). Its empty view likewise shows only the
 composer and keeps the workspace assigned by Code review.
 
@@ -414,7 +414,7 @@ Every item offers three actions:
   card. A pull request card passes its URL to the agent, without copying its description or
   discussion into the prompt. SpaceVibe reuses an existing worktree for its branch. Otherwise it
   checks out the branch using the project's Local/Worktree preference, falling back to
-  **Settings → General → New threads**. If that branch name belongs to a known different
+  **Settings → Chats → New threads**. If that branch name belongs to a known different
   fork's worktree, Local reports the conflict; choose Worktree to keep the two separate.
   A progress notification shows checkout preparation and chat opening; background Git
   refreshes do not delay the prepared draft. You write the instructions and send; nothing
@@ -456,11 +456,11 @@ several tasks in the same repository.
 ### Cleaning up worktrees
 
 Deleting a task offers to delete its worktree when no other task uses it. Turn on **Delete worktree
-on archive** in **Settings → General** to remove a finished task's clean checkout after its Undo
+on archive** in **Settings → Storage** to remove a finished task's clean checkout after its Undo
 period ends. If another task still refers to the checkout, the session has not stopped, or Git finds
 uncommitted changes, the checkout stays. Automatic archive cleanup preserves its branch so commits
 remain recoverable. Restoring an archived task later restores its conversation, but a removed
-checkout must be recreated from that branch before work resumes. **Settings → Managed worktrees**
+checkout must be recreated from that branch before work resumes. **Settings → Storage**
 lists managed worktrees for explicit removal. Those removals also delete the temporary `spacevibe/*`
 branch, its empty managed folder, and recovery
 snapshots cached for that path. Automatic retention keeps the 15 most recently archived worktrees

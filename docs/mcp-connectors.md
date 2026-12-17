@@ -1,7 +1,7 @@
 # Connectors
 
 Connectors let agents in SpaceVibe use remote MCP servers such as Supabase, Linear, or Notion,
-loopback HTTP servers, and local stdio commands. Add them in **Settings → Connectors** or ask
+loopback HTTP servers, and local stdio commands. Add them in **Settings → Tools** or ask
 in a chat; new chats receive their tools after approval and any required sign-in.
 Connectors are available in Stable and Beta builds from current source, including RPCs, OAuth
 callbacks and proxy routes. Each app reads only its own saved connectors; credentials are not
@@ -63,7 +63,7 @@ pre-registered OAuth app (GitHub, Asana, HubSpot) are left out; their custom URL
 explanation instead.
 
 Each preset sits on one shelf (`category`: Popular, Developer tools, or Productivity), which is
-how Settings → Connectors groups the catalog under its search field.
+how Settings → Tools groups the catalog under its search field.
 
 Convex's hosted server (`mcp.convex.dev`) only guides setup and scaling; its deployment tools run
 in the local `npx convex mcp start` server, which can be added as a stdio connector. WorkOS has no Simple
@@ -127,7 +127,7 @@ supported providers. Older desktop hosts can return an empty list.
 
 Connections belong to that computer’s app data home. A service connected on the
 Mini is not automatically connected on the MacBook or in another SpaceVibe flavor.
-Connect it in Settings → Connectors on the execution computer, then start a new
+Connect it in Settings → Tools on the execution computer, then start a new
 chat so the provider receives its tools.
 
 The paired view includes names, status and URL origins only; URL credentials,

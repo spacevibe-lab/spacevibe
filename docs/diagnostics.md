@@ -8,7 +8,7 @@ Regex redaction alone is not sufficient to enforce this rule.
 Stable never constructs the release-diagnostics sender. Beta release diagnostics
 remain automatic; their existing collection policy is separate from the
 product-analytics switch. Remote release diagnostics follow **Share usage and
-diagnostics** in Settings → General → Privacy. Turning sharing off aborts pending
+diagnostics** in Settings → System → Privacy. Turning sharing off aborts pending
 requests where possible and removes unsent diagnostics and local context.
 Beta/Remote homes and their random installation identities remain separate.
 
@@ -138,7 +138,7 @@ incident reconstruction is available from these anonymous aggregates.
 
 ### Product event collection
 
-Desktop Settings → General → Privacy offers **Share product analytics**, off by
+Desktop Settings → System → Privacy offers **Share product analytics**, off by
 default in Stable and Beta. Event consent belongs to the controlling installation, not the account. Host
 execution aggregates follow the execution host’s own local product choice,
 including work requested by connected phones and other controllers. Browser/CLI clients do not expose this

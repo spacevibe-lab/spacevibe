@@ -376,7 +376,7 @@ To put a feature behind the list:
 
 Promote a feature to Stable by deleting its entry; every gate resolves itself.
 
-Connectors (`mcp-connectors`) are available in Stable and Beta: Settings → Connectors,
+Connectors (`mcp-connectors`) are available in Stable and Beta: Settings → Tools,
 RPCs, OAuth callbacks, proxy routes and saved connectors use the same shared policy.
 Each app reads only the `mcp-connectors` secret in its own data home.
 See [Connectors](docs/mcp-connectors.md).
@@ -384,7 +384,7 @@ See [Connectors](docs/mcp-connectors.md).
 The native editor (`native-editor`) is available in Stable and Beta: the same Code OSS
 editing engine behind file editors, editable diffs and editable previews, TypeScript language
 service and JavaScript debugger. Both apps expose the `editor.*` RPCs and the editor commands
-in the Shortcuts sheet and Settings → Keybindings. Existing document ownership, save/conflict
+in the Shortcuts sheet and Settings → Keyboard shortcuts. Existing document ownership, save/conflict
 handling and large-preview fallbacks remain unchanged.
 See [Native editor intelligence](docs/editor/intelligence.md).
 
@@ -439,7 +439,7 @@ inserts the full suggestion as an ordinary editable draft with the cursor at the
 never accepts it, and nothing is ever sent automatically. Typing only hides the suggestion: it
 shows again when the composer is empty again for the same turn, and a request still running
 when the user starts typing keeps running. Accepting it, or a new turn, ends it.
-**Settings → Chat behavior → Show suggestions** (on by default) turns it off. The
+**Settings → Chats → Show suggestions** (on by default) turns it off. The
 `server.generateComposerPrediction` RPC takes only the thread and turn ids and derives
 everything else from the read model: it reads the latest few exchanges of visible user and
 assistant text and generates through the isolated text-generation path on the chat's own
@@ -481,7 +481,7 @@ linked agent chat to address failures in both Stable and Beta. It keeps the chat
 permissions and retry limits, and waits for active work, approvals, and questions.
 This does not enable automatic merging.
 
-Message trail sound is opt-in under **Settings → Chat → Message trail sound**
+Message trail sound is opt-in under **Settings → Chats → Message trail sound**
 on macOS desktop in both Stable and Beta. It follows system audio (macOS 14.2+),
 the microphone, or both. The desktop IPC handler refuses other platforms,
 and the web hides the selector on hosts without a supported desktop bridge.
@@ -493,12 +493,12 @@ visible trail no longer subscribes. First use can request macOS audio access.
 Beta builds ship always-on technical diagnostics — fixed crash/error categories plus fixed
 health counts (projects and active threads) — while stable
 builds never enable the Beta diagnostics sender. Stable and Beta separately offer
-default-off product analytics through Settings → General → Privacy.
+default-off product analytics through Settings → System → Privacy.
 
 SpaceVibe Remote shares usage and diagnostics by default: the same technical-only diagnostic events
 and product events such as daily activity, feature use,
 connection, pairing and turn outcomes with a fixed failure category. **Share usage
-and diagnostics** in Settings → General → Privacy turns both off and clears unsent
+and diagnostics** in Settings → System → Privacy turns both off and clears unsent
 events. Chats, prompts, replies, files, credentials, log excerpts and raw memory are never
 part of telemetry, including Beta diagnostics. Product identifiers are random per
 installation and unrelated to login or billing. See
