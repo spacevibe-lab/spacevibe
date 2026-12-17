@@ -90,6 +90,8 @@ type NewProjectFlowProps = Pick<
   | "onPickPendingProject"
   | "onClearPendingProject"
   | "onAddPendingWithoutChat"
+  | "cloneProgress"
+  | "onCancelClone"
   | "suggestions"
   | "open"
   | "onOpenChange"

@@ -5,6 +5,7 @@
 
 import { t } from "~/i18n";
 import type { ConfirmRequest, ThreadId } from "@spacevibe/contracts";
+import { isTemporaryWorktreeBranch } from "@spacevibe/shared/git";
 import { terminalScopeIdsForThread } from "@spacevibe/shared/terminalThreads";
 import { collectSubagentDescendants } from "@spacevibe/shared/threadHierarchy";
 
@@ -39,19 +40,26 @@ async function disposeThreadTerminalRuntimes(threadId: ThreadId): Promise<void> 
 
 /**
  * The worktree step after a thread delete. The delete forces removal, so uncommitted changes in
- * the folder are lost; this path never reclaims a branch, so the branch stays whatever its name.
+ * the folder are lost. The removal reclaims a temporary `spacevibe/*` branch (the web call keeps
+ * `reclaimTemporaryBranch` on; the server deletes it only when the worktree's own HEAD is on one),
+ * and leaves a branch the user named. The server reads the folder's HEAD; this copy reads the
+ * thread's branch, which is the same branch unless it was switched outside the thread.
  */
 export function worktreeDeleteConfirmRequest(
   worktreePath: string,
   branch: string | null | undefined,
 ): ConfirmRequest {
   const branchName = branch?.trim() || null;
+  const lost = "No other thread uses it. Uncommitted changes in this folder are lost";
+  const body = !branchName
+    ? `${lost}.`
+    : isTemporaryWorktreeBranch(branchName)
+      ? `${lost}, and the temporary branch ${branchName} is deleted with it.`
+      : `${lost}. The branch ${branchName} stays.`;
   return {
     title: "Delete the worktree too?",
     item: { kind: "path", path: worktreePath, branch: branchName },
-    body: branchName
-      ? `No other thread uses it. Uncommitted changes in this folder are lost; the branch ${branchName} stays.`
-      : "No other thread uses it. Uncommitted changes in this folder are lost.",
+    body,
     confirmLabel: "Delete worktree",
     cancelLabel: "Keep worktree",
     destructive: true,

@@ -1,4 +1,10 @@
-import { ProjectId, ThreadId, type NativeApi } from "@spacevibe/contracts";
+import {
+  ProjectId,
+  SpaceId,
+  ThreadId,
+  type GitHubProjectProvisionProgressEvent,
+  type NativeApi,
+} from "@spacevibe/contracts";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { NewChatDefault } from "../appSettings";
@@ -7,6 +13,8 @@ import { resetComposerDraftStore } from "../composerDraftStoreTestFixtures";
 import { useStore } from "../store";
 import {
   addPendingProjectWithoutChat,
+  cancelPendingDraftProject,
+  readPendingCloneProgress,
   resolvePendingDraftProject,
   tryResolvePendingDraftProject,
 } from "./pendingDraftProject";
@@ -14,6 +22,11 @@ import {
 const createOrRecoverProjectFromPath = vi.hoisted(() => vi.fn());
 const provisionGitHubProjectLocally = vi.hoisted(() => vi.fn());
 const waitForRecoverableProjectInReadModel = vi.hoisted(() => vi.fn());
+const githubProvisioning = vi.hoisted(() => ({ available: true }));
+
+vi.mock("./githubProvisioningCapability", () => ({
+  readGitHubProvisioningAvailable: () => githubProvisioning.available,
+}));
 
 vi.mock("./githubProjectProvisioning", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./githubProjectProvisioning")>()),
@@ -34,8 +47,17 @@ const oldProjectId = ProjectId.makeUnsafe("project-old");
 const newProjectId = ProjectId.makeUnsafe("project-new");
 const threadId = ThreadId.makeUnsafe("thread-pending-helper");
 const newChatDefault = { defaultProvider: "codex" } as unknown as NewChatDefault;
+let progressListener: ((event: GitHubProjectProvisionProgressEvent) => void) | null = null;
 const api = {
   orchestration: { getShellSnapshot: vi.fn(() => Promise.resolve(null)) },
+  projects: {
+    onProvisionProgress: vi.fn((listener: (event: GitHubProjectProvisionProgressEvent) => void) => {
+      progressListener = listener;
+      return () => {
+        progressListener = null;
+      };
+    }),
+  },
 } as unknown as NativeApi;
 const snapshot = { snapshotSequence: 1, projects: [], threads: [], spaces: [] };
 
@@ -58,6 +80,8 @@ describe("pendingDraftProject", () => {
 
   afterEach(() => {
     vi.restoreAllMocks();
+    githubProvisioning.available = true;
+    progressListener = null;
     createOrRecoverProjectFromPath.mockReset();
     provisionGitHubProjectLocally.mockReset();
     waitForRecoverableProjectInReadModel.mockReset();
@@ -256,5 +280,208 @@ describe("pendingDraftProject", () => {
         expect.objectContaining({ workspaceRoot: "/Users/tester/billing-worker" }),
       );
     });
+
+    it("shows the clone's progress while it runs and clears it after", async () => {
+      let finish: (value: unknown) => void = () => undefined;
+      provisionGitHubProjectLocally.mockImplementation(
+        (input: { source: { operationId: string } }) =>
+          new Promise((resolve) => {
+            progressListener?.({
+              kind: "clone-progress",
+              phase: "cloning",
+              operationId: input.source.operationId,
+              message: "Receiving objects: 40%",
+            } as GitHubProjectProvisionProgressEvent);
+            finish = resolve;
+          }),
+      );
+      waitForRecoverableProjectInReadModel.mockResolvedValue({
+        project: { id: newProjectId },
+        snapshot,
+      });
+      pickClone();
+
+      const running = resolvePendingDraftProject({ threadId, newChatDefault, api });
+      await vi.waitFor(() =>
+        expect(readPendingCloneProgress(threadId)).toBe("Receiving objects: 40%"),
+      );
+      finish({ status: "provisioned", projectId: newProjectId });
+      await running;
+
+      expect(readPendingCloneProgress(threadId)).toBeNull();
+    });
+
+    it("cancels the clone, keeps the pick and reports the cancel as a value", async () => {
+      provisionGitHubProjectLocally.mockImplementation(
+        (input: { signal: AbortSignal }) =>
+          new Promise((_resolve, reject) => {
+            input.signal.addEventListener("abort", () => reject(new Error("aborted")));
+          }),
+      );
+      pickClone();
+
+      const running = tryResolvePendingDraftProject({ threadId, newChatDefault, api });
+      await vi.waitFor(() => expect(readPendingCloneProgress(threadId)).not.toBeNull());
+      expect(cancelPendingDraftProject(threadId)).toBe(true);
+      expect(readPendingCloneProgress(threadId)).toBe("Cancelling…");
+
+      await expect(running).resolves.toEqual({ kind: "cancelled" });
+      expect(draft()).toMatchObject({ projectId: oldProjectId, pendingProject: { clone } });
+      expect(readPendingCloneProgress(threadId)).toBeNull();
+      expect(cancelPendingDraftProject(threadId)).toBe(false);
+    });
+
+    it("cancels through the signal a caller passes", async () => {
+      provisionGitHubProjectLocally.mockImplementation(
+        (input: { signal: AbortSignal }) =>
+          new Promise((_resolve, reject) => {
+            input.signal.addEventListener("abort", () => reject(new Error("aborted")));
+          }),
+      );
+      pickClone();
+      const controller = new AbortController();
+
+      const running = tryResolvePendingDraftProject({
+        threadId,
+        newChatDefault,
+        api,
+        signal: controller.signal,
+      });
+      await vi.waitFor(() => expect(readPendingCloneProgress(threadId)).not.toBeNull());
+      controller.abort();
+
+      await expect(running).resolves.toEqual({ kind: "cancelled" });
+    });
+
+    it("recovers the project when the clone was cancelled after the server committed it", async () => {
+      const actual = await vi.importActual<typeof import("./githubProjectProvisioning")>(
+        "./githubProjectProvisioning",
+      );
+      let requestedProjectId: string | null = null;
+      const provisioningApi = {
+        ...api,
+        orchestration: {
+          getShellSnapshot: vi.fn(() =>
+            Promise.resolve({ ...snapshot, projects: [{ id: requestedProjectId }] }),
+          ),
+        },
+        projects: {
+          ...api.projects,
+          provisionFromGitHub: vi.fn(
+            (request: { projectId: string }, options: { signal: AbortSignal }) =>
+              new Promise((_resolve, reject) => {
+                requestedProjectId = request.projectId;
+                options.signal.addEventListener("abort", () => reject(new Error("aborted")));
+              }),
+          ),
+        },
+      } as unknown as NativeApi;
+      provisionGitHubProjectLocally.mockImplementation(actual.provisionGitHubProjectLocally);
+      waitForRecoverableProjectInReadModel.mockResolvedValue({
+        project: { id: newProjectId },
+        snapshot,
+      });
+      pickClone();
+
+      const running = resolvePendingDraftProject({
+        threadId,
+        newChatDefault,
+        api: provisioningApi,
+      });
+      await vi.waitFor(() => expect(requestedProjectId).not.toBeNull());
+      cancelPendingDraftProject(threadId);
+
+      await expect(running).resolves.toBe(newProjectId);
+      expect(draft()).toMatchObject({ projectId: newProjectId });
+      expect(draft()?.pendingProject).toBeUndefined();
+    });
+
+    it("refuses to clone when the server cannot provision from GitHub", async () => {
+      githubProvisioning.available = false;
+      pickClone();
+
+      await expect(
+        tryResolvePendingDraftProject({ threadId, newChatDefault, api }),
+      ).resolves.toEqual({
+        kind: "failed",
+        message: "Cloning from GitHub is not available on this computer.",
+      });
+      expect(provisionGitHubProjectLocally).not.toHaveBeenCalled();
+      expect(draft()?.pendingProject).toBeDefined();
+    });
+
+    it("adds one project at a time across drafts", async () => {
+      const otherThreadId = ThreadId.makeUnsafe("thread-pending-other");
+      useComposerDraftStore
+        .getState()
+        .setProjectDraftThreadId(ProjectId.makeUnsafe("project-other"), otherThreadId);
+      provisionGitHubProjectLocally.mockImplementation(
+        (input: { signal: AbortSignal }) =>
+          new Promise((_resolve, reject) => {
+            input.signal.addEventListener("abort", () => reject(new Error("aborted")));
+          }),
+      );
+      pickClone();
+      useComposerDraftStore
+        .getState()
+        .setDraftPendingProject(otherThreadId, { root: "/work/other", createFolder: false });
+
+      const first = tryResolvePendingDraftProject({ threadId, newChatDefault, api });
+      await expect(
+        tryResolvePendingDraftProject({ threadId: otherThreadId, newChatDefault, api }),
+      ).resolves.toEqual({
+        kind: "failed",
+        message: "Another project is already being added.",
+      });
+      cancelPendingDraftProject(threadId);
+      await expect(first).resolves.toEqual({ kind: "cancelled" });
+    });
+  });
+
+  it("explains a duplicate-project failure in plain words", async () => {
+    createOrRecoverProjectFromPath.mockRejectedValue(
+      new Error(
+        "Orchestration command invariant failed (project.create): Project 'p' already uses workspace root '/work/new-folder'",
+      ),
+    );
+    useComposerDraftStore
+      .getState()
+      .setDraftPendingProject(threadId, { root: "/work/new-folder", createFolder: false });
+
+    const outcome = await tryResolvePendingDraftProject({ threadId, newChatDefault, api });
+
+    expect(outcome).toMatchObject({ kind: "failed" });
+    expect(outcome.kind === "failed" && outcome.message).toContain("already linked");
+  });
+
+  it("files the project in the Space recorded at pick time", async () => {
+    createOrRecoverProjectFromPath.mockResolvedValue(createdProjectResult());
+    const spaceId = SpaceId.makeUnsafe("space-picked");
+    useComposerDraftStore
+      .getState()
+      .setDraftPendingProject(threadId, { root: "/work/new-folder", createFolder: false, spaceId });
+
+    await resolvePendingDraftProject({ threadId, newChatDefault, api });
+
+    expect(createOrRecoverProjectFromPath).toHaveBeenCalledWith(
+      expect.objectContaining({ spaceId }),
+    );
+  });
+
+  it("keeps another draft's text when the resolved project already had a draft", async () => {
+    createOrRecoverProjectFromPath.mockResolvedValue(createdProjectResult());
+    const otherThreadId = ThreadId.makeUnsafe("thread-with-text");
+    const store = useComposerDraftStore.getState();
+    store.setProjectDraftThreadId(newProjectId, otherThreadId);
+    store.setPrompt(otherThreadId, "do not lose me");
+    store.setDraftPendingProject(threadId, { root: "/work/new-folder", createFolder: false });
+
+    await resolvePendingDraftProject({ threadId, newChatDefault, api });
+
+    expect(useComposerDraftStore.getState().draftsByThreadId[otherThreadId]?.prompt).toBe(
+      "do not lose me",
+    );
+    expect(useComposerDraftStore.getState().getDraftThread(otherThreadId)).not.toBeNull();
+    expect(draft()).toMatchObject({ projectId: newProjectId });
   });
 });

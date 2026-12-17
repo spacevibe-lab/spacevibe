@@ -18,7 +18,7 @@ import {
   guardDesktopWindowClose,
   showDesktopConfirmDialog,
 } from "./confirmDialog";
-import type { RendererConfirmBroker } from "./rendererConfirm";
+import { makeRendererConfirmBroker, type RendererConfirmBroker } from "./rendererConfirm";
 
 describe("showDesktopConfirmDialog", () => {
   beforeEach(() => {
@@ -148,7 +148,10 @@ describe("confirmInDesktop", () => {
   function createWindow(destroyed = false) {
     return Object.assign(new EventEmitter(), {
       isDestroyed: () => destroyed,
-      webContents: { isDestroyed: () => destroyed, send: vi.fn() },
+      webContents: Object.assign(new EventEmitter(), {
+        isDestroyed: () => destroyed,
+        send: vi.fn(),
+      }),
     });
   }
 
@@ -229,5 +232,68 @@ describe("confirmInDesktop", () => {
       body: "Chats keep running.",
       confirmLabel: "Confirm",
     });
+  });
+});
+
+describe("confirmInDesktop after the renderer acked", () => {
+  const request: ConfirmRequest = { title: "Close window?", confirmLabel: "Close window" };
+
+  function createWindow() {
+    return Object.assign(new EventEmitter(), {
+      isDestroyed: () => false,
+      webContents: Object.assign(new EventEmitter(), {
+        isDestroyed: () => false,
+        send: vi.fn(),
+      }),
+    });
+  }
+
+  function askAndAck() {
+    const window = createWindow();
+    const broker = makeRendererConfirmBroker(() => "r1");
+    const answer = confirmInDesktop(request, window as unknown as BrowserWindow, broker);
+    broker.receiveResponse({ requestId: "r1", phase: "ready" });
+    return { window, answer };
+  }
+
+  beforeEach(() => {
+    showMessageBoxMock.mockReset();
+  });
+
+  it.each(["did-start-loading", "render-process-gone", "destroyed"])(
+    "answers no when the page raises %s",
+    async (eventName) => {
+      const { window, answer } = askAndAck();
+      window.webContents.emit(eventName);
+      await expect(answer).resolves.toBe(false);
+      expect(showMessageBoxMock).not.toHaveBeenCalled();
+      expect(window.webContents.listenerCount(eventName)).toBe(0);
+    },
+  );
+
+  it("lets the next window close through after a reload ended the pending confirm", async () => {
+    const window = createWindow();
+    const broker = makeRendererConfirmBroker(() => "r1");
+    guardDesktopWindowClose(
+      window as unknown as BrowserWindow,
+      "Close the SpaceVibe window?",
+      () => true,
+      (message, closing) => confirmInDesktop(message, closing as unknown as BrowserWindow, broker),
+    );
+    const close = () => {
+      const event = { preventDefault: vi.fn() };
+      window.emit("close", event);
+      return event;
+    };
+
+    expect(close().preventDefault).toHaveBeenCalledOnce();
+    broker.receiveResponse({ requestId: "r1", phase: "ready" });
+    window.webContents.emit("did-start-loading");
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    // Pending is cleared: this close asks again instead of being swallowed for good.
+    const sent = window.webContents.send.mock.calls.length;
+    expect(close().preventDefault).toHaveBeenCalledOnce();
+    expect(window.webContents.send.mock.calls.length).toBe(sent + 1);
   });
 });

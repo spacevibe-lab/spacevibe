@@ -12,6 +12,10 @@
       "types": "./src/projectImport.ts",
       "import": "./src/projectImport.ts"
     },
+    "./confirmRequest": {
+      "types": "./src/confirmRequest.ts",
+      "import": "./src/confirmRequest.ts"
+    },
     "./backgroundTasks": {
       "types": "./src/backgroundTasks.ts",
       "import": "./src/backgroundTasks.ts"

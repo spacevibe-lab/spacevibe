@@ -118,6 +118,7 @@
   "spacevibeSWindowStopped": "SpaceVibe's window stopped",
   "panel_reload": "Reload",
   "closeTheWindow": "Close the {{app}} window?",
+  "closeWindow": "Close window",
   "downloadThatRelease": "download that release",
   "downloadTheLatestSpaceVibeRelease": "download the latest SpaceVibe release",
   "theWindowSRendererProcessExited": "The window's renderer process exited ({{reason}}).",

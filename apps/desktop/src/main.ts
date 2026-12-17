@@ -5414,7 +5414,7 @@ async function confirmRunningChatsThenQuit(reason: string): Promise<void> {
     nativeQuitConfirmationPromise ??= confirmInDesktop(
       {
         title: t("desktop:quit4", { value0: APP_DISPLAY_NAME }),
-        confirmLabel: "Quit",
+        confirmLabel: t("desktop:quit3"),
       },
       BrowserWindow.getFocusedWindow(),
       rendererConfirmBroker,
@@ -6408,7 +6408,7 @@ function createWindow(): BrowserWindow {
         !isUpdaterInstallPreparing,
       (title, closingWindow) =>
         confirmInDesktop(
-          { title, confirmLabel: "Close window" },
+          { title, confirmLabel: t("desktop:closeWindow") },
           closingWindow,
           rendererConfirmBroker,
         ),

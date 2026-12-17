@@ -4440,10 +4440,8 @@ export default function Sidebar() {
       }
       if (clicked !== "delete") return;
 
-      const projectThreads = excludeHiddenProjectAgentCoordinatorThreads(
-        sidebarThreads.filter((thread) => thread.projectId === projectId),
-        coordinatorThreadIds,
-      );
+      // Removing the project deletes every thread in it, hidden coordinator threads included.
+      const projectThreads = sidebarThreads.filter((thread) => thread.projectId === projectId);
       const confirmed = await api.dialogs.confirm(
         confirmRequestFromMessage(
           projectThreads.length > 0
@@ -4518,7 +4516,6 @@ export default function Sidebar() {
     [
       archiveAllThreadsInProject,
       clearProjectDraftThreads,
-      coordinatorThreadIds,
       copyPathToClipboard,
       deleteProjectThreads,
       handleOpenProjectRunServer,

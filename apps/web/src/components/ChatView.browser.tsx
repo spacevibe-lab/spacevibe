@@ -17,6 +17,7 @@ import {
   EventId,
   type ExecutionEnvironmentDescriptor,
   type FilesystemBrowseResult,
+  type GitHubProjectProvisionProgressEvent,
   MessageId,
   type McpConnectorProposal,
   DEVICE_WS_METHODS,
@@ -1637,12 +1638,16 @@ function installDeterministicSendNativeApi(options?: {
 
 // Stacks a folder dialog and a project-aware shell snapshot on whatever native API is installed.
 // With `failProjectCreate` the server refuses `project.create` like it refuses an unreadable folder.
+const provisionProgressListeners = new Set<(event: GitHubProjectProvisionProgressEvent) => void>();
+
 function installNewFolderNativeApi(options: {
   pickedPath: string;
   failProjectCreate?: boolean;
   /** Records every GitHub clone the app asks for, and registers the cloned project. */
   githubClones?: Array<Parameters<NativeApi["projects"]["provisionFromGitHub"]>[0]>;
   failGitHubClone?: boolean;
+  /** The clone reports progress and then waits until the app aborts it. */
+  holdGitHubClone?: boolean;
 }): () => void {
   const previousNativeApi = window.nativeApi;
   const baseNativeApi = readNativeApi();
@@ -1656,10 +1661,30 @@ function installNewFolderNativeApi(options: {
       dialogs: { ...baseNativeApi.dialogs, pickFolder: async () => options.pickedPath },
       projects: {
         ...baseNativeApi.projects,
+        onProvisionProgress: (listener: (event: GitHubProjectProvisionProgressEvent) => void) => {
+          provisionProgressListeners.add(listener);
+          return () => provisionProgressListeners.delete(listener);
+        },
         provisionFromGitHub: async (
           request: Parameters<NativeApi["projects"]["provisionFromGitHub"]>[0],
+          requestOptions?: { readonly signal?: AbortSignal },
         ) => {
           options.githubClones?.push(request);
+          if (options.holdGitHubClone) {
+            for (const listener of provisionProgressListeners) {
+              listener({
+                kind: "clone-progress",
+                phase: "cloning",
+                operationId: request.operationId,
+                message: "Receiving objects: 40%",
+              } as GitHubProjectProvisionProgressEvent);
+            }
+            return new Promise<never>((_resolve, reject) => {
+              requestOptions?.signal?.addEventListener("abort", () =>
+                reject(new Error("The clone was cancelled.")),
+              );
+            });
+          }
           if (options.failGitHubClone) {
             throw new Error("Repository not found.");
           }
@@ -13095,7 +13120,9 @@ describe("ChatView transcript geometry (full app)", () => {
       await projectPickerTrigger.click();
       await page.getByText("Choose a folder…").click();
       await vi.waitFor(() =>
-        expect(useComposerDraftStore.getState().getDraftThread(THREAD_ID)?.pendingProject).toEqual({
+        expect(
+          useComposerDraftStore.getState().getDraftThread(THREAD_ID)?.pendingProject,
+        ).toMatchObject({
           root: "/repo/refused-project",
           createFolder: false,
         }),
@@ -13140,6 +13167,8 @@ describe("ChatView transcript geometry (full app)", () => {
     });
 
     try {
+      // A clone needs the home folder: it is the default parent, never a literal "~".
+      useWorkspacePathsStore.setState({ homeDir: "/Users/tester" });
       await page.getByTestId("project-picker-trigger").click();
       await page.getByTestId("new-project-search").fill("acme/billing-worker");
       await page.getByTestId("new-project-github-row").click();
@@ -13161,7 +13190,16 @@ describe("ChatView transcript geometry (full app)", () => {
         repository: "acme/billing-worker",
         directoryName: "billing-worker",
       });
-      expect(hasDispatchedCommandType("project.create")).toBe(false);
+      // The clone registers its own project; the home chat's project is the only other create.
+      expect(
+        wsRequests
+          .map(readDispatchedCommand)
+          .some(
+            (command) =>
+              command?.type === "project.create" &&
+              command.workspaceRoot === "/Users/tester/billing-worker",
+          ),
+      ).toBe(false);
       const threadCreate = wsRequests
         .map(readDispatchedCommand)
         .find((command) => command?.type === "thread.create");
@@ -13193,6 +13231,8 @@ describe("ChatView transcript geometry (full app)", () => {
     });
 
     try {
+      // A clone needs the home folder: it is the default parent, never a literal "~".
+      useWorkspacePathsStore.setState({ homeDir: "/Users/tester" });
       await page.getByTestId("project-picker-trigger").click();
       await page.getByTestId("new-project-search").fill("acme/missing-repo");
       await page.getByTestId("new-project-github-row").click();
@@ -13215,6 +13255,143 @@ describe("ChatView transcript geometry (full app)", () => {
     }
   });
 
+  it("with the new project picker on, a running clone shows its progress and Cancel keeps the message and the pick", async () => {
+    setFeatureFlagEnabled("new-project-picker", true);
+    const githubClones: Array<Parameters<NativeApi["projects"]["provisionFromGitHub"]>[0]> = [];
+    const restoreSendApi = installDeterministicSendNativeApi();
+    const restoreFolderApi = installNewFolderNativeApi({
+      pickedPath: "/repo/unused",
+      githubClones,
+      holdGitHubClone: true,
+    });
+    useComposerDraftStore.getState().setProjectDraftThreadId(PROJECT_ID, THREAD_ID);
+    const mounted = await mountChatView({
+      viewport: DEFAULT_VIEWPORT,
+      snapshot: createDraftOnlySnapshot(),
+    });
+
+    try {
+      // A clone needs the home folder: it is the default parent, never a literal "~".
+      useWorkspacePathsStore.setState({ homeDir: "/Users/tester" });
+      await page.getByTestId("project-picker-trigger").click();
+      await page.getByTestId("new-project-search").fill("acme/billing-worker");
+      await page.getByTestId("new-project-github-row").click();
+      useComposerDraftStore.getState().setPrompt(THREAD_ID, "Keep this message");
+      (await waitForSendButton()).click();
+
+      await expect
+        .element(page.getByTestId("new-project-clone-progress"))
+        .toHaveTextContent("Receiving objects: 40%");
+      await expect.element(page.getByTestId("new-project-clear")).toBeDisabled();
+      await page.getByTestId("new-project-cancel-clone").click();
+      // The server may have committed the clone before it was cut short, so settling takes a
+      // moment; the strip says so meanwhile.
+      await expect
+        .element(page.getByTestId("new-project-clone-progress"))
+        .toHaveTextContent("Cancelling…");
+      await vi.waitFor(
+        () => expect(page.getByTestId("new-project-clone-progress").elements()).toHaveLength(0),
+        { timeout: 15_000 },
+      );
+      expect(githubClones).toHaveLength(1);
+      expect(hasDispatchedCommandType("thread.create")).toBe(false);
+      expect(hasDispatchedCommandType("thread.turn.start")).toBe(false);
+      expect(useComposerDraftStore.getState().draftsByThreadId[THREAD_ID]?.prompt).toBe(
+        "Keep this message",
+      );
+      expect(
+        useComposerDraftStore.getState().getDraftThread(THREAD_ID)?.pendingProject?.clone,
+      ).toBeDefined();
+      await expect.element(page.getByTestId("new-project-clear")).toBeEnabled();
+    } finally {
+      await mounted.cleanup();
+      restoreFolderApi();
+      restoreSendApi();
+      setFeatureFlagEnabled("new-project-picker", false);
+    }
+  });
+
+  it("with the new project picker off, a stale picked folder is dropped and sends nothing new", async () => {
+    setFeatureFlagEnabled("new-project-picker", false);
+    const restoreSendApi = installDeterministicSendNativeApi();
+    const restoreFolderApi = installNewFolderNativeApi({ pickedPath: "/repo/stale" });
+    useComposerDraftStore.getState().setProjectDraftThreadId(PROJECT_ID, THREAD_ID);
+    useComposerDraftStore
+      .getState()
+      .setDraftPendingProject(THREAD_ID, { root: "/repo/stale", createFolder: false });
+    const mounted = await mountChatView({
+      viewport: DEFAULT_VIEWPORT,
+      snapshot: createDraftOnlySnapshot(),
+    });
+
+    try {
+      await vi.waitFor(() =>
+        expect(
+          useComposerDraftStore.getState().getDraftThread(THREAD_ID)?.pendingProject,
+        ).toBeUndefined(),
+      );
+      expect(useComposerDraftStore.getState().getDraftThread(THREAD_ID)).toMatchObject({
+        projectId: PROJECT_ID,
+        workingDirectory: null,
+      });
+      expect(hasDispatchedCommandType("project.create")).toBe(false);
+    } finally {
+      await mounted.cleanup();
+      restoreFolderApi();
+      restoreSendApi();
+    }
+  });
+
+  it("with the new project picker on, a send the provider blocks creates no project", async () => {
+    setFeatureFlagEnabled("new-project-picker", true);
+    const restoreSendApi = installDeterministicSendNativeApi();
+    const restoreFolderApi = installNewFolderNativeApi({ pickedPath: "/repo/blocked" });
+    useComposerDraftStore.getState().setProjectDraftThreadId(PROJECT_ID, THREAD_ID);
+    const mounted = await mountChatView({
+      viewport: DEFAULT_VIEWPORT,
+      snapshot: createDraftOnlySnapshot(),
+      configureFixture: (nextFixture) => {
+        const providers: ServerConfig["providers"] = nextFixture.serverConfig.providers.map(
+          (provider) =>
+            provider.provider === "codex"
+              ? { ...provider, status: "error", available: false, authStatus: "unknown" }
+              : provider,
+        );
+        nextFixture.serverConfig = { ...nextFixture.serverConfig, providers };
+        nextFixture.providerStatusesSnapshot = providers;
+      },
+    });
+
+    try {
+      await page.getByTestId("project-picker-trigger").click();
+      await page.getByText("Choose a folder…").click();
+      await vi.waitFor(() =>
+        expect(
+          useComposerDraftStore.getState().getDraftThread(THREAD_ID)?.pendingProject,
+        ).toBeDefined(),
+      );
+      useComposerDraftStore.getState().setPrompt(THREAD_ID, "Blocked by the provider");
+      (await waitForSendButton()).click();
+      await waitForLayout();
+      await new Promise((resolve) => setTimeout(resolve, 300));
+
+      expect(hasDispatchedCommandType("project.create")).toBe(false);
+      expect(hasDispatchedCommandType("thread.create")).toBe(false);
+      expect(useComposerDraftStore.getState().getDraftThread(THREAD_ID)).toMatchObject({
+        projectId: PROJECT_ID,
+        pendingProject: { root: "/repo/blocked" },
+      });
+      expect(useComposerDraftStore.getState().draftsByThreadId[THREAD_ID]?.prompt).toBe(
+        "Blocked by the provider",
+      );
+    } finally {
+      await mounted.cleanup();
+      restoreFolderApi();
+      restoreSendApi();
+      setFeatureFlagEnabled("new-project-picker", false);
+    }
+  });
+
   it("with the new project picker on, Add without a chat creates the project at once", async () => {
     setFeatureFlagEnabled("new-project-picker", true);
     const restoreSendApi = installDeterministicSendNativeApi();
@@ -13229,7 +13406,9 @@ describe("ChatView transcript geometry (full app)", () => {
       await page.getByTestId("project-picker-trigger").click();
       await page.getByText("Choose a folder…").click();
       await vi.waitFor(() =>
-        expect(useComposerDraftStore.getState().getDraftThread(THREAD_ID)?.pendingProject).toEqual({
+        expect(
+          useComposerDraftStore.getState().getDraftThread(THREAD_ID)?.pendingProject,
+        ).toMatchObject({
           root: "/repo/add-only",
           createFolder: false,
         }),

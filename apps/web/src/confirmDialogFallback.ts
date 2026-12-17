@@ -15,45 +15,79 @@ export function isInAppConfirmEnabled(): boolean {
   return isDevSwitchEnabled("in-app-confirm");
 }
 
+// One modal at a time: a second confirm requested while one is open waits until the first has
+// answered and left the screen, so Escape and Enter always answer the only dialog on screen and
+// no confirm hides behind another.
+let confirmQueueTail: Promise<unknown> = Promise.resolve();
+
 /**
  * Shows a confirm and resolves with the answer. A plain string keeps working everywhere; a
  * `ConfirmRequest` names its action. With the `in-app-confirm` switch off, both render through
- * the original dialog below (a request flattens to its title, item and body).
+ * the original dialog below (a request flattens to its title, item and body). Confirms requested
+ * together are shown one after the other, in request order.
  */
 export function showConfirmDialogFallback(input: string | ConfirmRequest): Promise<boolean> {
-  if (isInAppConfirmEnabled()) {
-    return showInAppConfirm(
-      typeof input === "string" ? confirmRequestFromLegacyMessage(input) : input,
-    );
-  }
-  return showLegacyConfirmDialog(
-    typeof input === "string" ? input : confirmRequestToMessage(input),
+  const turn = confirmQueueTail.then(() => showNextConfirm(input));
+  confirmQueueTail = turn.then(
+    ({ closed }) => closed,
+    () => undefined,
   );
+  return turn.then(({ answer }) => answer);
 }
 
-async function showInAppConfirm(request: ConfirmRequest): Promise<boolean> {
+interface ShownConfirm {
+  readonly answer: Promise<boolean>;
+  /** Settles once the dialog is off the screen, which is when the next confirm may open. */
+  readonly closed: Promise<unknown>;
+}
+
+async function showNextConfirm(input: string | ConfirmRequest): Promise<ShownConfirm> {
+  if (isInAppConfirmEnabled()) {
+    const request = typeof input === "string" ? confirmRequestFromLegacyMessage(input) : input;
+    try {
+      return await showInAppConfirm(request);
+    } catch (error) {
+      // A failed chunk load must not reject the ~35 callers that never catch: the legacy dialog
+      // needs no chunk and says the same words.
+      console.error("In-app confirm failed to open; using the basic dialog", error);
+      const answer = showLegacyConfirmDialog(confirmRequestToMessage(request));
+      return { answer, closed: answer };
+    }
+  }
+  const answer = showLegacyConfirmDialog(
+    typeof input === "string" ? input : confirmRequestToMessage(input),
+  );
+  return { answer, closed: answer };
+}
+
+async function showInAppConfirm(request: ConfirmRequest): Promise<ShownConfirm> {
   const [{ createElement }, { createRoot }, { InAppConfirmDialog }] = await Promise.all([
     import("react"),
     import("react-dom/client"),
     import("./components/InAppConfirmDialog"),
   ]);
-  return new Promise<boolean>((resolve) => {
-    const host = document.createElement("div");
-    host.dataset.slot = "in-app-confirm-host";
-    document.body.appendChild(host);
-    const root = createRoot(host);
-    root.render(
-      createElement(InAppConfirmDialog, {
-        request,
-        onAnswer: resolve,
-        onClosed: () => {
-          root.unmount();
-          host.remove();
-          notifyNativeSurfaceOcclusionChange();
-        },
-      }),
-    );
+  let answer!: Promise<boolean>;
+  const closed = new Promise<void>((resolveClosed) => {
+    answer = new Promise<boolean>((resolve) => {
+      const host = document.createElement("div");
+      host.dataset.slot = "in-app-confirm-host";
+      document.body.appendChild(host);
+      const root = createRoot(host);
+      root.render(
+        createElement(InAppConfirmDialog, {
+          request,
+          onAnswer: resolve,
+          onClosed: () => {
+            root.unmount();
+            host.remove();
+            notifyNativeSurfaceOcclusionChange();
+            resolveClosed();
+          },
+        }),
+      );
+    });
   });
+  return { answer, closed };
 }
 
 function showLegacyConfirmDialog(message: string): Promise<boolean> {

@@ -392,10 +392,17 @@ export default function BranchToolbar({
   const activeProvider =
     serverThreadSession?.provider ?? serverThread?.modelSelection.provider ?? null;
   const usesFixedLocalWorkspace = fixedLocalWorkspaceCwd !== undefined;
+  // The draft picked a folder that is not a project yet: it is shown, but no git command may
+  // write in it (or in the draft's old project) before the first message creates the project.
+  const awaitingProject = !hasServerThread && Boolean(draftThread?.pendingProject);
   const branchCwd = usesFixedLocalWorkspace
     ? fixedLocalWorkspaceCwd
     : (activeWorktreePath ?? activeWorkingDirectory ?? activeProject?.cwd ?? null);
-  const branchProjectCwd = usesFixedLocalWorkspace ? branchCwd : (activeProject?.cwd ?? null);
+  const branchProjectCwd = usesFixedLocalWorkspace
+    ? branchCwd
+    : awaitingProject
+      ? (draftThread?.pendingProject?.root ?? null)
+      : (activeProject?.cwd ?? null);
   const effectiveEnvMode = resolveEffectiveEnvMode({
     activeWorktreePath,
     hasServerThread,
@@ -571,6 +578,7 @@ export default function BranchToolbar({
       onHandoffToWorktree={onHandoffToWorktree}
       handoffBusy={handoffBusy}
       isPanel={isPanel}
+      worktreeDisabledReason={awaitingProject ? t("common:worktreeAfterFirstMessage") : null}
     >
       {/* Rate limits are noise while drafting a new chat — no session has run yet. */}
       {hasServerThread ? (
@@ -639,6 +647,7 @@ export default function BranchToolbar({
             isThreadSettled={serverThread?.settledAt != null || !threadDetailReady}
             onSetThreadWorkspace={setThreadWorkspace}
             variant={variant}
+            readOnlyReason={awaitingProject ? t("common:branchAfterFirstMessage") : null}
             {...(onCheckoutPullRequestRequest ? { onCheckoutPullRequestRequest } : {})}
             {...(onComposerFocusRequest ? { onComposerFocusRequest } : {})}
           />

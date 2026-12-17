@@ -3,7 +3,8 @@
 //          which scanned folders to suggest, how a path is shortened, and what a typed
 //          owner/repo or GitHub URL turns into.
 // Layer: Web logic
-// Exports: ProjectSuggestion, buildProjectSuggestions, middleTruncatePath, buildPendingClone
+// Exports: ProjectSuggestion, buildProjectSuggestions, middleTruncatePath, buildPendingClone,
+//          folderPickerDetailKey, resolveTypedFolderRows
 
 import type { ProjectImportProject } from "@spacevibe/contracts";
 import { parseGitHubRepositoryInput } from "@spacevibe/shared/githubRepository";
@@ -14,6 +15,7 @@ import type { DraftPendingProject } from "../composerDraftDomain";
 import { IMPORT_PROVIDER_LABELS } from "../projectImport/logic";
 import { abbreviateHomePath } from "../components/sidebarHoverCardAnchors";
 import { joinProjectPath } from "./projectPaths";
+import { isMacPlatform, isWindowsPlatform } from "./utils";
 
 export interface ProjectSuggestion {
   readonly key: string;
@@ -91,5 +93,55 @@ export function buildPendingClone(
     root: joinProjectPath(destinationParent, directoryName),
     createFolder: false,
     clone: { repository, destinationParent, directoryName },
+  };
+}
+
+/**
+ * The detail under "Choose a folder…": the desktop app opens the system's own browser (Finder,
+ * File Explorer); anywhere else the app draws its own folder browser.
+ */
+export function folderPickerDetailKey(input: {
+  readonly nativePicker: boolean;
+  readonly platform: string;
+}):
+  | "workspace:newProject_opensFinder"
+  | "workspace:newProject_opensFileExplorer"
+  | "workspace:newProject_opensFileBrowser" {
+  if (input.nativePicker && isMacPlatform(input.platform))
+    return "workspace:newProject_opensFinder";
+  if (input.nativePicker && isWindowsPlatform(input.platform)) {
+    return "workspace:newProject_opensFileExplorer";
+  }
+  return "workspace:newProject_opensFileBrowser";
+}
+
+function trimSeparators(path: string): string {
+  return path.length > 1 ? path.replace(/[\\/]+$/, "") : path;
+}
+
+/**
+ * What a typed path stands for once the server listed it: the folder itself when it exists (so
+ * Enter picks what was typed, not the first child), and whether a missing leaf can be created.
+ *
+ * With a trailing separator the listing is the typed folder's children and `parentPath` is the
+ * folder; without one the listing is the siblings that start with the leaf.
+ */
+export function resolveTypedFolderRows(input: {
+  readonly typedPath: string;
+  readonly hasTrailingSeparator: boolean;
+  readonly parentPath: string | null;
+  readonly entries: readonly { readonly name: string; readonly fullPath: string }[];
+}): { existingFolder: string | null; createParent: string | null } {
+  if (input.hasTrailingSeparator) {
+    return {
+      existingFolder: input.parentPath ? trimSeparators(input.parentPath) : null,
+      createParent: null,
+    };
+  }
+  const leaf = folderName(trimSeparators(input.typedPath)).toLowerCase();
+  const exact = input.entries.find((entry) => entry.name.toLowerCase() === leaf);
+  return {
+    existingFolder: exact ? exact.fullPath : null,
+    createParent: exact || !input.parentPath ? null : input.parentPath,
   };
 }

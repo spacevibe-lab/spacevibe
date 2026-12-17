@@ -404,6 +404,7 @@ import {
 } from "./chat/MessagesTimeline.logic";
 import { NewChatComputerPicker } from "./hosts/ComputerPicker";
 import { ProjectPicker } from "./chat/ProjectPicker";
+import { PendingProjectStrip } from "./chat/NewProjectPicker";
 import { ProjectSuggestionList } from "./chat/ProjectSuggestionList";
 import { useProjectSuggestions } from "../hooks/useProjectSuggestions";
 import { ProviderHealthBanner } from "./chat/ProviderHealthBanner";
@@ -5358,6 +5359,8 @@ export default function ChatView({
     handlePickPendingProject,
     handleClearPendingProject,
     handleAddPendingProjectWithoutChat,
+    handleCancelPendingClone,
+    pendingCloneProgress,
     pendingProject: draftPendingProject,
   } = useChatWorkspaceSelection({
     threadId,
@@ -5383,12 +5386,23 @@ export default function ChatView({
     !isGroupContainer;
   const projectSuggestions = useProjectSuggestions(newProjectFlowEnabled);
   const [projectPickerOpen, setProjectPickerOpen] = useState(false);
+  // A picked folder waits on the draft only while the switch is on: with it off nothing shows it
+  // and the first send would still create a project, so the stale pick is dropped.
+  const newProjectSwitchOn = DEV_SWITCHES_AVAILABLE && featureFlags["new-project-picker"];
+  const hasStalePendingProject = draftPendingProject !== null && !newProjectSwitchOn;
+  useEffect(() => {
+    if (hasStalePendingProject) {
+      useComposerDraftStore.getState().setDraftPendingProject(threadId, null);
+    }
+  }, [hasStalePendingProject, threadId]);
   const newProjectFlow = newProjectFlowEnabled
     ? {
         pendingProject: draftPendingProject,
         onPickPendingProject: handlePickPendingProject,
         onClearPendingProject: handleClearPendingProject,
         onAddPendingWithoutChat: handleAddPendingProjectWithoutChat,
+        cloneProgress: pendingCloneProgress,
+        onCancelClone: handleCancelPendingClone,
         suggestions: projectSuggestions,
         open: projectPickerOpen,
         onOpenChange: setProjectPickerOpen,
@@ -6192,6 +6206,9 @@ export default function ChatView({
     isCenteredEmptyLanding && isLocalDraftThread && activeProject?.kind === "project";
   const showContainerChatWorkspacePicker =
     isEmptyChatLanding && (isHomeChatContainer || isGroupContainer);
+  // The pick's strip is drawn by the picker, which the context row mounts in these two cases.
+  const pendingProjectStripInContextRow =
+    newProjectFlowEnabled && (showContainerChatWorkspacePicker || showEmptyLandingProjectPicker);
   const emptyLandingProjectChip =
     !showContainerChatWorkspacePicker &&
     !showEmptyLandingProjectPicker &&
@@ -6458,6 +6475,19 @@ export default function ChatView({
       data-chat-composer-slot=""
       data-empty-landing-composer-block={isCenteredEmptyLanding ? "true" : undefined}
     >
+      {draftPendingProject && newProjectSwitchOn && !pendingProjectStripInContextRow ? (
+        // The picked folder's strip normally sits in the context row under the composer; where
+        // that row is not drawn, the pick still shows here, with its clear button.
+        <ComposerColumnFrame>
+          <div data-testid="pending-project-strip" className="flex min-w-0 items-center gap-2 pb-2">
+            <PendingProjectStrip
+              cloneProgress={pendingCloneProgress}
+              onCancelClone={handleCancelPendingClone}
+              onClear={handleClearPendingProject}
+            />
+          </div>
+        </ComposerColumnFrame>
+      ) : null}
       {newProjectFlowEnabled ? (
         <ComposerColumnFrame>
           <ProjectSuggestionList

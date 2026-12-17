@@ -29,18 +29,25 @@ function WorkInMenuItem({
   label,
   selected: selectedProp,
   disabled: disabledProp,
+  disabledReason,
   onSelect,
 }: {
   icon: ReactNode;
   label: ReactNode;
   selected?: boolean;
   disabled?: boolean;
+  /** Why the row cannot be chosen; shown as its tooltip and as a muted line. */
+  disabledReason?: string | null | undefined;
   onSelect?: () => void;
 }) {
   const selected = selectedProp ?? false;
   const disabled = disabledProp ?? false;
   return (
-    <MenuItem disabled={disabled} {...(onSelect ? { onClick: onSelect } : {})}>
+    <MenuItem
+      disabled={disabled}
+      {...(disabledReason ? { title: disabledReason } : {})}
+      {...(onSelect ? { onClick: onSelect } : {})}
+    >
       {icon}
       <span className="min-w-0 flex-1 truncate">{label}</span>
       {selected ? (
@@ -61,6 +68,8 @@ interface ComposerEnvironmentPickerProps {
   handoffBusy?: boolean | undefined;
   isPanel?: boolean;
   disabled?: boolean;
+  /** Set while the draft's folder is not a project yet: "New worktree" is listed but disabled. */
+  worktreeDisabledReason?: string | null | undefined;
   onOpenChange?: ((open: boolean) => void) | undefined;
   children?: ReactNode;
 }
@@ -76,6 +85,7 @@ export function ComposerEnvironmentPicker({
   handoffBusy = false,
   isPanel = false,
   disabled = false,
+  worktreeDisabledReason = null,
   onOpenChange,
   children,
 }: ComposerEnvironmentPickerProps) {
@@ -157,6 +167,8 @@ export function ComposerEnvironmentPicker({
             <WorkInMenuItem
               icon={<WorktreeIcon className={ENV_MENU_ICON_CLASS_NAME} />}
               label={t("chat:general_newWorktree")}
+              disabled={worktreeDisabledReason !== null}
+              disabledReason={worktreeDisabledReason}
               onSelect={() => onEnvModeChange("worktree")}
             />
           ) : null}

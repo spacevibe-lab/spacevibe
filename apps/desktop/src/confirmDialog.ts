@@ -2,11 +2,8 @@ import type { ConfirmRequest } from "@spacevibe/contracts";
 import { type BrowserWindow, dialog } from "electron";
 import { t } from "./i18n";
 import { DESKTOP_IPC_CHANNELS } from "./ipcChannels";
-import {
-  confirmRequestFromMessage,
-  confirmRequestToNativeMessage,
-  type RendererConfirmBroker,
-} from "./rendererConfirm";
+import { confirmRequestFromLegacyMessage } from "@spacevibe/shared/confirmRequest";
+import { confirmRequestToNativeMessage, type RendererConfirmBroker } from "./rendererConfirm";
 
 const CONFIRM_BUTTON_INDEX = 1;
 
@@ -36,6 +33,24 @@ export async function showDesktopConfirmDialog(
 }
 
 /**
+ * Calls `onGone` when the window or its page can no longer answer: closed, destroyed, reloaded
+ * or navigated away (the in-app confirm lives in the page and is gone with it), or crashed.
+ */
+function watchRendererGone(ownerWindow: BrowserWindow, onGone: () => void): () => void {
+  const contents = ownerWindow.webContents;
+  ownerWindow.once("closed", onGone);
+  contents.once("destroyed", onGone);
+  contents.once("did-start-loading", onGone);
+  contents.once("render-process-gone", onGone);
+  return () => {
+    ownerWindow.removeListener("closed", onGone);
+    contents.removeListener("destroyed", onGone);
+    contents.removeListener("did-start-loading", onGone);
+    contents.removeListener("render-process-gone", onGone);
+  };
+}
+
+/**
  * Asks the owner window's renderer to show the in-app confirm and resolves with its answer. With
  * no ready window (missing, destroyed, no ack in time) or the renderer's `in-app-confirm` switch
  * off, the native box answers instead, so the native path stays the default.
@@ -45,7 +60,7 @@ export async function confirmInDesktop(
   ownerWindow: BrowserWindow | null,
   broker: RendererConfirmBroker,
 ): Promise<boolean> {
-  const request = typeof input === "string" ? confirmRequestFromMessage(input) : input;
+  const request = typeof input === "string" ? confirmRequestFromLegacyMessage(input) : input;
   if (request.title.trim().length === 0) return false;
   if (ownerWindow && !ownerWindow.isDestroyed() && !ownerWindow.webContents.isDestroyed()) {
     const answer = await broker.ask({
@@ -53,10 +68,7 @@ export async function confirmInDesktop(
       send: (message) => ownerWindow.webContents.send(DESKTOP_IPC_CHANNELS.confirmRequest, message),
       isRendererAvailable: () =>
         !ownerWindow.isDestroyed() && !ownerWindow.webContents.isDestroyed(),
-      watchGone: (onGone) => {
-        ownerWindow.once("closed", onGone);
-        return () => ownerWindow.removeListener("closed", onGone);
-      },
+      watchGone: (onGone) => watchRendererGone(ownerWindow, onGone),
     });
     if (answer !== null) return answer;
   }
