@@ -17,8 +17,8 @@ colors:
   beta-blue: "#2e7ff2"
 typography:
   display:
-    fontFamily: "Cal Sans, -apple-system, BlinkMacSystemFont, Segoe UI, system-ui, sans-serif"
-    fontWeight: 400
+    fontFamily: "-apple-system, BlinkMacSystemFont, Segoe UI, system-ui, sans-serif"
+    fontWeight: 500
   ui:
     fontFamily: "-apple-system, BlinkMacSystemFont, Segoe UI, system-ui, sans-serif"
     fontSize: "13px"
@@ -219,20 +219,20 @@ Hover is fainter than the open item so the open thread stays the brightest row w
 
 ## 3. Typography Rules
 
-**UI font:** the theme's UI family, falling back to the platform system stack (-apple-system, Segoe UI, system-ui). **Display font:** `--font-display` names Cal Sans (a single semibold-looking cut, set at normal weight). The app does not bundle it: `apps/web/index.html` loads it from Google Fonts without blocking first paint, so display text renders in the UI font until the sheet arrives, and stays in it offline. **Mono:** the theme's code family, falling back to JetBrains Mono.
+**UI font:** the theme's UI family, falling back to the platform system stack (-apple-system, Segoe UI, system-ui). **Display font:** `--font-display` is the UI family at weight 500 (owner, 2026-12-17: Cal Sans removed from the app and the landing page). No display face is loaded. **Mono:** the theme's code family, falling back to JetBrains Mono.
 
 Every UI size derives from the base the user picks in Settings (default 13px) through `getAppTypographyScale` (`apps/web/src/lib/appTypography.ts`) and is applied with the `text-ui*` and `text-chat*` utilities. Line heights are Tailwind defaults. No new text size or line-height rule is added without a decision.
 
 ### Hierarchy & Weights
 
-| Use                                  | Token                         | Size                                         | Weight           |
-| ------------------------------------ | ----------------------------- | -------------------------------------------- | ---------------- |
-| Dialog titles and large headings     | `font-display`                | Fixed; the one place a fixed size is allowed | 400 (single cut) |
-| Emphasized lines, small panel titles | `text-ui-lg`                  | Base × 1.08                                  | 500              |
-| Body copy, button labels, list rows  | `text-ui`                     | Base (13px default)                          | 400; labels 500  |
-| Secondary text, metadata             | `text-ui-sm` / `text-ui-xs`   | Base × 0.92 / × 0.84                         | 400              |
-| Transcript content                   | `text-chat*`                  | Scaled from the same base                    | Chat defaults    |
-| Code, paths, diffs                   | `font-mono`, `text-chat-code` | Scaled from the same base                    | 400              |
+| Use                                  | Token                         | Size                                         | Weight          |
+| ------------------------------------ | ----------------------------- | -------------------------------------------- | --------------- |
+| Dialog titles and large headings     | `font-display`                | Fixed; the one place a fixed size is allowed | 500             |
+| Emphasized lines, small panel titles | `text-ui-lg`                  | Base × 1.08                                  | 500             |
+| Body copy, button labels, list rows  | `text-ui`                     | Base (13px default)                          | 400; labels 500 |
+| Secondary text, metadata             | `text-ui-sm` / `text-ui-xs`   | Base × 0.92 / × 0.84                         | 400             |
+| Transcript content                   | `text-chat*`                  | Scaled from the same base                    | Chat defaults   |
+| Code, paths, diffs                   | `font-mono`, `text-chat-code` | Scaled from the same base                    | 400             |
 
 Weight 400 (`font-normal`, the default) is for body, secondary text and metadata; 500 (`font-medium`) is for button labels, titles, the selected item and the one emphasized figure.
 

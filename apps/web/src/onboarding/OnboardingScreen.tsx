@@ -89,7 +89,7 @@ export function OnboardingScreen(props: {
           {props.kicker ? (
             <span className="text-ui font-medium text-muted-foreground">{props.kicker}</span>
           ) : null}
-          <DialogTitle className="font-display text-[22px] leading-tight font-normal text-foreground">
+          <DialogTitle className="font-display text-[22px] leading-tight font-medium text-foreground">
             {props.title}
           </DialogTitle>
           <DialogDescription className="max-w-[60ch] text-ui text-muted-foreground">

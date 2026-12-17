@@ -60,8 +60,8 @@ if (cssStart < CSS_MARK.length || cssEnd < 0 || jsStart < JS_MARK.length || jsEn
 }
 html = `${html.slice(0, cssStart)}\n${css}${html.slice(cssEnd, jsStart)}\n${js}\n${html.slice(jsEnd)}`;
 
-// The app loads its display face (Cal Sans) and alternates from Google Fonts in
-// apps/web/index.html; the mock loads the same sheet so headings render like the app.
+// The app loads its theme font alternates from Google Fonts in apps/web/index.html;
+// the mock loads the same sheet so text renders like the app.
 const fontHref = readFileSync(resolve(REPO_ROOT, "apps/web/index.html"), "utf8").match(
   /href="(https:\/\/fonts\.googleapis\.com\/css2\?[^"]+)"/,
 )?.[1];

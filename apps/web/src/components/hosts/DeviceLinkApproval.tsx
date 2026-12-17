@@ -107,7 +107,9 @@ export function DeviceLinkApproval() {
         <div className="min-h-0 flex-1 overflow-y-auto px-4 py-8 sm:px-6">
           <div className="mx-auto w-full max-w-lg space-y-4">
             <div className="space-y-1">
-              <h1 className="font-display text-ui-lg text-foreground">Approve a device code</h1>
+              <h1 className="font-display font-medium text-ui-lg text-foreground">
+                Approve a device code
+              </h1>
               <p className="text-ui text-muted-foreground">
                 A machine without a browser prints a short code when it asks to join your account.
                 Enter it here to link it. Codes never contain I, O, 0 or 1.
