@@ -23,6 +23,7 @@ function Harness() {
   return (
     <div className="p-4">
       <ModelsSettingsPanel
+        part="gitWriting"
         settings={settings}
         defaults={defaults}
         updateSettings={(patch: Partial<AppSettings>) =>
@@ -97,10 +98,18 @@ it("hides disabled providers and their saved models without losing configuration
     customClaudeModels: ["private-claude-model"],
     disabledProviders: ["codex"],
   };
-  const props = { defaults, settings, updateSettings: vi.fn(), resetEpoch: 0, active: true };
+  const props = {
+    defaults,
+    settings,
+    updateSettings: vi.fn(),
+    resetEpoch: 0,
+    active: true,
+    part: "models" as const,
+  };
   const screen = await render(<ModelsSettingsPanel {...props} />);
   expect(document.body.textContent).not.toContain("private-codex-model");
   expect(document.body.textContent).toContain("private-claude-model");
+  await page.getByRole("button", { name: "Add", exact: true }).click();
   const picker = page.getByRole("combobox", { name: "Custom model provider", exact: true });
   expect(picker.element().textContent).not.toContain("Codex");
   await picker.click();
@@ -121,6 +130,7 @@ it("removes the custom model editor when all its providers are disabled", async 
       updateSettings={vi.fn()}
       resetEpoch={0}
       active
+      part="models"
     />,
   );
   expect(

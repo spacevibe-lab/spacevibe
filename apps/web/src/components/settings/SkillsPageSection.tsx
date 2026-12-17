@@ -1,8 +1,6 @@
 // FILE: SkillsPageSection.tsx
-// Purpose: The Skills group on the Agents page (behind the `settings-pages` switch): the
-//          read-only SpaceVibe skills folder, the first skills with their switches, and the
-//          rest folded behind "Show all N skills". Same catalog and switches as the Skills
-//          panel.
+// Purpose: The Skills group on the Agents page: the read-only SpaceVibe skills folder, the
+//          first skills with their switches, and the rest folded behind "Show all N skills".
 // Layer: Settings UI
 // Exports: SkillsPageSection
 

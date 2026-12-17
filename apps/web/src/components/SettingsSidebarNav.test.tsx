@@ -57,31 +57,29 @@ describe("rankSettingsSearchEntries", () => {
     expect(keepAwakeSearchTargets(true)).toContain("setting-keep-computer-awake");
   });
 
-  it("finds Recovery tools on a page only while a repair applies", () => {
-    const targets = (context: { settingsPagesEnabled?: boolean; recoveryToolsOffered?: boolean }) =>
+  it("finds Recovery tools only while a repair applies", () => {
+    const targets = (context: { recoveryToolsOffered?: boolean }) =>
       rankSettingsSearchEntries("recovery tools", SETTINGS_SEARCH_ENTRIES.length, context).map(
         settingsSearchEntryTarget,
       );
-    expect(targets({})).toContain("setting-recovery-tools");
-    expect(targets({ settingsPagesEnabled: true })).not.toContain("setting-recovery-tools");
-    expect(targets({ settingsPagesEnabled: true, recoveryToolsOffered: true })).toContain(
-      "setting-recovery-tools",
-    );
+    expect(targets({})).not.toContain("setting-recovery-tools");
+    expect(targets({ recoveryToolsOffered: true })).toContain("setting-recovery-tools");
   });
 
   it("has no entries for the header switches the top bar dropped", () => {
-    for (const settingsPagesEnabled of [true, false]) {
-      const targets = [
-        ...rankSettingsSearchEntries("hand off", SETTINGS_SEARCH_ENTRIES.length, {
-          settingsPagesEnabled,
-        }),
-        ...rankSettingsSearchEntries("project actions", SETTINGS_SEARCH_ENTRIES.length, {
-          settingsPagesEnabled,
-        }),
-      ].map(settingsSearchEntryTarget);
-      expect(targets).not.toContain("setting-hand-off");
-      expect(targets).not.toContain("setting-project-actions");
-    }
+    const targets = [
+      ...rankSettingsSearchEntries("hand off", SETTINGS_SEARCH_ENTRIES.length),
+      ...rankSettingsSearchEntries("project actions", SETTINGS_SEARCH_ENTRIES.length),
+    ].map(settingsSearchEntryTarget);
+    expect(targets).not.toContain("setting-hand-off");
+    expect(targets).not.toContain("setting-project-actions");
+  });
+
+  it("still finds a row by the words its old description used", () => {
+    const results = rankSettingsSearchEntries("clock preference", 12);
+    expect(results.map(settingsSearchEntryTarget)).toContain("setting-time-format");
+    const updates = rankSettingsSearchEntries("provider updates", 12);
+    expect(updates.map(settingsSearchEntryTarget)).toContain("setting-automatic-cli-update-checks");
   });
 
   it("respects the result limit", () => {
@@ -139,12 +137,7 @@ describe("SettingsSidebarNav pages", () => {
     const { renderToStaticMarkup } = await import("react-dom/server");
     const { SettingsSidebarNav } = await import("./SettingsSidebarNav");
     const html = renderToStaticMarkup(
-      <SettingsSidebarNav
-        activeSection="general"
-        onSelectSection={() => {}}
-        accountsNeedingSignIn={2}
-        pages={{ activePage: "agents", onSelectPage: () => {} }}
-      />,
+      <SettingsSidebarNav activePage="agents" onSelectPage={() => {}} onSelectSection={() => {}} />,
     );
     const text = html.replace(/<[^>]+>/g, "|");
     const labels = text.split("|").filter((part) => part.trim().length > 0);

@@ -100,15 +100,13 @@ export function KeybindingsFileSettingsSection(props: { resetEpoch: number }) {
 }
 
 /** Replays the feature tour. Shown under General › Getting started. */
-export function AppTourSettingsRow(props: { readonly layout?: "page" }) {
+export function AppTourSettingsRow() {
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const page = props.layout === "page";
   return (
     <SettingsRow
       id="setting-app-tour"
       title="settings:appTour"
-      description={page ? undefined : "settings:appTourDescription"}
       control={
         <Button
           size="sm"
@@ -119,7 +117,7 @@ export function AppTourSettingsRow(props: { readonly layout?: "page" }) {
             void navigate({ to: "/" }).then(() => useFeatureTourStore.getState().open());
           }}
         >
-          {page ? t("settings:system_start") : t("settings:replayAppTour")}
+          {t("settings:system_start")}
         </Button>
       }
     />
@@ -127,12 +125,9 @@ export function AppTourSettingsRow(props: { readonly layout?: "page" }) {
 }
 
 /** Application version information. Shown on the About page. */
-export function AboutSettingsSection(props: { readonly layout?: "page" }) {
+export function AboutSettingsSection() {
   return (
-    <SettingsSection
-      title="settings:advanced_about"
-      {...(props.layout === "page" ? { divided: false } : {})}
-    >
+    <SettingsSection title="settings:advanced_about" divided={false}>
       <SettingsRow
         id="setting-version"
         title="settings:advanced_version"
@@ -147,12 +142,7 @@ export function AboutSettingsSection(props: { readonly layout?: "page" }) {
   );
 }
 
-export function AdvancedSettingsPanel(props: {
-  active: boolean;
-  resetEpoch: number;
-  /** "page": the System page's Repair group, shown only when a repair action applies. */
-  layout?: "page";
-}) {
+export function AdvancedSettingsPanel(props: { active: boolean; resetEpoch: number }) {
   const { t } = useTranslation();
 
   const authSessionQuery = useQuery(serverAuthSessionQueryOptions());
@@ -224,105 +214,78 @@ export function AdvancedSettingsPanel(props: {
 
   if (!props.active) return null;
 
-  const page = props.layout === "page";
-  // A page row's buttons share the 28px of its other rows; the legacy panel keeps its own.
-  const rowButtonSize = page ? "sm" : "xs";
+  // System draws one Repair group, and only where one of its rows applies.
   const authenticated = authSessionQuery.data?.authenticated === true;
-  const thisBrowserRow = authenticated ? (
-    <SettingsRow
-      id="setting-this-browser"
-      title="settings:thisBrowser"
-      description="settings:revokeThisBrowserSessionAndCloseEveryLiveSpaceVibe"
-      status={`Authenticated as ${authSessionQuery.data?.role ?? "client"}.`}
-      control={
-        <Button
-          size={rowButtonSize}
-          variant="destructive-outline"
-          disabled={isLoggingOut}
-          onClick={() => void logoutCurrentSession()}
-        >
-          {isLoggingOut ? t("settings:signingOut") : t("settings:signOut")}
-        </Button>
-      }
-    />
-  ) : null;
-  const recoveryToolsRow = (
-    <SettingsRow
-      id="setting-recovery-tools"
-      title="settings:advanced_recoveryTools"
-      description="settings:advanced_recoveryToolsDescription"
-      // On a page the row shows only when it applies, so it needs no reason.
-      status={
-        page
-          ? undefined
-          : shouldOfferRecoveryTools
-            ? "Visible because projects exist but no chat history is currently available."
-            : "Shown automatically only when recovery actions are relevant."
-      }
-      control={
-        <Button
-          size={rowButtonSize}
-          variant="outline"
-          disabled={!shouldOfferRecoveryTools || isRepairingLocalState}
-          onClick={() => void repairLocalState()}
-        >
-          {isRepairingLocalState
-            ? t("settings:advanced_repairing")
-            : t("settings:advanced_repairState")}
-        </Button>
-      }
-    >
-      {shouldOfferRecoveryTools ? (
-        <div className="mt-3 border-t border-border pt-3">
-          <button
-            type="button"
-            className={cn(
-              "flex w-full items-center justify-between rounded-sm text-left",
-              FOCUS_RING_CLASS_NAME,
-            )}
-            aria-expanded={showRecoveryTools}
-            onClick={() => setShowRecoveryTools((current) => !current)}
-          >
-            <span className="text-ui leading-snug font-medium text-muted-foreground">
-              {t("settings:advanced_whatThisDoes")}
-            </span>
-            <DisclosureChevron
-              open={showRecoveryTools}
-              className="size-4 shrink-0 text-muted-foreground"
-            />
-          </button>
-          <DisclosureRegion
-            open={showRecoveryTools}
-            contentClassName={cn(
-              "mt-3 px-3 py-3 text-ui leading-snug text-muted-foreground",
-              SETTINGS_INSET_LIST_CLASS_NAME,
-            )}
-          >
-            <div>{t("settings:advanced_recoveryDetail")}</div>
-          </DisclosureRegion>
-        </div>
-      ) : null}
-    </SettingsRow>
-  );
-
-  if (page) {
-    // One Repair group on System, drawn only where one of its rows applies.
-    if (!thisBrowserRow && !shouldOfferRecoveryTools) return null;
-    return (
-      <SettingsSection title="settings:system_repair" divided={false}>
-        {thisBrowserRow}
-        {shouldOfferRecoveryTools ? recoveryToolsRow : null}
-      </SettingsSection>
-    );
-  }
+  if (!authenticated && !shouldOfferRecoveryTools) return null;
 
   return (
-    <div className="space-y-6">
-      {thisBrowserRow ? (
-        <SettingsSection title="settings:session">{thisBrowserRow}</SettingsSection>
+    <SettingsSection title="settings:system_repair" divided={false}>
+      {authenticated ? (
+        <SettingsRow
+          id="setting-this-browser"
+          title="settings:thisBrowser"
+          description="settings:revokeThisBrowserSessionAndCloseEveryLiveSpaceVibe"
+          status={`Authenticated as ${authSessionQuery.data?.role ?? "client"}.`}
+          control={
+            <Button
+              size="sm"
+              variant="destructive-outline"
+              disabled={isLoggingOut}
+              onClick={() => void logoutCurrentSession()}
+            >
+              {isLoggingOut ? t("settings:signingOut") : t("settings:signOut")}
+            </Button>
+          }
+        />
       ) : null}
-
-      <SettingsSection title="settings:advanced_developerTools">{recoveryToolsRow}</SettingsSection>
-    </div>
+      {shouldOfferRecoveryTools ? (
+        <SettingsRow
+          id="setting-recovery-tools"
+          title="settings:advanced_recoveryTools"
+          description="settings:advanced_recoveryToolsDescription"
+          control={
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={isRepairingLocalState}
+              onClick={() => void repairLocalState()}
+            >
+              {isRepairingLocalState
+                ? t("settings:advanced_repairing")
+                : t("settings:advanced_repairState")}
+            </Button>
+          }
+        >
+          <div className="mt-3 border-t border-border pt-3">
+            <button
+              type="button"
+              className={cn(
+                "flex w-full items-center justify-between rounded-sm text-left",
+                FOCUS_RING_CLASS_NAME,
+              )}
+              aria-expanded={showRecoveryTools}
+              onClick={() => setShowRecoveryTools((current) => !current)}
+            >
+              <span className="text-ui leading-snug font-medium text-muted-foreground">
+                {t("settings:advanced_whatThisDoes")}
+              </span>
+              <DisclosureChevron
+                open={showRecoveryTools}
+                className="size-4 shrink-0 text-muted-foreground"
+              />
+            </button>
+            <DisclosureRegion
+              open={showRecoveryTools}
+              contentClassName={cn(
+                "mt-3 px-3 py-3 text-ui leading-snug text-muted-foreground",
+                SETTINGS_INSET_LIST_CLASS_NAME,
+              )}
+            >
+              <div>{t("settings:advanced_recoveryDetail")}</div>
+            </DisclosureRegion>
+          </div>
+        </SettingsRow>
+      ) : null}
+    </SettingsSection>
   );
 }

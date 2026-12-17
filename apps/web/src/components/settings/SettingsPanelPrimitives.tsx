@@ -17,6 +17,7 @@ import {
   SETTINGS_SECTION_LABEL_CLASS_NAME,
   SETTINGS_STACKED_ROWS_DIVIDER_CLASS_NAME,
 } from "~/settingsPanelStyles";
+import { Badge } from "~/components/ui/badge";
 import { SelectPopup } from "~/components/ui/select";
 import { composerPickerMenuShellClassName } from "~/components/chat/composerPickerSize";
 
@@ -62,6 +63,7 @@ export function SettingsSectionShell({
   translateTitle = true,
   description,
   action,
+  badge,
   id,
   children,
 }: {
@@ -70,12 +72,21 @@ export function SettingsSectionShell({
   /** One line under the heading, a step smaller in the heading's colour (a page group's hint). */
   description?: string;
   action?: ReactNode;
+  /** Maturity label beside the heading (Beta), from the section's nav item. */
+  badge?: string | undefined;
   id?: string;
   children: ReactNode;
 }) {
   const { t } = useTranslation();
   const heading = (
-    <h2 className={SETTINGS_SECTION_LABEL_CLASS_NAME}>{translateTitle ? t(title) : title}</h2>
+    <h2 className={cn(SETTINGS_SECTION_LABEL_CLASS_NAME, badge && "flex items-center gap-1.5")}>
+      {translateTitle ? t(title) : title}
+      {badge ? (
+        <Badge variant="outline" size="sm" className="font-normal text-muted-foreground">
+          {t(badge)}
+        </Badge>
+      ) : null}
+    </h2>
   );
   const header =
     description != null ? (

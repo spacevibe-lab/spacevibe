@@ -1,5 +1,5 @@
 // FILE: AppearanceSettingsView.tsx
-// Purpose: Settings › Appearance: theme, app icon and title bar, chat effects, typography, density.
+// Purpose: Appearance › Theme, Fonts, Layout and Window; Chats borrows MessageTrailRows.
 // Layer: Settings view
 // Exports: AppearanceSettingsView, MessageTrailRows
 
@@ -28,13 +28,8 @@ import {
   SettingsSegmentedControl,
   SettingsSelectControl,
 } from "~/components/settings/SettingControls";
-import {
-  SettingsRow,
-  SettingsSection,
-  SettingsSectionShell,
-} from "~/components/settings/SettingsPanelPrimitives";
+import { SettingsRow, SettingsSection } from "~/components/settings/SettingsPanelPrimitives";
 import { SettingsPageBlock } from "~/components/settings/SettingsPageBlock";
-import { ThemeModePicker } from "~/components/settings/ThemeModePicker";
 import { DisclosureRegion } from "~/components/ui/DisclosureRegion";
 import {
   Autocomplete,
@@ -210,17 +205,8 @@ function MessageTrailMicrophoneRow({
   );
 }
 
-export function AppearanceSettingsView(
-  props: AppSettingsBinding & {
-    /**
-     * "page" draws the Appearance page's Theme, Fonts, Layout and Window groups
-     * (`settings-pages` switch); the Voice rows (message trail) live on Chats instead.
-     */
-    readonly layout?: "page";
-  },
-) {
-  const { layout, ...binding } = props;
-  const page = layout === "page";
+/** The Appearance page's Theme, Fonts, Layout and Window groups. */
+export function AppearanceSettingsView(binding: AppSettingsBinding) {
   const { settings, defaults, updateSettings } = binding;
   const { t } = useTranslation();
   const { resolvedTheme, theme, setTheme, systemUiFont, setSystemUiFont, darkTheme, lightTheme } =
@@ -242,7 +228,6 @@ export function AppearanceSettingsView(
     <SettingsRow
       id="setting-app-icon"
       title="settings:appIcon"
-      description={page ? undefined : "settings:chooseTheIconSpaceVibeUsesInTheDockOr"}
       resetAction={
         settings.desktopAppIcon !== defaultDesktopAppIcon ? (
           <SettingResetButton
@@ -358,11 +343,7 @@ export function AppearanceSettingsView(
     <SettingsRow
       id="setting-use-system-ui-font"
       title="settings:useSystemUIFont"
-      description={
-        page
-          ? "settings:appearance_systemUiFontHint"
-          : "settings:ignoreTheThemeSCustomUIFontAndRender"
-      }
+      description="settings:appearance_systemUiFontHint"
       resetAction={
         !systemUiFont ? (
           <SettingResetButton
@@ -384,7 +365,6 @@ export function AppearanceSettingsView(
     <SettingsRow
       id="setting-ui-density"
       title="settings:changed_uiDensity"
-      description={page ? undefined : "settings:controlSpacingInTheSidebarComposerChatGuttersAnd"}
       resetAction={
         settings.uiDensity !== defaults.uiDensity ? (
           <SettingResetButton
@@ -416,7 +396,6 @@ export function AppearanceSettingsView(
     <SettingsRow
       id="setting-chat-width"
       title="settings:chatWidth"
-      description={page ? undefined : "settings:controlHowWideTheChatColumnGrowsWideAnd"}
       resetAction={
         settings.chatWidth !== defaults.chatWidth ? (
           <SettingResetButton
@@ -448,11 +427,7 @@ export function AppearanceSettingsView(
     <SettingsRow
       id="setting-base-font-size"
       title="settings:changed_baseFontSize"
-      description={
-        page
-          ? "settings:appearance_baseFontSizeHint"
-          : "settings:adjustTheAppTextBaseInPixelsChatAnd2"
-      }
+      description="settings:appearance_baseFontSizeHint"
       resetAction={
         settings.chatFontSizePx !== defaults.chatFontSizePx ? (
           <SettingResetButton
@@ -497,7 +472,6 @@ export function AppearanceSettingsView(
     <SettingsRow
       id="setting-terminal-font-size"
       title="settings:changed_terminalFontSize"
-      description={page ? undefined : "settings:adjustTerminalTextIndependentlyFromTheAppAndChat"}
       resetAction={
         settings.terminalFontSizePx !== defaults.terminalFontSizePx ? (
           <SettingResetButton
@@ -542,7 +516,6 @@ export function AppearanceSettingsView(
     <SettingsRow
       id="setting-terminal-font"
       title="settings:changed_terminalFont"
-      description={page ? undefined : "settings:typeAnyMonospaceFontInstalledOnThisDeviceE2"}
       resetAction={
         settings.terminalFontFamily !== defaults.terminalFontFamily ? (
           <SettingResetButton
@@ -610,11 +583,7 @@ export function AppearanceSettingsView(
       id="setting-font-smoothing"
       settingKey="enableNativeFontSmoothing"
       title="settings:changed_fontSmoothing"
-      description={
-        page
-          ? "settings:appearance_fontSmoothingHint"
-          : "settings:useMacOSStyleAntialiasingForLighterCrisperTextRendering"
-      }
+      description="settings:appearance_fontSmoothingHint"
       resetLabel="settings:fontSmoothing"
       ariaLabel="settings:enableFontSmoothing"
     />
@@ -629,158 +598,102 @@ export function AppearanceSettingsView(
             variant={variant}
             isActive={resolvedTheme === variant}
             mode={theme}
-            layout={layout}
           />
         ),
       )}
     </div>
   );
 
-  if (page) {
-    const activePack = resolvedTheme === "dark" ? darkTheme : lightTheme;
-    const activePackLabel =
-      CODE_THEME_OPTIONS.find((option) => option.id === activePack.codeThemeId)?.label ??
-      activePack.codeThemeId;
-    return (
-      <>
-        <SettingsPageBlock page="appearance" block="theme">
-          <SettingsSection title="onboarding:changed_theme" divided={false}>
-            <SettingsRow
-              id={settingRowAnchorId("Theme")}
-              title="settings:appearance_mode"
-              resetAction={
-                theme !== "system" ? (
-                  <SettingResetButton
-                    label={t("workspace:theme")}
-                    onClick={() => setTheme("system")}
-                  />
-                ) : null
-              }
-              control={
-                <SettingsSegmentedControl
-                  value={theme}
-                  onValueChange={setTheme}
-                  ariaLabel={t("onboarding:themePreference")}
-                  options={THEME_MODE_OPTIONS}
-                />
-              }
-            />
-            <SettingsRow
-              title="settings:appearance_themePack"
-              description="settings:appearance_themePackHint"
-              control={
-                <div className="flex items-center gap-3">
-                  <span className="min-w-0 truncate text-ui text-muted-foreground">
-                    {activePackLabel}
-                  </span>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    aria-expanded={themePacksOpen}
-                    aria-controls={themePacksRegionId}
-                    onClick={() => setThemePacksOpen((open) => !open)}
-                  >
-                    {themePacksOpen ? t("settings:appearance_done") : t("settings:appearance_edit")}
-                  </Button>
-                </div>
-              }
-            />
-          </SettingsSection>
-          <div id={themePacksRegionId}>
-            <DisclosureRegion open={themePacksOpen} contentClassName="pt-3">
-              {themePackEditors}
-            </DisclosureRegion>
-          </div>
-        </SettingsPageBlock>
-        <SettingsPageBlock page="appearance" block="fonts">
-          <SettingsSection title="settings:appearance_fonts" divided={false}>
-            {baseFontSizeRow}
-            {systemUiFontRow}
-            {fontSmoothingRow}
-            {terminalFontRow}
-            {terminalFontSizeRow}
-          </SettingsSection>
-        </SettingsPageBlock>
-        <SettingsPageBlock page="appearance" block="layout">
-          <SettingsSection title="settings:nav_layout" divided={false}>
-            {uiDensityRow}
-            {chatWidthRow}
-          </SettingsSection>
-        </SettingsPageBlock>
-        {isElectron ? (
-          <SettingsPageBlock page="appearance" block="window">
-            <SettingsSection
-              title="settings:appearance_window"
-              {...(customTitleBar.supported
-                ? { description: "settings:appearance_windowHint" }
-                : {})}
-              divided={false}
-            >
-              {appIconRow}
-              {customTitleBarRow}
-              {roundedWindowCornersRow}
-            </SettingsSection>
-          </SettingsPageBlock>
-        ) : null}
-      </>
-    );
-  }
-
+  const activePack = resolvedTheme === "dark" ? darkTheme : lightTheme;
+  const activePackLabel =
+    CODE_THEME_OPTIONS.find((option) => option.id === activePack.codeThemeId)?.label ??
+    activePack.codeThemeId;
   return (
-    <div className="space-y-6">
-      <SettingsSectionShell
-        title="onboarding:changed_theme"
-        action={
-          theme !== "system" ? (
-            <SettingResetButton label={t("workspace:theme")} onClick={() => setTheme("system")} />
-          ) : null
-        }
-      >
-        {/* The mode picker is the one settings control that sits directly on the page
-            instead of inside a card — the mockups are the whole UI, so boxing them in
-            a card reads as chrome around chrome. The anchor keeps search deep-links
-            (`?target=setting-theme`) working without the SettingsRow. */}
-        <div id={settingRowAnchorId("Theme")} className="scroll-mt-24 pb-1.5">
-          <ThemeModePicker
-            value={theme}
-            onValueChange={setTheme}
-            ariaLabel={t("onboarding:themePreference")}
+    <>
+      <SettingsPageBlock page="appearance" block="theme">
+        <SettingsSection title="onboarding:changed_theme" divided={false}>
+          <SettingsRow
+            id={settingRowAnchorId("Theme")}
+            title="settings:appearance_mode"
+            resetAction={
+              theme !== "system" ? (
+                <SettingResetButton
+                  label={t("workspace:theme")}
+                  onClick={() => setTheme("system")}
+                />
+              ) : null
+            }
+            control={
+              <SettingsSegmentedControl
+                value={theme}
+                onValueChange={setTheme}
+                ariaLabel={t("onboarding:themePreference")}
+                options={THEME_MODE_OPTIONS}
+              />
+            }
           />
+          <SettingsRow
+            title="settings:appearance_themePack"
+            description="settings:appearance_themePackHint"
+            control={
+              <div className="flex items-center gap-3">
+                <span className="min-w-0 truncate text-ui text-muted-foreground">
+                  {activePackLabel}
+                </span>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  aria-expanded={themePacksOpen}
+                  aria-controls={themePacksRegionId}
+                  onClick={() => setThemePacksOpen((open) => !open)}
+                >
+                  {themePacksOpen ? t("settings:appearance_done") : t("settings:appearance_edit")}
+                </Button>
+              </div>
+            }
+          />
+        </SettingsSection>
+        <div id={themePacksRegionId}>
+          <DisclosureRegion open={themePacksOpen} contentClassName="pt-3">
+            {themePackEditors}
+          </DisclosureRegion>
         </div>
-
-        {themePackEditors}
-      </SettingsSectionShell>
-
+      </SettingsPageBlock>
+      <SettingsPageBlock page="appearance" block="fonts">
+        <SettingsSection title="settings:appearance_fonts" divided={false}>
+          {baseFontSizeRow}
+          {systemUiFontRow}
+          {fontSmoothingRow}
+          {terminalFontRow}
+          {terminalFontSizeRow}
+        </SettingsSection>
+      </SettingsPageBlock>
+      <SettingsPageBlock page="appearance" block="layout">
+        <SettingsSection title="settings:nav_layout" divided={false}>
+          {uiDensityRow}
+          {chatWidthRow}
+        </SettingsSection>
+      </SettingsPageBlock>
       {isElectron ? (
-        <SettingsSection title="computer:nav_app">
-          {appIconRow}
-          {customTitleBarRow}
-          {roundedWindowCornersRow}
-        </SettingsSection>
+        <SettingsPageBlock page="appearance" block="window">
+          <SettingsSection
+            title="settings:appearance_window"
+            {...(customTitleBar.supported ? { description: "settings:appearance_windowHint" } : {})}
+            divided={false}
+          >
+            {appIconRow}
+            {customTitleBarRow}
+            {roundedWindowCornersRow}
+          </SettingsSection>
+        </SettingsPageBlock>
       ) : null}
-
-      {isAudioLevelAvailable() ? (
-        <SettingsSection title="settings:appearance_effects">
-          <MessageTrailRows {...binding} />
-        </SettingsSection>
-      ) : null}
-
-      <SettingsSection title="settings:typographyAndSpacing">
-        {systemUiFontRow}
-        {uiDensityRow}
-        {chatWidthRow}
-        {baseFontSizeRow}
-        {terminalFontSizeRow}
-        {terminalFontRow}
-        {fontSmoothingRow}
-      </SettingsSection>
-    </div>
+    </>
   );
 }
 
 /**
  * Message trail sound and, when it listens to a microphone, which one. Chats draws them in
- * its Voice group on a page; nothing shows where audio levels are unavailable.
+ * its Voice group; nothing shows where audio levels are unavailable.
  */
 export function MessageTrailRows(binding: AppSettingsBinding) {
   const { settings, defaults, updateSettings } = binding;

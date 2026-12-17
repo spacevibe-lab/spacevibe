@@ -3775,9 +3775,9 @@ describe("ChatView transcript geometry (full app)", () => {
       await new Promise((resolve) => setTimeout(resolve, 500));
       expect(document.querySelector("[data-feature-tour]")).toBeNull();
       await page.getByTestId("composer-editor").click();
-      // The app tour lives under Settings › General › Getting started.
+      // The app tour lives under Settings › System › Getting started.
       await remounted.router.navigate({ to: "/settings", search: { section: "general" } });
-      await page.getByRole("button", { name: "Replay tour" }).click();
+      await page.getByRole("button", { name: "Start", exact: true }).click();
       await expect
         .element(page.getByRole("dialog", { name: "Start a chat with any agent" }))
         .toBeVisible();
@@ -13374,7 +13374,9 @@ describe("ChatView transcript geometry (full app)", () => {
       await expect
         .element(page.getByRole("switch", { name: "Use system UI font", exact: true }))
         .not.toBeChecked();
-      const restoreDefaults = page.getByRole("button", { name: "Restore defaults", exact: true });
+      // Restore every setting lives in System › Reset.
+      await mounted.router.navigate({ to: "/settings", search: { page: "system" } });
+      const restoreDefaults = page.getByRole("button", { name: "Restore", exact: true });
       await expect.element(restoreDefaults).toBeEnabled();
       await restoreDefaults.click();
       await expect.poll(() => confirm.mock.calls.length).toBe(1);

@@ -65,8 +65,6 @@ export interface SettingsSearchContext {
   /** Configured accounts; each becomes a result that opens its row on Accounts. */
   readonly accounts?: ReadonlyArray<SettingsSearchAccount> | undefined;
   readonly keepAwakeAvailable?: boolean;
-  /** The `settings-pages` switch: System draws Recovery tools only when a repair applies. */
-  readonly settingsPagesEnabled?: boolean;
   /** Local state looks like it needs a repair (`useRecoveryToolsOffered`). */
   readonly recoveryToolsOffered?: boolean;
 }
@@ -117,79 +115,202 @@ export const ROW_EXTRA_KEYWORDS: Readonly<Record<string, readonly string[]>> = {
   "setting-default-provider": [
     "settings:chooseTheProviderUsedForNewChatsAgentCodex",
     "default provider default agent default account",
+    "settings:general_newChatAccountDescription",
   ],
-  "setting-new-threads": ["settings:pickTheDefaultWorkspaceModeForNewlyCreatedDraft2"],
+  "setting-new-threads": [
+    "settings:pickTheDefaultWorkspaceModeForNewlyCreatedDraft2",
+    "settings:pickTheDefaultWorkspaceModeForNewlyCreatedDraft",
+  ],
   "setting-delete-worktree-on-archive": ["settings:afterArchiveSUndoPeriodRemoveACleanWorktree2"],
-  "setting-move-sent-messages-to-top": ["settings:moveEachSentMessageToTheTopOfThe2"],
-  "setting-thread-tabs": ["settings:showOpenThreadsAsTabsInTheChatHeader3"],
-  "setting-welcome-tour": ["settings:replayTheFirstRunSetupFeatureTourProviderSelection2"],
-  "setting-project-order": ["settings:controlsHowProjectsAreArrangedInTheMainSidebar2"],
-  "setting-thread-order": ["settings:controlsHowThreadsAreArrangedInsideEachProjectIn2"],
+  "setting-move-sent-messages-to-top": [
+    "settings:moveEachSentMessageToTheTopOfThe2",
+    "settings:moveEachSentMessageToTheTopOfThe",
+  ],
+  "setting-thread-tabs": [
+    "settings:showOpenThreadsAsTabsInTheChatHeader3",
+    "settings:showOpenThreadsAsTabsInTheChatHeader2",
+  ],
+  "setting-welcome-tour": [
+    "settings:replayTheFirstRunSetupFeatureTourProviderSelection2",
+    "settings:replayTheFirstRunSetupFeatureTourProviderSelection",
+  ],
+  "setting-project-order": [
+    "settings:controlsHowProjectsAreArrangedInTheMainSidebar2",
+    "settings:controlsHowProjectsAreArrangedInTheMainSidebar",
+  ],
+  "setting-thread-order": [
+    "settings:controlsHowThreadsAreArrangedInsideEachProjectIn2",
+    "settings:controlsHowThreadsAreArrangedInsideEachProjectIn",
+  ],
   "setting-working-and-unread-on-top": [
     "settings:withRecentlyActiveOrderMoveWorkingAndUnreadThreads",
+    "settings:withRecentlyActiveOrderMoveWorkingAndUnreadThreads2",
   ],
-  "setting-chats": ["settings:showTheStandaloneChatsListInTheSidebarFooter2"],
-  "setting-hubs": ["settings:showTheHubsTabInTheSidebarSwitcherSidebar"],
-  "setting-automation-runs": ["settings:showTheThreadEachStandaloneAutomationRunCreatesIn"],
-  "setting-open-by-default": ["settings:openTheChatEnvironmentPanelAutomaticallyOnNormalThreads"],
+  "setting-chats": [
+    "settings:showTheStandaloneChatsListInTheSidebarFooter2",
+    "settings:showTheStandaloneChatsListInTheSidebarFooter",
+  ],
+  "setting-hubs": [
+    "settings:showTheHubsTabInTheSidebarSwitcherSidebar",
+    "settings:showTheHubsTabInTheSidebarSwitcher",
+  ],
+  "setting-automation-runs": [
+    "settings:showTheThreadEachStandaloneAutomationRunCreatesIn",
+    "settings:showTheThreadEachStandaloneAutomationRunCreatesRuns",
+  ],
+  "setting-open-by-default": [
+    "settings:openTheChatEnvironmentPanelAutomaticallyOnNormalThreads",
+    "settings:openTheChatEnvironmentPanelAutomaticallyOnNormalThreads2",
+  ],
   "setting-subagents": ["settings:showACompactSummaryOfTheChatSSubagents2"],
   "setting-repository": ["settings:showTheGitHubRepositoryLinkInTheChatEnvironment"],
   "setting-pull-request": ["settings:showTheOpenPullRequestCIChecksAndReview"],
   "setting-editor": ["settings:showTheEditorSectionInAppEditorViewAnd"],
-  "setting-app-icon": ["settings:chooseTheIconSpaceVibeUsesInTheDockOr2"],
+  "setting-app-icon": [
+    "settings:chooseTheIconSpaceVibeUsesInTheDockOr2",
+    "settings:chooseTheIconSpaceVibeUsesInTheDockOr",
+  ],
   "setting-use-custom-title-bar": [
     "settings:framelessWindowSystemTitleBarWindowsLinuxCaptionControls",
   ],
   "setting-rounded-window-corners": ["settings:roundedWindowCornersSearch"],
-  "setting-use-system-ui-font": ["settings:useTheOperatingSystemInterfaceFontThroughoutSpaceVibe"],
-  "setting-ui-density": ["settings:controlSpacingInTheSidebarComposerChatGuttersAnd2"],
-  "setting-chat-width": ["settings:controlHowWideTheChatColumnGrowsSoTables"],
-  "setting-base-font-size": ["settings:adjustTheAppTextBaseInPixelsChatAnd"],
-  "setting-terminal-font": ["settings:typeAnyMonospaceFontInstalledOnThisDeviceE"],
-  "setting-time-format": ["settings:systemDefaultFollowsYourBrowserOrOSClockPreference2"],
-  "setting-activity-toasts": ["settings:showAnInAppToastWhenAChatOr2"],
-  "setting-desktop-notifications": ["settings:showAnOSNotificationWhenAChatOrManaged2"],
-  "setting-wait-for-subagents": ["settings:alertOnceTheAgentAndAllOfItsBackground2"],
+  "setting-use-system-ui-font": [
+    "settings:useTheOperatingSystemInterfaceFontThroughoutSpaceVibe",
+    "settings:ignoreTheThemeSCustomUIFontAndRender",
+  ],
+  "setting-ui-density": [
+    "settings:controlSpacingInTheSidebarComposerChatGuttersAnd2",
+    "settings:controlSpacingInTheSidebarComposerChatGuttersAnd",
+  ],
+  "setting-chat-width": [
+    "settings:controlHowWideTheChatColumnGrowsSoTables",
+    "settings:controlHowWideTheChatColumnGrowsWideAnd",
+  ],
+  "setting-base-font-size": [
+    "settings:adjustTheAppTextBaseInPixelsChatAnd",
+    "settings:adjustTheAppTextBaseInPixelsChatAnd2",
+  ],
+  "setting-terminal-font": [
+    "settings:typeAnyMonospaceFontInstalledOnThisDeviceE",
+    "settings:typeAnyMonospaceFontInstalledOnThisDeviceE2",
+  ],
+  "setting-time-format": [
+    "settings:systemDefaultFollowsYourBrowserOrOSClockPreference2",
+    "settings:systemDefaultFollowsYourBrowserOrOSClockPreference",
+  ],
+  "setting-activity-toasts": [
+    "settings:showAnInAppToastWhenAChatOr2",
+    "settings:showAnInAppToastWhenAChatOr",
+  ],
+  "setting-desktop-notifications": [
+    "settings:showAnOSNotificationWhenAChatOrManaged2",
+    "settings:showAnOSNotificationWhenAChatOrManaged",
+  ],
+  "setting-wait-for-subagents": [
+    "settings:alertOnceTheAgentAndAllOfItsBackground2",
+    "settings:alertOnceTheAgentAndAllOfItsBackground",
+  ],
   "setting-enable-appsnap": ["settings:captureTheFrontmostMacOSAppWindowWithAConfigurable"],
   "setting-shortcut": ["settings:pressTheLeftAndRightOptionKeysAtThe"],
   "setting-destination": ["settings:snapsJoinTheTaskYouInteractedWithInThe"],
   "setting-capture-sound": ["settings:playAShortShutterCueWhenAWindowIs2"],
   "setting-preview": ["settings:showTheInChatComputerPreviewTheFirstTime"],
   "setting-cursor-colors": ["settings:theAgentPointerSColorsYourThemeAccentByDefault"],
-  "setting-side-chat-expiry": ["settings:expireASideChatAfterItSitsIdleFor"],
-  "setting-thread-title-max-words": ["settings:autoGeneratedThreadTitlesUseAtMostThisMany2"],
+  "setting-side-chat-expiry": [
+    "settings:expireASideChatAfterItSitsIdleFor",
+    "settings:expireASideChatAfterItSitsIdleUnviewed",
+  ],
+  "setting-thread-title-max-words": [
+    "settings:autoGeneratedThreadTitlesUseAtMostThisMany2",
+    "settings:autoGeneratedThreadTitlesUseAtMostThisMany",
+  ],
   "setting-follow-up-behavior": ["settings:chooseWhetherMessagesSentDuringAnActiveTurnWait"],
-  "setting-enter-while-dictating": ["settings:chooseWhatEnterDoesWhileAVoiceNoteIs2"],
-  "setting-assistant-output": ["settings:showTokenByTokenOutputWhileAResponseIs2"],
-  "setting-composer-suggestions": ["settings:showAPredictedNextMessageInTheEmptyComposerAfter"],
+  "setting-enter-while-dictating": [
+    "settings:chooseWhatEnterDoesWhileAVoiceNoteIs2",
+    "settings:chooseWhatEnterDoesWhileAVoiceNoteIs",
+  ],
+  "setting-assistant-output": [
+    "settings:showTokenByTokenOutputWhileAResponseIs2",
+    "settings:showTokenByTokenOutputWhileAResponseIs",
+  ],
+  "setting-composer-suggestions": [
+    "settings:showAPredictedNextMessageInTheEmptyComposerAfter",
+    "settings:afterAReplyFinishesShowAPredictedNextMessage",
+  ],
   "setting-automatically-open-simulator": [
     "settings:disableAutomaticIOSSimulatorDevicePaneOpeningUseSimulator",
+    "settings:openTheIOSSimulatorPaneWhenAnAgentUses",
   ],
-  "setting-open-pull-requests-and-issues": ["settings:chooseWhereGitHubLinksInChatsOpenBuiltIn"],
-  "setting-pull-request-diff-colors": ["settings:showAdditionsInGreenAndDeletionsInRedIn2"],
-  "setting-include-fork-upstreams": ["settings:alsoListPullRequestsAndIssuesFromEachProject2"],
-  "setting-diff-layout": ["settings:defaultStackedSplitReviewPanelSideBySideUnified"],
-  "setting-diff-line-wrapping": ["settings:setTheDefaultWrapStateWhenTheDiffPanel"],
-  "setting-delete-confirmation": ["settings:askBeforeDeletingAThreadAndItsChatHistory2"],
-  "setting-archive-confirmation": ["settings:askBeforeArchivingAThreadSafetyConfirm"],
-  "setting-terminal-close-confirmation": ["settings:askBeforeClosingATerminalTabAndClearingIts2"],
+  "setting-open-pull-requests-and-issues": [
+    "settings:chooseWhereGitHubLinksInChatsOpenBuiltIn",
+    "settings:chooseWhereAPullRequestOrIssueLinkIn",
+  ],
+  "setting-pull-request-diff-colors": [
+    "settings:showAdditionsInGreenAndDeletionsInRedIn2",
+    "settings:showAdditionsInGreenAndDeletionsInRedIn",
+  ],
+  "setting-include-fork-upstreams": [
+    "settings:alsoListPullRequestsAndIssuesFromEachProject2",
+    "settings:alsoListPullRequestsAndIssuesFromEachProject",
+  ],
+  "setting-diff-layout": [
+    "settings:defaultStackedSplitReviewPanelSideBySideUnified",
+    "settings:defaultStackedOrSplitLayoutForThreadsWithoutA",
+  ],
+  "setting-diff-line-wrapping": [
+    "settings:setTheDefaultWrapStateWhenTheDiffPanel",
+    "settings:setTheDefaultWrapStateWhenTheDiffPanel2",
+  ],
+  "setting-delete-confirmation": [
+    "settings:askBeforeDeletingAThreadAndItsChatHistory2",
+    "settings:askBeforeDeletingAThreadAndItsChatHistory",
+  ],
+  "setting-archive-confirmation": [
+    "settings:askBeforeArchivingAThreadSafetyConfirm",
+    "settings:askBeforeArchivingAThread",
+  ],
+  "setting-terminal-close-confirmation": [
+    "settings:askBeforeClosingATerminalTabAndClearingIts2",
+    "settings:askBeforeClosingATerminalTabAndClearingIts",
+  ],
   "setting-keybindings": ["settings:openThePersistedKeybindingsJsonFileToEditAdvanced2"],
   "setting-source-control-writing-style": [
     "settings:repositoryConventionsConventionalCommitsCustomInstructionsCommitMessagesPR",
   ],
-  "setting-spacevibe-attribution": ["settings:addsCreatedWithSpaceVibeToTheEndOfPullRequests2"],
-  "setting-saved-model-slugs": ["settings:addCustomModelSlugsForSupportedProvidersCustomModel"],
+  "setting-spacevibe-attribution": [
+    "settings:addsCreatedWithSpaceVibeToTheEndOfPullRequests2",
+    "settings:addsCreatedWithSpaceVibeToTheEndOfPullRequests",
+  ],
+  "setting-saved-model-slugs": [
+    "settings:addCustomModelSlugsForSupportedProvidersCustomModel",
+    "settings:addCustomModelSlugsForSupportedProviders",
+  ],
   "setting-keep-spacevibe-responsive": [
     "settings:lowerAgentCPUSchedulingPriorityPerformanceLoadNiceResponsiveness",
+    "settings:giveAgentProcessesAndTheirCommandsAModeratelyLower",
   ],
-  "setting-automatic-cli-update-checks": ["settings:checkCodexClaudeAndOtherProviderCLIsForNewer2"],
-  "setting-provider-updates": ["settings:updateInstalledProviderToolsThatSpaceVibeCanSafelyUpdate"],
+  "setting-automatic-cli-update-checks": [
+    "settings:checkCodexClaudeAndOtherProviderCLIsForNewer2",
+    "settings:checkCodexClaudeAndOtherProviderCLIsForNewer",
+    "settings:providerUpdates_providerUpdates",
+    "settings:reviewInstalledProviderToolsThatSpaceVibeCanSafelyUpdate",
+    "settings:updateInstalledProviderToolsThatSpaceVibeCanSafelyUpdate",
+  ],
   "setting-version": ["settings:currentApplicationVersionAbout"],
-  "setting-app-tour": ["settings:appTourKeywords"],
-  "setting-keep-computer-awake": ["settings:caffeinateSleepMacOSPreventSleepKeepAwakeAgentWorking"],
+  "setting-app-tour": ["settings:appTourKeywords", "settings:appTourDescription"],
+  "setting-keep-computer-awake": [
+    "settings:caffeinateSleepMacOSPreventSleepKeepAwakeAgentWorking",
+    "settings:keepAwakeDescription",
+  ],
   "setting-stay-awake-for-remote-access": [
     "Keep the Mac awake while plugged in and remote access is on. prevent sleep power battery",
   ],
+  "setting-nest-child-threads": ["settings:nestAgentCreatedThreadsDescription"],
+  "setting-terminal-font-size": ["settings:adjustTerminalTextIndependentlyFromTheAppAndChat"],
+  "setting-font-smoothing": ["settings:useMacOSStyleAntialiasingForLighterCrisperTextRendering"],
+  "setting-chat-work-density": ["settings:chatWorkDensityDescription"],
+  "setting-git-writing-model": ["settings:usedForGeneratedCommitMessagesPRTitlesAndBranch"],
+  "setting-spacevibe-skills-folder": ["settings:skillsPlacedHereAreAvailableOnEveryProviderWhen"],
 };
 
 /** Rows that exist only on some machines; omitted rows are offered everywhere. */
@@ -200,9 +321,8 @@ export const ROW_APPLIES: Readonly<Record<string, (context: SettingsSearchContex
     return isElectron && (isWindowsPlatform(platform) || isLinuxPlatform(platform));
   },
   "setting-keep-computer-awake": ({ keepAwakeAvailable }) => keepAwakeAvailable === true,
-  // On a page Recovery tools shows only while local state needs a repair.
-  "setting-recovery-tools": ({ settingsPagesEnabled, recoveryToolsOffered }) =>
-    settingsPagesEnabled !== true || recoveryToolsOffered === true,
+  // System › Repair draws Recovery tools only while local state needs a repair.
+  "setting-recovery-tools": ({ recoveryToolsOffered }) => recoveryToolsOffered === true,
   // The Hubs section toggle exists only while Hubs are on (hidden on every host, D48).
   "setting-hubs": () => GROUPS_ON,
   // Only the desktop app can keep the machine awake for remote access.

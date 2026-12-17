@@ -91,11 +91,6 @@ export const SETTINGS_ROW_SOURCES: ReadonlyArray<{
     },
   },
   {
-    file: "src/components/settings/providers/ProvidersSettingsPanel.tsx",
-    owners: { ProvidersSettingsPanel: "providers" },
-  },
-  // The Agents page's copies of rows above; listed after them so the search keeps their copy.
-  {
     file: "src/components/settings/providers/AgentsPageSections.tsx",
     owners: { AgentsPageSections: "providers" },
   },
@@ -106,11 +101,6 @@ export const SETTINGS_ROW_SOURCES: ReadonlyArray<{
   {
     file: "src/components/settings/ModelsSettingsPanel.tsx",
     owners: { ModelsSettingsPanel: "models" },
-  },
-  {
-    file: "src/components/settings/SkillsSettingsPanel.tsx",
-    owners: { SkillsSettingsPanel: "skills" },
-    ignore: ["setting-skill-discovery-failed", "setting-no-skills-found"],
   },
   {
     file: "src/components/settings/SkillsPageSection.tsx",

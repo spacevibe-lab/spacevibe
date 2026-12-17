@@ -19,9 +19,8 @@ vi.mock("../wsNativeApi", async (original) => ({
 }));
 
 import type { DesktopKeepAwakeState } from "@spacevibe/contracts";
-import { useDesktopKeepAwake } from "../hooks/useDesktopKeepAwake";
 import { useKeepAwakeState } from "../hooks/useKeepAwakeState";
-import { KeepAwakeSettingsSection, RemoteAccessKeepAwakeRow } from "./KeepAwakeControls";
+import { KeepAwakeRow, RemoteAccessPowerSection } from "./KeepAwakeControls";
 
 const desktopKeepAwake = {
   state: { enabled: false, active: false, onBattery: false } as DesktopKeepAwakeState,
@@ -33,35 +32,11 @@ const desktopKeepAwake = {
   setRemoteAccessAllowed: vi.fn(async () => desktopKeepAwake.state),
 };
 
-/** General › Power: the agent keep-awake plus the desktop's remote-access keep-awake. */
-function PowerHarness() {
-  const state = useKeepAwakeState();
-  const remote = useDesktopKeepAwake();
-  const [mode, setMode] = useState<KeepAwakeMode>("off");
-  return (
-    <KeepAwakeSettingsSection
-      title="settings:general_power"
-      state={state}
-      mode={mode}
-      defaultMode="off"
-      onSelectMode={setMode}
-      extraRows={remote.state ? <RemoteAccessKeepAwakeRow keepAwake={remote} /> : null}
-    />
-  );
-}
-
+/** System › General's Keep computer awake row. */
 function ControlsHarness() {
   const state = useKeepAwakeState();
   const [mode, setMode] = useState<KeepAwakeMode>("off");
-  return (
-    <KeepAwakeSettingsSection
-      title="settings:general_power"
-      state={state}
-      mode={mode}
-      defaultMode="off"
-      onSelectMode={setMode}
-    />
-  );
+  return <KeepAwakeRow state={state} mode={mode} defaultMode="off" onSelectMode={setMode} />;
 }
 
 function push(mode: KeepAwakeMode, active = false, available = true, error: string | null = null) {
@@ -126,7 +101,7 @@ describe("Keep Awake controls", () => {
     await expect.element(page.getByRole("radio", { name: "Agent", exact: true })).toBeChecked();
   });
 
-  describe("remote-access keep awake under General › Power", () => {
+  describe("remote-access keep awake under Devices › Power", () => {
     beforeEach(() => {
       desktopKeepAwake.state = { enabled: false, active: false, onBattery: false };
       desktopKeepAwake.setEnabled.mockClear();
@@ -136,18 +111,16 @@ describe("Keep Awake controls", () => {
       delete (window as { desktopBridge?: unknown }).desktopBridge;
     });
 
-    it("sits in the same Power card as the agent keep awake", async () => {
-      await render(<PowerHarness />);
-      push("off");
+    it("draws the Power group with its switch", async () => {
+      await render(<RemoteAccessPowerSection />);
       await expect.element(page.getByText("Power", { exact: true })).toBeVisible();
-      await expect.element(page.getByRole("radio", { name: "Agent", exact: true })).toBeVisible();
       await expect
         .element(page.getByRole("switch", { name: "Stay awake for remote access" }))
         .toBeVisible();
     });
 
     it("persists through the desktop bridge", async () => {
-      await render(<PowerHarness />);
+      await render(<RemoteAccessPowerSection />);
       const toggle = page.getByRole("switch", { name: "Stay awake for remote access" });
       await expect.element(toggle).not.toBeChecked();
       await toggle.click();
@@ -155,20 +128,10 @@ describe("Keep Awake controls", () => {
       await expect.element(toggle).toBeChecked();
     });
 
-    it("keeps the Power card when only the desktop keep awake exists", async () => {
-      await render(<PowerHarness />);
-      push("off", false, false);
-      await expect
-        .element(page.getByRole("switch", { name: "Stay awake for remote access" }))
-        .toBeVisible();
-      expect(page.getByRole("radio", { name: "Agent", exact: true }).elements()).toHaveLength(0);
-    });
-
-    it("hides the row without a desktop bridge", async () => {
+    it("draws nothing without a desktop bridge", async () => {
       delete (window as { desktopBridge?: unknown }).desktopBridge;
-      await render(<PowerHarness />);
-      push("off");
-      await expect.element(page.getByRole("radio", { name: "Agent", exact: true })).toBeVisible();
+      const mounted = await render(<RemoteAccessPowerSection />);
+      await expect.poll(() => mounted.container.textContent).toBe("");
       expect(page.getByRole("switch", { name: /remote access/ }).elements()).toHaveLength(0);
     });
   });

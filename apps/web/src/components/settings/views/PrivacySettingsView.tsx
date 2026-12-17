@@ -9,19 +9,7 @@ import { SettingsPageBlock } from "~/components/settings/SettingsPageBlock";
 import { SettingsRow, SettingsSection } from "~/components/settings/SettingsPanelPrimitives";
 import { settingsSectionBlockId } from "~/settingsPages";
 
-export function PrivacySettingsView(props: {
-  /** "page": a Privacy group on the System page, drawn only where there is something to set. */
-  readonly layout?: "page";
-}) {
-  if (props.layout === "page") return <PrivacyPageGroup />;
-  return (
-    <div className="space-y-6">
-      <SafariAccessSetupButton />
-    </div>
-  );
-}
-
-function PrivacyPageGroup() {
+export function PrivacySettingsView() {
   const info = useSafariAccessInfo();
   // The anchor renders from the first frame so a `?section=privacy` link finds it while the
   // desktop answers; the block hides itself while it is empty.

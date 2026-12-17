@@ -1,8 +1,8 @@
 // FILE: AgentCard.tsx
-// Purpose: One agent on the Agents page (behind the `settings-pages` switch): logo, name,
-//          status with its CLI version, Sign in or Update, the "…" menu (model picker,
-//          order, add or import an account, turn off), its accounts with a usage meter per
-//          window, and the details with the agent's own CLI fields.
+// Purpose: One agent on the Agents page: logo, name, status with its CLI version, Sign in
+//          or Update, the "…" menu (model picker, order, add or import an account, turn
+//          off), its accounts with a usage meter per window, and the details with the
+//          agent's own CLI fields.
 // Layer: Settings UI
 // Exports: AgentCard, SortableAgentCard, AgentCardProps
 

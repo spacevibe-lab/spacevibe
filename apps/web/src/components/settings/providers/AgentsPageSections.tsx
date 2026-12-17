@@ -1,8 +1,8 @@
 // FILE: AgentsPageSections.tsx
-// Purpose: The Agents page's top two groups (behind the `settings-pages` switch): "Your
-//          agents" as one card per agent with its accounts nested inside, then Off and Not
-//          installed folded away; and "Agent CLIs" with update checks, process priority and
-//          the agents list reset. ProvidersSettingsPanel owns the state and passes it in.
+// Purpose: The Agents page's top two groups: "Your agents" as one card per agent with its
+//          accounts nested inside, then Off and Not installed folded away; and "Agent CLIs"
+//          with update checks, process priority and the agents list reset.
+//          ProvidersSettingsPanel owns the state and passes it in.
 // Layer: Settings UI
 // Exports: AgentsPageSections, AgentsPageSectionsProps
 
@@ -292,8 +292,8 @@ export function AgentsPageSections(props: AgentsPageSectionsProps) {
           <SettingsRow
             id="setting-automatic-cli-update-checks"
             title="settings:providerUpdates_automaticCliUpdateChecks"
-            // The old Provider updates row's anchor: a search for it lands on this hint, with
-            // the row's title still in view above it.
+            // The old Provider updates row's anchor, so a saved link to it lands on this hint
+            // with the row's title still in view above it.
             description={
               <span id="setting-provider-updates" className="scroll-mt-28">
                 {updateHint}

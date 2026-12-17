@@ -1,22 +1,17 @@
 // FILE: GeneralSettingsView.tsx
-// Purpose: Settings › General: defaults for new chats, power, time format, and the tours.
+// Purpose: General's groups on the System page (keep awake, time format, tours) and the
+//          New threads row that Chats draws.
 // Layer: Settings view
 // Exports: GeneralSettingsView, NewThreadsSettingRow
 
 import { type AppSettingsBinding } from "~/appSettings";
-import {
-  KeepAwakeRow,
-  KeepAwakeSettingsSection,
-  RemoteAccessKeepAwakeRow,
-} from "~/components/KeepAwakeControls";
+import { KeepAwakeRow } from "~/components/KeepAwakeControls";
 import { AppTourSettingsRow } from "~/components/settings/AdvancedSettingsPanel";
-import { DefaultNewChatAccountRow } from "~/components/settings/accounts/DefaultNewChatAccountRow";
 import { SettingResetButton, SettingsSelectControl } from "~/components/settings/SettingControls";
 import { SettingsPageBlock } from "~/components/settings/SettingsPageBlock";
 import { SettingsRow, SettingsSection } from "~/components/settings/SettingsPanelPrimitives";
 import { Button } from "~/components/ui/button";
 import { SelectItem } from "~/components/ui/select";
-import { useDesktopKeepAwake } from "~/hooks/useDesktopKeepAwake";
 import { useKeepAwakeState } from "~/hooks/useKeepAwakeState";
 import { useTranslation } from "~/i18n";
 import { useOnboardingDialogStore } from "~/onboarding/onboardingDialogStore";
@@ -28,18 +23,14 @@ const TIMESTAMP_FORMAT_LABELS = {
 } as const;
 
 /** Where a new chat starts: this folder or a new worktree. Chats draws it on a page too. */
-export function NewThreadsSettingRow(props: AppSettingsBinding & { readonly layout?: "page" }) {
+export function NewThreadsSettingRow(props: AppSettingsBinding) {
   const { settings, defaults, updateSettings } = props;
   const { t } = useTranslation();
   return (
     <SettingsRow
       id="setting-new-threads"
       title="settings:general_newThreads"
-      description={
-        props.layout === "page"
-          ? "settings:chats_newThreadsHint"
-          : "settings:pickTheDefaultWorkspaceModeForNewlyCreatedDraft"
-      }
+      description="settings:chats_newThreadsHint"
       resetAction={
         settings.defaultThreadEnvMode !== defaults.defaultThreadEnvMode ? (
           <SettingResetButton
@@ -80,27 +71,18 @@ export function NewThreadsSettingRow(props: AppSettingsBinding & { readonly layo
   );
 }
 
-export function GeneralSettingsView(
-  props: AppSettingsBinding & {
-    /**
-     * "page" draws General's groups on the System page (`settings-pages` switch): General
-     * (keep awake, time format) and Getting started. New chats moves to Chats and the
-     * remote-access keep-awake to Devices.
-     */
-    readonly layout?: "page";
-  },
-) {
-  const { layout, ...binding } = props;
+/**
+ * General's groups on the System page: General (keep awake, time format) and Getting
+ * started. New chats lives on Chats and the remote-access keep-awake on Devices.
+ */
+export function GeneralSettingsView(binding: AppSettingsBinding) {
   const { settings, defaults, updateSettings } = binding;
   const { t } = useTranslation();
   const keepAwake = useKeepAwakeState();
-  const desktopKeepAwake = useDesktopKeepAwake();
-  const page = layout === "page";
   const timeFormatRow = (
     <SettingsRow
       id="setting-time-format"
       title="settings:changed_timeFormat"
-      description={page ? undefined : "settings:systemDefaultFollowsYourBrowserOrOSClockPreference"}
       resetAction={
         settings.timestampFormat !== defaults.timestampFormat ? (
           <SettingResetButton
@@ -145,69 +127,33 @@ export function GeneralSettingsView(
     <SettingsRow
       id="setting-welcome-tour"
       title="settings:welcomeTour"
-      description={page ? undefined : "settings:replayTheFirstRunSetupFeatureTourProviderSelection"}
       control={
         <Button variant="outline" onClick={() => useOnboardingDialogStore.getState().openDialog()}>
-          {page ? t("settings:system_replay") : t("settings:openWelcomeTour")}
+          {t("settings:system_replay")}
         </Button>
       }
     />
   );
 
-  if (page) {
-    return (
-      <>
-        <SettingsPageBlock page="system" block="general">
-          <SettingsSection title="settings:nav_general" divided={false}>
-            <KeepAwakeRow
-              layout="page"
-              state={keepAwake}
-              mode={settings.keepAwakeMode}
-              defaultMode={defaults.keepAwakeMode}
-              onSelectMode={(keepAwakeMode) => updateSettings({ keepAwakeMode })}
-            />
-            {timeFormatRow}
-          </SettingsSection>
-        </SettingsPageBlock>
-        <SettingsPageBlock page="system" block="gettingStarted">
-          <SettingsSection title="settings:general_gettingStarted" divided={false}>
-            {welcomeTourRow}
-            <AppTourSettingsRow layout="page" />
-          </SettingsSection>
-        </SettingsPageBlock>
-      </>
-    );
-  }
-
   return (
-    <div className="space-y-6">
-      <SettingsSection title="settings:general_newChats">
-        <DefaultNewChatAccountRow
-          settings={settings}
-          defaults={defaults}
-          updateSettings={updateSettings}
-        />
-
-        <NewThreadsSettingRow {...binding} />
-      </SettingsSection>
-
-      <KeepAwakeSettingsSection
-        title="settings:general_power"
-        state={keepAwake}
-        mode={settings.keepAwakeMode}
-        defaultMode={defaults.keepAwakeMode}
-        onSelectMode={(keepAwakeMode) => updateSettings({ keepAwakeMode })}
-        extraRows={
-          desktopKeepAwake.state ? <RemoteAccessKeepAwakeRow keepAwake={desktopKeepAwake} /> : null
-        }
-      />
-
-      <SettingsSection title="settings:general_time">{timeFormatRow}</SettingsSection>
-
-      <SettingsSection title="settings:general_gettingStarted">
-        {welcomeTourRow}
-        <AppTourSettingsRow />
-      </SettingsSection>
-    </div>
+    <>
+      <SettingsPageBlock page="system" block="general">
+        <SettingsSection title="settings:nav_general" divided={false}>
+          <KeepAwakeRow
+            state={keepAwake}
+            mode={settings.keepAwakeMode}
+            defaultMode={defaults.keepAwakeMode}
+            onSelectMode={(keepAwakeMode) => updateSettings({ keepAwakeMode })}
+          />
+          {timeFormatRow}
+        </SettingsSection>
+      </SettingsPageBlock>
+      <SettingsPageBlock page="system" block="gettingStarted">
+        <SettingsSection title="settings:general_gettingStarted" divided={false}>
+          {welcomeTourRow}
+          <AppTourSettingsRow />
+        </SettingsSection>
+      </SettingsPageBlock>
+    </>
   );
 }

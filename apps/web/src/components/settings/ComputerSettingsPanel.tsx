@@ -42,6 +42,7 @@ import {
   resolveComputerAvailabilityView,
 } from "~/components/ComputerPanel.logic";
 import { DisclosureChevron } from "~/components/ui/DisclosureChevron";
+import { settingsSectionBadge } from "~/settingsNavigation";
 import { DisclosureRegion } from "~/components/ui/DisclosureRegion";
 import { Button } from "~/components/ui/button";
 import { Input } from "~/components/ui/input";
@@ -431,6 +432,7 @@ function LocalComputerSettingsPanel({
       <SettingsSectionShell
         id="setting-computer-control"
         title="settings:computerControl"
+        badge={settingsSectionBadge("computer")}
         action={
           <div className="flex items-center gap-1.5">
             {settings.computerControlEnabled !== defaults.computerControlEnabled ? (

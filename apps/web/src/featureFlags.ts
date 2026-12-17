@@ -43,8 +43,7 @@ export type FeatureFlag =
 export type ToggleFeatureFlagId =
   | "persist-action-failed-debug-toasts"
   | "pin-git-progress-toast-preview"
-  | "show-debug-task-banner"
-  | "settings-pages";
+  | "show-debug-task-banner";
 
 type FeatureFlagState = Record<ToggleFeatureFlagId, boolean>;
 
@@ -54,7 +53,6 @@ const DEFAULT_FEATURE_FLAG_STATE: FeatureFlagState = {
   "persist-action-failed-debug-toasts": false,
   "pin-git-progress-toast-preview": false,
   "show-debug-task-banner": false,
-  "settings-pages": false,
 };
 
 export const FEATURE_FLAGS: readonly FeatureFlag[] = [
@@ -84,14 +82,6 @@ export const FEATURE_FLAGS: readonly FeatureFlag[] = [
     label: "Show debug task banner",
     description: "Render a local sample active task banner for UI testing.",
     defaultEnabled: DEFAULT_FEATURE_FLAG_STATE["show-debug-task-banner"],
-  },
-  {
-    id: "settings-pages",
-    kind: "toggle",
-    label: "Settings redesign pages",
-    description:
-      "Settings as nine pages in three groups instead of 21 sections. Dev and Canary builds only.",
-    defaultEnabled: DEFAULT_FEATURE_FLAG_STATE["settings-pages"],
   },
 ];
 
@@ -123,10 +113,6 @@ function normalizeFeatureFlagState(value: unknown): FeatureFlagState {
       typeof record["show-debug-task-banner"] === "boolean"
         ? record["show-debug-task-banner"]
         : DEFAULT_FEATURE_FLAG_STATE["show-debug-task-banner"],
-    "settings-pages":
-      typeof record["settings-pages"] === "boolean"
-        ? record["settings-pages"]
-        : DEFAULT_FEATURE_FLAG_STATE["settings-pages"],
   };
 }
 
@@ -208,20 +194,4 @@ export function useFeatureFlags(): FeatureFlagState {
     readFeatureFlagState,
     () => DEFAULT_FEATURE_FLAG_STATE,
   );
-}
-
-export function isSettingsPagesEnabled(
-  values: Pick<FeatureFlagState, "settings-pages">,
-  isDev: boolean = DEV_SWITCHES_AVAILABLE,
-): boolean {
-  return isDev && values["settings-pages"];
-}
-
-export function useSettingsPagesEnabled(): boolean {
-  return isSettingsPagesEnabled(useFeatureFlags());
-}
-
-/** Non-hook read for code outside React (search entries, route helpers). */
-export function readSettingsPagesEnabled(): boolean {
-  return isSettingsPagesEnabled(readFeatureFlagState());
 }

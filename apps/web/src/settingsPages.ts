@@ -1,6 +1,5 @@
 // FILE: settingsPages.ts
-// Purpose: Group the settings sections into the redesign's pages, shown behind the
-//          `settings-pages` dev switch (docs/specs/2026-12-12-settings-redesign.md).
+// Purpose: Group the settings sections into Overview and the nine Settings pages.
 // Layer: Route/UI support
 // Exports: page ids, nav groups, section-to-page mapping, and the page search helpers
 

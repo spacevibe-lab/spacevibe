@@ -7,12 +7,7 @@ vi.mock("react", () => ({
   ) => getSnapshot(),
 }));
 
-import {
-  areDevSwitchesAvailable,
-  isSettingsPagesEnabled,
-  setFeatureFlagEnabled,
-  useFeatureFlags,
-} from "./featureFlags";
+import { areDevSwitchesAvailable, setFeatureFlagEnabled, useFeatureFlags } from "./featureFlags";
 
 const FEATURE_FLAG_STORAGE_KEY = "spacevibe:feature-flags";
 
@@ -57,7 +52,6 @@ describe("feature flag storage recovery", () => {
       "persist-action-failed-debug-toasts": false,
       "pin-git-progress-toast-preview": false,
       "show-debug-task-banner": true,
-      "settings-pages": false,
     });
   });
 });
@@ -70,13 +64,5 @@ describe("where the dev switches can turn on", () => {
     expect(areDevSwitchesAvailable(false, "beta")).toBe(false);
     expect(areDevSwitchesAvailable(false, "remote")).toBe(false);
     expect(areDevSwitchesAvailable(false, "unknown")).toBe(false);
-  });
-});
-
-describe("settings pages dev switch", () => {
-  it("is off outside dev builds whatever the stored flag says", () => {
-    expect(isSettingsPagesEnabled({ "settings-pages": true }, false)).toBe(false);
-    expect(isSettingsPagesEnabled({ "settings-pages": false }, true)).toBe(false);
-    expect(isSettingsPagesEnabled({ "settings-pages": true }, true)).toBe(true);
   });
 });

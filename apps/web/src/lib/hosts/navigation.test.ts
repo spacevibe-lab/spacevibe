@@ -5,12 +5,8 @@
 
 import { describe, expect, it } from "vitest";
 
-import {
-  normalizeSettingsSection,
-  SETTINGS_NAV_GROUPS,
-  SETTINGS_NAV_ITEMS,
-  SETTINGS_SECTION_IDS,
-} from "~/settingsNavigation";
+import { normalizeSettingsSection, SETTINGS_SECTION_IDS } from "~/settingsNavigation";
+import { SETTINGS_PAGES, settingsPageForSection } from "~/settingsPages";
 import { SETTINGS_SEARCH_ENTRIES } from "~/settingsSearchIndex";
 import { t } from "~/i18n";
 
@@ -20,22 +16,16 @@ describe("the hosts settings pane", () => {
     expect(normalizeSettingsSection("connections")).toBe("connections");
   });
 
-  it("appears in the settings nav", () => {
-    const item = SETTINGS_NAV_ITEMS.find((entry) => entry.id === "connections");
+  // The sidebar lists pages; the pane is reachable only through the page that holds it.
+  it("is the Devices page in the settings nav", () => {
+    const devices = SETTINGS_PAGES.find(
+      (page) => page.id === settingsPageForSection("connections"),
+    );
 
-    expect(item).toBeDefined();
-    // The pane is listed as Devices under the Connections group.
-    expect(t(item!.label)).toBe("Devices");
-    expect(item?.group).toBe("connections");
-    expect(item?.description.length).toBeGreaterThan(0);
-    expect(item?.icon.length).toBeGreaterThan(0);
-  });
-
-  // A nav item in a group the sidebar does not render is an invisible pane.
-  it("sits in a rendered nav group", () => {
-    const item = SETTINGS_NAV_ITEMS.find((entry) => entry.id === "connections")!;
-
-    expect(SETTINGS_NAV_GROUPS.map((group) => group.id)).toContain(item.group);
+    expect(devices?.id).toBe("devices");
+    expect(t(devices!.label)).toBe("Devices");
+    expect(devices?.group).toBe("thisComputer");
+    expect(devices?.sections).toContain("connections");
   });
 
   // Panels render null while inactive, so the sidebar cannot discover rows at

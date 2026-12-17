@@ -20,7 +20,7 @@ function binding(): AppSettingsBinding {
 
 let previousTheme: string | null;
 
-describe("AppearanceSettingsView on a page", () => {
+describe("AppearanceSettingsView", () => {
   beforeEach(() => {
     previousTheme = localStorage.getItem("spacevibe:theme");
   });
@@ -33,7 +33,7 @@ describe("AppearanceSettingsView on a page", () => {
   });
 
   it("draws Theme, Fonts and Layout with every row anchor, and no Window outside the app", async () => {
-    await render(<AppearanceSettingsView {...binding()} layout="page" />);
+    await render(<AppearanceSettingsView {...binding()} />);
 
     const headings = [...document.querySelectorAll("h2")].map((heading) => heading.textContent);
     expect(headings).toEqual(["Theme", "Fonts", "Layout"]);
@@ -53,7 +53,7 @@ describe("AppearanceSettingsView on a page", () => {
   });
 
   it("opens the theme pack editors in place from Edit", async () => {
-    await render(<AppearanceSettingsView {...binding()} layout="page" />);
+    await render(<AppearanceSettingsView {...binding()} />);
 
     const edit = page.getByRole("button", { name: "Edit", exact: true });
     const regionId = edit.element().getAttribute("aria-controls");

@@ -1,5 +1,5 @@
 // FILE: LayoutSettingsView.tsx
-// Purpose: Settings › Layout: what the sidebar, the chat top bar, and the Environment panel show.
+// Purpose: Appearance › Sidebar, Chat header and Environment: what each region shows.
 // Layer: Settings view
 // Exports: LayoutSettingsView
 
@@ -29,24 +29,14 @@ const SIDEBAR_THREAD_SORT_ORDER_LABELS = {
   created_at: "settings:sortLabels_newestFirst",
 } as const;
 
-export function LayoutSettingsView(
-  props: AppSettingsBinding & {
-    /**
-     * "page" draws the Appearance page's Sidebar, Chat header and Environment groups
-     * (`settings-pages` switch); Appearance draws the others.
-     */
-    readonly layout?: "page";
-  },
-) {
-  const { layout, ...binding } = props;
-  const page = layout === "page";
+/** The Appearance page's Sidebar, Chat header and Environment groups. */
+export function LayoutSettingsView(binding: AppSettingsBinding) {
   const { settings, defaults, updateSettings } = binding;
   const { t } = useTranslation();
   const projectOrderRow = (
     <SettingsRow
       id="setting-project-order"
       title="settings:general_projectOrder"
-      description={page ? undefined : "settings:controlsHowProjectsAreArrangedInTheMainSidebar"}
       resetAction={
         settings.sidebarProjectSortOrder !== defaults.sidebarProjectSortOrder ? (
           <SettingResetButton
@@ -88,7 +78,6 @@ export function LayoutSettingsView(
     <SettingsRow
       id="setting-thread-order"
       title="settings:general_threadOrder"
-      description={page ? undefined : "settings:controlsHowThreadsAreArrangedInsideEachProjectIn"}
       resetAction={
         settings.sidebarThreadSortOrder !== defaults.sidebarThreadSortOrder ? (
           <SettingResetButton
@@ -129,9 +118,6 @@ export function LayoutSettingsView(
       id="setting-working-and-unread-on-top"
       settingKey="sidebarThreadAttentionFirst"
       title="workspace:workingAndUnreadOnTop"
-      description={
-        page ? undefined : "settings:withRecentlyActiveOrderMoveWorkingAndUnreadThreads2"
-      }
       resetLabel="settings:workingAndUnreadOnTop"
       ariaLabel="settings:moveWorkingAndUnreadThreadsToTheTopOf"
     />
@@ -142,11 +128,7 @@ export function LayoutSettingsView(
       id="setting-chats"
       settingKey="showChatsSection"
       title="workspace:general_chats"
-      description={
-        page
-          ? "settings:appearance_chatsHint"
-          : "settings:showTheStandaloneChatsListInTheSidebarFooter"
-      }
+      description="settings:appearance_chatsHint"
       resetLabel="settings:chatsSection"
       ariaLabel="settings:showTheChatsSectionInTheSidebar"
     />
@@ -157,7 +139,6 @@ export function LayoutSettingsView(
       id="setting-hubs"
       settingKey="showGroupsSection"
       title="common:hubs"
-      description={page ? undefined : "settings:showTheHubsTabInTheSidebarSwitcher"}
       resetLabel="settings:hubsSection2"
       ariaLabel="settings:showTheHubsSectionInTheSidebar"
     />
@@ -168,9 +149,6 @@ export function LayoutSettingsView(
       id="setting-automation-runs"
       settingKey="showAutomationRunThreads"
       title="settings:automationRuns"
-      description={
-        page ? undefined : "settings:showTheThreadEachStandaloneAutomationRunCreatesRuns"
-      }
       resetLabel="settings:automationRuns2"
       ariaLabel="settings:showAutomationRunThreadsInTheSidebar"
     />
@@ -181,7 +159,6 @@ export function LayoutSettingsView(
       id="setting-nest-child-threads"
       settingKey="nestAgentCreatedThreads"
       title="settings:childThreads"
-      description={page ? undefined : "settings:nestAgentCreatedThreadsDescription"}
       resetLabel="settings:childThreadsReset"
       ariaLabel="settings:nestAgentCreatedThreadsAria"
     />
@@ -192,9 +169,6 @@ export function LayoutSettingsView(
       id="setting-open-by-default"
       settingKey="environmentPanelDefaultOpen"
       title="settings:openByDefault"
-      description={
-        page ? undefined : "settings:openTheChatEnvironmentPanelAutomaticallyOnNormalThreads2"
-      }
       resetLabel="settings:environmentPanelDefaultOpen"
       ariaLabel="settings:openTheEnvironmentPanelByDefaultOnNormalThreads"
     />
@@ -301,11 +275,7 @@ export function LayoutSettingsView(
       id="setting-thread-tabs"
       settingKey="showOpenThreadTabs"
       title="settings:threadTabs"
-      description={
-        page
-          ? "settings:appearance_threadTabsHint"
-          : "settings:showOpenThreadsAsTabsInTheChatHeader2"
-      }
+      description="settings:appearance_threadTabsHint"
       resetLabel="settings:threadTabs2"
       ariaLabel="settings:showOpenThreadsAsTabsInTheChatHeader"
     />
@@ -316,87 +286,51 @@ export function LayoutSettingsView(
       id="setting-automatically-open-simulator"
       settingKey="autoOpenDevicePane"
       title="settings:automaticallyOpenSimulator"
-      description={page ? undefined : "settings:openTheIOSSimulatorPaneWhenAnAgentUses"}
       resetLabel="settings:automaticallyOpenSimulator2"
       ariaLabel="settings:automaticallyOpenSimulator"
     />
   );
 
-  if (page) {
-    return (
-      <>
-        <SettingsPageBlock page="appearance" block="sidebar" id={settingsSectionBlockId("layout")}>
-          <SettingsSection
-            title="settings:appearance_sidebar"
-            description="settings:appearance_sidebarHint"
-            divided={false}
-          >
-            {chatsRow}
-            {hubsRow}
-            {automationRunsRow}
-            {childThreadsRow}
-            {projectOrderRow}
-            {threadOrderRow}
-            {workingAndUnreadOnTopRow}
-          </SettingsSection>
-        </SettingsPageBlock>
-        <SettingsPageBlock page="appearance" block="chatHeader">
-          <SettingsSection title="settings:appearance_chatHeader" divided={false}>
-            {threadTabsRow}
-          </SettingsSection>
-        </SettingsPageBlock>
-        <SettingsPageBlock
-          page="appearance"
-          block="environment"
-          id={SETTINGS_TARGETS.environmentPanel}
-        >
-          <SettingsSection
-            title="settings:appearance_environment"
-            description="settings:appearance_environmentHint"
-            divided={false}
-          >
-            <SettingsToggleGroup title="settings:appearance_sections">
-              {codeAndStatusToggles}
-              {contextAndNotesToggles}
-            </SettingsToggleGroup>
-            {openByDefaultRow}
-            {openSimulatorRow}
-          </SettingsSection>
-        </SettingsPageBlock>
-      </>
-    );
-  }
-
   return (
-    <div className="space-y-6">
-      <SettingsSection title="settings:general_sidebarOrganization">
-        {projectOrderRow}
-        {threadOrderRow}
-        {workingAndUnreadOnTopRow}
-      </SettingsSection>
-
-      <SettingsSection title="settings:general_sidebarSections">
-        {chatsRow}
-        {hubsRow}
-        {automationRunsRow}
-        {childThreadsRow}
-      </SettingsSection>
-
-      <div id={SETTINGS_TARGETS.environmentPanel}>
-        <SettingsSection title="settings:environmentPanel">
-          {openByDefaultRow}
-          <SettingsToggleGroup title="settings:codeAndStatus">
+    <>
+      <SettingsPageBlock page="appearance" block="sidebar" id={settingsSectionBlockId("layout")}>
+        <SettingsSection
+          title="settings:appearance_sidebar"
+          description="settings:appearance_sidebarHint"
+          divided={false}
+        >
+          {chatsRow}
+          {hubsRow}
+          {automationRunsRow}
+          {childThreadsRow}
+          {projectOrderRow}
+          {threadOrderRow}
+          {workingAndUnreadOnTopRow}
+        </SettingsSection>
+      </SettingsPageBlock>
+      <SettingsPageBlock page="appearance" block="chatHeader">
+        <SettingsSection title="settings:appearance_chatHeader" divided={false}>
+          {threadTabsRow}
+        </SettingsSection>
+      </SettingsPageBlock>
+      <SettingsPageBlock
+        page="appearance"
+        block="environment"
+        id={SETTINGS_TARGETS.environmentPanel}
+      >
+        <SettingsSection
+          title="settings:appearance_environment"
+          description="settings:appearance_environmentHint"
+          divided={false}
+        >
+          <SettingsToggleGroup title="settings:appearance_sections">
             {codeAndStatusToggles}
-          </SettingsToggleGroup>
-          <SettingsToggleGroup title="settings:contextAndNotes">
             {contextAndNotesToggles}
           </SettingsToggleGroup>
+          {openByDefaultRow}
+          {openSimulatorRow}
         </SettingsSection>
-      </div>
-
-      <SettingsSection title="settings:chatTopBar">{threadTabsRow}</SettingsSection>
-
-      <SettingsSection title="settings:layout_opensOnItsOwn">{openSimulatorRow}</SettingsSection>
-    </div>
+      </SettingsPageBlock>
+    </>
   );
 }
