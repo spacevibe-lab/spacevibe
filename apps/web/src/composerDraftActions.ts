@@ -98,6 +98,7 @@ function removeDraftThreadIfUnmapped(input: {
   draftThreadsByThreadId: Record<ThreadId, DraftThreadState>;
   draftsByThreadId: Record<ThreadId, ComposerThreadDraftState>;
   getDraftsByThreadId: () => Record<ThreadId, ComposerThreadDraftState>;
+  keepDraftWithContent?: boolean;
 }): {
   draftThreadsByThreadId: Record<ThreadId, DraftThreadState>;
   draftsByThreadId: Record<ThreadId, ComposerThreadDraftState>;
@@ -105,6 +106,10 @@ function removeDraftThreadIfUnmapped(input: {
   if (
     !input.threadId ||
     hasActiveComposerSend(input.threadId) ||
+    // A draft the user typed into or attached to survives when the caller asks for it.
+    (input.keepDraftWithContent === true &&
+      input.draftsByThreadId[input.threadId] !== undefined &&
+      !shouldRemoveDraft(input.draftsByThreadId[input.threadId]!)) ||
     input.draftThreadsByThreadId[input.threadId]?.promotedTo !== undefined ||
     Object.values(input.projectDraftThreadIdByProjectId).includes(input.threadId)
   ) {
@@ -297,7 +302,18 @@ export const createComposerDraftStoreState =
           existingThread: existing,
           options: pendingProject
             ? {
-                pendingProject,
+                // What the pick overwrites is kept on the record, from the first pick only, so
+                // clearing it puts the draft back as it was.
+                pendingProject: {
+                  ...pendingProject,
+                  restore: existing.pendingProject?.restore ?? {
+                    envMode: existing.envMode,
+                    worktreePath: existing.worktreePath,
+                    branch: existing.branch,
+                    workingDirectory: existing.workingDirectory ?? null,
+                    lastKnownPr: existing.lastKnownPr ?? null,
+                  },
+                },
                 workingDirectory: pendingProject.root,
                 // A worktree needs a real project, and the old project's branch says nothing
                 // about the picked folder.
@@ -306,10 +322,14 @@ export const createComposerDraftStoreState =
                 branch: null,
                 lastKnownPr: null,
               }
-            : {
-                pendingProject: null,
-                ...(existing.pendingProject ? { workingDirectory: null } : {}),
-              },
+            : existing.pendingProject
+              ? {
+                  pendingProject: null,
+                  ...(existing.pendingProject.restore
+                    ? existing.pendingProject.restore
+                    : { workingDirectory: null }),
+                }
+              : { pendingProject: null },
           createdAtMode: "preserve-existing-on-empty",
         });
         if (draftThreadStatesEqual(existing, nextDraftThread)) {
@@ -385,6 +405,7 @@ export const createComposerDraftStoreState =
                 draftThreadsByThreadId: nextDraftThreadsByThreadId,
                 draftsByThreadId: state.draftsByThreadId,
                 getDraftsByThreadId: () => get().draftsByThreadId,
+                keepDraftWithContent: options?.keepReplacedDraftWithContent === true,
               });
 
         return {

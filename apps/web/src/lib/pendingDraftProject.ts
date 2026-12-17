@@ -2,9 +2,11 @@
 // Purpose: Turns the folder a new-thread draft picked (not a project yet) into a real project, at
 //          the moment the first message is sent or the user adds the folder without a chat.
 // Layer: Web orchestration helper
-// Exports: resolvePendingDraftProject, tryResolvePendingDraftProject, addPendingProjectWithoutChat
+// Exports: resolvePendingDraftProject, tryResolvePendingDraftProject, addPendingProjectWithoutChat,
+//          cancelPendingDraftProject, subscribePendingCloneProgress, readPendingCloneProgress,
+//          PendingProjectCancelledError
 
-import type { NativeApi, ProjectId, ThreadId } from "@spacevibe/contracts";
+import type { NativeApi, ProjectId, SpaceId, ThreadId } from "@spacevibe/contracts";
 
 import type { NewChatDefault } from "../appSettings";
 import { useComposerDraftStore } from "../composerDraftStore";
@@ -13,7 +15,9 @@ import { randomUUID } from "./utils";
 import { readNativeApi } from "../nativeApi";
 import { readActiveSpaceId } from "../spacesUiStore";
 import { useStore } from "../store";
+import { describeAddProjectError, runExclusiveProjectAddition } from "../components/Sidebar.logic";
 import { provisionGitHubProjectLocally } from "./githubProjectProvisioning";
+import { readGitHubProvisioningAvailable } from "./githubProvisioningCapability";
 import { waitForRecoverableProjectInReadModel } from "./projectCreateRecovery";
 import {
   PROJECT_CREATE_EXISTING_SYNC_ERROR,
@@ -26,36 +30,122 @@ interface PendingDraftProjectInput {
   newChatDefault: NewChatDefault;
   /** Defaults to the connected native API. */
   api?: NativeApi | undefined;
+  /** Aborts a running clone, like the Cancel control does. */
+  signal?: AbortSignal | undefined;
+}
+
+export const PENDING_CLONE_UNAVAILABLE_MESSAGE =
+  "Cloning from GitHub is not available on this computer.";
+
+/** The run was cancelled before it created a project; the draft keeps its pick. */
+export class PendingProjectCancelledError extends Error {
+  constructor() {
+    super("Project creation was cancelled. Your message and the picked folder are kept.");
+    this.name = "PendingProjectCancelledError";
+  }
+}
+
+interface PendingRun {
+  readonly promise: Promise<ProjectId>;
+  readonly controller: AbortController;
 }
 
 // A double send must not create the project twice; the second caller shares the first one's run.
-const inFlightByThreadId = new Map<ThreadId, Promise<ProjectId>>();
+const inFlightByThreadId = new Map<ThreadId, PendingRun>();
+
+// One project is added at a time, like the sidebar's add flows.
+const projectAdditionLock = { current: false };
 
 const CLONE_SNAPSHOT_CATCH_UP_MAX_ATTEMPTS = 6;
 const CLONE_SNAPSHOT_CATCH_UP_DELAY_MS = 50;
 
+// What the running clone reports ("Cloning…", "Project added"), shown under the composer.
+const cloneProgressByThreadId = new Map<ThreadId, string>();
+const cloneProgressListeners = new Set<() => void>();
+
+function setCloneProgress(threadId: ThreadId, message: string | null): void {
+  if (message === null) {
+    if (!cloneProgressByThreadId.delete(threadId)) return;
+  } else {
+    if (cloneProgressByThreadId.get(threadId) === message) return;
+    cloneProgressByThreadId.set(threadId, message);
+  }
+  for (const listener of cloneProgressListeners) listener();
+}
+
+export function subscribePendingCloneProgress(listener: () => void): () => void {
+  cloneProgressListeners.add(listener);
+  return () => cloneProgressListeners.delete(listener);
+}
+
+/** The running clone's latest progress line for the draft, or null when none runs. */
+export function readPendingCloneProgress(threadId: ThreadId): string | null {
+  return cloneProgressByThreadId.get(threadId) ?? null;
+}
+
+/** The progress line while a cancelled clone is checked for a project the server already made. */
+export const PENDING_CLONE_CANCELLING_MESSAGE = "Cancelling…";
+
+/** Cancels the draft's running project creation. Returns whether one was running. */
+export function cancelPendingDraftProject(threadId: ThreadId): boolean {
+  const running = inFlightByThreadId.get(threadId);
+  if (!running) return false;
+  running.controller.abort();
+  // Settling takes a moment: the request may have committed before it was cut short.
+  if (cloneProgressByThreadId.has(threadId)) {
+    setCloneProgress(threadId, PENDING_CLONE_CANCELLING_MESSAGE);
+  }
+  return true;
+}
+
 /** Clones the pending repository through the Create project dialog's local clone path. */
 async function cloneProjectForPendingDraft(
   api: NativeApi,
+  threadId: ThreadId,
   clone: NonNullable<DraftPendingProject["clone"]>,
+  spaceId: SpaceId | null,
+  signal: AbortSignal,
 ): Promise<ProjectId> {
+  if (!readGitHubProvisioningAvailable()) {
+    throw new Error(PENDING_CLONE_UNAVAILABLE_MESSAGE);
+  }
   const syncSnapshot = useStore.getState().syncServerShellSnapshot;
-  const provision = await provisionGitHubProjectLocally({
-    api,
-    source: {
-      operationId: randomUUID(),
-      repository: clone.repository,
-      destinationParent: clone.destinationParent,
-      directoryName: clone.directoryName,
-    },
-    spaceId: readActiveSpaceId(),
-    signal: new AbortController().signal,
-    syncSnapshot,
+  const operationId = randomUUID();
+  setCloneProgress(threadId, "Validating repository");
+  const unsubscribe = api.projects.onProvisionProgress((event) => {
+    if (event.operationId !== operationId || signal.aborted) return;
+    setCloneProgress(threadId, event.kind === "completed" ? "Project added" : event.message);
   });
-  if (provision.status === "recovered") {
-    // The clone committed although the request was cut short; find the project by its folder.
+  try {
+    const provision = await provisionGitHubProjectLocally({
+      api,
+      source: {
+        operationId,
+        repository: clone.repository,
+        destinationParent: clone.destinationParent,
+        directoryName: clone.directoryName,
+      },
+      spaceId,
+      signal,
+      syncSnapshot,
+    }).catch((error: unknown) => {
+      // A cancelled request that did not commit has nothing to recover.
+      throw signal.aborted ? new PendingProjectCancelledError() : error;
+    });
+    if (provision.status === "recovered") {
+      // The clone committed although the request was cut short; find the project by its folder.
+      const { project, snapshot } = await waitForRecoverableProjectInReadModel({
+        workspaceRoot: pendingCloneRoot(clone),
+        loadSnapshot: () => api.orchestration.getShellSnapshot().catch(() => null),
+        maxAttempts: CLONE_SNAPSHOT_CATCH_UP_MAX_ATTEMPTS,
+        delayMs: CLONE_SNAPSHOT_CATCH_UP_DELAY_MS,
+      });
+      if (snapshot) syncSnapshot(snapshot);
+      if (!project) throw new Error(PROJECT_CREATE_SYNC_ERROR);
+      return project.id;
+    }
     const { project, snapshot } = await waitForRecoverableProjectInReadModel({
-      workspaceRoot: pendingCloneRoot(clone),
+      projectId: provision.projectId,
       loadSnapshot: () => api.orchestration.getShellSnapshot().catch(() => null),
       maxAttempts: CLONE_SNAPSHOT_CATCH_UP_MAX_ATTEMPTS,
       delayMs: CLONE_SNAPSHOT_CATCH_UP_DELAY_MS,
@@ -63,16 +153,10 @@ async function cloneProjectForPendingDraft(
     if (snapshot) syncSnapshot(snapshot);
     if (!project) throw new Error(PROJECT_CREATE_SYNC_ERROR);
     return project.id;
+  } finally {
+    unsubscribe();
+    setCloneProgress(threadId, null);
   }
-  const { project, snapshot } = await waitForRecoverableProjectInReadModel({
-    projectId: provision.projectId,
-    loadSnapshot: () => api.orchestration.getShellSnapshot().catch(() => null),
-    maxAttempts: CLONE_SNAPSHOT_CATCH_UP_MAX_ATTEMPTS,
-    delayMs: CLONE_SNAPSHOT_CATCH_UP_DELAY_MS,
-  });
-  if (snapshot) syncSnapshot(snapshot);
-  if (!project) throw new Error(PROJECT_CREATE_SYNC_ERROR);
-  return project.id;
 }
 
 function pendingCloneRoot(clone: NonNullable<DraftPendingProject["clone"]>): string {
@@ -84,20 +168,30 @@ function pendingCloneRoot(clone: NonNullable<DraftPendingProject["clone"]>): str
 async function createProjectForPendingDraft(
   input: PendingDraftProjectInput,
   pending: DraftPendingProject,
+  signal: AbortSignal,
 ): Promise<ProjectId> {
   const api = input.api ?? readNativeApi();
   if (!api) {
     throw new Error("App is still connecting. Try again in a moment.");
   }
+  // The Space recorded when the folder was picked (null is Void); without one, the active Space now.
+  const spaceId = pending.spaceId !== undefined ? pending.spaceId : readActiveSpaceId();
   let projectId: ProjectId;
   if (pending.clone) {
-    projectId = await cloneProjectForPendingDraft(api, pending.clone);
+    projectId = await cloneProjectForPendingDraft(
+      api,
+      input.threadId,
+      pending.clone,
+      spaceId,
+      signal,
+    );
   } else {
     const creationResult = await createOrRecoverProjectFromPath({
       api,
       workspaceRoot: pending.root,
       createIfMissing: pending.createFolder,
       newChatDefault: input.newChatDefault,
+      spaceId,
       loadSnapshot: () => api.orchestration.getShellSnapshot().catch(() => null),
     });
     if (creationResult.snapshot) {
@@ -120,6 +214,8 @@ async function createProjectForPendingDraft(
     lastKnownPr: null,
     workingDirectory: null,
     pendingProject: null,
+    // Landing on an existing project (duplicate recovery) must not discard another draft's text.
+    keepReplacedDraftWithContent: true,
   });
   return projectId;
 }
@@ -136,23 +232,31 @@ export function resolvePendingDraftProject(
 ): Promise<ProjectId | null> {
   const running = inFlightByThreadId.get(input.threadId);
   if (running) {
-    return running;
+    return running.promise;
   }
   const pending =
     useComposerDraftStore.getState().draftThreadsByThreadId[input.threadId]?.pendingProject;
   if (!pending) {
     return Promise.resolve(null);
   }
-  const run = createProjectForPendingDraft(input, pending).finally(() => {
+  const controller = new AbortController();
+  const forwardAbort = () => controller.abort();
+  if (input.signal?.aborted) controller.abort();
+  input.signal?.addEventListener("abort", forwardAbort, { once: true });
+  const promise = runExclusiveProjectAddition(projectAdditionLock, () =>
+    createProjectForPendingDraft(input, pending, controller.signal),
+  ).finally(() => {
+    input.signal?.removeEventListener("abort", forwardAbort);
     inFlightByThreadId.delete(input.threadId);
   });
-  inFlightByThreadId.set(input.threadId, run);
-  return run;
+  inFlightByThreadId.set(input.threadId, { promise, controller });
+  return promise;
 }
 
 export type PendingDraftProjectOutcome =
   | { kind: "none" }
   | { kind: "resolved"; projectId: ProjectId }
+  | { kind: "cancelled" }
   | { kind: "failed"; message: string };
 
 /**
@@ -166,10 +270,10 @@ export async function tryResolvePendingDraftProject(
     const projectId = await resolvePendingDraftProject(input);
     return projectId === null ? { kind: "none" } : { kind: "resolved", projectId };
   } catch (error) {
-    return {
-      kind: "failed",
-      message: error instanceof Error ? error.message : "Failed to create the project.",
-    };
+    if (error instanceof PendingProjectCancelledError) return { kind: "cancelled" };
+    const message = error instanceof Error ? error.message : "Failed to create the project.";
+    const meaning = describeAddProjectError(message);
+    return { kind: "failed", message: meaning ? `${message} ${meaning}` : message };
   }
 }
 

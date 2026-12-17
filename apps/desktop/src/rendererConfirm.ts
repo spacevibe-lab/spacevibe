@@ -4,58 +4,18 @@
 // Layer: Desktop confirm policy
 // Depends on: Confirm IPC payloads from the renderer.
 
-import type {
-  ConfirmItem,
+import {
   ConfirmRequest,
-  DesktopConfirmRequest,
-  DesktopConfirmResponse,
+  type DesktopConfirmRequest,
+  type DesktopConfirmResponse,
 } from "@spacevibe/contracts";
+import { Option, Schema } from "effect";
 
 /** A renderer that has not acked by now has no confirm listener, or the switch state is unknown. */
 export const DEFAULT_CONFIRM_READY_TIMEOUT_MS = 1500;
 
-function optionalString(value: unknown): string | undefined {
-  return typeof value === "string" ? value : undefined;
-}
-
-function parseConfirmItem(value: unknown): ConfirmItem | undefined {
-  if (value == null || typeof value !== "object") return undefined;
-  const record = value as Record<string, unknown>;
-  const branch = record.branch;
-  const branchField =
-    typeof branch === "string" || branch === null ? { branch: branch as string | null } : {};
-  if (record.kind === "thread" && typeof record.title === "string") {
-    const provider = optionalString(record.provider);
-    return {
-      kind: "thread",
-      title: record.title,
-      ...(provider
-        ? { provider: provider as Extract<ConfirmItem, { kind: "thread" }>["provider"] }
-        : {}),
-      ...branchField,
-    };
-  }
-  if (record.kind === "path" && typeof record.path === "string") {
-    return { kind: "path", path: record.path, ...branchField };
-  }
-  return undefined;
-}
-
 export function parseConfirmRequest(value: unknown): ConfirmRequest | null {
-  if (value == null || typeof value !== "object") return null;
-  const record = value as Record<string, unknown>;
-  if (typeof record.title !== "string" || typeof record.confirmLabel !== "string") return null;
-  const body = optionalString(record.body);
-  const cancelLabel = optionalString(record.cancelLabel);
-  const item = parseConfirmItem(record.item);
-  return {
-    title: record.title,
-    confirmLabel: record.confirmLabel,
-    ...(body !== undefined ? { body } : {}),
-    ...(cancelLabel !== undefined ? { cancelLabel } : {}),
-    ...(item ? { item } : {}),
-    ...(typeof record.destructive === "boolean" ? { destructive: record.destructive } : {}),
-  };
+  return Option.getOrNull(Schema.decodeUnknownOption(ConfirmRequest)(value));
 }
 
 export function parseDesktopConfirmRequest(payload: unknown): DesktopConfirmRequest | null {
@@ -81,13 +41,6 @@ export function parseDesktopConfirmResponse(payload: unknown): DesktopConfirmRes
     return { requestId: record.requestId, phase: "decision", confirmed: record.confirmed };
   }
   return null;
-}
-
-/** A plain-string confirm as the in-app confirm shows it: first line the title, the rest the body. */
-export function confirmRequestFromMessage(message: string): ConfirmRequest {
-  const [first = "", ...rest] = message.trim().split("\n");
-  const body = rest.join("\n").trim();
-  return { title: first.trim(), ...(body ? { body } : {}), confirmLabel: "Confirm" };
 }
 
 /** The words of a request as one native message, for the box that has no item block. */

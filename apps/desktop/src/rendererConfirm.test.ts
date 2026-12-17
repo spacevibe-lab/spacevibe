@@ -2,7 +2,6 @@ import { describe, expect, it, vi } from "vitest";
 import type { ConfirmRequest, DesktopConfirmRequest } from "@spacevibe/contracts";
 
 import {
-  confirmRequestFromMessage,
   confirmRequestToNativeMessage,
   makeRendererConfirmBroker,
   parseConfirmRequest,
@@ -47,6 +46,16 @@ describe("renderer confirm payloads", () => {
     expect(parseDesktopConfirmRequest({ requestId: " ", request })).toBeNull();
   });
 
+  it("decodes with the contract schema", () => {
+    expect(parseConfirmRequest({ ...request, confirmLabel: "" })).toBeNull();
+    expect(
+      parseConfirmRequest({ ...request, item: { kind: "thread", title: "x", provider: "nope" } }),
+    ).toBeNull();
+    expect(parseConfirmRequest({ ...request, title: "x".repeat(1_001) })).toBeNull();
+    expect(parseConfirmRequest({ ...request, destructive: "yes" })).toBeNull();
+    expect(parseConfirmRequest({ ...request, extra: 1 })).toEqual(request);
+  });
+
   it("accepts only the three response phases", () => {
     expect(parseDesktopConfirmResponse({ requestId: "a", phase: "ready" })).toEqual({
       requestId: "a",
@@ -64,11 +73,6 @@ describe("renderer confirm payloads", () => {
     expect(confirmRequestToNativeMessage(request)).toBe(
       "Delete thread?\nFix reconnect\nThis permanently clears conversation history for this thread.",
     );
-    expect(confirmRequestFromMessage("Quit SpaceVibe?\nChats keep running.")).toEqual({
-      title: "Quit SpaceVibe?",
-      body: "Chats keep running.",
-      confirmLabel: "Confirm",
-    });
   });
 });
 

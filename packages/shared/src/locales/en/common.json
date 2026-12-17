@@ -278,6 +278,8 @@
   "collapseGoal": "Collapse goal",
   "connectingTo": "Connecting to",
   "createBranch": "Create Branch",
+  "branchAfterFirstMessage": "Choose a branch after your first message creates the project.",
+  "worktreeAfterFirstMessage": "A worktree needs the project, so it opens after your first message.",
   "scripts_deleteActionTitle": "Delete action",
   "detachedHEAD": "Detached HEAD",
   "discardStash": "Discard stash",

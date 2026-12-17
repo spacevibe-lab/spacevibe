@@ -31,6 +31,7 @@ import {
   stageUploadComposerAttachments,
 } from "../../lib/composerSend";
 import { appendFileCommentsToPrompt } from "../../lib/fileComments";
+import { isDevSwitchEnabled } from "../../featureFlags";
 import { tryResolvePendingDraftProject } from "../../lib/pendingDraftProject";
 import { PROJECT_CREATE_SYNC_ERROR } from "../../lib/projectCreation";
 import { appendPullRequestContextsToPrompt } from "../../lib/pullRequestContext";
@@ -595,6 +596,73 @@ export function useChatTurnSubmission({
       // A folder picked on the new-thread page becomes a project now, before anything below reads
       // the project, so the thread, its defaults and its instructions all use the new one. A
       // failure leaves the composer and the picked folder untouched for another try.
+      const draftPendingProject =
+        useComposerDraftStore.getState().draftThreadsByThreadId[activeThread.id]?.pendingProject ??
+        null;
+      // A pick the user cannot see (the switch is off) must not create a project behind their
+      // back: it is dropped, the draft goes back to what it was, and the message stays for a
+      // second Send that reads the restored draft.
+      if (draftPendingProject && !isDevSwitchEnabled("new-project-picker")) {
+        useComposerDraftStore.getState().setDraftPendingProject(activeThread.id, null);
+        return false;
+      }
+      const sendsPendingProject = draftPendingProject !== null;
+      // Checks that do not depend on the project run first, so a blocked send creates nothing.
+      let earlyChecksDone = false;
+      const runComputerPermissionCheck = async (): Promise<boolean> => {
+        if (dispatchSettings.computerControlMode !== "request") return true;
+        const appSnap = readLocalComputerPermissionBridge();
+        const activeThreadBeforeCheck = activeThreadIdRef.current;
+        const draftBeforeCheck = promptRef.current;
+        sendPreflightInFlightRef.current = true;
+        return prepareComputerPermissionGuide({
+          ...(appSnap
+            ? {
+                getPermissionState: appSnap.getState,
+                startPermissionSetup: appSnap.startPermissionSetup,
+              }
+            : {}),
+          isCurrent: () =>
+            activeThreadIdRef.current === activeThreadBeforeCheck &&
+            computerControlChangeSequence.current === computerControlSequenceForSend &&
+            (queuedChatTurn !== null || promptRef.current === draftBeforeCheck),
+        })
+          .catch((error) => {
+            toastManager.add({
+              type: "error",
+              title: "Computer permission setup could not start",
+              description: String(error),
+            });
+            return false;
+          })
+          .finally(() => {
+            sendPreflightInFlightRef.current = false;
+          });
+      };
+      const runProviderAvailabilityCheck = async (): Promise<boolean> => {
+        sendPreflightInFlightRef.current = true;
+        const sendProviderAvailability = await resolveProviderSendAvailabilityWithRefresh({
+          provider: selectedModelSelectionForSend.provider,
+          instanceId: selectedModelSelectionForSend.instanceId,
+          statuses: providerStatuses,
+          refreshStatuses: () => refreshProviderStatuses({ silent: true }),
+        }).finally(() => {
+          sendPreflightInFlightRef.current = false;
+        });
+        if (!sendProviderAvailability.usable) {
+          toastManager.add({
+            type: "error",
+            title: sendProviderAvailability.unavailableReason,
+          });
+          return false;
+        }
+        return true;
+      };
+      if (sendsPendingProject) {
+        if (!(await runComputerPermissionCheck())) return false;
+        if (!(await runProviderAvailabilityCheck())) return false;
+        earlyChecksDone = true;
+      }
       sendPreflightInFlightRef.current = true;
       const pendingProjectResolution = await tryResolvePendingDraftProject({
         threadId: activeThread.id,
@@ -602,6 +670,10 @@ export function useChatTurnSubmission({
       }).finally(() => {
         sendPreflightInFlightRef.current = false;
       });
+      if (pendingProjectResolution.kind === "cancelled") {
+        // The person cancelled the clone: nothing is created and the message stays as typed.
+        return false;
+      }
       if (pendingProjectResolution.kind === "failed") {
         setThreadError(activeThread.id, pendingProjectResolution.message);
         return false;
@@ -672,51 +744,9 @@ export function useChatTurnSubmission({
         if (handled) return true;
       }
       if (hasPendingCacheReview()) return false;
-      if (dispatchSettings.computerControlMode === "request") {
-        const appSnap = readLocalComputerPermissionBridge();
-        const activeThreadBeforeCheck = activeThreadIdRef.current;
-        const draftBeforeCheck = promptRef.current;
-        sendPreflightInFlightRef.current = true;
-        const ready = await prepareComputerPermissionGuide({
-          ...(appSnap
-            ? {
-                getPermissionState: appSnap.getState,
-                startPermissionSetup: appSnap.startPermissionSetup,
-              }
-            : {}),
-          isCurrent: () =>
-            activeThreadIdRef.current === activeThreadBeforeCheck &&
-            computerControlChangeSequence.current === computerControlSequenceForSend &&
-            (queuedChatTurn !== null || promptRef.current === draftBeforeCheck),
-        })
-          .catch((error) => {
-            toastManager.add({
-              type: "error",
-              title: "Computer permission setup could not start",
-              description: String(error),
-            });
-            return false;
-          })
-          .finally(() => {
-            sendPreflightInFlightRef.current = false;
-          });
-        if (!ready) return false;
-      }
-      sendPreflightInFlightRef.current = true;
-      const sendProviderAvailability = await resolveProviderSendAvailabilityWithRefresh({
-        provider: selectedModelSelectionForSend.provider,
-        instanceId: selectedModelSelectionForSend.instanceId,
-        statuses: providerStatuses,
-        refreshStatuses: () => refreshProviderStatuses({ silent: true }),
-      }).finally(() => {
-        sendPreflightInFlightRef.current = false;
-      });
-      if (!sendProviderAvailability.usable) {
-        toastManager.add({
-          type: "error",
-          title: sendProviderAvailability.unavailableReason,
-        });
-        return false;
+      if (!earlyChecksDone) {
+        if (!(await runComputerPermissionCheck())) return false;
+        if (!(await runProviderAvailabilityCheck())) return false;
       }
       // The server refuses these chats too; stopping here explains why and avoids
       // creating a worktree the turn would never use.

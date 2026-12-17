@@ -267,11 +267,25 @@ describe("worktreeDeleteConfirmRequest", () => {
     ).toEqual({
       title: "Delete the worktree too?",
       item: { kind: "path", path: "/Users/me/.spacevibe/worktrees/app/feat-a", branch: "feat/a" },
-      body: "No other thread uses it. Uncommitted changes in this folder are lost; the branch feat/a stays.",
+      body: "No other thread uses it. Uncommitted changes in this folder are lost. The branch feat/a stays.",
       confirmLabel: "Delete worktree",
       cancelLabel: "Keep worktree",
       destructive: true,
     });
+  });
+
+  it("says a temporary spacevibe branch is deleted with the worktree", () => {
+    const request = worktreeDeleteConfirmRequest("/wt", "spacevibe/1a2b3c4d");
+    expect(request.body).toBe(
+      "No other thread uses it. Uncommitted changes in this folder are lost, and the temporary branch spacevibe/1a2b3c4d is deleted with it.",
+    );
+    expect(request.item).toEqual({ kind: "path", path: "/wt", branch: "spacevibe/1a2b3c4d" });
+  });
+
+  it("keeps a named branch even when its name starts like a temporary one", () => {
+    expect(worktreeDeleteConfirmRequest("/wt", "spacevibe/my-feature").body).toBe(
+      "No other thread uses it. Uncommitted changes in this folder are lost. The branch spacevibe/my-feature stays.",
+    );
   });
 
   it("does not promise a branch when the thread has none", () => {

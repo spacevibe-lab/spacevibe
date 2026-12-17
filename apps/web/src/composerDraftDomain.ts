@@ -17,6 +17,7 @@ import {
   type ProviderSkillReference,
   type ProviderStartOptions,
   type RuntimeMode,
+  type SpaceId,
   type ThreadId,
 } from "@spacevibe/contracts";
 import * as Equal from "effect/Equal";
@@ -241,6 +242,24 @@ export interface DraftPendingProject {
    * before the project is created. Additive: older builds ignore the key.
    */
   clone?: DraftPendingProjectClone;
+  /**
+   * The Space the project is filed in, recorded when the folder was picked (null is Void). Absent
+   * files it in the Space that is active at send time. Additive: older builds ignore the key.
+   */
+  spaceId?: SpaceId | null;
+  /**
+   * What picking the folder overwrote on the draft, so clearing the pick puts it back. Additive:
+   * older builds ignore the key.
+   */
+  restore?: DraftPendingProjectRestore;
+}
+
+export interface DraftPendingProjectRestore {
+  envMode: DraftThreadEnvMode;
+  worktreePath: string | null;
+  branch: string | null;
+  workingDirectory: string | null;
+  lastKnownPr: OrchestrationThreadPullRequest | null;
 }
 
 export interface DraftPendingProjectClone {
@@ -357,7 +376,13 @@ export interface ComposerDraftStoreState {
   moveDraftThreadToProject: (
     threadId: ThreadId,
     projectId: ProjectId,
-    options?: DraftThreadMutationOptions,
+    options?: DraftThreadMutationOptions & {
+      /**
+       * Keeps the draft that used to occupy the slot when it has text, attachments or queued
+       * turns; it stays reachable by id, unmapped. For moves nobody asked to replace a draft.
+       */
+      keepReplacedDraftWithContent?: boolean;
+    },
   ) => void;
   clearProjectDraftThreadId: (projectId: ProjectId, entryPoint?: ThreadPrimarySurface) => void;
   clearProjectDraftThreads: (projectId: ProjectId) => void;
@@ -618,6 +643,8 @@ export function draftThreadStatesEqual(
       (right.pendingProject?.clone?.destinationParent ?? null) &&
     (left.pendingProject?.clone?.directoryName ?? null) ===
       (right.pendingProject?.clone?.directoryName ?? null) &&
+    (left.pendingProject?.spaceId ?? null) === (right.pendingProject?.spaceId ?? null) &&
+    Equal.equals(left.pendingProject?.restore ?? null, right.pendingProject?.restore ?? null) &&
     Equal.equals(left.lastKnownPr ?? null, right.lastKnownPr ?? null) &&
     left.envMode === right.envMode &&
     (left.goal ?? "") === (right.goal ?? "") &&

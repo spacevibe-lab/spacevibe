@@ -16,6 +16,7 @@ import { useStore } from "../../store";
 import { initialState } from "../../storeState";
 import type { Project } from "../../types";
 import { useWorkspacePathsStore } from "../../workspacePathsStore";
+import { PendingProjectStrip } from "./NewProjectPicker";
 import { ProjectPicker } from "./ProjectPicker";
 import { ProjectSuggestionList } from "./ProjectSuggestionList";
 
@@ -50,8 +51,14 @@ function suggestion(name: string, root = `${HOME}/work/${name}`): ProjectSuggest
 function installNativeApi(overrides: {
   browse?: NativeApi["filesystem"]["browse"];
   pickFolder?: () => Promise<string | null>;
+  /** Defaults to a server that can clone from GitHub. */
+  provisionFromGitHub?: boolean;
 }) {
   const api = {
+    projects:
+      overrides.provisionFromGitHub === false
+        ? {}
+        : { provisionFromGitHub: vi.fn(async () => ({})) },
     filesystem: {
       browse: overrides.browse ?? vi.fn(async () => ({ parentPath: HOME, entries: [] })),
     },
@@ -213,7 +220,8 @@ describe("ProjectPicker with the new project switch", () => {
       await expect.element(page.getByText("Your projects")).toBeVisible();
       await expect.element(page.getByText("From your agents' history")).toBeVisible();
       await expect.element(page.getByText("Choose a folder…")).toBeVisible();
-      await expect.element(page.getByText("Opens Finder")).toBeVisible();
+      // A plain browser draws the app's own folder browser, not the system's.
+      await expect.element(page.getByText("Opens the file browser")).toBeVisible();
       // Nothing is picked, so adding without a chat is off and says why.
       await expect.element(page.getByTestId("new-project-add-without-chat")).toBeDisabled();
       await expect.element(page.getByText("Pick a folder first")).toBeVisible();
@@ -225,7 +233,7 @@ describe("ProjectPicker with the new project switch", () => {
       // Action labels use the text colour, not the muted one.
       const label = page.getByText("Choose a folder…").element();
       expect(getComputedStyle(label).color).not.toBe(
-        getComputedStyle(page.getByText("Opens Finder").element()).color,
+        getComputedStyle(page.getByText("Opens the file browser").element()).color,
       );
     } finally {
       await screen.unmount();
@@ -402,6 +410,196 @@ describe("ProjectPicker with the new project switch", () => {
       await vi.waitFor(() =>
         expect(onCreateProjectFromPath).toHaveBeenCalledExactlyOnceWith("/Volumes/work/ledger"),
       );
+    } finally {
+      await screen.unmount();
+    }
+  });
+});
+
+describe("typed paths", () => {
+  async function openWithBrowse(
+    browse: NativeApi["filesystem"]["browse"],
+    newFlow = flow(),
+    onCreateProjectFromPath = vi.fn(),
+  ) {
+    setFeatureFlagEnabled("new-project-picker", true);
+    installNativeApi({ browse });
+    const screen = await render(
+      <ProjectPicker newProjectFlow={newFlow} onCreateProjectFromPath={onCreateProjectFromPath} />,
+    );
+    await page.getByTestId("workspace-picker-trigger").click();
+    return { screen, onCreateProjectFromPath, newFlow };
+  }
+
+  it("a trailing separator picks the typed folder on Enter, not its first child", async () => {
+    const { screen, onCreateProjectFromPath } = await openWithBrowse(
+      vi.fn(async () => ({
+        parentPath: "/x/repo",
+        entries: [{ name: "src", fullPath: "/x/repo/src" }],
+      })),
+    );
+    try {
+      await page.getByTestId("new-project-search").fill("/x/repo/");
+      await expect.element(page.getByTestId("new-project-use-typed")).toHaveTextContent("/x/repo");
+      await userEvent.keyboard("{Enter}");
+      expect(onCreateProjectFromPath).toHaveBeenCalledExactlyOnceWith("/x/repo");
+    } finally {
+      await screen.unmount();
+    }
+  });
+
+  it("an existing folder without a trailing separator is the first row too", async () => {
+    const { screen, onCreateProjectFromPath } = await openWithBrowse(
+      vi.fn(async () => ({
+        parentPath: "/x",
+        entries: [
+          { name: "repo", fullPath: "/x/repo" },
+          { name: "repo-old", fullPath: "/x/repo-old" },
+        ],
+      })),
+    );
+    try {
+      await page.getByTestId("new-project-search").fill("/x/repo");
+      await expect.element(page.getByTestId("new-project-use-typed")).toBeVisible();
+      expect(page.getByTestId("new-project-create-folder").elements()).toHaveLength(0);
+      await userEvent.keyboard("{Enter}");
+      expect(onCreateProjectFromPath).toHaveBeenCalledExactlyOnceWith("/x/repo");
+    } finally {
+      await screen.unmount();
+    }
+  });
+
+  it("a typed path that only starts a folder name offers that folder and the create row", async () => {
+    const { screen, newFlow } = await openWithBrowse(
+      vi.fn(async () => ({ parentPath: "/x", entries: [{ name: "repo", fullPath: "/x/repo" }] })),
+    );
+    try {
+      await page.getByTestId("new-project-search").fill("/x/rep");
+      await expect.element(page.getByRole("option", { name: /^repo/ })).toBeVisible();
+      expect(page.getByTestId("new-project-use-typed").elements()).toHaveLength(0);
+      const create = page.getByTestId("new-project-create-folder");
+      await expect.element(create).toBeVisible();
+      await create.click();
+      expect(newFlow.onPickPendingProject).toHaveBeenCalledExactlyOnceWith({
+        root: "/x/rep",
+        createFolder: true,
+      });
+    } finally {
+      await screen.unmount();
+    }
+  });
+
+  it("an empty existing folder is picked, not reported as missing", async () => {
+    const { screen } = await openWithBrowse(
+      vi.fn(async () => ({ parentPath: "/x/empty", entries: [] })),
+    );
+    try {
+      await page.getByTestId("new-project-search").fill("/x/empty/");
+      await expect.element(page.getByTestId("new-project-use-typed")).toBeVisible();
+      expect(page.getByTestId("new-project-missing").elements()).toHaveLength(0);
+    } finally {
+      await screen.unmount();
+    }
+  });
+});
+
+describe("choose a folder and clone gates", () => {
+  it("closing the folder browser is a cancel, not an error", async () => {
+    setFeatureFlagEnabled("new-project-picker", true);
+    const pickFolder = vi.fn(async () => null);
+    installNativeApi({ pickFolder });
+    const screen = await render(<ProjectPicker newProjectFlow={flow()} />);
+    try {
+      await page.getByTestId("workspace-picker-trigger").click();
+      await page.getByTestId("new-project-choose-folder").click();
+      await vi.waitFor(() => expect(pickFolder).toHaveBeenCalledOnce());
+      expect(page.getByRole("alert").elements()).toHaveLength(0);
+    } finally {
+      await screen.unmount();
+    }
+  });
+
+  it("without a home folder the clone row is off and never names a literal ~", async () => {
+    setFeatureFlagEnabled("new-project-picker", true);
+    useWorkspacePathsStore.setState({ homeDir: null });
+    const newFlow = flow();
+    const screen = await render(<ProjectPicker newProjectFlow={newFlow} />);
+    try {
+      await page.getByTestId("workspace-picker-trigger").click();
+      await page.getByTestId("new-project-search").fill("acme/billing-worker");
+      const row = page.getByTestId("new-project-github-row");
+      await expect.element(row).toBeDisabled();
+      await expect.element(row).toHaveTextContent("Waiting for your home folder");
+      expect(row.element().textContent).not.toContain("~");
+      await userEvent.keyboard("{Enter}");
+      expect(newFlow.onPickPendingProject).not.toHaveBeenCalled();
+    } finally {
+      await screen.unmount();
+    }
+  });
+
+  it("without GitHub cloning on the server the clone row says why and cannot be picked", async () => {
+    setFeatureFlagEnabled("new-project-picker", true);
+    installNativeApi({ provisionFromGitHub: false });
+    const newFlow = flow();
+    const screen = await render(<ProjectPicker newProjectFlow={newFlow} />);
+    try {
+      await page.getByTestId("workspace-picker-trigger").click();
+      await page.getByTestId("new-project-search").fill("acme/billing-worker");
+      const row = page.getByTestId("new-project-github-row");
+      await expect.element(row).toBeDisabled();
+      await expect
+        .element(row)
+        .toHaveTextContent("Update the SpaceVibe server to add GitHub projects.");
+      expect(page.getByTestId("new-project-change-clone").elements()).toHaveLength(0);
+    } finally {
+      await screen.unmount();
+    }
+  });
+});
+
+describe("PendingProjectStrip", () => {
+  it("shows the clone's progress with Cancel and holds the clear button while it runs", async () => {
+    const onCancelClone = vi.fn();
+    const onClear = vi.fn();
+    const screen = await render(
+      <PendingProjectStrip
+        cloneProgress="Receiving objects: 40%"
+        onCancelClone={onCancelClone}
+        onClear={onClear}
+      />,
+    );
+    try {
+      await expect
+        .element(page.getByTestId("new-project-clone-progress"))
+        .toHaveTextContent("Receiving objects: 40%");
+      expect(page.getByText("Created when you send").elements()).toHaveLength(0);
+      await expect.element(page.getByTestId("new-project-clear")).toBeDisabled();
+      await page.getByTestId("new-project-cancel-clone").click();
+      expect(onCancelClone).toHaveBeenCalledOnce();
+      expect(onClear).not.toHaveBeenCalled();
+    } finally {
+      await screen.unmount();
+    }
+  });
+
+  it("without a running clone says the project is created on send", async () => {
+    const screen = await render(<PendingProjectStrip cloneProgress={null} onClear={vi.fn()} />);
+    try {
+      await expect.element(page.getByText("Created when you send")).toBeVisible();
+      expect(page.getByTestId("new-project-cancel-clone").elements()).toHaveLength(0);
+      await expect.element(page.getByTestId("new-project-clear")).toBeEnabled();
+    } finally {
+      await screen.unmount();
+    }
+  });
+
+  it("holds the Cancel button while a cancelled clone settles", async () => {
+    const screen = await render(
+      <PendingProjectStrip cloneProgress="Cancelling…" onCancelClone={vi.fn()} onClear={vi.fn()} />,
+    );
+    try {
+      await expect.element(page.getByTestId("new-project-cancel-clone")).toBeDisabled();
     } finally {
       await screen.unmount();
     }

@@ -29,7 +29,15 @@ import {
 } from "~/lib/icons";
 import { requestCreateProjectDialog } from "~/lib/hosts/workspaceFrame";
 import { readExecutionContext } from "~/lib/hosts/executionContext";
-import { buildPendingClone, type ProjectSuggestion } from "~/lib/newProjectPicker";
+import { useGitHubProvisioningAvailable } from "~/lib/githubProvisioningCapability";
+import { PENDING_CLONE_CANCELLING_MESSAGE } from "~/lib/pendingDraftProject";
+import {
+  buildPendingClone,
+  folderPickerDetailKey,
+  resolveTypedFolderRows,
+  type ProjectSuggestion,
+} from "~/lib/newProjectPicker";
+import { parseGitHubRepositoryInput } from "@spacevibe/shared/githubRepository";
 import {
   expandProjectHomePath,
   folderBrowseInput,
@@ -38,7 +46,7 @@ import {
   isFilesystemBrowseQuery,
   preferredPathSeparator,
 } from "~/lib/projectPaths";
-import { cn } from "~/lib/utils";
+import { cn, getNavigatorPlatform } from "~/lib/utils";
 import type { DraftPendingProject } from "../../composerDraftDomain";
 import { readNativeApi } from "../../nativeApi";
 import { useStore } from "../../store";
@@ -72,6 +80,10 @@ export interface NewProjectPickerProps {
   onClearPendingProject: () => void;
   /** "Add without a chat": creates the pending project at once. */
   onAddPendingWithoutChat: () => Promise<void>;
+  /** The running clone's progress line; null when nothing is cloning. */
+  cloneProgress?: string | null;
+  /** Cancels the running clone; the message and the pick stay. */
+  onCancelClone?: (() => void) | undefined;
   /** Folders from the agents' history that are not projects yet. */
   suggestions: readonly ProjectSuggestion[];
   /** Controlled open state, so the suggestion list can hide while the picker is open. */
@@ -89,8 +101,16 @@ type PickerRow =
       parentDisplay: string | null;
       completable: boolean;
     }
-  | { kind: "github"; key: string; pending: DraftPendingProject; repository: string }
+  | {
+      kind: "github";
+      key: string;
+      pending: DraftPendingProject | null;
+      repository: string;
+      /** Why the row cannot be used right now. */
+      disabledReason: string | null;
+    }
   | { kind: "changeClone"; key: string }
+  | { kind: "useTyped"; key: string; path: string; display: string }
   | { kind: "create"; key: string; path: string; parentDisplay: string }
   | { kind: "chooseFolder"; key: string }
   | { kind: "addWithoutChat"; key: string; disabled: boolean }
@@ -179,10 +199,18 @@ export const NewProjectPicker = memo(function NewProjectPicker(props: NewProject
 
   const trimmedQuery = deferredQuery.trim();
   const pathQuery = trimmedQuery.length > 0 && isFilesystemBrowseQuery(trimmedQuery);
-  const defaultCloneParent = homeDir ?? "~";
-  const effectiveCloneParent = cloneParent ?? defaultCloneParent;
+  const githubAvailable = useGitHubProvisioningAvailable();
+  // Never a literal "~": without a home folder the clone waits for a parent the user picks.
+  const effectiveCloneParent = cloneParent ?? homeDir;
+  const typedRepository = useMemo(
+    () => (pathQuery ? null : parseGitHubRepositoryInput(trimmedQuery)),
+    [pathQuery, trimmedQuery],
+  );
   const cloneCandidate = useMemo(
-    () => (pathQuery ? null : buildPendingClone(trimmedQuery, effectiveCloneParent)),
+    () =>
+      pathQuery || !effectiveCloneParent
+        ? null
+        : buildPendingClone(trimmedQuery, effectiveCloneParent),
     [effectiveCloneParent, pathQuery, trimmedQuery],
   );
 
@@ -222,16 +250,39 @@ export const NewProjectPicker = memo(function NewProjectPicker(props: NewProject
   const { rows, missingFolder } = useMemo(() => {
     const next: PickerRow[] = [];
     let missing: { parentKnown: boolean } | null = null;
-    const textFilter = trimmedQuery.length > 0 && !pathQuery && cloneCandidate === null;
-    if (cloneCandidate) {
+    const textFilter = trimmedQuery.length > 0 && !pathQuery && typedRepository === null;
+    if (typedRepository) {
       next.push({
         kind: "github",
         key: "github",
-        pending: cloneCandidate,
-        repository: cloneCandidate.clone.repository,
+        pending: githubAvailable ? cloneCandidate : null,
+        repository: typedRepository,
+        disabledReason: !githubAvailable
+          ? t("workspace:updateTheSpaceVibeServerToAddGitHubProjects")
+          : !effectiveCloneParent
+            ? t("workspace:newProject_homeUnknown")
+            : cloneCandidate
+              ? null
+              : t("workspace:newProject_noMatches"),
       });
-      next.push({ kind: "changeClone", key: "change-clone" });
+      if (githubAvailable) next.push({ kind: "changeClone", key: "change-clone" });
     } else if (pathQuery) {
+      const typed = currentBrowse
+        ? resolveTypedFolderRows({
+            typedPath: trimmedQuery,
+            hasTrailingSeparator: hasTrailingPathSeparator(trimmedQuery),
+            parentPath: currentBrowse.parentPath,
+            entries: currentBrowse.entries,
+          })
+        : null;
+      if (typed?.existingFolder) {
+        next.push({
+          kind: "useTyped",
+          key: "use-typed",
+          path: typed.existingFolder,
+          display: abbreviateHomePath(typed.existingFolder, homeDir),
+        });
+      }
       for (const entry of currentBrowse?.entries.slice(0, MAX_FOLDER_ROWS) ?? []) {
         const parent = getBrowseDirectoryPath(entry.fullPath);
         next.push({
@@ -243,18 +294,18 @@ export const NewProjectPicker = memo(function NewProjectPicker(props: NewProject
           completable: true,
         });
       }
-      if (currentBrowse && currentBrowse.entries.length === 0) {
-        const leafMissing = !hasTrailingPathSeparator(trimmedQuery);
-        missing = { parentKnown: currentBrowse.parentPath !== null && leafMissing };
-        if (missing.parentKnown && currentBrowse.parentPath) {
+      if (typed && !typed.existingFolder) {
+        // The typed folder is not there: offer to create it, beside any folders that only start
+        // with what was typed.
+        if (currentBrowse && currentBrowse.entries.length === 0) {
+          missing = { parentKnown: typed.createParent !== null };
+        }
+        if (typed.createParent) {
           next.push({
             kind: "create",
             key: "create-folder",
             path: trimTrailingSeparators(expandProjectHomePath(trimmedQuery, homeDir)),
-            parentDisplay: abbreviateHomePath(
-              trimTrailingSeparators(currentBrowse.parentPath),
-              homeDir,
-            ),
+            parentDisplay: abbreviateHomePath(trimTrailingSeparators(typed.createParent), homeDir),
           });
         }
       }
@@ -289,6 +340,8 @@ export const NewProjectPicker = memo(function NewProjectPicker(props: NewProject
   }, [
     cloneCandidate,
     currentBrowse,
+    effectiveCloneParent,
+    githubAvailable,
     hasPending,
     homeDir,
     isProjectSelectionMode,
@@ -298,12 +351,19 @@ export const NewProjectPicker = memo(function NewProjectPicker(props: NewProject
     projectRows,
     props.showResetToHome,
     props.suggestions,
+    t,
     trimmedQuery,
+    typedRepository,
   ]);
 
   const selectableIndexes = useMemo(
     () =>
-      rows.flatMap((row, index) => (row.kind === "addWithoutChat" && row.disabled ? [] : [index])),
+      rows.flatMap((row, index) =>
+        (row.kind === "addWithoutChat" && row.disabled) ||
+        (row.kind === "github" && row.disabledReason !== null)
+          ? []
+          : [index],
+      ),
     [rows],
   );
   const litRowIndex = selectableIndexes[Math.min(litIndex, selectableIndexes.length - 1)] ?? -1;
@@ -349,12 +409,9 @@ export const NewProjectPicker = memo(function NewProjectPicker(props: NewProject
         fail(error, t("workspace:projectPicker_unableToOpenFolderPicker"));
         return;
       }
-      if (!pickedPath) {
-        if (!hasNativeFolderPicker()) {
-          setErrorMessage(t("workspace:choosingAFolderNeedsTheDesktopApp"));
-        }
-        return;
-      }
+      // Nothing picked means the person closed the picker; outside the desktop app the same call
+      // opens the app's own folder browser.
+      if (!pickedPath) return;
       onPicked(pickedPath);
     },
     [fail, t],
@@ -379,8 +436,12 @@ export const NewProjectPicker = memo(function NewProjectPicker(props: NewProject
           pickFolderPath(row.path);
           return;
         case "github":
+          if (!row.pending || row.disabledReason) return;
           onPickPendingProject(row.pending);
           setOpen(false);
+          return;
+        case "useTyped":
+          pickFolderPath(row.path);
           return;
         case "changeClone":
           void chooseFolderWithDialog(setCloneParent);
@@ -533,20 +594,39 @@ export const NewProjectPicker = memo(function NewProjectPicker(props: NewProject
         );
       }
       case "github": {
-        const clone = row.pending.clone;
-        const target = clone ? abbreviateHomePath(row.pending.root, homeDir) : row.pending.root;
+        const target = row.pending ? abbreviateHomePath(row.pending.root, homeDir) : null;
         return (
           <button
             key={row.key}
             {...common}
+            disabled={row.disabledReason !== null}
+            title={row.disabledReason ?? undefined}
             data-testid="new-project-github-row"
             className={cn(ROW_CLASS_NAME, lit && ROW_LIT_CLASS_NAME)}
           >
             <GitHubMarkIcon className={ROW_ICON_CLASS_NAME} aria-hidden />
             <span className="max-w-[60%] shrink-0 truncate">{row.repository}</span>
-            <span className={cn(ROW_DETAIL_CLASS_NAME, "font-mono")}>
-              {t("workspace:newProject_cloneInto", { path: target })}
-            </span>
+            {row.disabledReason ? (
+              <span className={ROW_DETAIL_CLASS_NAME}>{row.disabledReason}</span>
+            ) : (
+              <span className={cn(ROW_DETAIL_CLASS_NAME, "font-mono")}>
+                {t("workspace:newProject_cloneInto", { path: target ?? "" })}
+              </span>
+            )}
+          </button>
+        );
+      }
+      case "useTyped": {
+        return (
+          <button
+            key={row.key}
+            {...common}
+            data-testid="new-project-use-typed"
+            className={cn(ROW_CLASS_NAME, lit && ROW_LIT_CLASS_NAME)}
+          >
+            <FolderIcon className={ROW_ICON_CLASS_NAME} aria-hidden />
+            <span className="min-w-0 truncate">{t("workspace:newProject_useFolder")}</span>
+            <span className={cn(ROW_DETAIL_CLASS_NAME, "font-mono")}>{row.display}</span>
           </button>
         );
       }
@@ -587,7 +667,14 @@ export const NewProjectPicker = memo(function NewProjectPicker(props: NewProject
           >
             <FolderIcon className={ROW_ICON_CLASS_NAME} aria-hidden />
             <span className="min-w-0 truncate">{t("workspace:newProject_chooseFolder")}</span>
-            <span className={ROW_DETAIL_CLASS_NAME}>{t("workspace:newProject_opensFinder")}</span>
+            <span className={ROW_DETAIL_CLASS_NAME}>
+              {t(
+                folderPickerDetailKey({
+                  nativePicker: hasNativeFolderPicker(),
+                  platform: getNavigatorPlatform(),
+                }),
+              )}
+            </span>
           </button>
         );
       case "addWithoutChat":
@@ -746,25 +833,70 @@ export const NewProjectPicker = memo(function NewProjectPicker(props: NewProject
         </PopoverPopup>
       </Popover>
       {pendingProject ? (
+        <PendingProjectStrip
+          cloneProgress={props.cloneProgress ?? null}
+          onCancelClone={props.onCancelClone}
+          onClear={onClearPendingProject}
+        />
+      ) : null}
+    </>
+  );
+});
+
+/**
+ * What follows a picked folder that is not a project yet: the "New project" chip, what happens
+ * next (or the running clone's progress with Cancel) and the button that drops the pick.
+ */
+export const PendingProjectStrip = memo(function PendingProjectStrip(props: {
+  cloneProgress: string | null;
+  onCancelClone?: (() => void) | undefined;
+  onClear: () => void;
+}) {
+  const { t } = useTranslation();
+  const cloning = props.cloneProgress !== null;
+  const cancelling = props.cloneProgress === PENDING_CLONE_CANCELLING_MESSAGE;
+  return (
+    <>
+      <span
+        data-testid="new-project-badge"
+        className="inline-flex h-5 shrink-0 items-center rounded-lg bg-foreground/5 px-2 text-ui-xs font-medium text-[var(--color-text-foreground)] dark:bg-foreground/12"
+      >
+        {t("workspace:newProject_badge")}
+      </span>
+      {cloning ? (
         <>
           <span
-            data-testid="new-project-badge"
-            className="inline-flex h-5 shrink-0 items-center rounded-lg bg-foreground/5 px-2 text-ui-xs font-medium text-[var(--color-text-foreground)] dark:bg-foreground/12"
+            role="status"
+            data-testid="new-project-clone-progress"
+            className="min-w-0 truncate text-ui-xs text-muted-foreground"
           >
-            {t("workspace:newProject_badge")}
+            {props.cloneProgress}
           </span>
-          <span className="min-w-0 truncate text-ui-xs text-muted-foreground">
-            {t("workspace:newProject_createdOnSend")}
-          </span>
-          <IconButton
-            label={t("workspace:newProject_dontUseFolder")}
-            data-testid="new-project-clear"
-            onClick={onClearPendingProject}
-          >
-            <XIcon className="size-4" aria-hidden />
-          </IconButton>
+          {props.onCancelClone ? (
+            <Button
+              variant="ghost"
+              size="sm"
+              data-testid="new-project-cancel-clone"
+              disabled={cancelling}
+              onClick={props.onCancelClone}
+            >
+              {t("workspace:cancelClone")}
+            </Button>
+          ) : null}
         </>
-      ) : null}
+      ) : (
+        <span className="min-w-0 truncate text-ui-xs text-muted-foreground">
+          {t("workspace:newProject_createdOnSend")}
+        </span>
+      )}
+      <IconButton
+        label={t("workspace:newProject_dontUseFolder")}
+        data-testid="new-project-clear"
+        disabled={cloning}
+        onClick={props.onClear}
+      >
+        <XIcon className="size-4" aria-hidden />
+      </IconButton>
     </>
   );
 });

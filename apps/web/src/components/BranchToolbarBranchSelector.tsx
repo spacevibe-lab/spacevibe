@@ -69,10 +69,15 @@ import {
   EnvironmentRowBody,
   EnvironmentRowChevron,
 } from "./chat/environment/EnvironmentRow";
-import { COMPOSER_TILE_NAME_CLASS_NAME, composerTileTriggerClassName } from "./chat/composerTiles";
+import {
+  COMPOSER_TILE_NAME_CLASS_NAME,
+  COMPOSER_TILE_STATIC_CLASS_NAME,
+  composerTileTriggerClassName,
+} from "./chat/composerTiles";
 import { ELEVATED_HOVER_SURFACE_CLASS_NAME } from "../surfaceStyles";
 import type { ThreadWorkspacePatch } from "../types";
 import { t, useTranslation } from "~/i18n";
+import { cn } from "~/lib/utils";
 
 /**
  * Where the selector is rendered. `toolbar` keeps the compact composer-footer pill;
@@ -94,6 +99,11 @@ interface BranchToolbarBranchSelectorProps {
   onCheckoutPullRequestRequest?: (reference: string) => void;
   onComposerFocusRequest?: () => void;
   variant?: BranchSelectorVariant;
+  /**
+   * Set while the draft's folder is not a project yet: the branch is shown, but nothing can be
+   * switched or created, because no git command may run in a folder before the first send.
+   */
+  readOnlyReason?: string | null;
 }
 
 type StashDiscardDialogState = {
@@ -396,6 +406,7 @@ export function BranchToolbarBranchSelector({
   onCheckoutPullRequestRequest,
   onComposerFocusRequest,
   variant: variantProp,
+  readOnlyReason = null,
 }: BranchToolbarBranchSelectorProps) {
   const { t, formatLocale } = useTranslation();
 
@@ -568,7 +579,7 @@ export function BranchToolbarBranchSelector({
 
   const selectBranch = (branch: GitBranch) => {
     const api = readNativeApi();
-    if (!api || !branchCwd || isBranchActionPending) return;
+    if (!api || !branchCwd || isBranchActionPending || readOnlyReason) return;
 
     // In new-worktree mode, selecting a branch sets the base branch.
     if (isSelectingWorktreeBase) {
@@ -647,7 +658,7 @@ export function BranchToolbarBranchSelector({
   const createBranch = (rawName: string) => {
     const name = rawName.trim();
     const api = readNativeApi();
-    if (!api || !branchCwd || !name || isBranchActionPending) return;
+    if (!api || !branchCwd || !name || isBranchActionPending || readOnlyReason) return;
 
     setIsBranchMenuOpen(false);
     onComposerFocusRequest?.();
@@ -870,6 +881,31 @@ export function BranchToolbarBranchSelector({
           </div>
         </div>
       </ComboboxItem>
+    );
+  }
+
+  if (readOnlyReason) {
+    return isPanel ? (
+      <div
+        data-testid="branch-selector-readonly"
+        title={readOnlyReason}
+        className={cn(ENVIRONMENT_ROW_CLASS_NAME, "cursor-default hover:bg-transparent")}
+      >
+        <EnvironmentRowBody
+          icon={<GitBranchIcon className={ENVIRONMENT_ROW_ICON_CLASS_NAME} />}
+          label={triggerLabel}
+        />
+      </div>
+    ) : (
+      <span
+        data-testid="branch-selector-readonly"
+        title={readOnlyReason}
+        className={cn(COMPOSER_TILE_STATIC_CLASS_NAME, COMPOSER_TILE_NAME_CLASS_NAME)}
+      >
+        <GitBranchIcon className="size-3.5 shrink-0 text-muted-foreground" />
+        <span className="min-w-0 flex-1 truncate text-left">{triggerLabel}</span>
+        <span className="sr-only">{readOnlyReason}</span>
+      </span>
     );
   }
 

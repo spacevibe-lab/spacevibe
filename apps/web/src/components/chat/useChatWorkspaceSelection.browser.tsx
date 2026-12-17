@@ -9,6 +9,7 @@ import {
   type ClientOrchestrationCommand,
   CommandId,
   ProjectId,
+  SpaceId,
   ThreadId,
   type NativeApi,
 } from "@spacevibe/contracts";
@@ -21,6 +22,7 @@ import { setFeatureFlagEnabled } from "../../featureFlags";
 import { resolvePendingDraftProject } from "../../lib/pendingDraftProject";
 import { promoteThreadCreate } from "../../lib/threadCreatePromotion";
 import { useProjectEnvironmentStore } from "../../projectEnvironmentStore";
+import { useSpacesUiStore } from "../../spacesUiStore";
 import { useStore } from "../../store";
 import type { Project, Thread } from "../../types";
 import { useChatWorkspaceSelection } from "./useChatWorkspaceSelection";
@@ -97,7 +99,10 @@ function draft() {
   return useComposerDraftStore.getState().draftThreadsByThreadId[THREAD_ID];
 }
 
-async function mountSelection(overrides?: { isHomeChatContainer?: boolean }) {
+async function mountSelection(overrides?: {
+  isHomeChatContainer?: boolean;
+  spaceId?: SpaceId | null;
+}) {
   const scheduleComposerFocus = vi.fn();
   const hook = await renderHook(() =>
     useChatWorkspaceSelection({
@@ -113,6 +118,7 @@ async function mountSelection(overrides?: { isHomeChatContainer?: boolean }) {
       composerEditorRef: { current: null },
       scheduleComposerFocus,
       newChatDefault: NEW_CHAT_DEFAULT,
+      ...(overrides?.spaceId !== undefined ? { spaceId: overrides.spaceId } : {}),
     }),
   );
   return { hook, scheduleComposerFocus };
@@ -138,6 +144,7 @@ describe("useChatWorkspaceSelection new project picker", () => {
   });
 
   afterEach(() => {
+    useSpacesUiStore.setState({ activeSpaceId: null });
     setFeatureFlagEnabled("new-project-picker", false);
     Reflect.deleteProperty(window, "nativeApi");
     vi.restoreAllMocks();
@@ -239,7 +246,7 @@ describe("useChatWorkspaceSelection new project picker", () => {
 
     hook.result.current.handlePickPendingProject({ root: "/work/missing", createFolder: true });
     await vi.waitFor(() =>
-      expect(draft()?.pendingProject).toEqual({ root: "/work/missing", createFolder: true }),
+      expect(draft()?.pendingProject).toMatchObject({ root: "/work/missing", createFolder: true }),
     );
     expect(draft()).toMatchObject({ workingDirectory: "/work/missing", envMode: "local" });
 
@@ -350,6 +357,62 @@ describe("useChatWorkspaceSelection new project picker", () => {
     expect(useComposerDraftStore.getState().draftsByThreadId[THREAD_ID]?.prompt).toBe(
       "Build me a thing",
     );
-    expect(draft()?.pendingProject).toEqual({ root: NEW_FOLDER, createFolder: false });
+    expect(draft()?.pendingProject).toMatchObject({ root: NEW_FOLDER, createFolder: false });
+  });
+
+  it("clearing the pick puts back the worktree, branch and workspace root the pick overwrote", async () => {
+    setFeatureFlagEnabled("new-project-picker", true);
+    useComposerDraftStore.getState().setDraftThreadContext(THREAD_ID, {
+      envMode: "worktree",
+      worktreePath: "/work/old/.worktrees/a",
+      branch: "feature/a",
+      workingDirectory: "/work/chosen-root",
+    });
+    const { hook } = await mountSelection();
+
+    hook.result.current.handlePickPendingProject({ root: NEW_FOLDER, createFolder: false });
+    await vi.waitFor(() => expect(draft()?.pendingProject).toBeDefined());
+    expect(draft()).toMatchObject({ envMode: "local", worktreePath: null, branch: null });
+
+    hook.result.current.handleClearPendingProject();
+    await vi.waitFor(() => expect(draft()?.pendingProject).toBeUndefined());
+    expect(draft()).toMatchObject({
+      envMode: "worktree",
+      worktreePath: "/work/old/.worktrees/a",
+      branch: "feature/a",
+      workingDirectory: "/work/chosen-root",
+    });
+  });
+
+  it("a worktree request while a folder is pending changes nothing", async () => {
+    setFeatureFlagEnabled("new-project-picker", true);
+    const { hook, scheduleComposerFocus } = await mountSelection();
+    hook.result.current.handlePickPendingProject({ root: NEW_FOLDER, createFolder: false });
+    await vi.waitFor(() => expect(draft()?.pendingProject).toBeDefined());
+    scheduleComposerFocus.mockClear();
+
+    hook.result.current.onEnvModeChange("worktree");
+
+    expect(draft()).toMatchObject({ envMode: "local", worktreePath: null });
+  });
+
+  it("records the active Space when the folder is picked, not when the message is sent", async () => {
+    setFeatureFlagEnabled("new-project-picker", true);
+    useSpacesUiStore.setState({ activeSpaceId: SpaceId.makeUnsafe("space-at-pick") });
+    const { hook } = await mountSelection();
+
+    await hook.result.current.handleCreateProjectFromPickerPath(NEW_FOLDER);
+    useSpacesUiStore.setState({ activeSpaceId: SpaceId.makeUnsafe("space-at-send") });
+
+    expect(draft()?.pendingProject?.spaceId).toBe("space-at-pick");
+  });
+
+  it("takes the Space an entry passes in over the active one", async () => {
+    setFeatureFlagEnabled("new-project-picker", true);
+    useSpacesUiStore.setState({ activeSpaceId: SpaceId.makeUnsafe("space-active") });
+    const { hook } = await mountSelection({ spaceId: SpaceId.makeUnsafe("space-header") });
+
+    hook.result.current.handlePickPendingProject({ root: NEW_FOLDER, createFolder: false });
+    await vi.waitFor(() => expect(draft()?.pendingProject?.spaceId).toBe("space-header"));
   });
 });

@@ -17,6 +17,7 @@ import {
   ProviderSkillReference,
   ProviderStartOptions,
   RuntimeMode,
+  SpaceId,
   ThreadId,
 } from "@spacevibe/contracts";
 import * as Schema from "effect/Schema";
@@ -40,6 +41,7 @@ import {
   type ComposerDraftStoreState,
   type ComposerPromptHistorySavedDraft,
   type ComposerThreadDraftState,
+  type DraftPendingProjectRestore,
   type DraftThreadEnvMode,
   type ModelSelectionByProviderInstance,
   type QueuedComposerTurn,
@@ -385,6 +387,16 @@ const PersistedDraftThreadState = Schema.Struct({
             repository: Schema.String,
             destinationParent: Schema.String,
             directoryName: Schema.String,
+          }),
+        ),
+        spaceId: Schema.optionalKey(Schema.NullOr(SpaceId)),
+        restore: Schema.optionalKey(
+          Schema.Struct({
+            envMode: DraftThreadEnvModeSchema,
+            worktreePath: Schema.NullOr(Schema.String),
+            branch: Schema.NullOr(Schema.String),
+            workingDirectory: Schema.NullOr(Schema.String),
+            lastKnownPr: Schema.NullOr(OrchestrationThreadPullRequest),
           }),
         ),
       }),
@@ -930,6 +942,40 @@ function normalizePersistedDraftThreads(
               directoryName: (rawPendingClone as Record<string, string>).directoryName!,
             }
           : undefined;
+      const rawRestore =
+        rawPendingProject && typeof rawPendingProject === "object"
+          ? ((rawPendingProject as Record<string, unknown>).restore as
+              | Record<string, unknown>
+              | null
+              | undefined)
+          : undefined;
+      let pendingRestore: DraftPendingProjectRestore | undefined;
+      if (rawRestore && typeof rawRestore === "object") {
+        let restoredPr: OrchestrationThreadPullRequest | null = null;
+        if (rawRestore.lastKnownPr && typeof rawRestore.lastKnownPr === "object") {
+          try {
+            restoredPr = Schema.decodeUnknownSync(OrchestrationThreadPullRequest)(
+              rawRestore.lastKnownPr,
+            );
+          } catch {
+            restoredPr = null;
+          }
+        }
+        const restoredWorktreePath =
+          typeof rawRestore.worktreePath === "string" ? rawRestore.worktreePath : null;
+        pendingRestore = {
+          envMode: normalizeDraftThreadEnvMode(rawRestore.envMode, restoredWorktreePath),
+          worktreePath: restoredWorktreePath,
+          branch: typeof rawRestore.branch === "string" ? rawRestore.branch : null,
+          workingDirectory:
+            typeof rawRestore.workingDirectory === "string" ? rawRestore.workingDirectory : null,
+          lastKnownPr: restoredPr,
+        };
+      }
+      const rawPendingSpaceId =
+        rawPendingProject && typeof rawPendingProject === "object"
+          ? (rawPendingProject as Record<string, unknown>).spaceId
+          : undefined;
       const pendingProject =
         rawPendingProject &&
         typeof rawPendingProject === "object" &&
@@ -939,6 +985,12 @@ function normalizePersistedDraftThreads(
               root: (rawPendingProject as Record<string, unknown>).root as string,
               createFolder: (rawPendingProject as Record<string, unknown>).createFolder === true,
               ...(pendingClone ? { clone: pendingClone } : {}),
+              ...(rawPendingSpaceId === null
+                ? { spaceId: null }
+                : typeof rawPendingSpaceId === "string" && rawPendingSpaceId.length > 0
+                  ? { spaceId: rawPendingSpaceId as SpaceId }
+                  : {}),
+              ...(pendingRestore ? { restore: pendingRestore } : {}),
             }
           : undefined;
       const promotedTo =

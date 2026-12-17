@@ -1,7 +1,8 @@
 import { MutationObserver, QueryClient, QueryObserver } from "@tanstack/react-query";
 import { describe, expect, it, vi } from "vitest";
 
-const { readWorkingTreeDiff, createDetachedWorktree } = vi.hoisted(() => ({
+const { readWorkingTreeDiff, createDetachedWorktree, removeWorktree } = vi.hoisted(() => ({
+  removeWorktree: vi.fn(async (_input: unknown) => undefined),
   readWorkingTreeDiff: vi.fn(async (input: { filePath?: string }) => ({
     patch: input.filePath ?? "all",
     truncated: false,
@@ -11,7 +12,7 @@ const { readWorkingTreeDiff, createDetachedWorktree } = vi.hoisted(() => ({
   })),
 }));
 vi.mock("../nativeApi", () => ({
-  ensureNativeApi: () => ({ git: { readWorkingTreeDiff, createDetachedWorktree } }),
+  ensureNativeApi: () => ({ git: { readWorkingTreeDiff, createDetachedWorktree, removeWorktree } }),
 }));
 import {
   gitQueryKeys,
@@ -22,6 +23,7 @@ import {
   isGitExpensiveReadCapacityError,
   gitMutationKeys,
   gitCreateDetachedWorktreeMutationOptions,
+  gitRemoveWorktreeMutationOptions,
   gitRunStackedActionMutationOptions,
   refreshGitActionAvailability,
   refreshGitQueriesForCwd,
@@ -626,5 +628,29 @@ describe("git expensive-read capacity retry", () => {
     expect(options.retry(0, new Error("network"))).toBe(true);
     expect(options.retry(3, new Error("network"))).toBe(false);
     expect(options.retryDelay(0, capacityError as never)).toBe(375);
+  });
+});
+
+describe("gitRemoveWorktreeMutationOptions", () => {
+  it("reclaims the temporary branch unless a caller opts out, as the delete confirm says", async () => {
+    const queryClient = new QueryClient();
+    const options = gitRemoveWorktreeMutationOptions({ queryClient });
+    const run = (variables: Record<string, unknown>) =>
+      options.mutationFn!(variables as never, undefined as never);
+
+    removeWorktree.mockClear();
+    await run({ cwd: "/repo", path: "/wt", force: true });
+    expect(removeWorktree).toHaveBeenLastCalledWith({
+      cwd: "/repo",
+      path: "/wt",
+      force: true,
+      reclaimTemporaryBranch: true,
+      archiveCleanup: undefined,
+    });
+
+    await run({ cwd: "/repo", path: "/wt", force: true, reclaimTemporaryBranch: false });
+    expect(removeWorktree).toHaveBeenLastCalledWith(
+      expect.objectContaining({ reclaimTemporaryBranch: false }),
+    );
   });
 });

@@ -2,18 +2,24 @@ import {
   type NativeApi,
   type OrchestrationShellSnapshot,
   type ProjectId,
+  type SpaceId,
   ThreadId,
 } from "@spacevibe/contracts";
 import { workspaceRootsEqual } from "@spacevibe/shared/threadWorkspace";
 import type { RefObject } from "react";
-import { useCallback } from "react";
+import { useCallback, useSyncExternalStore } from "react";
 import { newCommandId } from "~/lib/utils";
 import { readNativeApi } from "~/nativeApi";
 import type { NewChatDefault } from "../../appSettings";
 import { type DraftThreadEnvMode, useComposerDraftStore } from "../../composerDraftStore";
 import type { DraftPendingProject } from "../../composerDraftDomain";
 import { DEV_SWITCHES_AVAILABLE, useFeatureFlags } from "../../featureFlags";
-import { addPendingProjectWithoutChat } from "../../lib/pendingDraftProject";
+import {
+  addPendingProjectWithoutChat,
+  cancelPendingDraftProject,
+  readPendingCloneProgress,
+  subscribePendingCloneProgress,
+} from "../../lib/pendingDraftProject";
 import { ensureHomeChatProject } from "../../lib/chatProjects";
 import {
   PROJECT_CREATE_EXISTING_SYNC_ERROR,
@@ -21,6 +27,7 @@ import {
   createOrRecoverProjectFromPath,
 } from "../../lib/projectCreation";
 import { useProjectEnvironmentStore } from "../../projectEnvironmentStore";
+import { readActiveSpaceId } from "../../spacesUiStore";
 import { useStore } from "../../store";
 import type { Project, Thread } from "../../types";
 import { useWorkspacePathsStore } from "../../workspacePathsStore";
@@ -76,6 +83,11 @@ interface ChatWorkspaceSelectionInput {
   composerEditorRef: RefObject<ComposerPromptEditorHandle | null>;
   scheduleComposerFocus: () => void;
   newChatDefault: NewChatDefault;
+  /**
+   * The Space a picked folder's project is filed in. Without it the active Space at pick time
+   * is recorded, so a sidebar "+" on a Space header can open the picker for that Space.
+   */
+  spaceId?: SpaceId | null;
 }
 
 export function useChatWorkspaceSelection({
@@ -91,6 +103,7 @@ export function useChatWorkspaceSelection({
   composerEditorRef,
   scheduleComposerFocus,
   newChatDefault,
+  spaceId: pickSpaceId,
 }: ChatWorkspaceSelectionInput) {
   const syncServerShellSnapshot = useStore((store) => store.syncServerShellSnapshot);
   const setStoreThreadWorkspace = useStore((store) => store.setThreadWorkspace);
@@ -111,8 +124,8 @@ export function useChatWorkspaceSelection({
   const onEnvModeChange = useCallback(
     (mode: DraftThreadEnvMode) => {
       // A worktree needs a real project, so a picked folder stays local until the first send.
+      // The control is disabled with that reason while a folder is pending; this only guards it.
       if (hasPendingProject) {
-        scheduleComposerFocus();
         return;
       }
       if (activeProject) {
@@ -369,6 +382,12 @@ export function useChatWorkspaceSelection({
     ],
   );
 
+  // The Space is recorded when the folder is picked, not when the message is sent.
+  const resolvePickSpaceId = useCallback(
+    (): SpaceId | null => (pickSpaceId !== undefined ? pickSpaceId : readActiveSpaceId()),
+    [pickSpaceId],
+  );
+
   const handleCreateProjectFromPickerPath = useCallback(
     async (workspaceRoot: string) => {
       if (!isLocalDraftThread) {
@@ -392,7 +411,11 @@ export function useChatWorkspaceSelection({
 
       if (newProjectPickerEnabled) {
         // Nothing is created for the folder yet: the first send (or "Add without a chat") does it.
-        setDraftPendingProject(threadId, { root: workspaceRoot, createFolder: false });
+        setDraftPendingProject(threadId, {
+          root: workspaceRoot,
+          createFolder: false,
+          spaceId: resolvePickSpaceId(),
+        });
         scheduleComposerFocus();
         return;
       }
@@ -421,6 +444,7 @@ export function useChatWorkspaceSelection({
       moveEmptyDraftToLocalProject,
       newChatDefault,
       newProjectPickerEnabled,
+      resolvePickSpaceId,
       scheduleComposerFocus,
       setDraftPendingProject,
       syncServerShellSnapshot,
@@ -434,15 +458,34 @@ export function useChatWorkspaceSelection({
       if (!isLocalDraftThread) {
         return;
       }
-      setDraftPendingProject(threadId, pending);
+      setDraftPendingProject(
+        threadId,
+        pending.spaceId !== undefined ? pending : { ...pending, spaceId: resolvePickSpaceId() },
+      );
       scheduleComposerFocus();
     },
-    [isLocalDraftThread, scheduleComposerFocus, setDraftPendingProject, threadId],
+    [
+      isLocalDraftThread,
+      resolvePickSpaceId,
+      scheduleComposerFocus,
+      setDraftPendingProject,
+      threadId,
+    ],
+  );
+  const pendingCloneProgress = useSyncExternalStore(
+    subscribePendingCloneProgress,
+    () => readPendingCloneProgress(threadId),
+    () => null,
   );
   const handleClearPendingProject = useCallback(() => {
+    // While the clone runs the pick stays; Cancel stops the clone first.
+    if (readPendingCloneProgress(threadId) !== null) return;
     setDraftPendingProject(threadId, null);
     scheduleComposerFocus();
   }, [scheduleComposerFocus, setDraftPendingProject, threadId]);
+  const handleCancelPendingClone = useCallback(() => {
+    cancelPendingDraftProject(threadId);
+  }, [threadId]);
   const handleAddPendingProjectWithoutChat = useCallback(async () => {
     await addPendingProjectWithoutChat({ threadId, newChatDefault });
   }, [newChatDefault, threadId]);
@@ -456,6 +499,8 @@ export function useChatWorkspaceSelection({
     handlePickPendingProject,
     handleClearPendingProject,
     handleAddPendingProjectWithoutChat,
+    handleCancelPendingClone,
+    pendingCloneProgress,
     pendingProject: isLocalDraftThread ? (draftThread?.pendingProject ?? null) : null,
   };
 }

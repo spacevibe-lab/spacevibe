@@ -1,18 +1,22 @@
 import { Schema } from "effect";
 import { ProviderKind } from "./orchestration";
 
+// Confirms cross the desktop IPC boundary, so every text field is bounded.
+const ConfirmText = (maxLength: number) => Schema.String.check(Schema.isMaxLength(maxLength));
+const ConfirmLabel = Schema.String.check(Schema.isNonEmpty(), Schema.isMaxLength(80));
+
 /** The thing a confirm acts on, shown under the body so the owner sees what is affected. */
 export const ConfirmItem = Schema.Union([
   Schema.Struct({
     kind: Schema.Literal("thread"),
-    title: Schema.String,
+    title: ConfirmText(1_000),
     provider: Schema.optional(ProviderKind),
-    branch: Schema.optional(Schema.NullOr(Schema.String)),
+    branch: Schema.optional(Schema.NullOr(ConfirmText(255))),
   }),
   Schema.Struct({
     kind: Schema.Literal("path"),
-    path: Schema.String,
-    branch: Schema.optional(Schema.NullOr(Schema.String)),
+    path: ConfirmText(4_096),
+    branch: Schema.optional(Schema.NullOr(ConfirmText(255))),
   }),
 ]);
 export type ConfirmItem = typeof ConfirmItem.Type;
@@ -22,12 +26,12 @@ export type ConfirmItem = typeof ConfirmItem.Type;
  * `api.dialogs.confirm` also still accepts a plain string.
  */
 export const ConfirmRequest = Schema.Struct({
-  title: Schema.String,
-  body: Schema.optional(Schema.String),
+  title: ConfirmText(1_000),
+  body: Schema.optional(ConfirmText(8_000)),
   item: Schema.optional(ConfirmItem),
-  confirmLabel: Schema.String,
+  confirmLabel: ConfirmLabel,
   /** Defaults to "Cancel". */
-  cancelLabel: Schema.optional(Schema.String),
+  cancelLabel: Schema.optional(ConfirmLabel),
   /** Opens with focus on Cancel, so Enter alone never confirms. */
   destructive: Schema.optional(Schema.Boolean),
 });

@@ -32,7 +32,13 @@ beforeEach(() => {
 afterEach(async () => {
   setFeatureFlagEnabled("in-app-confirm", false);
   window.localStorage.removeItem(FLAG_STORAGE_KEY);
-  // Leave nothing mounted for the next test.
+  // Answer what a test left open, so the confirm queue is empty for the next test. Removing
+  // the host would leave its confirm pending and hold every later confirm back.
+  while (document.querySelector("[role='alertdialog']")) {
+    await userEvent.keyboard("{Escape}");
+    await dialogGone();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  }
   for (const host of document.querySelectorAll("[data-slot='in-app-confirm-host']")) host.remove();
   vi.restoreAllMocks();
 });
@@ -158,6 +164,26 @@ describe("in-app confirm", () => {
     await userEvent.keyboard("{Enter}");
 
     await expect(answer).resolves.toBe(true);
+    await dialogGone();
+  });
+
+  it("shows two confirms requested together one at a time, in order", async () => {
+    const first = showConfirmDialogFallback({ ...threadRequest("First"), title: "First?" });
+    const second = showConfirmDialogFallback({ ...threadRequest("Second"), title: "Second?" });
+
+    await expect.element(page.getByRole("alertdialog", { name: "First?" })).toBeVisible();
+    expect(document.querySelectorAll("[role='alertdialog']")).toHaveLength(1);
+    expect(document.querySelector("[role='alertdialog'][aria-label='Second?']")).toBeNull();
+
+    // Escape answers the dialog on screen, which is the first one.
+    await expect.poll(activeLabel).toBe("Cancel");
+    await userEvent.keyboard("{Escape}");
+    await expect(first).resolves.toBe(false);
+
+    await expect.element(page.getByRole("alertdialog", { name: "Second?" })).toBeVisible();
+    expect(document.querySelectorAll("[role='alertdialog']")).toHaveLength(1);
+    await userEvent.keyboard("{Tab}{Enter}");
+    await expect(second).resolves.toBe(true);
     await dialogGone();
   });
 
