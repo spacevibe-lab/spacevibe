@@ -12,6 +12,9 @@ import { isDesktopPresentation } from "~/lib/hosts/workspacePresentation";
 import { readWorkspaceFrame } from "./lib/hosts/workspaceFrame";
 import { readDesktopWindowTranslucency } from "./lib/desktopWindowTranslucency";
 import { installGlassOverlayCutout } from "./lib/glassOverlayCutout";
+import { resetThreadTabsDefaultOnce } from "./threadTabsDefaultReset";
+
+resetThreadTabsDefaultOnce(window.localStorage);
 
 const router = getRouter(appHistory);
 // Start loading the active chat route chunk immediately before the first React

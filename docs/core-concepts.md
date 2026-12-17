@@ -37,7 +37,7 @@ decoration pauses while its chat is hidden.
   is a fixed column of icon tabs for Home, Spaces, Tasks, Code review, Canvas, Automations, and
   Settings, with the thread panel beside it and the route shown as a card inset from the window.
   Open saved threads appear as tabs across the top of the chat when **Show open threads as tabs in the chat header** is on
-  (Settings › Layout; off for new profiles). Unsent drafts stay out of
+  (Settings › Layout; off by default). Unsent drafts stay out of
   the tab strip until they become saved threads on the first send. Saved tabs remain
   available to return to while an unsent draft is on screen, including in the editor view.
   The command palette searches titles, project metadata, and settled user/assistant messages
