@@ -15994,6 +15994,54 @@ describe("ChatView transcript geometry (full app)", () => {
     await vi.waitFor(() => expect(strip()?.querySelectorAll("[data-surface-tab]")).toHaveLength(2));
   });
 
+  it("gives a terminal-first thread the same strip, opened maximized", async () => {
+    await using mounted = await mountChatView({
+      viewport: DEFAULT_VIEWPORT,
+      snapshot: createSnapshotForTargetUser({
+        targetMessageId: MessageId.makeUnsafe("terminal-first-strip"),
+        targetText: "Terminal-first strip",
+      }),
+      configureFixture: (nextFixture) => {
+        nextFixture.serverConfig = {
+          ...nextFixture.serverConfig,
+          keybindings: [
+            {
+              command: "terminal.toggle",
+              shortcut: {
+                key: "j",
+                metaKey: false,
+                ctrlKey: false,
+                shiftKey: false,
+                altKey: false,
+                modKey: true,
+              },
+            },
+          ],
+        };
+      },
+    });
+    void mounted;
+    const strip = () => document.querySelector<HTMLElement>("[data-terminal-strip]");
+
+    await waitForServerConfigToApply();
+    useTerminalStateStore.getState().openTerminalThreadPage(THREAD_ID, { terminalOnly: true });
+    await vi.waitFor(() => expect(strip()?.dataset.terminalStrip).toBe("maximized"));
+    await expect.element(page.getByLabelText("New terminal", { exact: true })).toBeVisible();
+    await expect.element(page.getByLabelText("Hide terminal", { exact: true })).toBeVisible();
+
+    await page.getByLabelText("Restore terminal", { exact: true }).click();
+    await vi.waitFor(() => expect(strip()?.dataset.terminalStrip).toBe("strip"));
+    expect(Math.round(strip()!.getBoundingClientRect().height)).toBe(240);
+
+    await page.getByLabelText("Maximize terminal", { exact: true }).click();
+    await vi.waitFor(() => expect(strip()?.dataset.terminalStrip).toBe("maximized"));
+    await page.getByLabelText("Hide terminal", { exact: true }).click();
+    await vi.waitFor(() => expect(strip()).toBeNull());
+
+    await dispatchConfiguredShortcutWhenReady(window, { key: "j" });
+    await vi.waitFor(() => expect(strip()?.dataset.terminalStrip).toBe("strip"));
+  });
+
   it("leaves the keyboard in the terminal strip when the composer becomes enabled again", async () => {
     const requestId = ApprovalRequestId.makeUnsafe("approval-terminal-strip-focus");
     const snapshot = createSnapshotForTargetUser({

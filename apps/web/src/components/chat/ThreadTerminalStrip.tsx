@@ -54,8 +54,8 @@ export function ThreadTerminalStrip(props: {
   visible: boolean;
   maximized: boolean;
   /**
-   * Terminal-first threads and the editor rail: the terminal is the whole column, on the
-   * pane's own surface. They get the tab row only once the thread has several shells.
+   * The editor rail: the terminal is the whole rail, on the pane's own surface, and gets the
+   * tab row only once the thread has several shells.
    */
   fillsColumn: boolean;
   autoFocus: boolean;

@@ -221,69 +221,72 @@ describe("useChatTerminalController", () => {
     expect(terminalHarness.actions.newTerminal).not.toHaveBeenCalled();
   });
 
-  it("opens another tab when the terminal is already on screen", () => {
-    terminalHarness.terminalState = {
-      ...terminalHarness.makeTerminalState(["terminal-1"]),
-      entryPoint: "chat" as never,
-      presentationMode: "workspace" as never,
-    };
-    render().createTerminalFromShortcut();
-    expect(terminalHarness.actions.addTerminal).toHaveBeenCalledWith(THREAD_ID, "terminal-new");
-    expect(render().terminalFocusRequestId).toBe(1);
-  });
-
-  it("reopens a chat thread's terminal as the strip, even if it was maximized before", () => {
-    terminalHarness.terminalState = {
-      ...terminalHarness.makeTerminalState(["terminal-1"]),
-      entryPoint: "chat" as never,
-      terminalOpen: false,
-      presentationMode: "workspace" as never,
-      workspaceLayout: "terminal-only" as never,
-    };
-    render().toggleTerminalVisibility();
-    expect(terminalHarness.actions.setTerminalWorkspaceLayout).toHaveBeenCalledWith(
-      THREAD_ID,
-      "both",
-    );
-    expect(terminalHarness.actions.setTerminalPresentationMode).toHaveBeenCalledWith(
-      THREAD_ID,
-      "workspace",
-    );
-  });
-
-  it.each(["terminal-first thread", "editor rail"])(
-    "keeps one full-column terminal in a %s",
-    (kind) => {
-      const isEditorRail = kind === "editor rail";
+  it.each(["chat", "terminal"])(
+    "opens another tab in a %s thread with its terminal on screen",
+    (entryPoint) => {
       terminalHarness.terminalState = {
         ...terminalHarness.makeTerminalState(["terminal-1"]),
-        entryPoint: (isEditorRail ? "chat" : "terminal") as never,
+        entryPoint: entryPoint as never,
         presentationMode: "workspace" as never,
       };
-      render(false, isEditorRail).createTerminalFromShortcut();
-      expect(terminalHarness.actions.addTerminal).not.toHaveBeenCalled();
-      expect(terminalHarness.actions.setTerminalWorkspaceTab).toHaveBeenCalledWith(
+      render().createTerminalFromShortcut();
+      expect(terminalHarness.actions.addTerminal).toHaveBeenCalledWith(THREAD_ID, "terminal-new");
+      expect(render().terminalFocusRequestId).toBe(1);
+    },
+  );
+
+  it.each(["chat", "terminal"])(
+    "reopens a %s thread's terminal as the strip, even if it was maximized before",
+    (entryPoint) => {
+      terminalHarness.terminalState = {
+        ...terminalHarness.makeTerminalState(["terminal-1"]),
+        entryPoint: entryPoint as never,
+        terminalOpen: false,
+        presentationMode: "workspace" as never,
+        workspaceLayout: "terminal-only" as never,
+      };
+      render().toggleTerminalVisibility();
+      expect(terminalHarness.actions.setTerminalWorkspaceLayout).toHaveBeenCalledWith(
         THREAD_ID,
-        "terminal",
+        "both",
+      );
+      expect(terminalHarness.actions.setTerminalPresentationMode).toHaveBeenCalledWith(
+        THREAD_ID,
+        "workspace",
       );
     },
   );
+
+  it("opens no tab from the shortcut in the editor rail", () => {
+    terminalHarness.terminalState = {
+      ...terminalHarness.makeTerminalState(["terminal-1"]),
+      entryPoint: "chat" as never,
+      presentationMode: "workspace" as never,
+    };
+    render(false, true).createTerminalFromShortcut();
+    expect(terminalHarness.actions.addTerminal).not.toHaveBeenCalled();
+    expect(terminalHarness.actions.setTerminalWorkspaceTab).toHaveBeenCalledWith(
+      THREAD_ID,
+      "terminal",
+    );
+  });
 
   it.each([
     ["strip while the chat has the keyboard", "chat", "both", "chat", false, true, false],
     ["maximized terminal", "chat", "terminal-only", "terminal", false, true, true],
     ["editor rail on its chat tab", "chat", "both", "chat", true, false, false],
     ["editor rail on its terminal tab", "chat", "both", "terminal", true, true, true],
-    ["terminal-first thread on its chat tab", "terminal", "both", "chat", false, false, false],
     [
-      "terminal-first thread on its terminal tab",
+      "terminal-first thread as created",
       "terminal",
-      "both",
+      "terminal-only",
       "terminal",
       false,
       true,
       true,
     ],
+    ["terminal-first thread after Restore", "terminal", "both", "terminal", false, true, false],
+    ["terminal-first thread on its chat tab", "terminal", "both", "chat", false, true, false],
   ])("shows the %s", (_case, entryPoint, layout, tab, isEditorRail, visible, maximized) => {
     terminalHarness.terminalState = {
       ...terminalHarness.makeTerminalState(["terminal-1"]),

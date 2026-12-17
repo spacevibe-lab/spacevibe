@@ -89,9 +89,10 @@ export function useChatTerminalController({
     terminalWorkspaceOpen &&
     (terminalState.workspaceLayout === "terminal-only" ||
       terminalState.workspaceActiveTab === "terminal");
-  // A chat thread gets the strip, which stays on screen while the chat has the keyboard.
-  // Terminal-first threads and the editor's chat rail keep the full-column terminal.
-  const terminalFillsColumn = isEditorRail || terminalState.entryPoint === "terminal";
+  // The terminal is a strip that stays on screen while the chat has the keyboard; a
+  // terminal-first thread only starts with it maximized. The editor's chat rail has no room
+  // to split, so there the terminal fills the rail.
+  const terminalFillsColumn = isEditorRail;
   const terminalVisible = terminalFillsColumn
     ? terminalWorkspaceTerminalTabActive
     : terminalWorkspaceOpen;
@@ -130,16 +131,11 @@ export function useChatTerminalController({
     [activeThreadId, setWorkspaceTabInStore],
   );
   const showTerminal = useCallback(() => {
-    // A chat thread always reopens as the strip, even if it was maximized when last closed.
-    if (terminalState.entryPoint === "chat") setTerminalWorkspaceLayout("both");
+    // Reopens as the strip, even if it was maximized when last closed.
+    if (!isEditorRail) setTerminalWorkspaceLayout("both");
     setTerminalPresentationMode("workspace");
     requestTerminalFocus();
-  }, [
-    requestTerminalFocus,
-    setTerminalPresentationMode,
-    setTerminalWorkspaceLayout,
-    terminalState.entryPoint,
-  ]);
+  }, [isEditorRail, requestTerminalFocus, setTerminalPresentationMode, setTerminalWorkspaceLayout]);
   const focusTerminal = useCallback(() => {
     setTerminalWorkspaceTab("terminal");
     requestTerminalFocus();
