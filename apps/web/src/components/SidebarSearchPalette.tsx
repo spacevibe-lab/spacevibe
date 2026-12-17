@@ -76,7 +76,6 @@ import {
   CommandGroup,
   CommandGroupLabel,
   CommandItem,
-  CommandList,
   CommandStatus,
 } from "./ui/command";
 import { Button } from "./ui/button";
@@ -92,14 +91,19 @@ import {
   settingsSectionLabel,
 } from "~/settingsSearchIndex";
 import { t, useTranslation } from "~/i18n";
+import { swapVerticalArrowsForBottomInput } from "./paletteKeys";
 import {
+  PALETTE_GROUP_CLASS,
   PALETTE_GROUP_LABEL_CLASS,
   PALETTE_ICON_CLASS,
   PALETTE_INPUT_CLASS,
   PALETTE_ITEM_CLASS,
   PALETTE_KBD_CLASS,
+  PALETTE_LIST_CLASS,
   PALETTE_META_CLASS,
+  PALETTE_SCROLLER_CLASS,
   PALETTE_STATUS_CLASS,
+  PALETTE_STATUS_ORDER_CLASS,
   PALETTE_TEXT_CLASS,
 } from "./sidebarSearchPaletteStyles";
 
@@ -761,7 +765,7 @@ export function SidebarSearchPalette(props: SidebarSearchPaletteProps) {
 
   return (
     <CommandDialog open={props.open} onOpenChange={props.onOpenChange}>
-      <CommandDialogPopup className="max-w-lg rounded-3xl border-transparent before:rounded-[calc(var(--radius-3xl)-1px)] before:shadow-none dark:before:shadow-none">
+      <CommandDialogPopup placement="composer">
         {props.mode === "import" && !importOtherAgents ? (
           <ImportChatPanel
             onBack={() => props.onModeChange("search")}
@@ -910,7 +914,7 @@ export function SidebarSearchPalette(props: SidebarSearchPaletteProps) {
             </div>
           </div>
         ) : props.mode === "import-projects" ? (
-          <Command autoHighlight="always" mode="none">
+          <Command autoHighlight="always" loopFocus={false} mode="none">
             <div className="flex items-center ps-2">
               <Button
                 size="icon"
@@ -931,6 +935,7 @@ export function SidebarSearchPalette(props: SidebarSearchPaletteProps) {
                 value={query}
                 onChange={(event) => setQuery(event.currentTarget.value)}
                 onKeyDown={(event) => {
+                  swapVerticalArrowsForBottomInput(event);
                   if (event.key === "Backspace" && query.length === 0) {
                     event.preventDefault();
                     props.onModeChange("search");
@@ -938,41 +943,43 @@ export function SidebarSearchPalette(props: SidebarSearchPaletteProps) {
                 }}
               />
             </div>
-            <CommandList className="max-h-[min(30rem,60vh)] not-empty:px-1.5 not-empty:pt-0 not-empty:pb-2">
-              {importProjectsSources.length > 0 ? (
-                <CommandGroup>
-                  <CommandGroupLabel className={PALETTE_GROUP_LABEL_CLASS}>
-                    <span>{t("workspace:importProjects")}</span>
-                  </CommandGroupLabel>
-                  {importProjectsSources.map((source) => (
-                    <CommandItem
-                      key={source.id}
-                      value={`import-projects:${source.id}`}
-                      className={PALETTE_ITEM_CLASS}
-                      onMouseDown={(event) => {
-                        event.preventDefault();
-                      }}
-                      onClick={() => {
-                        props.onOpenChange(false);
-                        props.onImportProjects(source.providers);
-                      }}
-                    >
-                      <span className="flex shrink-0 items-center gap-1">
-                        {source.providers.map((provider) => (
-                          <SharedProviderIcon
-                            key={provider}
-                            provider={provider}
-                            className={PALETTE_ICON_CLASS}
-                          />
-                        ))}
-                      </span>
-                      <span className={PALETTE_TEXT_CLASS}>{t(source.labelKey)}</span>
-                    </CommandItem>
-                  ))}
-                </CommandGroup>
-              ) : null}
-            </CommandList>
-            <CommandStatus className="p-0">
+            <div className={PALETTE_SCROLLER_CLASS}>
+              <AutocompletePrimitive.List className={PALETTE_LIST_CLASS}>
+                {importProjectsSources.length > 0 ? (
+                  <CommandGroup className={PALETTE_GROUP_CLASS}>
+                    <CommandGroupLabel className={PALETTE_GROUP_LABEL_CLASS}>
+                      <span>{t("workspace:importProjects")}</span>
+                    </CommandGroupLabel>
+                    {importProjectsSources.map((source) => (
+                      <CommandItem
+                        key={source.id}
+                        value={`import-projects:${source.id}`}
+                        className={PALETTE_ITEM_CLASS}
+                        onMouseDown={(event) => {
+                          event.preventDefault();
+                        }}
+                        onClick={() => {
+                          props.onOpenChange(false);
+                          props.onImportProjects(source.providers);
+                        }}
+                      >
+                        <span className="flex shrink-0 items-center gap-1">
+                          {source.providers.map((provider) => (
+                            <SharedProviderIcon
+                              key={provider}
+                              provider={provider}
+                              className={PALETTE_ICON_CLASS}
+                            />
+                          ))}
+                        </span>
+                        <span className={PALETTE_TEXT_CLASS}>{t(source.labelKey)}</span>
+                      </CommandItem>
+                    ))}
+                  </CommandGroup>
+                ) : null}
+              </AutocompletePrimitive.List>
+            </div>
+            <CommandStatus className={cn("p-0", PALETTE_STATUS_ORDER_CLASS)}>
               {importProjectsSources.length === 0 ? (
                 <div className={PALETTE_STATUS_CLASS}>{t("workspace:noMatchingImportSource")}</div>
               ) : null}
@@ -982,6 +989,7 @@ export function SidebarSearchPalette(props: SidebarSearchPaletteProps) {
           <>
             <Command
               autoHighlight={isBrowsing ? false : "always"}
+              loopFocus={false}
               mode="none"
               onItemHighlighted={(value) => {
                 setHighlightedItemValue(typeof value === "string" ? value : null);
@@ -1002,7 +1010,10 @@ export function SidebarSearchPalette(props: SidebarSearchPaletteProps) {
                   }
                   value={query}
                   onChange={(event) => setQuery(event.currentTarget.value)}
-                  onKeyDown={handleBrowseInputKeyDown}
+                  onKeyDown={(event) => {
+                    swapVerticalArrowsForBottomInput(event);
+                    handleBrowseInputKeyDown(event);
+                  }}
                 />
                 {isBrowsing ? (
                   <Button
@@ -1039,328 +1050,334 @@ export function SidebarSearchPalette(props: SidebarSearchPaletteProps) {
                   </Button>
                 ) : null}
               </div>
-              <CommandList className="max-h-[min(30rem,60vh)] not-empty:px-1.5 not-empty:pt-0 not-empty:pb-2">
-                {canBrowse && (canBrowseUp || filteredBrowseEntries.length > 0) ? (
-                  <CommandGroup>
-                    {canBrowseUp ? (
-                      <CommandItem
-                        key="browse-up"
-                        value="__browse_up__"
-                        className={PALETTE_ITEM_CLASS}
-                        onMouseDown={(event) => {
-                          event.preventDefault();
-                        }}
-                        onClick={() => {
-                          if (browseParentPath) setQuery(browseParentPath);
-                        }}
-                      >
-                        <CornerLeftUpIcon className={PALETTE_ICON_CLASS} />
-                        <span className={PALETTE_TEXT_CLASS}>..</span>
-                      </CommandItem>
-                    ) : null}
-                    {filteredBrowseEntries.map((entry) => (
-                      <CommandItem
-                        key={entry.fullPath}
-                        value={`folder:${entry.fullPath}`}
-                        className={PALETTE_ITEM_CLASS}
-                        onMouseDown={(event) => {
-                          event.preventDefault();
-                        }}
-                        onClick={() => setQuery(appendBrowsePathSegment(query, entry.name))}
-                      >
-                        <FolderIcon className={PALETTE_ICON_CLASS} />
-                        <span className={PALETTE_TEXT_CLASS}>{entry.name}</span>
-                      </CommandItem>
-                    ))}
-                  </CommandGroup>
-                ) : null}
-
-                {/* Recent threads lead when idle (mirrors the Ctrl+Tab switcher order);
-                    with a query the group turns into the thread matches. */}
-                {!isBrowsing && matchedThreads.length > 0 ? (
-                  <CommandGroup>
-                    <CommandGroupLabel className={PALETTE_GROUP_LABEL_CLASS}>
-                      <span>{query ? t("chat:views_threads") : t("workspace:recentChats")}</span>
-                    </CommandGroupLabel>
-                    {matchedThreads.map(({ id, matchKind, messageMatchCount, snippet, thread }) => {
-                      const matchLabel = threadMatchLabel({ matchKind, messageMatchCount });
-                      const normalizedQuery = trimmedQuery.replaceAll(/\s+/g, " ").toLowerCase();
-                      const matchContext =
-                        snippet ??
-                        (matchKind === "host"
-                          ? thread.host?.name
-                          : matchKind === "project"
-                            ? [
-                                ...new Set([
-                                  thread.projectName,
-                                  thread.projectRemoteName,
-                                  thread.spaceName,
-                                ]),
-                              ]
-                                .filter((name) =>
-                                  name
-                                    .trim()
-                                    .replaceAll(/\s+/g, " ")
-                                    .toLowerCase()
-                                    .includes(normalizedQuery),
-                                )
-                                .join(" · ")
-                            : null);
-                      return (
+              <div className={PALETTE_SCROLLER_CLASS}>
+                <AutocompletePrimitive.List className={PALETTE_LIST_CLASS}>
+                  {canBrowse && (canBrowseUp || filteredBrowseEntries.length > 0) ? (
+                    <CommandGroup className={PALETTE_GROUP_CLASS}>
+                      {canBrowseUp ? (
                         <CommandItem
-                          key={id}
-                          value={id}
-                          disabled={thread.host?.unavailable}
-                          className={cn(PALETTE_ITEM_CLASS, matchContext ? "py-1" : undefined)}
+                          key="browse-up"
+                          value="__browse_up__"
+                          className={PALETTE_ITEM_CLASS}
                           onMouseDown={(event) => {
                             event.preventDefault();
                           }}
                           onClick={() => {
-                            if (thread.host?.unavailable) return;
-                            props.onOpenChange(false);
-                            if (thread.host) props.onOpenThread(thread.id, thread.host);
-                            else props.onOpenThread(thread.id);
+                            if (browseParentPath) setQuery(browseParentPath);
                           }}
                         >
-                          <span className="flex size-3.5 shrink-0 items-center justify-center">
-                            {isGenericChatThreadTitle(thread.title) ? null : (
-                              <SharedProviderIcon
-                                provider={thread.provider}
-                                className={PALETTE_ICON_CLASS}
-                              />
-                            )}
-                          </span>
-                          <div className="min-w-0 flex-1">
-                            <div className="flex items-baseline gap-3">
-                              <div className={PALETTE_TEXT_CLASS}>
-                                <HighlightedText
-                                  text={thread.title || "Untitled thread"}
-                                  query={query}
-                                />
-                              </div>
-                              {/* Keep the idle row compact; metadata search context appears below. */}
-                              <span className={cn(PALETTE_META_CLASS, "flex min-w-0 gap-2")}>
-                                <span className="min-w-0 truncate">{thread.projectName}</span>
-                                {thread.host ? (
-                                  <span className="min-w-0 truncate" title={thread.host.name}>
-                                    <HighlightedText text={thread.host.name} query={query} />
-                                    {thread.host.unavailable ? " · Unavailable" : null}
-                                  </span>
-                                ) : null}
-                              </span>
-                            </div>
-                            {matchContext ? (
-                              <div className="flex items-start gap-3">
-                                <div className="min-w-0 flex-1 line-clamp-1 text-ui-meta leading-4 text-[var(--color-text-foreground-tertiary)]">
-                                  <HighlightedText text={matchContext} query={query} />
-                                </div>
-                                {matchLabel ? (
-                                  <span className="shrink-0 text-ui-meta leading-4 text-[var(--color-text-foreground-tertiary)]">
-                                    {matchLabel}
-                                  </span>
-                                ) : null}
-                              </div>
-                            ) : null}
-                          </div>
+                          <CornerLeftUpIcon className={PALETTE_ICON_CLASS} />
+                          <span className={PALETTE_TEXT_CLASS}>..</span>
                         </CommandItem>
-                      );
-                    })}
-                  </CommandGroup>
-                ) : null}
+                      ) : null}
+                      {filteredBrowseEntries.map((entry) => (
+                        <CommandItem
+                          key={entry.fullPath}
+                          value={`folder:${entry.fullPath}`}
+                          className={PALETTE_ITEM_CLASS}
+                          onMouseDown={(event) => {
+                            event.preventDefault();
+                          }}
+                          onClick={() => setQuery(appendBrowsePathSegment(query, entry.name))}
+                        >
+                          <FolderIcon className={PALETTE_ICON_CLASS} />
+                          <span className={PALETTE_TEXT_CLASS}>{entry.name}</span>
+                        </CommandItem>
+                      ))}
+                    </CommandGroup>
+                  ) : null}
 
-                {!isBrowsing && quickActions.length > 0 ? (
-                  <CommandGroup>
-                    <CommandGroupLabel className={PALETTE_GROUP_LABEL_CLASS}>
-                      <span>{query ? t("workspace:actions") : t("workspace:quickActions")}</span>
-                    </CommandGroupLabel>
-                    {quickActions.map(renderActionItem)}
-                  </CommandGroup>
-                ) : null}
-
-                {!isBrowsing && settingsActions.length > 0 ? (
-                  <CommandGroup>
-                    <CommandGroupLabel className={PALETTE_GROUP_LABEL_CLASS}>
-                      <span>{t("workspace:toast_settings")}</span>
-                    </CommandGroupLabel>
-                    {settingsActions.map(renderActionItem)}
-                  </CommandGroup>
-                ) : null}
-
-                {matchedSettings.length > 0 ? (
-                  <CommandGroup>
-                    <CommandGroupLabel className={PALETTE_GROUP_LABEL_CLASS}>
-                      <span>{t("workspace:toast_settings")}</span>
-                    </CommandGroupLabel>
-                    {matchedSettings.map((entry) =>
-                      renderActionItem({
-                        id: `setting:${entry.id}`,
-                        label: settingsSearchEntryTitle(entry),
-                        description: settingsSearchEntryDescription(entry),
-                        metaLabel: settingsSectionLabel(entry.section),
-                        icon: SettingsIcon,
-                        run: () => {
-                          const target = settingsSearchEntryTarget(entry);
-                          props.onOpenSettings(entry.section, target ? { target } : undefined);
+                  {/* Recent threads lead when idle (mirrors the Ctrl+Tab switcher order);
+                    with a query the group turns into the thread matches. */}
+                  {!isBrowsing && matchedThreads.length > 0 ? (
+                    <CommandGroup className={PALETTE_GROUP_CLASS}>
+                      <CommandGroupLabel className={PALETTE_GROUP_LABEL_CLASS}>
+                        <span>{query ? t("chat:views_threads") : t("workspace:recentChats")}</span>
+                      </CommandGroupLabel>
+                      {matchedThreads.map(
+                        ({ id, matchKind, messageMatchCount, snippet, thread }) => {
+                          const matchLabel = threadMatchLabel({ matchKind, messageMatchCount });
+                          const normalizedQuery = trimmedQuery
+                            .replaceAll(/\s+/g, " ")
+                            .toLowerCase();
+                          const matchContext =
+                            snippet ??
+                            (matchKind === "host"
+                              ? thread.host?.name
+                              : matchKind === "project"
+                                ? [
+                                    ...new Set([
+                                      thread.projectName,
+                                      thread.projectRemoteName,
+                                      thread.spaceName,
+                                    ]),
+                                  ]
+                                    .filter((name) =>
+                                      name
+                                        .trim()
+                                        .replaceAll(/\s+/g, " ")
+                                        .toLowerCase()
+                                        .includes(normalizedQuery),
+                                    )
+                                    .join(" · ")
+                                : null);
+                          return (
+                            <CommandItem
+                              key={id}
+                              value={id}
+                              disabled={thread.host?.unavailable}
+                              className={cn(PALETTE_ITEM_CLASS, matchContext ? "py-1" : undefined)}
+                              onMouseDown={(event) => {
+                                event.preventDefault();
+                              }}
+                              onClick={() => {
+                                if (thread.host?.unavailable) return;
+                                props.onOpenChange(false);
+                                if (thread.host) props.onOpenThread(thread.id, thread.host);
+                                else props.onOpenThread(thread.id);
+                              }}
+                            >
+                              <span className="flex size-3.5 shrink-0 items-center justify-center">
+                                {isGenericChatThreadTitle(thread.title) ? null : (
+                                  <SharedProviderIcon
+                                    provider={thread.provider}
+                                    className={PALETTE_ICON_CLASS}
+                                  />
+                                )}
+                              </span>
+                              <div className="min-w-0 flex-1">
+                                <div className="flex items-baseline gap-3">
+                                  <div className={PALETTE_TEXT_CLASS}>
+                                    <HighlightedText
+                                      text={thread.title || "Untitled thread"}
+                                      query={query}
+                                    />
+                                  </div>
+                                  {/* Keep the idle row compact; metadata search context appears below. */}
+                                  <span className={cn(PALETTE_META_CLASS, "flex min-w-0 gap-2")}>
+                                    <span className="min-w-0 truncate">{thread.projectName}</span>
+                                    {thread.host ? (
+                                      <span className="min-w-0 truncate" title={thread.host.name}>
+                                        <HighlightedText text={thread.host.name} query={query} />
+                                        {thread.host.unavailable ? " · Unavailable" : null}
+                                      </span>
+                                    ) : null}
+                                  </span>
+                                </div>
+                                {matchContext ? (
+                                  <div className="flex items-start gap-3">
+                                    <div className="min-w-0 flex-1 line-clamp-1 text-ui-meta leading-4 text-[var(--color-text-foreground-tertiary)]">
+                                      <HighlightedText text={matchContext} query={query} />
+                                    </div>
+                                    {matchLabel ? (
+                                      <span className="shrink-0 text-ui-meta leading-4 text-[var(--color-text-foreground-tertiary)]">
+                                        {matchLabel}
+                                      </span>
+                                    ) : null}
+                                  </div>
+                                ) : null}
+                              </div>
+                            </CommandItem>
+                          );
                         },
-                      }),
-                    )}
-                  </CommandGroup>
-                ) : null}
+                      )}
+                    </CommandGroup>
+                  ) : null}
 
-                {!isBrowsing && matchedProjects.length > 0 ? (
-                  <CommandGroup>
-                    <CommandGroupLabel className={PALETTE_GROUP_LABEL_CLASS}>
-                      <span>{t("workspace:sections_projects")}</span>
-                    </CommandGroupLabel>
-                    {matchedProjects.map(({ id, project }) => (
-                      <CommandItem
-                        key={id}
-                        value={id}
-                        disabled={project.host?.unavailable}
-                        className={PALETTE_ITEM_CLASS}
-                        onMouseDown={(event) => {
-                          event.preventDefault();
-                        }}
-                        onClick={() => {
-                          if (project.host?.unavailable) return;
-                          props.onOpenChange(false);
-                          if (project.host) props.onOpenProject(project.id, project.host);
-                          else props.onOpenProject(project.id);
-                        }}
-                      >
-                        <span className="relative inline-flex size-3.5 shrink-0 items-center justify-center text-muted-foreground">
-                          <ProjectSidebarIcon
-                            cwd={project.cwd}
-                            expanded
-                            appearance={project.appearance}
-                            glyphClassName="size-3.5"
-                          />
-                        </span>
-                        <span className={PALETTE_TEXT_CLASS}>
-                          {project.name || t("workspace:searchPalette_untitledProject")}
-                        </span>
-                        {/* Opening a project from here can switch Space, so the destination
+                  {!isBrowsing && quickActions.length > 0 ? (
+                    <CommandGroup className={PALETTE_GROUP_CLASS}>
+                      <CommandGroupLabel className={PALETTE_GROUP_LABEL_CLASS}>
+                        <span>{query ? t("workspace:actions") : t("workspace:quickActions")}</span>
+                      </CommandGroupLabel>
+                      {quickActions.map(renderActionItem)}
+                    </CommandGroup>
+                  ) : null}
+
+                  {!isBrowsing && settingsActions.length > 0 ? (
+                    <CommandGroup className={PALETTE_GROUP_CLASS}>
+                      <CommandGroupLabel className={PALETTE_GROUP_LABEL_CLASS}>
+                        <span>{t("workspace:toast_settings")}</span>
+                      </CommandGroupLabel>
+                      {settingsActions.map(renderActionItem)}
+                    </CommandGroup>
+                  ) : null}
+
+                  {matchedSettings.length > 0 ? (
+                    <CommandGroup className={PALETTE_GROUP_CLASS}>
+                      <CommandGroupLabel className={PALETTE_GROUP_LABEL_CLASS}>
+                        <span>{t("workspace:toast_settings")}</span>
+                      </CommandGroupLabel>
+                      {matchedSettings.map((entry) =>
+                        renderActionItem({
+                          id: `setting:${entry.id}`,
+                          label: settingsSearchEntryTitle(entry),
+                          description: settingsSearchEntryDescription(entry),
+                          metaLabel: settingsSectionLabel(entry.section),
+                          icon: SettingsIcon,
+                          run: () => {
+                            const target = settingsSearchEntryTarget(entry);
+                            props.onOpenSettings(entry.section, target ? { target } : undefined);
+                          },
+                        }),
+                      )}
+                    </CommandGroup>
+                  ) : null}
+
+                  {!isBrowsing && matchedProjects.length > 0 ? (
+                    <CommandGroup className={PALETTE_GROUP_CLASS}>
+                      <CommandGroupLabel className={PALETTE_GROUP_LABEL_CLASS}>
+                        <span>{t("workspace:sections_projects")}</span>
+                      </CommandGroupLabel>
+                      {matchedProjects.map(({ id, project }) => (
+                        <CommandItem
+                          key={id}
+                          value={id}
+                          disabled={project.host?.unavailable}
+                          className={PALETTE_ITEM_CLASS}
+                          onMouseDown={(event) => {
+                            event.preventDefault();
+                          }}
+                          onClick={() => {
+                            if (project.host?.unavailable) return;
+                            props.onOpenChange(false);
+                            if (project.host) props.onOpenProject(project.id, project.host);
+                            else props.onOpenProject(project.id);
+                          }}
+                        >
+                          <span className="relative inline-flex size-3.5 shrink-0 items-center justify-center text-muted-foreground">
+                            <ProjectSidebarIcon
+                              cwd={project.cwd}
+                              expanded
+                              appearance={project.appearance}
+                              glyphClassName="size-3.5"
+                            />
+                          </span>
+                          <span className={PALETTE_TEXT_CLASS}>
+                            {project.name || t("workspace:searchPalette_untitledProject")}
+                          </span>
+                          {/* Opening a project from here can switch Space, so the destination
                             is worth naming; the path is what identifies the project. */}
-                        <span className={cn(PALETTE_META_CLASS, "flex min-w-0 gap-2")}>
-                          {project.host ? (
-                            <span className="min-w-0 truncate" title={project.host.name}>
-                              <HighlightedText text={project.host.name} query={query} />
-                              {project.host.unavailable ? " · Unavailable" : null}
+                          <span className={cn(PALETTE_META_CLASS, "flex min-w-0 gap-2")}>
+                            {project.host ? (
+                              <span className="min-w-0 truncate" title={project.host.name}>
+                                <HighlightedText text={project.host.name} query={query} />
+                                {project.host.unavailable ? " · Unavailable" : null}
+                              </span>
+                            ) : null}
+                            <span className="min-w-0 truncate">
+                              {project.spaceName
+                                ? t("common:symbol9", {
+                                    value0: project.spaceName,
+                                    value1: project.cwd,
+                                  })
+                                : project.cwd}
                             </span>
-                          ) : null}
-                          <span className="min-w-0 truncate">
-                            {project.spaceName
-                              ? t("common:symbol9", {
-                                  value0: project.spaceName,
-                                  value1: project.cwd,
-                                })
-                              : project.cwd}
                           </span>
-                        </span>
-                      </CommandItem>
-                    ))}
-                  </CommandGroup>
-                ) : null}
+                        </CommandItem>
+                      ))}
+                    </CommandGroup>
+                  ) : null}
 
-                {showThemeSection ? (
-                  <>
-                    {themeCommandItems.length > 0 ? (
-                      <CommandGroup>
-                        <CommandGroupLabel className={PALETTE_GROUP_LABEL_CLASS}>
-                          <span>{t("workspace:searchPalette_sectionConfigure")}</span>
-                        </CommandGroupLabel>
-                        {themeCommandItems.map((themeCommandItem) => {
-                          const ThemeIcon = THEME_MODE_ICONS[themeCommandItem.mode];
-                          return (
-                            <CommandItem
-                              key={themeCommandItem.id}
-                              value={themeCommandItem.id}
-                              className={PALETTE_ITEM_CLASS}
-                              onMouseDown={(event) => {
-                                event.preventDefault();
-                              }}
-                              onClick={() => {
-                                if (themeCommandItem.isActive) return;
-                                props.onOpenChange(false);
-                                setTheme(themeCommandItem.mode);
-                              }}
-                            >
-                              <ThemeIcon className={PALETTE_ICON_CLASS} />
-                              <span className={PALETTE_TEXT_CLASS}>{themeCommandItem.label}</span>
-                              <span
-                                className="flex size-3.5 shrink-0 items-center justify-center"
-                                aria-hidden={!themeCommandItem.isActive}
+                  {showThemeSection ? (
+                    <>
+                      {themeCommandItems.length > 0 ? (
+                        <CommandGroup className={PALETTE_GROUP_CLASS}>
+                          <CommandGroupLabel className={PALETTE_GROUP_LABEL_CLASS}>
+                            <span>{t("workspace:searchPalette_sectionConfigure")}</span>
+                          </CommandGroupLabel>
+                          {themeCommandItems.map((themeCommandItem) => {
+                            const ThemeIcon = THEME_MODE_ICONS[themeCommandItem.mode];
+                            return (
+                              <CommandItem
+                                key={themeCommandItem.id}
+                                value={themeCommandItem.id}
+                                className={PALETTE_ITEM_CLASS}
+                                onMouseDown={(event) => {
+                                  event.preventDefault();
+                                }}
+                                onClick={() => {
+                                  if (themeCommandItem.isActive) return;
+                                  props.onOpenChange(false);
+                                  setTheme(themeCommandItem.mode);
+                                }}
                               >
-                                {themeCommandItem.isActive ? (
-                                  <CheckIcon className={PALETTE_ICON_CLASS} />
-                                ) : null}
-                              </span>
-                            </CommandItem>
-                          );
-                        })}
-                      </CommandGroup>
-                    ) : null}
-                    {matchedCurrentThemes.length > 0 ? (
-                      <CommandGroup>
-                        <CommandGroupLabel className={PALETTE_GROUP_LABEL_CLASS}>
-                          <span>
-                            {resolvedTheme === "dark"
-                              ? t("workspace:searchPalette_darkThemes")
-                              : t("workspace:searchPalette_lightThemes")}
-                          </span>
-                        </CommandGroupLabel>
-                        {matchedCurrentThemes.map((themeItem) => {
-                          const seed =
-                            themeItem.codeThemeId && themeItem.variant
-                              ? getCodeThemeSeed(themeItem.codeThemeId, themeItem.variant)
-                              : null;
-                          return (
-                            <CommandItem
-                              key={themeItem.id}
-                              value={themeItem.id}
-                              className={PALETTE_ITEM_CLASS}
-                              onMouseDown={(event) => {
-                                event.preventDefault();
-                              }}
-                              onClick={() => {
-                                if (!themeItem.codeThemeId || !themeItem.variant) return;
-                                props.onOpenChange(false);
-                                setCodeThemeId(themeItem.variant, themeItem.codeThemeId);
-                              }}
-                            >
-                              {seed ? (
-                                <CodeThemeBadge
-                                  accent={seed.accent}
-                                  background={seed.surface}
-                                  foreground={seed.ink}
-                                />
-                              ) : null}
-                              <span className={PALETTE_TEXT_CLASS}>{themeItem.label}</span>
-                              <span className={PALETTE_META_CLASS}>
-                                {resolvedTheme === "dark"
-                                  ? t("workspace:searchPalette_darkColorTheme")
-                                  : t("workspace:searchPalette_lightColorTheme")}
-                              </span>
-                              <span
-                                className="flex size-3.5 shrink-0 items-center justify-center"
-                                aria-hidden={!themeItem.isActive}
+                                <ThemeIcon className={PALETTE_ICON_CLASS} />
+                                <span className={PALETTE_TEXT_CLASS}>{themeCommandItem.label}</span>
+                                <span
+                                  className="flex size-3.5 shrink-0 items-center justify-center"
+                                  aria-hidden={!themeCommandItem.isActive}
+                                >
+                                  {themeCommandItem.isActive ? (
+                                    <CheckIcon className={PALETTE_ICON_CLASS} />
+                                  ) : null}
+                                </span>
+                              </CommandItem>
+                            );
+                          })}
+                        </CommandGroup>
+                      ) : null}
+                      {matchedCurrentThemes.length > 0 ? (
+                        <CommandGroup className={PALETTE_GROUP_CLASS}>
+                          <CommandGroupLabel className={PALETTE_GROUP_LABEL_CLASS}>
+                            <span>
+                              {resolvedTheme === "dark"
+                                ? t("workspace:searchPalette_darkThemes")
+                                : t("workspace:searchPalette_lightThemes")}
+                            </span>
+                          </CommandGroupLabel>
+                          {matchedCurrentThemes.map((themeItem) => {
+                            const seed =
+                              themeItem.codeThemeId && themeItem.variant
+                                ? getCodeThemeSeed(themeItem.codeThemeId, themeItem.variant)
+                                : null;
+                            return (
+                              <CommandItem
+                                key={themeItem.id}
+                                value={themeItem.id}
+                                className={PALETTE_ITEM_CLASS}
+                                onMouseDown={(event) => {
+                                  event.preventDefault();
+                                }}
+                                onClick={() => {
+                                  if (!themeItem.codeThemeId || !themeItem.variant) return;
+                                  props.onOpenChange(false);
+                                  setCodeThemeId(themeItem.variant, themeItem.codeThemeId);
+                                }}
                               >
-                                {themeItem.isActive ? (
-                                  <CheckIcon className={PALETTE_ICON_CLASS} />
+                                {seed ? (
+                                  <CodeThemeBadge
+                                    accent={seed.accent}
+                                    background={seed.surface}
+                                    foreground={seed.ink}
+                                  />
                                 ) : null}
-                              </span>
-                            </CommandItem>
-                          );
-                        })}
-                      </CommandGroup>
-                    ) : null}
-                  </>
-                ) : null}
-              </CommandList>
+                                <span className={PALETTE_TEXT_CLASS}>{themeItem.label}</span>
+                                <span className={PALETTE_META_CLASS}>
+                                  {resolvedTheme === "dark"
+                                    ? t("workspace:searchPalette_darkColorTheme")
+                                    : t("workspace:searchPalette_lightColorTheme")}
+                                </span>
+                                <span
+                                  className="flex size-3.5 shrink-0 items-center justify-center"
+                                  aria-hidden={!themeItem.isActive}
+                                >
+                                  {themeItem.isActive ? (
+                                    <CheckIcon className={PALETTE_ICON_CLASS} />
+                                  ) : null}
+                                </span>
+                              </CommandItem>
+                            );
+                          })}
+                        </CommandGroup>
+                      ) : null}
+                    </>
+                  ) : null}
+                </AutocompletePrimitive.List>
+              </div>
               {/* Status copy and banners live outside the listbox: assistive
                   tech treats listbox children as options, so anything that is
                   not selectable goes in this polite live region instead. */}
-              <CommandStatus className="p-0">
+              <CommandStatus className={cn("p-0", PALETTE_STATUS_ORDER_CLASS)}>
                 {isBrowsing ? (
                   unsupportedWindowsPath ? (
                     <div className={PALETTE_STATUS_CLASS}>

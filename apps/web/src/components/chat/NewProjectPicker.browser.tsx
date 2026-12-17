@@ -1,0 +1,409 @@
+// FILE: NewProjectPicker.browser.tsx
+// Purpose: Browser tests for the new-thread project flow behind the "new-project-picker" switch:
+//          the suggestion list, every state of the picker and the picked strip.
+// Layer: Web browser tests
+
+import "../../index.css";
+
+import { ProjectId, type NativeApi } from "@spacevibe/contracts";
+import { page, userEvent } from "vitest/browser";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { render } from "vitest-browser-react";
+
+import { setFeatureFlagEnabled } from "../../featureFlags";
+import type { ProjectSuggestion } from "../../lib/newProjectPicker";
+import { useStore } from "../../store";
+import { initialState } from "../../storeState";
+import type { Project } from "../../types";
+import { useWorkspacePathsStore } from "../../workspacePathsStore";
+import { ProjectPicker } from "./ProjectPicker";
+import { ProjectSuggestionList } from "./ProjectSuggestionList";
+
+const noop = () => undefined;
+const HOME = "/Users/tester";
+const NOW = Date.now();
+
+const existingProject: Project = {
+  id: ProjectId.makeUnsafe("project-existing"),
+  kind: "project",
+  name: "spacevibe",
+  remoteName: "spacevibe",
+  folderName: "spacevibe",
+  localName: null,
+  cwd: `${HOME}/spacevibe`,
+  defaultModelSelection: null,
+  expanded: true,
+  spaceId: null,
+  scripts: [],
+};
+
+function suggestion(name: string, root = `${HOME}/work/${name}`): ProjectSuggestion {
+  return {
+    key: root,
+    root,
+    name,
+    agentLabel: "Codex",
+    lastActiveAt: new Date(NOW - 2 * 3_600_000).toISOString(),
+  };
+}
+
+function installNativeApi(overrides: {
+  browse?: NativeApi["filesystem"]["browse"];
+  pickFolder?: () => Promise<string | null>;
+}) {
+  const api = {
+    filesystem: {
+      browse: overrides.browse ?? vi.fn(async () => ({ parentPath: HOME, entries: [] })),
+    },
+    dialogs: { pickFolder: overrides.pickFolder ?? vi.fn(async () => null) },
+  } as unknown as NativeApi;
+  Object.defineProperty(window, "nativeApi", { configurable: true, value: api });
+  return api;
+}
+
+function flow(overrides: Partial<Parameters<typeof ProjectPicker>[0]["newProjectFlow"]> = {}) {
+  return {
+    pendingProject: null,
+    onPickPendingProject: vi.fn(),
+    onClearPendingProject: vi.fn(),
+    onAddPendingWithoutChat: vi.fn(async () => undefined),
+    suggestions: [suggestion("billing-worker"), suggestion("notes")],
+    ...overrides,
+  };
+}
+
+beforeEach(async () => {
+  await page.viewport(1100, 800);
+  useStore.setState({ ...initialState, projects: [existingProject], threadsHydrated: true });
+  useWorkspacePathsStore.setState({ homeDir: HOME });
+  installNativeApi({});
+});
+
+afterEach(() => {
+  setFeatureFlagEnabled("new-project-picker", false);
+  Reflect.deleteProperty(window, "nativeApi");
+  vi.restoreAllMocks();
+  useStore.setState(initialState);
+});
+
+describe("ProjectSuggestionList", () => {
+  it("shows three rows with the agent and time, then the muted picker row", async () => {
+    const screen = await render(
+      <ProjectSuggestionList
+        suggestions={["a", "b", "c", "d"].map((name) => suggestion(name))}
+        pickedRoot={null}
+        hidden={false}
+        onPick={noop}
+        onOpenPicker={noop}
+      />,
+    );
+    try {
+      expect(page.getByTestId("project-suggestion-row").elements()).toHaveLength(3);
+      const first = page.getByTestId("project-suggestion-row").first();
+      await expect.element(first).toHaveTextContent("Codex · 2h ago");
+      expect((first.element() as HTMLElement).getBoundingClientRect().height).toBe(28);
+      await expect.element(page.getByText("Another folder or a GitHub repository…")).toBeVisible();
+    } finally {
+      await screen.unmount();
+    }
+  });
+
+  it("shows the middle-truncated path on hover and picks on click", async () => {
+    const onPick = vi.fn();
+    const root = `${HOME}/work/clients/acme/billing-worker`;
+    const screen = await render(
+      <ProjectSuggestionList
+        suggestions={[suggestion("billing-worker", root)]}
+        pickedRoot={null}
+        hidden={false}
+        onPick={onPick}
+        onOpenPicker={noop}
+      />,
+    );
+    try {
+      const row = page.getByTestId("project-suggestion-row").first();
+      await row.hover();
+      await expect.element(page.getByText("~/work/…/billing-worker")).toBeVisible();
+      await row.click();
+      expect(onPick).toHaveBeenCalledExactlyOnceWith(root);
+    } finally {
+      await screen.unmount();
+    }
+  });
+
+  it("marks the picked folder with the open-item fill, a weight 500 name and a check", async () => {
+    const screen = await render(
+      <ProjectSuggestionList
+        suggestions={[suggestion("billing-worker")]}
+        pickedRoot={`${HOME}/work/billing-worker`}
+        hidden={false}
+        onPick={noop}
+        onOpenPicker={noop}
+      />,
+    );
+    try {
+      const row = page.getByTestId("project-suggestion-row").first();
+      await expect.element(row).toHaveAttribute("data-picked", "true");
+      expect(row.element().querySelector("svg.size-3\\.5")).not.toBeNull();
+      const name = page.getByText("billing-worker", { exact: true }).element();
+      expect(getComputedStyle(name).fontWeight).toBe("500");
+    } finally {
+      await screen.unmount();
+    }
+  });
+
+  it("draws nothing without suggestions", async () => {
+    const screen = await render(
+      <ProjectSuggestionList
+        suggestions={[]}
+        pickedRoot={null}
+        hidden={false}
+        onPick={noop}
+        onOpenPicker={noop}
+      />,
+    );
+    try {
+      expect(page.getByTestId("project-suggestion-list").elements()).toHaveLength(0);
+    } finally {
+      await screen.unmount();
+    }
+  });
+
+  it("hides while the picker is open but keeps its space", async () => {
+    const screen = await render(
+      <ProjectSuggestionList
+        suggestions={[suggestion("billing-worker")]}
+        pickedRoot={null}
+        hidden
+        onPick={noop}
+        onOpenPicker={noop}
+      />,
+    );
+    try {
+      const list = page.getByTestId("project-suggestion-list").element() as HTMLElement;
+      expect(getComputedStyle(list).visibility).toBe("hidden");
+      expect(list.getBoundingClientRect().height).toBeGreaterThan(50);
+    } finally {
+      await screen.unmount();
+    }
+  });
+});
+
+describe("ProjectPicker with the new project switch", () => {
+  it("switch off: renders today's picker", async () => {
+    const screen = await render(<ProjectPicker newProjectFlow={flow()} />);
+    try {
+      await page.getByTestId("workspace-picker-trigger").click();
+      await expect.element(page.getByPlaceholder("Search projects")).toBeVisible();
+      expect(page.getByTestId("new-project-picker").elements()).toHaveLength(0);
+    } finally {
+      await screen.unmount();
+    }
+  });
+
+  it("open: field, computer chip, both groups and the actions", async () => {
+    setFeatureFlagEnabled("new-project-picker", true);
+    const screen = await render(<ProjectPicker newProjectFlow={flow()} />);
+    try {
+      await page.getByTestId("workspace-picker-trigger").click();
+      await expect
+        .element(page.getByPlaceholder("Search, paste a path or owner/repo…"))
+        .toBeVisible();
+      await expect.element(page.getByText("This computer")).toBeVisible();
+      await expect.element(page.getByText("Your projects")).toBeVisible();
+      await expect.element(page.getByText("From your agents' history")).toBeVisible();
+      await expect.element(page.getByText("Choose a folder…")).toBeVisible();
+      await expect.element(page.getByText("Opens Finder")).toBeVisible();
+      // Nothing is picked, so adding without a chat is off and says why.
+      await expect.element(page.getByTestId("new-project-add-without-chat")).toBeDisabled();
+      await expect.element(page.getByText("Pick a folder first")).toBeVisible();
+      const popup = page
+        .getByTestId("new-project-picker")
+        .element()
+        .closest("[data-slot=popover-popup]");
+      expect((popup as HTMLElement).offsetWidth).toBe(440);
+      // Action labels use the text colour, not the muted one.
+      const label = page.getByText("Choose a folder…").element();
+      expect(getComputedStyle(label).color).not.toBe(
+        getComputedStyle(page.getByText("Opens Finder").element()).color,
+      );
+    } finally {
+      await screen.unmount();
+    }
+  });
+
+  it("picking a history folder hands it to the draft", async () => {
+    setFeatureFlagEnabled("new-project-picker", true);
+    const onCreateProjectFromPath = vi.fn();
+    const screen = await render(
+      <ProjectPicker newProjectFlow={flow()} onCreateProjectFromPath={onCreateProjectFromPath} />,
+    );
+    try {
+      await page.getByTestId("workspace-picker-trigger").click();
+      await page.getByRole("option", { name: /billing-worker/ }).click();
+      expect(onCreateProjectFromPath).toHaveBeenCalledExactlyOnceWith(
+        `${HOME}/work/billing-worker`,
+      );
+    } finally {
+      await screen.unmount();
+    }
+  });
+
+  it("typing a path lists matching folders, shows the Tab capsule and completes on Tab", async () => {
+    setFeatureFlagEnabled("new-project-picker", true);
+    const browse = vi.fn(async () => ({
+      parentPath: `${HOME}/Development/`,
+      entries: [
+        { name: "billing-worker", fullPath: `${HOME}/Development/billing-worker` },
+        { name: "billing-web", fullPath: `${HOME}/Development/billing-web` },
+      ],
+    }));
+    installNativeApi({ browse });
+    const screen = await render(<ProjectPicker newProjectFlow={flow()} />);
+    try {
+      await page.getByTestId("workspace-picker-trigger").click();
+      const field = page.getByTestId("new-project-search");
+      await field.fill("~/Development/bill");
+      await expect.element(page.getByText("billing-worker")).toBeVisible();
+      expect(browse).toHaveBeenCalled();
+      // The lit row carries the Tab capsule; the computer chip stays while a path is typed.
+      await expect.element(page.getByLabelText("Tab")).toBeVisible();
+      await expect.element(page.getByText("This computer")).toBeVisible();
+      const parent = page.getByText("~/Development", { exact: true }).first().element();
+      expect(getComputedStyle(parent).fontFamily).toMatch(/mono/i);
+
+      await userEvent.keyboard("{Tab}");
+      await expect.element(field).toHaveValue(`${HOME}/Development/billing-worker/`);
+    } finally {
+      await screen.unmount();
+    }
+  });
+
+  it("owner/repo shows a clone row and picks a pending clone", async () => {
+    setFeatureFlagEnabled("new-project-picker", true);
+    const newFlow = flow();
+    const screen = await render(<ProjectPicker newProjectFlow={newFlow} />);
+    try {
+      await page.getByTestId("workspace-picker-trigger").click();
+      await page.getByTestId("new-project-search").fill("acme/billing-worker");
+      const row = page.getByTestId("new-project-github-row");
+      await expect.element(row).toBeVisible();
+      await expect.element(row).toHaveTextContent("acme/billing-worker");
+      await expect.element(row).toHaveTextContent("Clone into ~/billing-worker");
+      await expect.element(page.getByText("Change where it clones…")).toBeVisible();
+
+      await row.click();
+      expect(newFlow.onPickPendingProject).toHaveBeenCalledExactlyOnceWith({
+        root: `${HOME}/billing-worker`,
+        createFolder: false,
+        clone: {
+          repository: "acme/billing-worker",
+          destinationParent: HOME,
+          directoryName: "billing-worker",
+        },
+      });
+    } finally {
+      await screen.unmount();
+    }
+  });
+
+  it("changing where it clones takes the parent from the folder dialog", async () => {
+    setFeatureFlagEnabled("new-project-picker", true);
+    installNativeApi({ pickFolder: vi.fn(async () => `${HOME}/Development`) });
+    const newFlow = flow();
+    const screen = await render(<ProjectPicker newProjectFlow={newFlow} />);
+    try {
+      await page.getByTestId("workspace-picker-trigger").click();
+      await page.getByTestId("new-project-search").fill("https://github.com/acme/billing-worker");
+      await page.getByTestId("new-project-change-clone").click();
+      await expect
+        .element(page.getByTestId("new-project-github-row"))
+        .toHaveTextContent("Clone into ~/Development/billing-worker");
+      await page.getByTestId("new-project-github-row").click();
+      expect(newFlow.onPickPendingProject).toHaveBeenCalledWith(
+        expect.objectContaining({
+          root: `${HOME}/Development/billing-worker`,
+          clone: expect.objectContaining({ destinationParent: `${HOME}/Development` }),
+        }),
+      );
+    } finally {
+      await screen.unmount();
+    }
+  });
+
+  it("a missing folder says so and offers to create it", async () => {
+    setFeatureFlagEnabled("new-project-picker", true);
+    installNativeApi({
+      browse: vi.fn(async () => ({ parentPath: `${HOME}/Development/`, entries: [] })),
+    });
+    const newFlow = flow();
+    const screen = await render(<ProjectPicker newProjectFlow={newFlow} />);
+    try {
+      await page.getByTestId("workspace-picker-trigger").click();
+      await page.getByTestId("new-project-search").fill("~/Development/brand-new");
+      await expect.element(page.getByText("No folder at this path.")).toBeVisible();
+      const create = page.getByTestId("new-project-create-folder");
+      await expect.element(create).toHaveTextContent("Create the folder and use it");
+      await expect.element(create).toHaveTextContent("in ~/Development");
+
+      await create.click();
+      expect(newFlow.onPickPendingProject).toHaveBeenCalledExactlyOnceWith({
+        root: `${HOME}/Development/brand-new`,
+        createFolder: true,
+      });
+    } finally {
+      await screen.unmount();
+    }
+  });
+
+  it("picked: one ghost button, the New project chip, the line and a clear button", async () => {
+    setFeatureFlagEnabled("new-project-picker", true);
+    const newFlow = flow({
+      pendingProject: { root: `${HOME}/work/billing-worker`, createFolder: false },
+    });
+    const screen = await render(<ProjectPicker newProjectFlow={newFlow} />);
+    try {
+      const trigger = page.getByTestId("project-picker-trigger");
+      await expect.element(trigger).toHaveTextContent("billing-worker");
+      expect((trigger.element() as HTMLElement).getBoundingClientRect().height).toBe(28);
+      const name = page.getByText("billing-worker", { exact: true }).element();
+      expect(getComputedStyle(name).fontWeight).toBe("500");
+      const badge = page.getByTestId("new-project-badge");
+      await expect.element(badge).toHaveTextContent("New project");
+      expect((badge.element() as HTMLElement).getBoundingClientRect().height).toBe(20);
+      await expect.element(page.getByText("Created when you send")).toBeVisible();
+
+      const clear = page.getByRole("button", { name: "Don't use this folder" });
+      expect((clear.element() as HTMLElement).getBoundingClientRect().height).toBe(28);
+      await clear.click();
+      expect(newFlow.onClearPendingProject).toHaveBeenCalledOnce();
+
+      // The ghost button reopens the picker, where adding without a chat is now on.
+      await trigger.click();
+      const add = page.getByTestId("new-project-add-without-chat");
+      await expect.element(add).toBeEnabled();
+      await add.click();
+      expect(newFlow.onAddPendingWithoutChat).toHaveBeenCalledOnce();
+    } finally {
+      await screen.unmount();
+    }
+  });
+
+  it("choose a folder opens the folder dialog and hands the pick over", async () => {
+    setFeatureFlagEnabled("new-project-picker", true);
+    installNativeApi({ pickFolder: vi.fn(async () => "/Volumes/work/ledger") });
+    const onCreateProjectFromPath = vi.fn();
+    const screen = await render(
+      <ProjectPicker newProjectFlow={flow()} onCreateProjectFromPath={onCreateProjectFromPath} />,
+    );
+    try {
+      await page.getByTestId("workspace-picker-trigger").click();
+      await page.getByTestId("new-project-choose-folder").click();
+      await vi.waitFor(() =>
+        expect(onCreateProjectFromPath).toHaveBeenCalledExactlyOnceWith("/Volumes/work/ledger"),
+      );
+    } finally {
+      await screen.unmount();
+    }
+  });
+});

@@ -90,6 +90,39 @@ describe("composerDraftStore pending project", () => {
     });
   });
 
+  it("persists a pending clone and restores it", () => {
+    const pending = {
+      root: "/Users/tester/billing-worker",
+      createFolder: false,
+      clone: {
+        repository: "acme/billing-worker",
+        destinationParent: "/Users/tester",
+        directoryName: "billing-worker",
+      },
+    };
+    useComposerDraftStore.getState().setDraftPendingProject(threadId, pending);
+
+    expect(roundTrip().draftThreadsByThreadId[threadId]?.pendingProject).toEqual(pending);
+  });
+
+  it("drops a malformed clone but keeps the folder", () => {
+    const restored = normalizeCurrentPersistedComposerDraftStoreState({
+      draftThreadsByThreadId: {
+        [threadId]: {
+          projectId: oldProjectId,
+          createdAt: "2026-01-01T00:00:00.000Z",
+          pendingProject: { root: "/work/x", createFolder: false, clone: { repository: "a/b" } },
+        },
+      },
+      projectDraftThreadIdByProjectId: {},
+    });
+
+    expect(restored.draftThreadsByThreadId[threadId]?.pendingProject).toEqual({
+      root: "/work/x",
+      createFolder: false,
+    });
+  });
+
   it("persists a draft without the key when nothing is pending", () => {
     const serialized = JSON.parse(
       JSON.stringify(partializeComposerDraftStoreState(useComposerDraftStore.getState())),

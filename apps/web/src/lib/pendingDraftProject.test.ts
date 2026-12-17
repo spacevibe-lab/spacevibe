@@ -12,6 +12,18 @@ import {
 } from "./pendingDraftProject";
 
 const createOrRecoverProjectFromPath = vi.hoisted(() => vi.fn());
+const provisionGitHubProjectLocally = vi.hoisted(() => vi.fn());
+const waitForRecoverableProjectInReadModel = vi.hoisted(() => vi.fn());
+
+vi.mock("./githubProjectProvisioning", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./githubProjectProvisioning")>()),
+  provisionGitHubProjectLocally,
+}));
+
+vi.mock("./projectCreateRecovery", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./projectCreateRecovery")>()),
+  waitForRecoverableProjectInReadModel,
+}));
 
 vi.mock("./projectCreation", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./projectCreation")>()),
@@ -47,6 +59,8 @@ describe("pendingDraftProject", () => {
   afterEach(() => {
     vi.restoreAllMocks();
     createOrRecoverProjectFromPath.mockReset();
+    provisionGitHubProjectLocally.mockReset();
+    waitForRecoverableProjectInReadModel.mockReset();
     syncServerShellSnapshot.mockReset();
     useStore.setState(useStore.getInitialState(), true);
     resetComposerDraftStore();
@@ -173,5 +187,74 @@ describe("pendingDraftProject", () => {
     await expect(addPendingProjectWithoutChat({ threadId, newChatDefault, api })).rejects.toThrow(
       "no picked folder",
     );
+  });
+
+  describe("a pending clone", () => {
+    const clone = {
+      repository: "acme/billing-worker",
+      destinationParent: "/Users/tester",
+      directoryName: "billing-worker",
+    };
+
+    function pickClone() {
+      useComposerDraftStore.getState().setDraftPendingProject(threadId, {
+        root: "/Users/tester/billing-worker",
+        createFolder: false,
+        clone,
+      });
+    }
+
+    it("clones first, waits for the project, moves the draft and clears the pending state", async () => {
+      provisionGitHubProjectLocally.mockResolvedValue({
+        status: "provisioned",
+        projectId: newProjectId,
+      });
+      waitForRecoverableProjectInReadModel.mockResolvedValue({
+        project: { id: newProjectId },
+        snapshot,
+      });
+      pickClone();
+
+      await expect(resolvePendingDraftProject({ threadId, newChatDefault, api })).resolves.toBe(
+        newProjectId,
+      );
+
+      expect(provisionGitHubProjectLocally).toHaveBeenCalledWith(
+        expect.objectContaining({ source: expect.objectContaining(clone) }),
+      );
+      expect(createOrRecoverProjectFromPath).not.toHaveBeenCalled();
+      expect(syncServerShellSnapshot).toHaveBeenCalledWith(snapshot);
+      expect(draft()).toMatchObject({ projectId: newProjectId, envMode: "local" });
+      expect(draft()?.pendingProject).toBeUndefined();
+    });
+
+    it("keeps the pending clone on the draft when the clone fails", async () => {
+      provisionGitHubProjectLocally.mockRejectedValue(new Error("Repository not found."));
+      pickClone();
+
+      await expect(
+        tryResolvePendingDraftProject({ threadId, newChatDefault, api }),
+      ).resolves.toEqual({ kind: "failed", message: "Repository not found." });
+      expect(draft()).toMatchObject({
+        projectId: oldProjectId,
+        pendingProject: { clone },
+      });
+    });
+
+    it("finds the project by its folder when the clone committed but the request was cut short", async () => {
+      provisionGitHubProjectLocally.mockResolvedValue({ status: "recovered" });
+      waitForRecoverableProjectInReadModel.mockResolvedValue({
+        project: { id: newProjectId },
+        snapshot,
+      });
+      pickClone();
+
+      await expect(resolvePendingDraftProject({ threadId, newChatDefault, api })).resolves.toBe(
+        newProjectId,
+      );
+      expect(waitForRecoverableProjectInReadModel).toHaveBeenCalledWith(
+        expect.objectContaining({ workspaceRoot: "/Users/tester/billing-worker" }),
+      );
+    });
   });
 });

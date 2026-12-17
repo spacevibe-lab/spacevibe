@@ -2,13 +2,22 @@ import "../index.css";
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { page, userEvent } from "vitest/browser";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { type ComponentProps, useState } from "react";
 import { render } from "vitest-browser-react";
 
 import { SidebarSearchPalette, type SidebarSearchPaletteMode } from "./SidebarSearchPalette";
-import type { SidebarSearchProject, SidebarSearchThread } from "./SidebarSearchPalette.logic";
+import type {
+  SidebarSearchAction,
+  SidebarSearchProject,
+  SidebarSearchThread,
+} from "./SidebarSearchPalette.logic";
 import type { ThreadImportTarget } from "../lib/threadImport";
+import {
+  registerComposerElement,
+  registerMainColumnElement,
+  startMainColumnStage,
+} from "../lib/mainColumnStage";
 
 const searchThreads = vi.hoisted(() => vi.fn());
 const importApi = vi.hoisted(() => ({
@@ -594,5 +603,188 @@ describe("SidebarSearchPalette chat import", () => {
     await page.getByRole("button", { name: "History only" }).click();
     await vi.waitFor(() => expect(onOpenImportedThread).toHaveBeenCalledWith("history-only"));
     expect(importApi.importProject.mock.calls[0]![0]).not.toHaveProperty("workspaceRoot");
+  });
+});
+
+describe("rising from the composer", () => {
+  const manyThreads = (count: number): SidebarSearchThread[] =>
+    Array.from({ length: count }, (_, index) => ({
+      ...thread,
+      id: `thread-${index}`,
+      title: `Thread ${String(index).padStart(2, "0")}`,
+      createdAt: new Date(Date.UTC(2026, 8, 16, 12, 0, 0) - index * 60_000).toISOString(),
+      messages: [],
+    }));
+  const manyActions = (count: number): SidebarSearchAction[] =>
+    Array.from({ length: count }, (_, index) => ({
+      id: `action-${index}`,
+      label: `Action ${String(index).padStart(2, "0")}`,
+      description: "Test action",
+      run: vi.fn(),
+    }));
+  const nextFrames = async () => {
+    for (let index = 0; index < 3; index += 1) {
+      await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+    }
+  };
+  const popup = () => document.querySelector<HTMLElement>('[data-slot="command-dialog-popup"]')!;
+  const scroller = () => popup().querySelector<HTMLElement>("[class*='overflow-y-auto']")!;
+  const options = () => [...popup().querySelectorAll<HTMLElement>('[role="option"]')];
+  const litOption = () => options().find((option) => option.hasAttribute("data-highlighted"));
+  const litTitle = () => litOption()?.textContent ?? null;
+
+  const cleanups: Array<() => void> = [];
+  const mountElement = (cssText: string, register: (element: HTMLElement) => () => void) => {
+    const element = document.createElement("div");
+    element.style.cssText = cssText;
+    document.body.append(element);
+    const unregister = register(element);
+    cleanups.push(() => {
+      unregister();
+      element.remove();
+    });
+    return element;
+  };
+  const mountComposer = (
+    cssText = "position:fixed;left:120px;width:520px;top:480px;height:140px",
+  ) => mountElement(cssText, registerComposerElement);
+
+  beforeEach(async () => {
+    await page.viewport(1000, 700);
+    // The real pointer stays wherever an earlier test file left it. Over a row it counts as hover
+    // and moves the lit row, so park it in the top-left corner, away from the palette.
+    const corner = document.createElement("div");
+    corner.style.cssText = "position:fixed;left:0;top:0;width:4px;height:4px";
+    document.body.append(corner);
+    await userEvent.hover(corner);
+    corner.remove();
+    cleanups.push(startMainColumnStage());
+  });
+
+  afterEach(() => {
+    while (cleanups.length > 0) cleanups.pop()?.();
+  });
+
+  it("puts its bottom edge on the composer's, at the composer's width", async () => {
+    mountComposer();
+    await renderPalette(thread, { threads: manyThreads(3) });
+    await nextFrames();
+    const rect = popup().getBoundingClientRect();
+    expect(Math.abs(rect.bottom - 620)).toBeLessThanOrEqual(1);
+    expect(Math.abs(rect.left - 120)).toBeLessThanOrEqual(1);
+    expect(Math.abs(rect.width - 520)).toBeLessThanOrEqual(1);
+  });
+
+  it("keeps the input at the bottom, as the last region, with the first result next to it", async () => {
+    mountComposer();
+    await renderPalette(thread, { threads: manyThreads(3) });
+    await nextFrames();
+    const input = page.getByPlaceholder("Search chats or run a command").element();
+    const inputRect = input.getBoundingClientRect();
+    const popupRect = popup().getBoundingClientRect();
+    expect(popupRect.bottom - inputRect.bottom).toBeLessThanOrEqual(2);
+    for (const option of options()) {
+      expect(option.getBoundingClientRect().bottom).toBeLessThanOrEqual(inputRect.top + 1);
+    }
+    const tops = options().map((option) => option.getBoundingClientRect().top);
+    expect(tops).toEqual([...tops].toSorted((a, b) => b - a));
+    const focusable = [...popup().querySelectorAll<HTMLElement>("input, button, [tabindex='0']")];
+    const lowest = focusable.toSorted(
+      (a, b) => b.getBoundingClientRect().bottom - a.getBoundingClientRect().bottom,
+    )[0];
+    expect(lowest).toBe(input);
+  });
+
+  it("is at most 504px tall and scrolls the rest", async () => {
+    mountComposer("position:fixed;left:120px;width:520px;top:520px;height:140px");
+    await renderPalette(thread, { threads: [], actions: manyActions(40) });
+    await nextFrames();
+    expect(popup().getBoundingClientRect().height).toBeLessThanOrEqual(504);
+    expect(popup().getBoundingClientRect().height).toBeGreaterThan(480);
+    const view = scroller();
+    expect(view.scrollHeight).toBeGreaterThan(view.clientHeight);
+  });
+
+  it("stays 16px below the window top when the composer is high", async () => {
+    mountComposer("position:fixed;left:120px;width:520px;top:200px;height:100px");
+    await renderPalette(thread, { threads: [], actions: manyActions(40) });
+    await nextFrames();
+    const rect = popup().getBoundingClientRect();
+    expect(rect.top).toBeGreaterThanOrEqual(16 - 1);
+    expect(Math.abs(rect.bottom - 300)).toBeLessThanOrEqual(1);
+  });
+
+  it("rises from 16px above the column bottom, centred, when the page has no composer", async () => {
+    mountElement(
+      "position:fixed;left:200px;width:600px;top:0;height:560px",
+      registerMainColumnElement,
+    );
+    await renderPalette(thread, { threads: manyThreads(3) });
+    await nextFrames();
+    const rect = popup().getBoundingClientRect();
+    expect(Math.abs(rect.bottom - (560 - 16))).toBeLessThanOrEqual(1);
+    // 600px column minus 16px each side is narrower than the 46rem reading width.
+    expect(Math.abs(rect.width - 568)).toBeLessThanOrEqual(1);
+    expect(Math.abs(rect.left + rect.width / 2 - 500)).toBeLessThanOrEqual(1);
+  });
+
+  it("moves away from the input with ↑, back with ↓, and Enter opens the lit row", async () => {
+    mountComposer();
+    const { onOpenThread } = await renderPalette(thread, { threads: manyThreads(4) });
+    await nextFrames();
+    const input = page.getByPlaceholder("Search chats or run a command").element();
+    expect(document.activeElement).toBe(input);
+    const titles = options().map((option) => option.textContent ?? "");
+    expect(titles[0]).toContain("Thread 00");
+    // The first result is lit next to the input; screen readers read it first (DOM order).
+    expect(litTitle()).toBe(titles[0]);
+    await userEvent.keyboard("{ArrowUp}");
+    expect(litTitle()).toBe(titles[1]);
+    await userEvent.keyboard("{ArrowUp}");
+    expect(litTitle()).toBe(titles[2]);
+    await userEvent.keyboard("{ArrowDown}");
+    expect(litTitle()).toBe(titles[1]);
+    // Going past either end stays put: no wrap into the other end.
+    await userEvent.keyboard("{ArrowDown}{ArrowDown}");
+    expect(litTitle()).toBe(titles[0]);
+    await userEvent.keyboard("{ArrowUp}{ArrowUp}");
+    await userEvent.keyboard("{Enter}");
+    expect(onOpenThread).toHaveBeenCalledWith("thread-2");
+  });
+
+  it("keeps the lit row in view and clear of the pinned label while ↑ climbs", async () => {
+    mountComposer();
+    await renderPalette(thread, { threads: [], actions: manyActions(40) });
+    await nextFrames();
+    for (let step = 0; step < 25; step += 1) await userEvent.keyboard("{ArrowUp}");
+    await nextFrames();
+    const lit = litOption()!;
+    const view = scroller().getBoundingClientRect();
+    const label = popup().querySelector<HTMLElement>("[data-slot='command-group-label']")!;
+    const litRect = lit.getBoundingClientRect();
+    expect(litRect.top).toBeGreaterThanOrEqual(label.getBoundingClientRect().bottom - 1);
+    expect(litRect.bottom).toBeLessThanOrEqual(view.bottom + 1);
+  });
+
+  it("pins the group label at the top edge while rows scroll under it", async () => {
+    mountComposer();
+    await renderPalette(thread, { threads: [], actions: manyActions(40) });
+    await nextFrames();
+    const view = scroller();
+    const label = popup().querySelector<HTMLElement>("[data-slot='command-group-label']")!;
+    // Scrolling up away from the input is negative in a column-reversed scroller.
+    view.scrollTop = -Math.floor((view.scrollHeight - view.clientHeight) / 2);
+    await nextFrames();
+    expect(view.scrollTop).toBeLessThan(0);
+    expect(
+      Math.abs(label.getBoundingClientRect().top - view.getBoundingClientRect().top),
+    ).toBeLessThanOrEqual(1);
+    const pinnedBottom = label.getBoundingClientRect().bottom;
+    const passing = options().filter((option) => option.getBoundingClientRect().top < pinnedBottom);
+    expect(passing.length).toBeGreaterThan(0);
+    // No fade: the scroller carries no mask.
+    expect(
+      getComputedStyle(view).maskImage === "none" || getComputedStyle(view).maskImage === "",
+    ).toBe(true);
   });
 });

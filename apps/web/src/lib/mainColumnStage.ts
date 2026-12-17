@@ -20,6 +20,10 @@ export const MAIN_COLUMN_WIDTH_VAR = "--main-column-width";
 export const COMPOSER_LEFT_VAR = "--composer-left";
 export const COMPOSER_WIDTH_VAR = "--composer-width";
 export const COMPOSER_TOP_VAR = "--composer-top";
+/** Bottom edge of the composer card from the window top (⌘K sits its bottom edge on it). */
+export const COMPOSER_BOTTOM_VAR = "--composer-bottom";
+/** Bottom edge of the main column's content box from the window top. */
+export const MAIN_COLUMN_BOTTOM_VAR = "--main-column-bottom";
 export const MESSAGE_ISLAND_LEFT_VAR = "--message-island-left";
 export const MESSAGE_ISLAND_WIDTH_VAR = "--message-island-width";
 export const MESSAGE_ISLAND_BOTTOM_VAR = "--message-island-bottom";
@@ -29,9 +33,11 @@ export const MESSAGE_ISLAND_TOP_VAR = "--message-island-top";
 const PUBLISHED_VARS = [
   MAIN_COLUMN_LEFT_VAR,
   MAIN_COLUMN_WIDTH_VAR,
+  MAIN_COLUMN_BOTTOM_VAR,
   COMPOSER_LEFT_VAR,
   COMPOSER_WIDTH_VAR,
   COMPOSER_TOP_VAR,
+  COMPOSER_BOTTOM_VAR,
   MESSAGE_ISLAND_LEFT_VAR,
   MESSAGE_ISLAND_WIDTH_VAR,
   MESSAGE_ISLAND_BOTTOM_VAR,
@@ -39,7 +45,7 @@ const PUBLISHED_VARS = [
 ] as const;
 
 type ColumnRect = { left: number; width: number; bottom: number };
-type ComposerRect = { left: number; width: number; top: number };
+type ComposerRect = { left: number; width: number; top: number; bottom: number };
 type IslandFrame = { left: number; width: number; bottom: number };
 
 const columns = new Set<HTMLElement>();
@@ -99,14 +105,21 @@ function composerRect(element: HTMLElement): ComposerRect | null {
   const surface = element.querySelector<HTMLElement>(".chat-composer-surface");
   const surfaceRect = surface?.getBoundingClientRect();
   if (surfaceRect && surfaceRect.width > 0) {
-    return { left: surfaceRect.left, width: surfaceRect.width, top: rect.top };
+    return {
+      left: surfaceRect.left,
+      width: surfaceRect.width,
+      top: rect.top,
+      bottom: surfaceRect.bottom,
+    };
   }
   const insetLeft =
     (Number.parseFloat(style.paddingLeft) || 0) + (Number.parseFloat(style.borderLeftWidth) || 0);
   const insetRight =
     (Number.parseFloat(style.paddingRight) || 0) + (Number.parseFloat(style.borderRightWidth) || 0);
   const width = rect.width - insetLeft - insetRight;
-  return width > 0 ? { left: rect.left + insetLeft, width, top: rect.top } : null;
+  return width > 0
+    ? { left: rect.left + insetLeft, width, top: rect.top, bottom: rect.bottom }
+    : null;
 }
 
 /** Focused composer wins; otherwise the widest; the first registered breaks ties. */
@@ -132,7 +145,7 @@ export function resolveMessageIslandFrame({
   column,
   viewportHeight,
 }: {
-  composer: ComposerRect | null;
+  composer: Omit<ComposerRect, "bottom"> | null;
   column: ColumnRect | null;
   viewportHeight: number;
 }): IslandFrame | null {
@@ -187,6 +200,8 @@ export function startMainColumnStage(root: HTMLElement = document.documentElemen
     setPx(COMPOSER_LEFT_VAR, composer?.rect.left ?? null);
     setPx(COMPOSER_WIDTH_VAR, composer?.rect.width ?? null);
     setPx(COMPOSER_TOP_VAR, composer?.rect.top ?? null);
+    setPx(COMPOSER_BOTTOM_VAR, composer?.rect.bottom ?? null);
+    setPx(MAIN_COLUMN_BOTTOM_VAR, column?.bottom ?? null);
     setPx(MESSAGE_ISLAND_LEFT_VAR, island?.left ?? null);
     setPx(MESSAGE_ISLAND_WIDTH_VAR, island?.width ?? null);
     setPx(MESSAGE_ISLAND_BOTTOM_VAR, island?.bottom ?? null);
