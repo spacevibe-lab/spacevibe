@@ -8,7 +8,7 @@ import {
   type ProjectImportProject,
   type ProjectImportThread,
 } from "@spacevibe/contracts";
-import { page } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { render } from "vitest-browser-react";
 
@@ -536,14 +536,15 @@ describe("project import dialog", () => {
     useProjectImportDialogStore.getState().openDialog();
     await render(<ProjectImportDialog />);
     await page.getByRole("button", { name: "Import 1 project" }).click();
-    await page.getByRole("button", { name: "Close", exact: true }).click();
+    // Dialogs have no close X; Esc is refused while the import runs and Cancel is disabled.
+    await userEvent.keyboard("{Escape}");
     await expect.element(page.getByRole("dialog")).toBeVisible();
     expect(useProjectImportDialogStore.getState().isOpen).toBe(true);
     finishImport?.(imported);
     await expect
       .element(page.getByRole("status"))
       .toHaveTextContent("2 imported or already present");
-    await page.getByRole("button", { name: "Close", exact: true }).click();
+    await page.getByRole("button", { name: "Cancel", exact: true }).click();
     await expect.element(page.getByRole("dialog")).not.toBeInTheDocument();
     expect(useProjectImportDialogStore.getState().isOpen).toBe(false);
   });

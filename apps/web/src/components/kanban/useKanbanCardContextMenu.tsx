@@ -50,6 +50,7 @@ import {
   type KanbanColumnKey,
 } from "./kanban.logic";
 import { useTranslation } from "~/i18n";
+import { confirmRequestFromMessage } from "~/lib/confirmRequest";
 
 interface RenameTarget {
   threadId: ThreadId;
@@ -297,10 +298,13 @@ export function useKanbanCardContextMenu(): KanbanCardContextMenuController {
         if (!isThreadActionCard) return;
         if (settings.confirmThreadArchive) {
           const confirmed = await api.dialogs.confirm(
-            [
-              `Archive thread "${card.title}"?`,
-              "Archived threads are hidden from the sidebar but can be restored later.",
-            ].join("\n"),
+            confirmRequestFromMessage(
+              [
+                `Archive thread "${card.title}"?`,
+                "Archived threads are hidden from the sidebar but can be restored later.",
+              ].join("\n"),
+              { confirmLabel: "Archive thread" },
+            ),
           );
           if (!confirmed) return;
         }
@@ -409,12 +413,18 @@ export function useKanbanCardContextMenu(): KanbanCardContextMenuController {
       if (clicked !== "delete") return;
       if (settings.confirmThreadDelete) {
         const confirmed = await api.dialogs.confirm(
-          deletesOnlyDraft
-            ? t("common:deleteThisDraftThisRemovesItsUnsentPrompt")
-            : [
-                `Delete thread "${card.title}"?`,
-                "This permanently clears conversation history for this thread.",
-              ].join("\n"),
+          confirmRequestFromMessage(
+            deletesOnlyDraft
+              ? t("common:deleteThisDraftThisRemovesItsUnsentPrompt")
+              : [
+                  `Delete thread "${card.title}"?`,
+                  "This permanently clears conversation history for this thread.",
+                ].join("\n"),
+            {
+              confirmLabel: deletesOnlyDraft ? "Delete draft" : "Delete thread",
+              destructive: true,
+            },
+          ),
         );
         if (!confirmed) return;
       }

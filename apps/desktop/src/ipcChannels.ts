@@ -6,6 +6,8 @@ export const DESKTOP_IPC_CHANNELS = {
   pickFolder: "desktop:pick-folder",
   saveFile: "desktop:save-file",
   confirm: "desktop:confirm",
+  confirmRequest: "desktop:confirm-request",
+  confirmResponse: "desktop:confirm-response",
   setTheme: "desktop:set-theme",
   setWindowMaterial: "desktop:set-window-material",
   windowTranslucency: "desktop:window-translucency",

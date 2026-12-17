@@ -20,6 +20,7 @@ import { consumeCodexResetCredit, serverQueryKeys } from "~/lib/serverReactQuery
 import { readNativeApi } from "~/nativeApi";
 import { useTranslation } from "~/i18n";
 import { settleAttempt } from "~/lib/settle";
+import { confirmRequestFromMessage } from "~/lib/confirmRequest";
 
 function formatExpiry(expiresAt: string | undefined, now: number): string {
   if (!expiresAt) return "No expiry listed";
@@ -93,10 +94,13 @@ export function ProviderUsageResetCredits({
     await settleAttempt(
       async () => {
         const api = readNativeApi();
-        const message = t("common:useOneCodexResetThisSpendsOneBankedReset");
+        const request = confirmRequestFromMessage(
+          t("common:useOneCodexResetThisSpendsOneBankedReset"),
+          { confirmLabel: "Use reset", destructive: true },
+        );
         const confirmed = api
-          ? await api.dialogs.confirm(message)
-          : await showConfirmDialogFallback(message);
+          ? await api.dialogs.confirm(request)
+          : await showConfirmDialogFallback(request);
         if (confirmed)
           await consumeMutation.mutateAsync(prepareCodexResetAttempt(accountId, creditId));
       },

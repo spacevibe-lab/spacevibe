@@ -67,6 +67,7 @@ import {
   mcpConnectorProposalsQueryOptions,
 } from "./McpConnectorProposalCard";
 import { SettingsEmptyState } from "./SettingsPanelPrimitives";
+import { confirmRequestFromMessage } from "~/lib/confirmRequest";
 
 const CATEGORY_LABELS: Record<McpConnectorCategory, string> = {
   popular: "settings:connectorPopular",
@@ -427,7 +428,13 @@ export function McpConnectorsSettingsPanel(props: { active: boolean }) {
 
   const disconnect = async (connector: McpConnector) => {
     const confirmed = await ensureNativeApi().dialogs.confirm(
-      t("settings:connectorDisconnectConfirm", { name: connector.name }),
+      confirmRequestFromMessage(
+        t("settings:connectorDisconnectConfirm", { name: connector.name }),
+        {
+          confirmLabel: "Disconnect",
+          destructive: true,
+        },
+      ),
     );
     if (confirmed) disconnectMutation.mutate(connector.connectorId);
   };

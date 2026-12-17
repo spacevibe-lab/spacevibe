@@ -37,6 +37,7 @@ import {
   CommentPin,
   useCommentUserInitial,
 } from "./CommentPin";
+import { confirmRequestFromMessage } from "~/lib/confirmRequest";
 
 type Rect = { x: number; y: number; width: number; height: number };
 type Pending = { frameId: string; layerId: string | null; x: number; y: number };
@@ -187,7 +188,12 @@ export function useCanvasCommentActions() {
     /** Deletes one reply after a confirmation. */
     deleteMessage: async (thread: CanvasCommentThread, messageId: string) => {
       if (
-        !(await ensureNativeApi().dialogs.confirm(t("workspace:canvasCommentDeleteMessageConfirm")))
+        !(await ensureNativeApi().dialogs.confirm(
+          confirmRequestFromMessage(t("workspace:canvasCommentDeleteMessageConfirm"), {
+            confirmLabel: "Delete message",
+            destructive: true,
+          }),
+        ))
       )
         return false;
       return run({ type: "delete_message", threadId: thread.id, messageId });
@@ -209,7 +215,14 @@ export function useCanvasCommentActions() {
     },
     /** Deletes a thread after the same native confirmation "Delete page" asks for. */
     remove: async (thread: CanvasCommentThread) => {
-      if (!(await ensureNativeApi().dialogs.confirm(t("workspace:canvasCommentDeleteConfirm"))))
+      if (
+        !(await ensureNativeApi().dialogs.confirm(
+          confirmRequestFromMessage(t("workspace:canvasCommentDeleteConfirm"), {
+            confirmLabel: "Delete comment",
+            destructive: true,
+          }),
+        ))
+      )
         return false;
       return run({ type: "delete", threadId: thread.id });
     },
@@ -234,7 +247,9 @@ export const isCommentUnread = (thread: CanvasCommentThread) =>
 /** Asks before unsent comment text is thrown away; resolves whether to go ahead. */
 async function confirmDiscard(text: string, question: string) {
   if (!text.trim()) return true;
-  return ensureNativeApi().dialogs.confirm(question);
+  return ensureNativeApi().dialogs.confirm(
+    confirmRequestFromMessage(question, { confirmLabel: "Discard", destructive: true }),
+  );
 }
 
 /** Seeds the canvas chat composer with a comment, its target and the IDs the agent needs. */

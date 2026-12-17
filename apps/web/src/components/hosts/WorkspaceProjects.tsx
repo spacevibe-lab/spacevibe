@@ -92,6 +92,7 @@ import { cn, randomUUID } from "../../lib/utils";
 import { showUndoToast } from "../../lib/threadUndoToast";
 import { readNativeApi } from "../../nativeApi";
 import { useTranslation } from "~/i18n";
+import { confirmRequestFromMessage } from "~/lib/confirmRequest";
 
 type SortableProjectHandleProps = Pick<
   ReturnType<typeof useSortable>,
@@ -559,10 +560,13 @@ export function WorkspaceProjectItem({
     if (
       !api ||
       !(await api.dialogs.confirm(
-        [
-          t("workspace:removeProject", { value0: project.name }),
-          t("workspace:remoteProjectRemovalKeepsFiles"),
-        ].join("\n"),
+        confirmRequestFromMessage(
+          [
+            t("workspace:removeProject", { value0: project.name }),
+            t("workspace:remoteProjectRemovalKeepsFiles"),
+          ].join("\n"),
+          { confirmLabel: "Remove project", destructive: true },
+        ),
       ))
     ) {
       return;

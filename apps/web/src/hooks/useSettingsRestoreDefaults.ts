@@ -24,6 +24,7 @@ import { useCustomTitleBarPreference } from "./useCustomTitleBarPreference";
 import { useDefaultDesktopAppIcon } from "./useDefaultDesktopAppIcon";
 import { useLocalStorage } from "./useLocalStorage";
 import { useTheme } from "./useTheme";
+import { confirmRequestFromMessage } from "~/lib/confirmRequest";
 
 export function useSettingsRestoreDefaults({
   settings,
@@ -232,12 +233,15 @@ export function useSettingsRestoreDefaults({
 
     const api = readNativeApi();
     const confirmed = await (api ?? ensureNativeApi()).dialogs.confirm(
-      [
-        t("settings:restoreDefaultSettings"),
-        t("settings:thisWillReset", {
-          settings: changedSettingLabels.join(", "),
-        }),
-      ].join("\n"),
+      confirmRequestFromMessage(
+        [
+          t("settings:restoreDefaultSettings"),
+          t("settings:thisWillReset", {
+            settings: changedSettingLabels.join(", "),
+          }),
+        ].join("\n"),
+        { confirmLabel: "Restore defaults", destructive: true },
+      ),
     );
     if (!confirmed) return;
 

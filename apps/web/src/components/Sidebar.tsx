@@ -123,6 +123,7 @@ import {
 } from "@dnd-kit/sortable";
 import { restrictToFirstScrollableAncestor, restrictToVerticalAxis } from "@dnd-kit/modifiers";
 import { CSS } from "@dnd-kit/utilities";
+import { confirmRequestFromMessage } from "~/lib/confirmRequest";
 import {
   type AutomationDefinition,
   MAX_PINNED_PROJECTS,
@@ -4071,10 +4072,13 @@ export default function Sidebar() {
         }
         if (appSettings.confirmThreadArchive) {
           const confirmed = await api.dialogs.confirm(
-            [
-              `Archive ${archiveIds.length} ${pluralize(archiveIds.length, "thread")}?`,
-              "Archived threads are hidden from the sidebar but can be restored later.",
-            ].join("\n"),
+            confirmRequestFromMessage(
+              [
+                `Archive ${archiveIds.length} ${pluralize(archiveIds.length, "thread")}?`,
+                "Archived threads are hidden from the sidebar but can be restored later.",
+              ].join("\n"),
+              { confirmLabel: `Archive ${pluralize(archiveIds.length, "thread")}` },
+            ),
           );
           if (!confirmed) return;
         }
@@ -4091,10 +4095,13 @@ export default function Sidebar() {
 
       if (appSettings.confirmThreadDelete) {
         const confirmed = await api.dialogs.confirm(
-          [
-            `Delete ${count} ${pluralize(count, "thread")}?`,
-            "This permanently clears conversation history for these threads.",
-          ].join("\n"),
+          confirmRequestFromMessage(
+            [
+              `Delete ${count} ${pluralize(count, "thread")}?`,
+              "This permanently clears conversation history for these threads.",
+            ].join("\n"),
+            { confirmLabel: `Delete ${pluralize(count, "thread")}`, destructive: true },
+          ),
         );
         if (!confirmed) return;
       }
@@ -4455,12 +4462,15 @@ export default function Sidebar() {
         coordinatorThreadIds,
       );
       const confirmed = await api.dialogs.confirm(
-        projectThreads.length > 0
-          ? [
-              `Remove project "${project.name}"?`,
-              `This will delete ${projectThreads.length} ${pluralize(projectThreads.length, "thread")} in this folder and remove the project.`,
-            ].join("\n")
-          : t("workspace:removeProject", { value0: project.name }),
+        confirmRequestFromMessage(
+          projectThreads.length > 0
+            ? [
+                `Remove project "${project.name}"?`,
+                `This will delete ${projectThreads.length} ${pluralize(projectThreads.length, "thread")} in this folder and remove the project.`,
+              ].join("\n")
+            : t("workspace:removeProject", { value0: project.name }),
+          { confirmLabel: "Remove project", destructive: true },
+        ),
       );
       if (!confirmed) return;
 

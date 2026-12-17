@@ -5,6 +5,8 @@
 
 import type { NativeApi } from "@spacevibe/contracts";
 
+import { confirmRequestFromMessage } from "./confirmRequest";
+
 function formatTerminalCloseSubject(terminalTitle: string | null | undefined): string {
   const trimmedTitle = terminalTitle?.trim();
   return trimmedTitle && trimmedTitle.length > 0 ? `terminal "${trimmedTitle}"` : "this terminal";
@@ -61,9 +63,12 @@ export async function confirmTerminalTabClose(options: {
   }
 
   return options.api.dialogs.confirm(
-    buildTerminalCloseConfirmationMessage({
-      terminalTitle: options.terminalTitle,
-      willDeleteThread: options.willDeleteThread ?? false,
-    }),
+    confirmRequestFromMessage(
+      buildTerminalCloseConfirmationMessage({
+        terminalTitle: options.terminalTitle,
+        willDeleteThread: options.willDeleteThread ?? false,
+      }),
+      { confirmLabel: "Close terminal", destructive: true },
+    ),
   );
 }

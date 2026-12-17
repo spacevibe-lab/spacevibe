@@ -1,12 +1,21 @@
+import type { ConfirmRequest } from "@spacevibe/contracts";
 import { type BrowserWindow, dialog } from "electron";
 import { t } from "./i18n";
+import { DESKTOP_IPC_CHANNELS } from "./ipcChannels";
+import {
+  confirmRequestFromMessage,
+  confirmRequestToNativeMessage,
+  type RendererConfirmBroker,
+} from "./rendererConfirm";
 
 const CONFIRM_BUTTON_INDEX = 1;
 
+/** The native No/Yes box: the fallback when no window can show the in-app confirm. */
 export async function showDesktopConfirmDialog(
-  message: string,
+  input: string | ConfirmRequest,
   ownerWindow: BrowserWindow | null,
 ): Promise<boolean> {
+  const message = typeof input === "string" ? input : confirmRequestToNativeMessage(input);
   const normalizedMessage = message.trim();
   if (normalizedMessage.length === 0) {
     return false;
@@ -26,11 +35,40 @@ export async function showDesktopConfirmDialog(
   return result.response === CONFIRM_BUTTON_INDEX;
 }
 
+/**
+ * Asks the owner window's renderer to show the in-app confirm and resolves with its answer. With
+ * no ready window (missing, destroyed, no ack in time) or the renderer's `in-app-confirm` switch
+ * off, the native box answers instead, so the native path stays the default.
+ */
+export async function confirmInDesktop(
+  input: string | ConfirmRequest,
+  ownerWindow: BrowserWindow | null,
+  broker: RendererConfirmBroker,
+): Promise<boolean> {
+  const request = typeof input === "string" ? confirmRequestFromMessage(input) : input;
+  if (request.title.trim().length === 0) return false;
+  if (ownerWindow && !ownerWindow.isDestroyed() && !ownerWindow.webContents.isDestroyed()) {
+    const answer = await broker.ask({
+      request,
+      send: (message) => ownerWindow.webContents.send(DESKTOP_IPC_CHANNELS.confirmRequest, message),
+      isRendererAvailable: () =>
+        !ownerWindow.isDestroyed() && !ownerWindow.webContents.isDestroyed(),
+      watchGone: (onGone) => {
+        ownerWindow.once("closed", onGone);
+        return () => ownerWindow.removeListener("closed", onGone);
+      },
+    });
+    if (answer !== null) return answer;
+  }
+  return showDesktopConfirmDialog(input, ownerWindow);
+}
+
 /** Keep ordinary closes behind one confirmation, without changing app quit policy. */
 export function guardDesktopWindowClose(
   window: BrowserWindow,
   message: string | (() => string),
   shouldConfirm: () => boolean,
+  confirm: (message: string, window: BrowserWindow) => Promise<boolean> = showDesktopConfirmDialog,
 ): void {
   let confirmed = false;
   let pending = false;
@@ -43,7 +81,7 @@ export function guardDesktopWindowClose(
     event.preventDefault();
     if (pending) return;
     pending = true;
-    void showDesktopConfirmDialog(typeof message === "function" ? message() : message, window)
+    void confirm(typeof message === "function" ? message() : message, window)
       .then((allowed) => {
         if (allowed && !window.isDestroyed()) {
           confirmed = true;

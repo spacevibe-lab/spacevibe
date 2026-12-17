@@ -37,10 +37,11 @@ function DialogBackdrop({ className, ...props }: DialogPrimitive.Backdrop.Props)
  * The stage: dialogs centre in the main column (the area right of the sidebar), whose rect
  * `lib/mainColumnStage.ts` publishes as `--main-column-left` / `--main-column-width`. Without a
  * column (onboarding, no sidebar) the variables are unset and the stage is the window. The scrim
- * stays full-window.
+ * stays full-window. While the messages island shows, the stage ends at its top edge
+ * (`--message-island-top`, published by the same module) so the dialog centres in the space above.
  */
 const dialogStageViewportClassName =
-  "fixed inset-y-0 left-[var(--main-column-left,0px)] z-50 grid w-[var(--main-column-width,100%)] grid-rows-[1fr_auto_1fr] justify-items-center p-4";
+  "fixed top-0 bottom-[calc(100%-var(--message-island-top,100%))] left-[var(--main-column-left,0px)] z-50 grid w-[var(--main-column-width,100%)] grid-rows-[1fr_auto_1fr] justify-items-center p-4";
 
 function DialogViewport({ className, ...props }: DialogPrimitive.Viewport.Props) {
   return (

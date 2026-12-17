@@ -1,0 +1,156 @@
+import { describe, expect, it, vi } from "vitest";
+import type { ConfirmRequest, DesktopConfirmRequest } from "@spacevibe/contracts";
+
+import {
+  confirmRequestFromMessage,
+  confirmRequestToNativeMessage,
+  makeRendererConfirmBroker,
+  parseConfirmRequest,
+  parseDesktopConfirmRequest,
+  parseDesktopConfirmResponse,
+} from "./rendererConfirm";
+
+const request: ConfirmRequest = {
+  title: "Delete thread?",
+  item: { kind: "thread", title: "Fix reconnect", provider: "codex", branch: "feat/a" },
+  body: "This permanently clears conversation history for this thread.",
+  confirmLabel: "Delete thread",
+  destructive: true,
+};
+
+function brokerWith(id = "r1") {
+  const broker = makeRendererConfirmBroker(() => id);
+  const sent: DesktopConfirmRequest[] = [];
+  return {
+    broker,
+    sent,
+    ask: (options: { readyTimeoutMs?: number; available?: boolean; watchGone?: () => void } = {}) =>
+      broker.ask({
+        request,
+        send: (message) => sent.push(message),
+        isRendererAvailable: () => options.available ?? true,
+        readyTimeoutMs: options.readyTimeoutMs ?? 50,
+        ...(options.watchGone ? { watchGone: options.watchGone as never } : {}),
+      }),
+  };
+}
+
+describe("renderer confirm payloads", () => {
+  it("round-trips a request and rejects malformed ones", () => {
+    expect(parseConfirmRequest(request)).toEqual(request);
+    expect(parseConfirmRequest({ title: "x" })).toBeNull();
+    expect(parseConfirmRequest(null)).toBeNull();
+    expect(parseDesktopConfirmRequest({ requestId: "a", request })).toEqual({
+      requestId: "a",
+      request,
+    });
+    expect(parseDesktopConfirmRequest({ requestId: " ", request })).toBeNull();
+  });
+
+  it("accepts only the three response phases", () => {
+    expect(parseDesktopConfirmResponse({ requestId: "a", phase: "ready" })).toEqual({
+      requestId: "a",
+      phase: "ready",
+    });
+    expect(parseDesktopConfirmResponse({ requestId: "a", phase: "unsupported" })).not.toBeNull();
+    expect(
+      parseDesktopConfirmResponse({ requestId: "a", phase: "decision", confirmed: true }),
+    ).toEqual({ requestId: "a", phase: "decision", confirmed: true });
+    expect(parseDesktopConfirmResponse({ requestId: "a", phase: "decision" })).toBeNull();
+    expect(parseDesktopConfirmResponse({ requestId: "a", phase: "other" })).toBeNull();
+  });
+
+  it("flattens a request for the native box and splits a plain message", () => {
+    expect(confirmRequestToNativeMessage(request)).toBe(
+      "Delete thread?\nFix reconnect\nThis permanently clears conversation history for this thread.",
+    );
+    expect(confirmRequestFromMessage("Quit SpaceVibe?\nChats keep running.")).toEqual({
+      title: "Quit SpaceVibe?",
+      body: "Chats keep running.",
+      confirmLabel: "Confirm",
+    });
+  });
+});
+
+describe("renderer confirm broker", () => {
+  it("resolves with the answer once the renderer acks", async () => {
+    const { broker, sent, ask } = brokerWith();
+    const answer = ask();
+    expect(sent).toEqual([{ requestId: "r1", request }]);
+    broker.receiveResponse({ requestId: "r1", phase: "ready" });
+    broker.receiveResponse({ requestId: "r1", phase: "decision", confirmed: true });
+    await expect(answer).resolves.toBe(true);
+  });
+
+  it("does not time out after the renderer acked", async () => {
+    vi.useFakeTimers();
+    try {
+      const { broker, ask } = brokerWith();
+      const answer = ask({ readyTimeoutMs: 1000 });
+      broker.receiveResponse({ requestId: "r1", phase: "ready" });
+      await vi.advanceTimersByTimeAsync(60_000);
+      broker.receiveResponse({ requestId: "r1", phase: "decision", confirmed: false });
+      await expect(answer).resolves.toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("hands the question back to the native box when the switch is off", async () => {
+    const { broker, ask } = brokerWith();
+    const answer = ask();
+    broker.receiveResponse({ requestId: "r1", phase: "unsupported" });
+    await expect(answer).resolves.toBeNull();
+  });
+
+  it("falls back when no ack arrives in time, nothing is available or send fails", async () => {
+    const silent = brokerWith();
+    await expect(silent.ask({ readyTimeoutMs: 10 })).resolves.toBeNull();
+
+    const unavailable = brokerWith();
+    await expect(unavailable.ask({ available: false })).resolves.toBeNull();
+    expect(unavailable.sent).toEqual([]);
+
+    const broken = makeRendererConfirmBroker(() => "r2");
+    await expect(
+      broken.ask({
+        request,
+        send: () => {
+          throw new Error("destroyed");
+        },
+        isRendererAvailable: () => true,
+      }),
+    ).resolves.toBeNull();
+  });
+
+  it("answers false when the window goes away after the ack, and falls back before it", async () => {
+    let gone: (() => void) | undefined;
+    const acked = brokerWith("r3");
+    const answer = acked.ask({
+      watchGone: ((onGone: () => void) => {
+        gone = onGone;
+        return () => undefined;
+      }) as never,
+    });
+    acked.broker.receiveResponse({ requestId: "r3", phase: "ready" });
+    gone?.();
+    await expect(answer).resolves.toBe(false);
+
+    const early = brokerWith("r4");
+    const earlyAnswer = early.ask({
+      watchGone: ((onGone: () => void) => {
+        gone = onGone;
+        return () => undefined;
+      }) as never,
+    });
+    gone?.();
+    await expect(earlyAnswer).resolves.toBeNull();
+  });
+
+  it("ignores answers for unknown requests", async () => {
+    const { broker, ask } = brokerWith();
+    const answer = ask({ readyTimeoutMs: 10 });
+    broker.receiveResponse({ requestId: "other", phase: "decision", confirmed: true });
+    await expect(answer).resolves.toBeNull();
+  });
+});

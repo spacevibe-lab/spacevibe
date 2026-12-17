@@ -576,6 +576,18 @@ describe("SpaceVibe preset", () => {
     );
   });
 
+  it("reads white on the red fill in both SpaceVibe themes", () => {
+    for (const variant of ["light", "dark"] as const) {
+      const pack = { codeThemeId: "spacevibe", theme: getCodeThemeSeed("spacevibe", variant) };
+      const { variables } = buildThemeCssVariables(pack, variant);
+      expect(variables["--destructive"]).toBe("#e02e2a");
+      expect(variables["--destructive-foreground"]).toBe("#ffffff");
+      expect(
+        measureContrastRatio(variables["--destructive"]!, variables["--destructive-foreground"]!),
+      ).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+
   it("leaves Codex output untouched", () => {
     const pack = { codeThemeId: "codex", theme: getCodeThemeSeed("codex", "light") };
     const { variables } = buildThemeCssVariables(pack, "light");

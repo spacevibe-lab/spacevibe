@@ -32,6 +32,7 @@ import { sortThreadsForSidebar } from "./Sidebar.logic";
 import type { SpaceEditorMode, SpaceEditorValue } from "./SpaceEditorDialog";
 import { useRouteSpaceSync } from "./useRouteSpaceSync";
 import { toastManager } from "./ui/toast";
+import { confirmRequestFromMessage } from "~/lib/confirmRequest";
 
 type SpaceEditorState =
   | { mode: "create"; projectIdAfterCreate: ProjectId | null }
@@ -339,9 +340,12 @@ export function useSpacesController(input: {
         (project) => (project.spaceId ?? null) === spaceId,
       ).length;
       const confirmed = await api.dialogs.confirm(
-        projectCount > 0
-          ? `Delete “${space.name}”?\n\n${projectCount} project${projectCount === 1 ? "" : "s"} will move to Void.`
-          : `Delete “${space.name}”?`,
+        confirmRequestFromMessage(
+          projectCount > 0
+            ? `Delete “${space.name}”?\n\n${projectCount} project${projectCount === 1 ? "" : "s"} will move to Void.`
+            : `Delete “${space.name}”?`,
+          { confirmLabel: "Delete space", destructive: true },
+        ),
       );
       if (!confirmed) return;
 

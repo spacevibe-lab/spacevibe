@@ -339,9 +339,12 @@ describe("useChatTerminalController", () => {
 
     await result.closeTerminal("terminal-1");
 
-    expect(nativeApi.confirm).toHaveBeenCalledWith(
-      'Close terminal "Shell"?\nThis permanently clears the terminal history for this tab and deletes the empty terminal thread.',
-    );
+    expect(nativeApi.confirm).toHaveBeenCalledWith({
+      title: 'Close terminal "Shell"?',
+      body: "This permanently clears the terminal history for this tab and deletes the empty terminal thread.",
+      confirmLabel: "Close terminal",
+      destructive: true,
+    });
     expect(terminalSession.disposeAndClose).not.toHaveBeenCalled();
     expect(terminalHarness.actions.closeTerminal).not.toHaveBeenCalled();
     expect(onDeletePlaceholderThread).not.toHaveBeenCalled();

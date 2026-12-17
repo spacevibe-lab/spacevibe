@@ -255,7 +255,11 @@ describe("canvas comments", () => {
     await page.getByPlaceholder("Add a comment").fill("Never mind");
     native.dialogs.confirm.mockResolvedValueOnce(false);
     await userEvent.keyboard("{Escape}");
-    await vi.waitFor(() => expect(native.dialogs.confirm).toHaveBeenCalledWith("Discard changes?"));
+    await vi.waitFor(() =>
+      expect(native.dialogs.confirm).toHaveBeenCalledWith(
+        expect.objectContaining({ title: "Discard changes?", confirmLabel: "Discard" }),
+      ),
+    );
     expect(pendingDone).not.toHaveBeenCalled();
     native.dialogs.confirm.mockResolvedValueOnce(true);
     await userEvent.keyboard("{Escape}");

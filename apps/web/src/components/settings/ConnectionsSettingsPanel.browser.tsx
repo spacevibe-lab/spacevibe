@@ -525,7 +525,12 @@ describe("Connections settings", () => {
         fixture.request.mock.calls.some(([request]) => request.operation === "restart-ssh-host"),
       )
       .toBe(true);
-    expect(fixture.confirm).toHaveBeenCalledWith(expect.stringContaining("version 1.1.0"));
+    expect(fixture.confirm).toHaveBeenCalledWith(
+      expect.objectContaining({
+        title: expect.stringContaining("version 1.1.0"),
+        confirmLabel: "Restart",
+      }),
+    );
     expect(fixture.request).toHaveBeenCalledWith({
       operation: "restart-ssh-host",
       hostId: "ssh-sandbox",
@@ -697,7 +702,12 @@ describe("Connections settings", () => {
 
     await register.click();
     await expect.element(register).toBeEnabled();
-    expect(fixture.confirm).toHaveBeenCalledWith(expect.stringContaining("need to pair again"));
+    expect(fixture.confirm).toHaveBeenCalledWith(
+      expect.objectContaining({
+        body: expect.stringContaining("need to pair again"),
+        confirmLabel: "Re-register",
+      }),
+    );
     expect(fixture.request).not.toHaveBeenCalledWith(
       expect.objectContaining({ operation: "re-register-device" }),
     );
@@ -794,7 +804,7 @@ describe("Connections settings", () => {
     await expect.element(page.getByText("ABCD-2345", { exact: true })).toBeVisible();
     await expect.element(page.getByText(/Expires in \d+:\d\d/)).toBeVisible();
     expect(CREATE_CALLS()).toHaveLength(1);
-    await page.getByRole("button", { name: "Close", exact: true }).click();
+    await page.getByRole("button", { name: "Done", exact: true }).click();
     await expect
       .element(page.getByRole("heading", { name: /Connect a device to this/ }))
       .not.toBeInTheDocument();

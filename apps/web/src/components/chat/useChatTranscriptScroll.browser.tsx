@@ -1,9 +1,11 @@
 import type { LegendListRef } from "@legendapp/list/react";
 import { ThreadId } from "@spacevibe/contracts";
-import { useLayoutEffect } from "react";
+import { useLayoutEffect, useRef } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { render } from "vitest-browser-react";
 import { useChatTranscriptScroll } from "./useChatTranscriptScroll";
+import { composerTranscriptBottomInsetPx, useComposerOverlayHeight } from "./composerOverlay";
+import { setMessageIslandAnchor, setMessageIslandHeight } from "~/lib/messageIsland";
 import type { TimelineEntry } from "../../session-logic";
 
 const EMPTY_TIMELINE: [] = [];
@@ -358,6 +360,94 @@ describe("transcript follow when the composer changes height", () => {
     } finally {
       await screen.unmount();
       node.remove();
+    }
+  });
+});
+
+describe("transcript follow when the messages island appears and changes height", () => {
+  // The island's height joins the composer's measured height (`useComposerOverlayHeight`), so the
+  // transcript reserves it through the same inset path as composer growth.
+  function Harness() {
+    const { overlayRef, overlayHeightPx } = useComposerOverlayHeight();
+    const insetPx = composerTranscriptBottomInsetPx(overlayHeightPx);
+    const transcriptRef = useRef<HTMLDivElement>(null);
+    const listRef = useRef({
+      scrollToEnd: async () => {
+        const node = transcriptRef.current;
+        if (node) node.scrollTop = node.scrollHeight;
+      },
+      getScrollableNode: () => transcriptRef.current,
+    } as unknown as LegendListRef);
+    useChatTranscriptScroll({
+      activeThreadId: ThreadId.makeUnsafe("thread"),
+      legendListRef: listRef,
+      timelineEntries: EMPTY_TIMELINE,
+      hasStreamingAssistantText: false,
+      composerTranscriptInsetPx: insetPx,
+      isInactiveSplitPane: false,
+    });
+    return (
+      <>
+        <div data-testid="transcript" ref={transcriptRef} style={{ height: 200, overflow: "auto" }}>
+          <div style={{ height: 1000, paddingBottom: insetPx }} />
+        </div>
+        <div
+          data-testid="composer"
+          ref={overlayRef}
+          style={{ position: "fixed", left: 0, bottom: 0, width: 300, height: 140 }}
+        />
+      </>
+    );
+  }
+
+  const setIsland = async (heightPx: number) => {
+    setMessageIslandHeight(heightPx);
+    await waitForFrames();
+  };
+
+  it("keeps a reader at the end pinned and leaves a reader who scrolled away in place", async () => {
+    const screen = await render(<Harness />);
+    const transcript = document.querySelector<HTMLElement>('[data-testid="transcript"]')!;
+    const distanceFromEnd = () =>
+      transcript.scrollHeight - transcript.clientHeight - transcript.scrollTop;
+    try {
+      // The stage points the island at the composer on screen.
+      setMessageIslandAnchor(document.querySelector<HTMLElement>('[data-testid="composer"]'));
+      transcript.scrollTop = transcript.scrollHeight;
+      await waitForFrames();
+
+      for (const heightPx of [64, 140, 64, 0]) {
+        const paddingBefore = transcript.scrollHeight;
+        await setIsland(heightPx);
+        expect(transcript.scrollHeight).not.toBe(paddingBefore);
+        expect(distanceFromEnd()).toBeLessThan(1);
+      }
+
+      transcript.scrollTop = 300;
+      await waitForFrames();
+      for (const heightPx of [64, 140, 64, 0]) {
+        await setIsland(heightPx);
+        expect(transcript.scrollTop).toBe(300);
+      }
+    } finally {
+      setMessageIslandAnchor(null);
+      setMessageIslandHeight(0);
+      await screen.unmount();
+    }
+  });
+
+  it("does not reserve room when the island sits above another composer", async () => {
+    const screen = await render(<Harness />);
+    const transcript = document.querySelector<HTMLElement>('[data-testid="transcript"]')!;
+    try {
+      const before = transcript.scrollHeight;
+      setMessageIslandAnchor(document.body);
+      await setIsland(120);
+      expect(transcript.scrollHeight).toBe(before);
+    } finally {
+      setMessageIslandAnchor(null);
+      setMessageIslandHeight(0);
+      await screen.unmount();
     }
   });
 });

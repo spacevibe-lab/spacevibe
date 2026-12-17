@@ -189,7 +189,11 @@ describe("ConversationStorageSettingsPanels", () => {
 
     await vi.waitFor(() => expect(harness.deleteArchivedThreadsFromClient).toHaveBeenCalledOnce());
     expect(harness.confirm).toHaveBeenCalledOnce();
-    expect(harness.confirm.mock.calls[0]?.[0]).toContain("all 2 archived threads");
+    expect(harness.confirm.mock.calls[0]?.[0]).toMatchObject({
+      title: expect.stringContaining("all 2 archived threads"),
+      confirmLabel: "Delete threads",
+      destructive: true,
+    });
     expect(harness.deleteArchivedThreadsFromClient.mock.calls[0]?.[0]).toMatchObject({
       threadIds: ["first-child", "first", "second"],
     });

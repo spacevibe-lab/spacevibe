@@ -14,7 +14,10 @@
 // just above the composer's footer row, so nothing ever shows behind the send controls
 // or the padding strip below.
 
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useRef, useState, useSyncExternalStore } from "react";
+
+import { messageIslandReservePx, subscribeMessageIsland } from "~/lib/messageIsland";
+import { registerComposerElement } from "~/lib/mainColumnStage";
 
 /**
  * How far transcript content tucks under the composer's top edge at rest.
@@ -126,6 +129,11 @@ export function composerOverlayAffordanceBottomPx(bottomInsetPx: number): number
  * Measures the composer overlay's border box. Rounded to whole pixels and only
  * committed on change, so a resize that settles on the same height never re-renders
  * the transcript (the composer resizes on every wrap of typed text).
+ *
+ * The overlay is also registered with the main column stage, which publishes its rect for the
+ * messages island. While the island sits above this composer, `overlayHeightPx` grows by the
+ * island's height (plus its gap and the transcript tuck), so the transcript's bottom inset keeps
+ * the last line clear of any message. The inset path then handles it like composer growth.
  */
 export function useComposerOverlayHeight(): {
   overlayRef: (node: HTMLElement | null) => void;
@@ -137,9 +145,17 @@ export function useComposerOverlayHeight(): {
     overlayBottomClearancePx: COMPOSER_OVERLAY_BOTTOM_CLEARANCE_PX,
   });
   const observerRef = useRef<ResizeObserver | null>(null);
+  const unregisterRef = useRef<(() => void) | null>(null);
+  const [overlayNode, setOverlayNode] = useState<HTMLElement | null>(null);
+  const islandReservePx = useSyncExternalStore(subscribeMessageIsland, () =>
+    messageIslandReservePx(overlayNode),
+  );
   const overlayRef = useCallback((node: HTMLElement | null) => {
     observerRef.current?.disconnect();
     observerRef.current = null;
+    unregisterRef.current?.();
+    unregisterRef.current = node ? registerComposerElement(node) : null;
+    setOverlayNode(node);
     if (!node) {
       setMeasurement({
         overlayHeightPx: 0,
@@ -181,5 +197,13 @@ export function useComposerOverlayHeight(): {
     observer.observe(node);
     observerRef.current = observer;
   }, []);
-  return { overlayRef, ...measurement };
+  const overlayHeightPx =
+    measurement.overlayHeightPx > 0 && islandReservePx > 0
+      ? measurement.overlayHeightPx + islandReservePx + COMPOSER_OVERLAY_TUCK_PX
+      : measurement.overlayHeightPx;
+  return {
+    overlayRef,
+    overlayHeightPx,
+    overlayBottomClearancePx: measurement.overlayBottomClearancePx,
+  };
 }

@@ -1012,7 +1012,10 @@ export function buildThemeCssVariables(
     "--card-foreground": readCodexVariable("--color-text-foreground"),
     "--composer-surface": composerSurface,
     "--destructive": pack.theme.semanticColors.diffRemoved,
-    "--destructive-foreground": pack.theme.surface,
+    // On-fill ink for the red fill. The dark SpaceVibe preset's surface is near-black, which
+    // reads 4.05:1 on #e02e2a; white reads 4.59:1.
+    "--destructive-foreground":
+      spaceVibePreset && variant === "dark" ? "#ffffff" : pack.theme.surface,
     "--foreground": readCodexVariable("--color-text-foreground"),
     "--info": pack.theme.accent,
     // Keep legacy app-level "info" consumers on Codex's accent-text path so

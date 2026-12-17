@@ -389,7 +389,7 @@ function RootRouteView() {
 
   return (
     <>
-      <ToastProvider position="top-center">
+      <ToastProvider>
         <AnchoredToastProvider>
           <GitProgressToastPreviewDev />
           <EventRouter />

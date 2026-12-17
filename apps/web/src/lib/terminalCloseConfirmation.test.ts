@@ -48,12 +48,12 @@ describe("confirmTerminalTabClose", () => {
         willDeleteThread: true,
       }),
     ).resolves.toBe(true);
-    expect(confirm).toHaveBeenCalledWith(
-      [
-        'Close terminal "Deploy shell"?',
-        "This permanently clears the terminal history for this tab and deletes the empty terminal thread.",
-      ].join("\n"),
-    );
+    expect(confirm).toHaveBeenCalledWith({
+      title: 'Close terminal "Deploy shell"?',
+      body: "This permanently clears the terminal history for this tab and deletes the empty terminal thread.",
+      confirmLabel: "Close terminal",
+      destructive: true,
+    });
   });
 });
 

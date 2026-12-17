@@ -25,6 +25,7 @@ import { toastManager } from "../ui/toast";
 import { ConnectionsAddComputerDialog } from "./ConnectionsAddComputerDialog";
 import { HostRow } from "./ConnectionsRows";
 import { SettingsCard, SettingsListRow, SettingsSectionShell } from "./SettingsPanelPrimitives";
+import { confirmRequestFromMessage } from "~/lib/confirmRequest";
 
 function fail(title: string, cause: unknown, fallback = "Try again in a moment.") {
   return toastManager.add({
@@ -140,7 +141,10 @@ export function ConnectionsOtherComputers() {
 
   const forgetHost = async (host: AccountHost) => {
     const confirmed = await (readNativeApi() ?? ensureNativeApi()).dialogs.confirm(
-      `Forget the pairing with ${host.name}? Active connections close, and you need a new code from it to connect again.`,
+      confirmRequestFromMessage(
+        `Forget the pairing with ${host.name}? Active connections close, and you need a new code from it to connect again.`,
+        { confirmLabel: "Forget computer", destructive: true },
+      ),
     );
     if (!confirmed) return;
     await closeHost(

@@ -4769,7 +4769,10 @@ describe("ChatView transcript geometry (full app)", () => {
       await remove.click();
       await expect.poll(() => confirm.mock.calls.length).toBe(1);
       expect(confirm).toHaveBeenCalledWith(
-        expect.stringContaining("folder and files stay on disk"),
+        expect.objectContaining({
+          body: expect.stringContaining("folder and files stay on disk"),
+          confirmLabel: "Remove project",
+        }),
       );
       expect(removeEmptyProject).not.toHaveBeenCalled();
       await expect.element(remove).not.toBeInTheDocument();
@@ -13506,12 +13509,17 @@ describe("ChatView transcript geometry (full app)", () => {
       await restoreDefaults.click();
       await expect.poll(() => confirm.mock.calls.length).toBe(1);
       expect(confirm).toHaveBeenCalledWith(
-        expect.stringContaining(
-          inactiveVariant === "dark" ? "Dark theme pack" : "Light theme pack",
-        ),
+        expect.objectContaining({
+          body: expect.stringContaining(
+            inactiveVariant === "dark" ? "Dark theme pack" : "Light theme pack",
+          ),
+          confirmLabel: "Restore defaults",
+        }),
       );
-      expect(confirm).toHaveBeenCalledWith(expect.stringContaining("Use system UI font"));
-      expect(confirm).not.toHaveBeenCalledWith(expect.stringContaining("settings:"));
+      expect(confirm).toHaveBeenCalledWith(
+        expect.objectContaining({ body: expect.stringContaining("Use system UI font") }),
+      );
+      expect(JSON.stringify(confirm.mock.calls as unknown[])).not.toContain("settings:");
     } finally {
       Object.defineProperty(window, "nativeApi", {
         configurable: true,

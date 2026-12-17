@@ -129,7 +129,8 @@ import {
 } from "./backendStartupReadiness";
 import { DesktopBetaChannel, resolveBetaHomeDir } from "./betaChannel";
 import type { ExpectedTeamId } from "./betaInstaller";
-import { guardDesktopWindowClose, showDesktopConfirmDialog } from "./confirmDialog";
+import { confirmInDesktop, guardDesktopWindowClose } from "./confirmDialog";
+import { makeRendererConfirmBroker, parseConfirmRequest } from "./rendererConfirm";
 import {
   desktopAppIconResourceName,
   isDesktopAppIcon,
@@ -568,6 +569,7 @@ let updaterWindowToRestore: BrowserWindow | null = null;
 const updateInstallPreparation = makeUpdateInstallPreparationCoordinator();
 const deferredDesktopQuitIntent = makeDeferredDesktopQuitIntentCoordinator();
 const runningChatsQuitGuard = makeRunningChatsQuitGuard();
+const rendererConfirmBroker = makeRendererConfirmBroker();
 let nativeQuitConfirmationPromise: Promise<boolean> | null = null;
 let desktopShutdownPromise: Promise<void> | null = null;
 let desktopStartupBlockedForDatabaseRestore = false;
@@ -5408,9 +5410,14 @@ async function confirmRunningChatsThenQuit(reason: string): Promise<void> {
 
   const window = mainWindow;
   if (!isMainRendererAvailable()) {
-    nativeQuitConfirmationPromise ??= showDesktopConfirmDialog(
-      t("desktop:quit4", { value0: APP_DISPLAY_NAME }),
-      null,
+    // No main window to ask; a focused secondary window shows it in the app, else the native box.
+    nativeQuitConfirmationPromise ??= confirmInDesktop(
+      {
+        title: t("desktop:quit4", { value0: APP_DISPLAY_NAME }),
+        confirmLabel: "Quit",
+      },
+      BrowserWindow.getFocusedWindow(),
+      rendererConfirmBroker,
     )
       .catch((error) => {
         console.warn("[desktop] Failed to confirm app quit", error);
@@ -5582,13 +5589,20 @@ function registerIpcHandlers(waitForBrowserSessionReady?: () => Promise<void>): 
   });
 
   ipcMain.removeHandler(IPC.confirm);
-  ipcMain.handle(IPC.confirm, async (_event, message: unknown) => {
-    if (typeof message !== "string") {
+  ipcMain.handle(IPC.confirm, async (event, input: unknown) => {
+    const request = typeof input === "string" ? input : parseConfirmRequest(input);
+    if (request === null) {
       return false;
     }
 
-    const owner = BrowserWindow.getFocusedWindow() ?? mainWindow;
-    return showDesktopConfirmDialog(message, owner);
+    const owner =
+      BrowserWindow.fromWebContents(event.sender) ?? BrowserWindow.getFocusedWindow() ?? mainWindow;
+    return confirmInDesktop(request, owner, rendererConfirmBroker);
+  });
+
+  ipcMain.removeAllListeners(IPC.confirmResponse);
+  ipcMain.on(IPC.confirmResponse, (_event, payload: unknown) => {
+    rendererConfirmBroker.receiveResponse(payload);
   });
 
   ipcMain.removeAllListeners(IPC.quitConfirmationResponse);
@@ -6392,6 +6406,12 @@ function createWindow(): BrowserWindow {
         !desktopShutdownComplete &&
         !isUpdaterQuitAndInstallInFlight &&
         !isUpdaterInstallPreparing,
+      (title, closingWindow) =>
+        confirmInDesktop(
+          { title, confirmLabel: "Close window" },
+          closingWindow,
+          rendererConfirmBroker,
+        ),
     );
   }
   window.on("close", (event) => {

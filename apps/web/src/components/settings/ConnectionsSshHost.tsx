@@ -35,6 +35,7 @@ import { StatusDot } from "../ui/status-chip";
 import { toastManager } from "../ui/toast";
 import { UsageProgressTrack } from "../UsageProgressTrack";
 import { SettingsListRow } from "./SettingsPanelPrimitives";
+import { confirmRequestFromMessage } from "~/lib/confirmRequest";
 
 type SshProbe = Extract<RemoteAccessResult, { kind: "ssh-probe" }>;
 type CopyProgress = Extract<RemoteAccessResult, { kind: "ssh-runtime-progress" }>;
@@ -127,7 +128,10 @@ export function ConnectionsSshHosts() {
   const restart = async (host: AccountHost) => {
     const desktopVersion = versions.data?.desktopVersion ?? "";
     const confirmed = await (readNativeApi() ?? ensureNativeApi()).dialogs.confirm(
-      t("settings:sshRestartConfirm", { value0: host.name, value1: desktopVersion }),
+      confirmRequestFromMessage(
+        t("settings:sshRestartConfirm", { value0: host.name, value1: desktopVersion }),
+        { confirmLabel: "Restart", destructive: true },
+      ),
     );
     if (!confirmed) return;
     setRestarting(host.id);

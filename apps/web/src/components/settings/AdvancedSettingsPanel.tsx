@@ -25,6 +25,7 @@ import { useStore } from "~/store";
 import { useSettingsRestoreSignal } from "./SettingControls";
 import { SettingsRow, SettingsSection } from "./SettingsPanelPrimitives";
 import { useTranslation } from "~/i18n";
+import { confirmRequestFromMessage } from "~/lib/confirmRequest";
 
 /** The persisted `keybindings.json`, opened in the preferred editor. Shown on Keyboard shortcuts. */
 export function KeybindingsFileSettingsSection(props: { resetEpoch: number }) {
@@ -134,11 +135,14 @@ export function AdvancedSettingsPanel(props: { active: boolean; resetEpoch: numb
     if (isRepairingLocalState) return;
     const api = readNativeApi() ?? ensureNativeApi();
     const confirmed = await api.dialogs.confirm(
-      [
-        "Repair local state?",
-        "This rebuilds local project indexes and refreshes project snapshots.",
-        "It keeps existing chats in place, but it may take a moment.",
-      ].join("\n"),
+      confirmRequestFromMessage(
+        [
+          "Repair local state?",
+          "This rebuilds local project indexes and refreshes project snapshots.",
+          "It keeps existing chats in place, but it may take a moment.",
+        ].join("\n"),
+        { confirmLabel: "Repair" },
+      ),
     );
     if (!confirmed) return;
 
@@ -171,7 +175,13 @@ export function AdvancedSettingsPanel(props: { active: boolean; resetEpoch: numb
     const api = readNativeApi() ?? ensureNativeApi();
     setIsLoggingOut(true);
     const result = await logoutCurrentBrowserSession({
-      confirm: () => api.dialogs.confirm(t("settings:signOutThisBrowserItsSessionAndEveryLive")),
+      confirm: () =>
+        api.dialogs.confirm(
+          confirmRequestFromMessage(t("settings:signOutThisBrowserItsSessionAndEveryLive"), {
+            confirmLabel: "Sign out",
+            destructive: true,
+          }),
+        ),
       logout: () => api.server.logoutAuthSession(),
       navigate: (path) => window.location.assign(path),
       onError: (error) =>

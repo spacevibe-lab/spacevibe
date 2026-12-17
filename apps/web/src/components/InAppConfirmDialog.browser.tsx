@@ -1,0 +1,237 @@
+import "../index.css";
+
+import type { ConfirmRequest, DesktopBridge, DesktopConfirmRequest } from "@spacevibe/contracts";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { page, userEvent } from "vitest/browser";
+import { render } from "vitest-browser-react";
+
+import { showConfirmDialogFallback } from "~/confirmDialogFallback";
+import { setFeatureFlagEnabled } from "~/featureFlags";
+import { useDesktopConfirmRequests } from "~/hooks/useDesktopConfirmRequests";
+
+const FLAG_STORAGE_KEY = "spacevibe:feature-flags";
+
+const threadRequest = (title: string): ConfirmRequest => ({
+  title: "Delete thread?",
+  item: { kind: "thread", title, provider: "codex", branch: "feat/overlay" },
+  body: "This permanently clears conversation history for this thread.",
+  confirmLabel: "Delete thread",
+  destructive: true,
+});
+
+const activeLabel = () => document.activeElement?.textContent?.trim();
+
+async function dialogGone() {
+  await expect.poll(() => document.querySelector("[role='alertdialog']")).toBeNull();
+}
+
+beforeEach(() => {
+  setFeatureFlagEnabled("in-app-confirm", true);
+});
+
+afterEach(async () => {
+  setFeatureFlagEnabled("in-app-confirm", false);
+  window.localStorage.removeItem(FLAG_STORAGE_KEY);
+  // Leave nothing mounted for the next test.
+  for (const host of document.querySelectorAll("[data-slot='in-app-confirm-host']")) host.remove();
+  vi.restoreAllMocks();
+});
+
+describe("in-app confirm", () => {
+  it("opens a destructive confirm with focus on Cancel, so Enter alone deletes nothing", async () => {
+    const deleteThread = vi.fn();
+    const answer = showConfirmDialogFallback(threadRequest("Fix the flaky reconnect test"));
+    void answer.then((confirmed) => confirmed && deleteThread());
+
+    await expect.element(page.getByRole("alertdialog", { name: "Delete thread?" })).toBeVisible();
+    await expect.poll(activeLabel).toBe("Cancel");
+    await expect
+      .element(page.getByText("This permanently clears conversation history for this thread."))
+      .toBeVisible();
+
+    await userEvent.keyboard("{Enter}");
+
+    await expect(answer).resolves.toBe(false);
+    expect(deleteThread).not.toHaveBeenCalled();
+    await dialogGone();
+  });
+
+  it("confirms from the verb button reached with Tab and Enter", async () => {
+    const answer = showConfirmDialogFallback(threadRequest("Fix the flaky reconnect test"));
+    await expect.poll(activeLabel).toBe("Cancel");
+
+    await userEvent.keyboard("{Tab}");
+    await expect.poll(activeLabel).toBe("Delete thread");
+    await userEvent.keyboard("{Enter}");
+
+    await expect(answer).resolves.toBe(true);
+    await dialogGone();
+  });
+
+  it("shows the verb and the Cancel label, and Escape cancels", async () => {
+    const answer = showConfirmDialogFallback({
+      title: "Delete the worktree too?",
+      item: { kind: "path", path: "/Users/me/.spacevibe/worktrees/app/feat-a", branch: "feat-a" },
+      body: "No other thread uses it.",
+      confirmLabel: "Delete worktree",
+      cancelLabel: "Keep worktree",
+      destructive: true,
+    });
+
+    await expect.element(page.getByRole("button", { name: "Delete worktree" })).toBeVisible();
+    await expect.element(page.getByRole("button", { name: "Keep worktree" })).toBeVisible();
+    await expect.poll(activeLabel).toBe("Keep worktree");
+
+    await userEvent.keyboard("{Escape}");
+    await expect(answer).resolves.toBe(false);
+    await dialogGone();
+  });
+
+  it("wraps a long thread title in full and never clamps it", async () => {
+    const title = `Rewrite the reconnect handshake ${"so a dropped socket resumes the stream ".repeat(8)}end`;
+    const answer = showConfirmDialogFallback(threadRequest(title));
+    const item = await vi.waitUntil(() =>
+      document.querySelector<HTMLElement>("[data-slot='confirm-item']"),
+    );
+    const titleEl = item.querySelector<HTMLElement>("span")!;
+
+    expect(titleEl.textContent).toBe(title);
+    const style = getComputedStyle(titleEl);
+    expect(style.webkitLineClamp === "none" || style.webkitLineClamp === "").toBe(true);
+    expect(style.textOverflow).not.toBe("ellipsis");
+    expect(titleEl.scrollHeight).toBeLessThanOrEqual(titleEl.clientHeight + 1);
+    // More than two lines of text: it wrapped instead of being cut.
+    expect(titleEl.getBoundingClientRect().height).toBeGreaterThan(
+      2 * Number.parseFloat(style.lineHeight),
+    );
+    // The window fill and an 8px radius.
+    expect(getComputedStyle(item).borderRadius).toBe("8px");
+
+    await userEvent.keyboard("{Escape}");
+    await answer;
+    await dialogGone();
+  });
+
+  it("shows a path in mono and in full, breaking only after a slash", async () => {
+    const path = "/Users/me/.spacevibe/worktrees/billing-worker/feat-invoice-export";
+    const answer = showConfirmDialogFallback({
+      title: "Delete the worktree too?",
+      item: { kind: "path", path, branch: "feat/invoice-export" },
+      confirmLabel: "Delete worktree",
+      destructive: true,
+    });
+    const item = await vi.waitUntil(() =>
+      document.querySelector<HTMLElement>("[data-slot='confirm-item']"),
+    );
+    const pathEl = item.querySelector<HTMLElement>("span")!;
+
+    expect(pathEl.textContent).toBe(path);
+    expect(getComputedStyle(pathEl).fontFamily).toMatch(/mono/i);
+    // A break opportunity follows each slash and nothing else.
+    expect(pathEl.querySelectorAll("wbr").length).toBe(path.split("/").length);
+    expect(item.textContent).toContain("feat/invoice-export");
+
+    await userEvent.keyboard("{Escape}");
+    await answer;
+    await dialogGone();
+  });
+
+  it("puts initial focus on the verb button when the confirm is not destructive", async () => {
+    const answer = showConfirmDialogFallback({
+      title: "Quit SpaceVibe?",
+      confirmLabel: "Quit",
+    });
+    await expect.poll(activeLabel).toBe("Quit");
+    await userEvent.keyboard("{Enter}");
+    await expect(answer).resolves.toBe(true);
+    await dialogGone();
+  });
+
+  it("still answers a plain string", async () => {
+    const answer = showConfirmDialogFallback("Delete thread “Demo”?\nThis cannot be undone.");
+
+    await expect
+      .element(page.getByRole("alertdialog", { name: "Delete thread “Demo”?" }))
+      .toBeVisible();
+    await expect.element(page.getByText("This cannot be undone.")).toBeVisible();
+    await expect.poll(activeLabel).toBe("Confirm");
+    await userEvent.keyboard("{Enter}");
+
+    await expect(answer).resolves.toBe(true);
+    await dialogGone();
+  });
+
+  it("renders a request through the original dialog while the switch is off", async () => {
+    setFeatureFlagEnabled("in-app-confirm", false);
+    const answer = showConfirmDialogFallback(threadRequest("Demo"));
+
+    const popup = await vi.waitUntil(() =>
+      document.querySelector<HTMLElement>("[data-slot='alert-dialog-popup']"),
+    );
+    expect(popup.textContent).toContain("Delete thread?");
+    expect(popup.textContent).toContain("Demo");
+    expect(popup.textContent).toContain("This permanently clears conversation history");
+    expect(popup.textContent).toContain("Confirm");
+    expect(document.querySelector("[data-slot='in-app-confirm-host']")).toBeNull();
+
+    popup.querySelector<HTMLButtonElement>("button")?.click();
+    await expect(answer).resolves.toBe(false);
+  });
+});
+
+describe("desktop confirm requests", () => {
+  const originalBridge = window.desktopBridge;
+
+  function Listener() {
+    useDesktopConfirmRequests();
+    return null;
+  }
+
+  function stubBridge() {
+    let listener: ((message: DesktopConfirmRequest) => void) | undefined;
+    const reply = vi.fn();
+    window.desktopBridge = {
+      onConfirmRequest: (next) => {
+        listener = next;
+        return () => {
+          listener = undefined;
+        };
+      },
+      replyConfirm: reply,
+    } as Pick<DesktopBridge, "onConfirmRequest" | "replyConfirm"> as DesktopBridge;
+    return { reply, ask: (message: DesktopConfirmRequest) => listener?.(message) };
+  }
+
+  afterEach(() => {
+    if (originalBridge) window.desktopBridge = originalBridge;
+    else delete window.desktopBridge;
+  });
+
+  it("answers unsupported while the switch is off, so main uses the native box", async () => {
+    setFeatureFlagEnabled("in-app-confirm", false);
+    const bridge = stubBridge();
+    await render(<Listener />);
+
+    bridge.ask({ requestId: "c1", request: { title: "Quit?", confirmLabel: "Quit" } });
+
+    expect(bridge.reply).toHaveBeenCalledWith({ requestId: "c1", phase: "unsupported" });
+    expect(document.querySelector("[role='alertdialog']")).toBeNull();
+  });
+
+  it("shows the in-app confirm for main and replies with the answer", async () => {
+    const bridge = stubBridge();
+    await render(<Listener />);
+
+    bridge.ask({ requestId: "c2", request: { title: "Quit SpaceVibe?", confirmLabel: "Quit" } });
+
+    expect(bridge.reply).toHaveBeenCalledWith({ requestId: "c2", phase: "ready" });
+    await expect.element(page.getByRole("alertdialog", { name: "Quit SpaceVibe?" })).toBeVisible();
+    await expect.poll(activeLabel).toBe("Quit");
+    await userEvent.keyboard("{Enter}");
+
+    await expect
+      .poll(() => bridge.reply.mock.calls.map(([response]) => response))
+      .toContainEqual({ requestId: "c2", phase: "decision", confirmed: true });
+    await dialogGone();
+  });
+});
