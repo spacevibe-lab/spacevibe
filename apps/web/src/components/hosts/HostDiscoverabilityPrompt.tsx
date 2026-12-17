@@ -78,7 +78,7 @@ export function HostDiscoverabilityPrompt() {
     // X would leave the host in whatever state it registered with while the
     // owner believes they declined.
     <Dialog open={open}>
-      <DialogPopup showCloseButton={false} className="sm:max-w-[420px]">
+      <DialogPopup className="sm:max-w-[420px]">
         <DialogHeader>
           <DialogTitle>Share this machine with {organizationName}?</DialogTitle>
           <DialogDescription>

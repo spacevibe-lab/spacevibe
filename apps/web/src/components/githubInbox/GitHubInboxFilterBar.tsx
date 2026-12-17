@@ -38,7 +38,6 @@ import {
   MenuItem,
   MenuRadioGroup,
   MenuRadioItem,
-  MenuSeparator,
   MenuSub,
   MenuSubTrigger,
   MenuTrigger,
@@ -330,7 +329,7 @@ export function GitHubInboxFilterBar({
                 ))}
               </MenuRadioGroup>
             </MenuGroup>
-            <MenuSeparator />
+
             <MenuGroup>
               <MenuGroupLabel>{t("git:involvement")}</MenuGroupLabel>
               <MenuRadioGroup
@@ -346,73 +345,75 @@ export function GitHubInboxFilterBar({
                 ))}
               </MenuRadioGroup>
             </MenuGroup>
-            <MenuSeparator />
-            <MenuSub>
-              <MenuSubTrigger>
-                <FoldersIcon aria-hidden className={MENU_ICON_CLASS_NAME} />
-                {t("workspace:sections_projects")}
-                {filters.projectIds.length > 0 ? (
-                  <span className="ml-auto tabular-nums text-muted-foreground">
-                    {filters.projectIds.length}
-                  </span>
-                ) : null}
-              </MenuSubTrigger>
-              <ComposerPickerMenuSubPopup className="max-h-80 min-w-48 overflow-y-auto">
-                {projectOptions.length === 0 ? (
-                  <MenuItem disabled>{t("git:noProjects")}</MenuItem>
-                ) : (
-                  projectOptions.map((option) => (
-                    <MenuCheckboxItem
-                      key={option.id}
-                      checked={selectedProjectIds.has(option.id)}
-                      onCheckedChange={() => toggleProject(option.id)}
-                    >
-                      <span className="min-w-0 truncate">{option.name}</span>
-                    </MenuCheckboxItem>
-                  ))
-                )}
-              </ComposerPickerMenuSubPopup>
-            </MenuSub>
-            <MenuSub>
-              <MenuSubTrigger>
-                <TagIcon aria-hidden className={MENU_ICON_CLASS_NAME} />
-                {t("git:labels")}
-                {filters.labels.length > 0 ? (
-                  <span className="ml-auto tabular-nums text-muted-foreground">
-                    {filters.labels.length}
-                  </span>
-                ) : null}
-              </MenuSubTrigger>
-              <ComposerPickerMenuSubPopup className="max-h-80 min-w-52 overflow-y-auto">
-                {labelOptions.length === 0 ? (
-                  <MenuItem disabled>{t("git:noLabelsInThisView")}</MenuItem>
-                ) : (
-                  labelOptions.map((option) => (
-                    <MenuCheckboxItem
-                      key={option.name}
-                      checked={isGitHubInboxLabelSelected(filters.labels, option.name)}
-                      onCheckedChange={() =>
-                        onLabelsChange(toggleGitHubInboxLabel(filters.labels, option.name))
-                      }
-                    >
-                      <span className="flex min-w-0 items-center gap-2">
-                        <GitHubLabelDot color={option.color} className="size-2" />
+            <MenuGroup>
+              <MenuSub>
+                <MenuSubTrigger>
+                  <FoldersIcon aria-hidden className={MENU_ICON_CLASS_NAME} />
+                  {t("workspace:sections_projects")}
+                  {filters.projectIds.length > 0 ? (
+                    <span className="ml-auto tabular-nums text-muted-foreground">
+                      {filters.projectIds.length}
+                    </span>
+                  ) : null}
+                </MenuSubTrigger>
+                <ComposerPickerMenuSubPopup className="max-h-80 min-w-48 overflow-y-auto">
+                  {projectOptions.length === 0 ? (
+                    <MenuItem disabled>{t("git:noProjects")}</MenuItem>
+                  ) : (
+                    projectOptions.map((option) => (
+                      <MenuCheckboxItem
+                        key={option.id}
+                        checked={selectedProjectIds.has(option.id)}
+                        onCheckedChange={() => toggleProject(option.id)}
+                      >
                         <span className="min-w-0 truncate">{option.name}</span>
-                        <span className="ml-auto shrink-0 tabular-nums text-muted-foreground">
-                          {option.count}
+                      </MenuCheckboxItem>
+                    ))
+                  )}
+                </ComposerPickerMenuSubPopup>
+              </MenuSub>
+              <MenuSub>
+                <MenuSubTrigger>
+                  <TagIcon aria-hidden className={MENU_ICON_CLASS_NAME} />
+                  {t("git:labels")}
+                  {filters.labels.length > 0 ? (
+                    <span className="ml-auto tabular-nums text-muted-foreground">
+                      {filters.labels.length}
+                    </span>
+                  ) : null}
+                </MenuSubTrigger>
+                <ComposerPickerMenuSubPopup className="max-h-80 min-w-52 overflow-y-auto">
+                  {labelOptions.length === 0 ? (
+                    <MenuItem disabled>{t("git:noLabelsInThisView")}</MenuItem>
+                  ) : (
+                    labelOptions.map((option) => (
+                      <MenuCheckboxItem
+                        key={option.name}
+                        checked={isGitHubInboxLabelSelected(filters.labels, option.name)}
+                        onCheckedChange={() =>
+                          onLabelsChange(toggleGitHubInboxLabel(filters.labels, option.name))
+                        }
+                      >
+                        <span className="flex min-w-0 items-center gap-2">
+                          <GitHubLabelDot color={option.color} className="size-2" />
+                          <span className="min-w-0 truncate">{option.name}</span>
+                          <span className="ml-auto shrink-0 tabular-nums text-muted-foreground">
+                            {option.count}
+                          </span>
                         </span>
-                      </span>
-                    </MenuCheckboxItem>
-                  ))
-                )}
-              </ComposerPickerMenuSubPopup>
-            </MenuSub>
-            {menuFilterCount > 0 ? (
-              <>
-                <MenuSeparator />
-                <MenuItem onClick={onClearFilters}>{t("git:clearFilters")}</MenuItem>
-              </>
-            ) : null}
+                      </MenuCheckboxItem>
+                    ))
+                  )}
+                </ComposerPickerMenuSubPopup>
+              </MenuSub>
+              {menuFilterCount > 0 ? (
+                <>
+                  <MenuGroup>
+                    <MenuItem onClick={onClearFilters}>{t("git:clearFilters")}</MenuItem>
+                  </MenuGroup>
+                </>
+              ) : null}
+            </MenuGroup>
           </ComposerPickerMenuPopup>
         </Menu>
         <Menu>

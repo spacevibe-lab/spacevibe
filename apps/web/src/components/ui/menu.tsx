@@ -7,7 +7,7 @@ import * as React from "react";
 import { cn } from "~/lib/utils";
 import { observeNativeSurfaceOverlay } from "~/lib/nativeSurfaceOcclusion";
 import {
-  APP_TRANSLUCENT_POPUP_SURFACE_BASE_CLASS_NAME,
+  APP_POPUP_SURFACE_BASE_CLASS_NAME,
   COMPOSER_PICKER_MENU_OPTION_CLASS_NAME,
   COMPOSER_PICKER_MENU_POPUP_BODY_CLASS_NAME,
 } from "../chat/composerPickerStyles";
@@ -21,10 +21,9 @@ import { SWITCH_THUMB_CLASS_NAME, SWITCH_TRACK_CLASS_NAME } from "./switch";
 
 const MenuCreateHandle = MenuPrimitive.createHandle;
 
-/** Preset A tuned: a 14px menu shell around 8px rows, so the corners nest concentrically. The
- *  shared picker tokens still carry fill, border and blur; these only retune radius and lift. */
-const MENU_POPUP_CHROME_CLASS_NAME =
-  "rounded-[var(--radius-menu)] shadow-[shadow:var(--shadow-elevated)]";
+/** A menu shell around 8px rows, so the corners nest concentrically. The floating surface
+ *  carries fill, ring and shadow; this sets the radius role. */
+const MENU_POPUP_CHROME_CLASS_NAME = "rounded-[var(--radius-menu)]";
 const MENU_ITEM_RADIUS_CLASS_NAME = "rounded-[var(--radius-menu-item)]";
 // List rows are 28px high (SpaceVibe base kit); `py` only adds room beyond that.
 const MENU_ITEM_HEIGHT_CLASS_NAME = "min-h-7";
@@ -119,7 +118,7 @@ function MenuPopupBase({
           className={cn(
             "relative flex origin-(--transform-origin) text-[var(--color-text-foreground)] outline-none focus:outline-none",
             isComposerSurface ? "min-w-0 max-w-[92vw]" : "w-full min-w-full",
-            APP_TRANSLUCENT_POPUP_SURFACE_BASE_CLASS_NAME,
+            APP_POPUP_SURFACE_BASE_CLASS_NAME,
             MENU_POPUP_CHROME_CLASS_NAME,
             // Last so a caller's className can override surface tokens (e.g. a rounder radius).
             isComposerSurface ? className : null,
@@ -147,8 +146,15 @@ function MenuPopupBase({
   );
 }
 
-function MenuGroup(props: MenuPrimitive.Group.Props) {
-  return <MenuPrimitive.Group data-slot="menu-group" {...props} />;
+/** Menu groups are split by 8px of space, never by a line. */
+function MenuGroup({ className, ...props }: MenuPrimitive.Group.Props) {
+  return (
+    <MenuPrimitive.Group
+      className={cn("not-first:mt-2 empty:hidden", className)}
+      data-slot="menu-group"
+      {...props}
+    />
+  );
 }
 
 function MenuItem({
@@ -370,16 +376,6 @@ function MenuGroupLabel({
   );
 }
 
-function MenuSeparator({ className, ...props }: MenuPrimitive.Separator.Props) {
-  return (
-    <MenuPrimitive.Separator
-      className={cn("mx-2 my-1 h-px bg-border", className)}
-      data-slot="menu-separator"
-      {...props}
-    />
-  );
-}
-
 function MenuShortcut({ className, children, ...props }: React.ComponentProps<"kbd">) {
   if (typeof children === "string") {
     return (
@@ -534,7 +530,6 @@ export {
   MenuRadioGroup,
   MenuRadioItem,
   MenuGroupLabel,
-  MenuSeparator,
   MenuShortcut,
   MenuSub,
   MenuSubTrigger,

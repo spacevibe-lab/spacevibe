@@ -48,7 +48,6 @@ import {
   MenuItem,
   MenuRadioGroup,
   MenuRadioItem,
-  MenuSeparator,
   MenuSub,
   MenuSubTrigger,
   MenuTrigger,
@@ -1108,7 +1107,7 @@ export function AutomationDialog({
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
-      <DialogPopup showCloseButton={false} className="max-w-3xl">
+      <DialogPopup className="max-w-3xl">
         <DialogTitle className="sr-only">{t("automation:list_newAutomation")}</DialogTitle>
 
         <div className="flex items-start gap-3 px-5 pt-5">
@@ -1142,16 +1141,6 @@ export function AutomationDialog({
                 ))}
               </ComposerPickerMenuPopup>
             </Menu>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-sm"
-              aria-label={t("common:app_close")}
-              disabled={busy}
-              onClick={() => onOpenChange(false)}
-            >
-              <NamedIcon name="cross-small" className="size-4" />
-            </Button>
           </div>
         </div>
 
@@ -1300,7 +1289,6 @@ export function AutomationDialog({
                 </MenuGroup>
                 {form.scheduleKind === "custom" ? (
                   <>
-                    <MenuSeparator />
                     <MenuGroup>
                       <MenuGroupLabel>{t("automation:schedule_every")}</MenuGroupLabel>
                       <MenuRadioGroup
@@ -1327,7 +1315,6 @@ export function AutomationDialog({
                 ) : null}
                 {form.scheduleKind === "once" ? (
                   <>
-                    <MenuSeparator />
                     <MenuGroup>
                       <MenuGroupLabel>{t("automation:schedule_runAt")}</MenuGroupLabel>
                       <div className="px-2 py-1">
@@ -1345,7 +1332,6 @@ export function AutomationDialog({
                 ) : null}
                 {form.scheduleKind === "cron" ? (
                   <>
-                    <MenuSeparator />
                     <MenuGroup>
                       <MenuGroupLabel>{t("automation:schedule_cron")}</MenuGroupLabel>
                       <div className="px-2 py-1">
@@ -1362,7 +1348,6 @@ export function AutomationDialog({
                 ) : null}
                 {form.scheduleKind === "weekly" ? (
                   <>
-                    <MenuSeparator />
                     <MenuGroup>
                       <MenuGroupLabel>{t("automation:schedule_day")}</MenuGroupLabel>
                       <MenuRadioGroup
@@ -1382,24 +1367,25 @@ export function AutomationDialog({
                 form.scheduleKind === "weekdays" ||
                 form.scheduleKind === "weekly" ? (
                   <>
-                    <MenuSeparator />
-                    <MenuSub>
-                      <MenuSubTrigger>
-                        {t("workspace:schedule_time")}
-                        <span className="ml-auto pr-1 tabular-nums text-muted-foreground">
-                          {form.timeOfDay}
-                        </span>
-                      </MenuSubTrigger>
-                      <ComposerPickerMenuSubPopup>
-                        <div className="p-1">
-                          <TimePicker
-                            className="w-44"
-                            value={form.timeOfDay}
-                            onChange={(value) => setField("timeOfDay", value)}
-                          />
-                        </div>
-                      </ComposerPickerMenuSubPopup>
-                    </MenuSub>
+                    <MenuGroup>
+                      <MenuSub>
+                        <MenuSubTrigger>
+                          {t("workspace:schedule_time")}
+                          <span className="ml-auto pr-1 tabular-nums text-muted-foreground">
+                            {form.timeOfDay}
+                          </span>
+                        </MenuSubTrigger>
+                        <ComposerPickerMenuSubPopup>
+                          <div className="p-1">
+                            <TimePicker
+                              className="w-44"
+                              value={form.timeOfDay}
+                              onChange={(value) => setField("timeOfDay", value)}
+                            />
+                          </div>
+                        </ComposerPickerMenuSubPopup>
+                      </MenuSub>
+                    </MenuGroup>
                   </>
                 ) : null}
                 {form.scheduleKind === "daily" ||
@@ -1407,7 +1393,6 @@ export function AutomationDialog({
                 form.scheduleKind === "weekly" ||
                 form.scheduleKind === "cron" ? (
                   <>
-                    <MenuSeparator />
                     <MenuGroup>
                       <MenuGroupLabel>{t("automation:schedule_timezone")}</MenuGroupLabel>
                       <div className="px-2 py-1">
@@ -1441,49 +1426,49 @@ export function AutomationDialog({
               </MenuTrigger>
               <ComposerPickerMenuPopup align="start" className="w-56">
                 <MenuGroup>
-                  <MenuGroupLabel>{t("chat:mode_label")}</MenuGroupLabel>
-                  <MenuRadioGroup
-                    value={form.mode}
-                    onValueChange={(value) => setField("mode", value as AutomationMode)}
-                  >
-                    <MenuRadioItem value="standalone">
-                      {t("automation:mode_standalone")}
-                    </MenuRadioItem>
-                    <MenuRadioItem value="dedicated">
-                      {t("automation:dedicatedThread")}
-                    </MenuRadioItem>
-                    <MenuRadioItem value="heartbeat">
-                      {t("automation:mode_heartbeat")}
-                    </MenuRadioItem>
-                  </MenuRadioGroup>
-                </MenuGroup>
-                {/* Only heartbeat continues a thread the user picks; a dedicated automation
+                  <MenuGroup>
+                    <MenuGroupLabel>{t("chat:mode_label")}</MenuGroupLabel>
+                    <MenuRadioGroup
+                      value={form.mode}
+                      onValueChange={(value) => setField("mode", value as AutomationMode)}
+                    >
+                      <MenuRadioItem value="standalone">
+                        {t("automation:mode_standalone")}
+                      </MenuRadioItem>
+                      <MenuRadioItem value="dedicated">
+                        {t("automation:dedicatedThread")}
+                      </MenuRadioItem>
+                      <MenuRadioItem value="heartbeat">
+                        {t("automation:mode_heartbeat")}
+                      </MenuRadioItem>
+                    </MenuRadioGroup>
+                  </MenuGroup>
+                  {/* Only heartbeat continues a thread the user picks; a dedicated automation
                     creates and keeps its own. */}
-                {automationRequiresTargetThread(form.mode) ? (
-                  <>
-                    <MenuSeparator />
-                    <MenuGroup>
-                      <MenuGroupLabel>{t("automation:form_targetThread")}</MenuGroupLabel>
-                      {projectThreads.length === 0 ? (
-                        <MenuItem disabled>{t("automation:form_noThreadsInProject")}</MenuItem>
-                      ) : (
-                        <MenuRadioGroup
-                          value={form.targetThreadId}
-                          onValueChange={(value) => setField("targetThreadId", value)}
-                        >
-                          {projectThreads.map((thread) => (
-                            <MenuRadioItem key={thread.id} value={thread.id}>
-                              <span className="truncate">
-                                {resolveThreadPickerTitle(thread.title)}
-                              </span>
-                            </MenuRadioItem>
-                          ))}
-                        </MenuRadioGroup>
-                      )}
-                    </MenuGroup>
-                  </>
-                ) : null}
-                <MenuSeparator />
+                  {automationRequiresTargetThread(form.mode) ? (
+                    <>
+                      <MenuGroup>
+                        <MenuGroupLabel>{t("automation:form_targetThread")}</MenuGroupLabel>
+                        {projectThreads.length === 0 ? (
+                          <MenuItem disabled>{t("automation:form_noThreadsInProject")}</MenuItem>
+                        ) : (
+                          <MenuRadioGroup
+                            value={form.targetThreadId}
+                            onValueChange={(value) => setField("targetThreadId", value)}
+                          >
+                            {projectThreads.map((thread) => (
+                              <MenuRadioItem key={thread.id} value={thread.id}>
+                                <span className="truncate">
+                                  {resolveThreadPickerTitle(thread.title)}
+                                </span>
+                              </MenuRadioItem>
+                            ))}
+                          </MenuRadioGroup>
+                        )}
+                      </MenuGroup>
+                    </>
+                  ) : null}
+                </MenuGroup>
                 <MenuGroup>
                   <MenuGroupLabel>{t("automation:detail_stopWhen")}</MenuGroupLabel>
                   <div className="px-2 py-1">
@@ -1496,7 +1481,7 @@ export function AutomationDialog({
                     />
                   </div>
                 </MenuGroup>
-                <MenuSeparator />
+
                 <MenuGroup>
                   <MenuGroupLabel>{t("automation:onFailure")}</MenuGroupLabel>
                   <MenuRadioGroup
@@ -1512,7 +1497,7 @@ export function AutomationDialog({
                     ))}
                   </MenuRadioGroup>
                 </MenuGroup>
-                <MenuSeparator />
+
                 <MenuGroup>
                   <MenuGroupLabel>{t("automation:form_maxIterations")}</MenuGroupLabel>
                   <MenuRadioGroup
@@ -1526,7 +1511,7 @@ export function AutomationDialog({
                     ))}
                   </MenuRadioGroup>
                 </MenuGroup>
-                <MenuSeparator />
+
                 <MenuGroup>
                   <MenuGroupLabel>{t("automation:notify")}</MenuGroupLabel>
                   <MenuRadioGroup

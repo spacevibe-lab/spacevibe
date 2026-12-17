@@ -5,7 +5,7 @@
 // Exports: ExportSection
 
 import type { CanvasExportEntry, CanvasExportFormat } from "@spacevibe/contracts";
-import { Fragment, useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "~/i18n";
 import { canEncodeAvif } from "~/lib/canvasExport";
 import {
@@ -32,7 +32,7 @@ import { cn } from "~/lib/utils";
 import { Button } from "../../ui/button";
 import { IconButton } from "../../ui/icon-button";
 import { ShortcutKbd } from "../../ui/kbd";
-import { Menu, MenuItem, MenuSeparator, MenuShortcut, MenuTrigger } from "../../ui/menu";
+import { Menu, MenuItem, MenuGroup, MenuShortcut, MenuTrigger } from "../../ui/menu";
 import { Popover, PopoverPopup, PopoverTitle, PopoverTrigger } from "../../ui/popover";
 import { Spinner } from "../../ui/spinner";
 import { toastManager } from "../../ui/toast";
@@ -117,19 +117,20 @@ export function ExportSection({ model }: { model: InspectorModel }) {
         </MenuItem>
         {single ? (
           <>
-            <MenuSeparator />
-            <MenuItem onClick={() => void actions.copyCode(single, "tailwind")}>
-              {t("workspace:canvasCopyTailwind")}
-              <MenuShortcut>
-                {canvasShortcutLabelFor({ id: "copy-code", format: "tailwind" })}
-              </MenuShortcut>
-            </MenuItem>
-            <MenuItem onClick={() => void actions.copyCode(single, "css")}>
-              {t("workspace:canvasCopyReact")}
-              <MenuShortcut>
-                {canvasShortcutLabelFor({ id: "copy-code", format: "css" })}
-              </MenuShortcut>
-            </MenuItem>
+            <MenuGroup>
+              <MenuItem onClick={() => void actions.copyCode(single, "tailwind")}>
+                {t("workspace:canvasCopyTailwind")}
+                <MenuShortcut>
+                  {canvasShortcutLabelFor({ id: "copy-code", format: "tailwind" })}
+                </MenuShortcut>
+              </MenuItem>
+              <MenuItem onClick={() => void actions.copyCode(single, "css")}>
+                {t("workspace:canvasCopyReact")}
+                <MenuShortcut>
+                  {canvasShortcutLabelFor({ id: "copy-code", format: "css" })}
+                </MenuShortcut>
+              </MenuItem>
+            </MenuGroup>
           </>
         ) : null}
       </ComposerPickerMenuPopup>
@@ -315,15 +316,14 @@ function ExportSizeField({
           }
         />
         <ComposerPickerMenuPopup align="start" size="small">
-          {EXPORT_SCALE_PRESETS.map((group, at) => (
-            <Fragment key={group[0]}>
-              {at > 0 ? <MenuSeparator /> : null}
+          {EXPORT_SCALE_PRESETS.map((group) => (
+            <MenuGroup key={group[0]}>
               {group.map((preset) => (
                 <MenuItem key={preset} onClick={() => commit(preset)}>
                   {preset}
                 </MenuItem>
               ))}
-            </Fragment>
+            </MenuGroup>
           ))}
         </ComposerPickerMenuPopup>
       </Menu>

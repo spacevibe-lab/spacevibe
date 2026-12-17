@@ -12,7 +12,6 @@ import {
   MenuGroupLabel,
   MenuRadioGroup,
   MenuRadioItem,
-  MenuSeparator,
   MenuTrigger,
 } from "~/components/ui/menu";
 import { groupItemsBySpace, resolveActiveSpaceId, spaceDisplayName } from "~/lib/spaceGrouping";
@@ -168,7 +167,6 @@ function ProjectMenuPickerList(props: {
           ) : null}
           {groupedOptions.map((group, index) => (
             <Fragment key={group.key}>
-              {index > 0 || props.noneOption ? <MenuSeparator /> : null}
               <MenuGroup>
                 <MenuGroupLabel className="flex items-center gap-1.5">
                   <SpaceIcon icon={group.icon} className="size-3 shrink-0" />

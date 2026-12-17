@@ -26,7 +26,7 @@ import {
 } from "../SidebarStatusTrailingGlyph";
 import { useCanvasEditor } from "./editor/CanvasEditorContext";
 import { canvasShortcutLabelFor } from "./editor/canvasShortcuts";
-import { ShortcutTooltip } from "./editor/ShortcutTooltip";
+import { ShortcutTooltip } from "~/components/ui/shortcut-tooltip";
 
 export type CanvasSideTab = "chat" | "layers" | "comments";
 export const CANVAS_SIDE_TABS: readonly CanvasSideTab[] = ["chat", "layers", "comments"];

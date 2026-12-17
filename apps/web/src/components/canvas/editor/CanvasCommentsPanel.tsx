@@ -15,7 +15,6 @@ import {
   MenuGroupLabel,
   MenuRadioGroup,
   MenuRadioItem,
-  MenuSeparator,
   MenuTrigger,
 } from "../../ui/menu";
 import { SearchInput } from "../../ui/search-input";
@@ -176,7 +175,7 @@ export function CanvasCommentsPanel({ className }: { className?: string }) {
                     </MenuRadioItem>
                   </MenuRadioGroup>
                 </MenuGroup>
-                <MenuSeparator />
+
                 <MenuGroup>
                   <MenuGroupLabel>{t("workspace:canvasCommentsAuthor")}</MenuGroupLabel>
                   <MenuRadioGroup
@@ -190,7 +189,7 @@ export function CanvasCommentsPanel({ className }: { className?: string }) {
                     <MenuRadioItem value="agent">{t("workspace:canvasCommentAgent")}</MenuRadioItem>
                   </MenuRadioGroup>
                 </MenuGroup>
-                <MenuSeparator />
+
                 <MenuGroup>
                   <MenuGroupLabel>{t("workspace:canvasCommentsPage")}</MenuGroupLabel>
                   <MenuRadioGroup
@@ -205,10 +204,11 @@ export function CanvasCommentsPanel({ className }: { className?: string }) {
                     </MenuRadioItem>
                   </MenuRadioGroup>
                 </MenuGroup>
-                <MenuSeparator />
-                <MenuCheckboxItem checked={showResolved} onCheckedChange={toggleResolved}>
-                  {t("workspace:canvasCommentsShowResolved")}
-                </MenuCheckboxItem>
+                <MenuGroup>
+                  <MenuCheckboxItem checked={showResolved} onCheckedChange={toggleResolved}>
+                    {t("workspace:canvasCommentsShowResolved")}
+                  </MenuCheckboxItem>
+                </MenuGroup>
               </ComposerPickerMenuPopup>
             </Menu>
           </div>

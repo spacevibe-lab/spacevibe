@@ -14,7 +14,7 @@ function createMenuIconElement(icon: string): Element | null {
 }
 
 const HIGHLIGHT_CLASS = "bg-[var(--sidebar-accent)]";
-const MENU_CLASS_NAME = `${FLOATING_OVERLAY_SURFACE_CLASS_NAME} fixed z-[10000] min-w-[180px] rounded-xl border border-white/[0.08] shadow-xl animate-in fade-in zoom-in-95`;
+const MENU_CLASS_NAME = `${FLOATING_OVERLAY_SURFACE_CLASS_NAME} fixed z-[10000] min-w-[180px] rounded-[var(--radius-menu)] animate-in fade-in zoom-in-95`;
 const VIEWPORT_MARGIN = 4;
 /** Small overlap so the pointer never crosses a gap between a row and its submenu. */
 const SUBMENU_OVERLAP = 4;
@@ -187,18 +187,16 @@ export function showContextMenuFallback<T extends string>(
         const item = levelItems[i]!;
         const isDestructive = item.destructive === true || item.id === "delete";
 
-        // Keep explicit groups visible in the browser fallback; destructive items remain isolated by default.
-        if ((item.separatorBefore === true || isDestructive) && i > 0) {
-          const sep = document.createElement("div");
-          sep.className = "mx-2.5 my-1 h-px bg-border";
-          inner.appendChild(sep);
-        }
+        // Explicit groups stay visible in the browser fallback as 8px of space, never a line;
+        // destructive items remain isolated by default.
+        const startsGroup = (item.separatorBefore === true || isDestructive) && i > 0;
 
         const btn = document.createElement("button");
         btn.type = "button";
         btn.className = isDestructive
           ? "flex w-full min-h-7 cursor-default select-none items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-ui text-foreground transition-colors"
           : "flex w-full min-h-7 cursor-default select-none items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left text-ui text-foreground transition-colors";
+        if (startsGroup) btn.classList.add("mt-2");
 
         const icon = item.icon ? createMenuIconElement(item.icon) : null;
         if (icon) {

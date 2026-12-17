@@ -85,7 +85,6 @@ export default function ProviderSignInDialog(props: ProviderSignInDialogProps) {
       <DialogPopup
         // A login that asks its questions in the terminal needs room to show them.
         className={cn("gap-0 overflow-hidden p-0", interactive ? "max-w-2xl" : "max-w-[440px]")}
-        showCloseButton={false}
       >
         <ProviderSignInAttempt
           key={attempt}

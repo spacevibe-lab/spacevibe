@@ -9,7 +9,7 @@ import { deactivateHost } from "~/lib/hosts/activeHost";
 import { addWsTransportStateListener, type WsTransportState } from "~/wsTransportEvents";
 import { ServerIcon } from "~/lib/icons";
 import { Button } from "../ui/button";
-import { Menu, MenuTrigger, MenuItem, MenuSeparator } from "../ui/menu";
+import { Menu, MenuTrigger, MenuItem, MenuGroup } from "../ui/menu";
 import { ComposerPickerMenuPopup } from "../chat/ComposerPickerMenuPopup";
 import { toastManager } from "../ui/toast";
 
@@ -113,8 +113,9 @@ export function HostConnectionControl({ compact = false }: { compact?: boolean }
           </div>
           {context.remote ? (
             <>
-              <MenuItem onClick={returnToThisComputer}>Back to this computer</MenuItem>
-              <MenuSeparator />
+              <MenuGroup>
+                <MenuItem onClick={returnToThisComputer}>Back to this computer</MenuItem>
+              </MenuGroup>
             </>
           ) : null}
           <MenuItem onClick={() => setCatalogOpen(true)}>Linked projects</MenuItem>

@@ -435,7 +435,6 @@ import {
   MenuItem,
   MenuRadioGroup,
   MenuRadioItem,
-  MenuSeparator,
   MenuTrigger,
 } from "./ui/menu";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "./ui/tooltip";
@@ -987,33 +986,36 @@ function SidebarViewMenu({
       </MenuTrigger>
       <ComposerPickerMenuPopup align="start" side="bottom" className="min-w-52">
         <MenuGroup>
-          <div className="px-2 py-1 sm:text-ui leading-snug font-medium text-muted-foreground">
-            {t("workspace:sidebar_views")}
-          </div>
-          <MenuRadioGroup
-            value={view}
-            onValueChange={(value) => onViewChange(value as WorkspaceSidebarView)}
-          >
-            {WORKSPACE_SIDEBAR_VIEWS.map((option) => (
-              <MenuRadioItem
-                key={option}
-                value={option}
-                className="min-h-7 py-1 sm:text-ui leading-snug"
-              >
-                {t(WORKSPACE_SIDEBAR_VIEW_LABEL_KEYS[option])}
-              </MenuRadioItem>
-            ))}
-          </MenuRadioGroup>
+          <MenuGroup>
+            <div className="px-2 py-1 sm:text-ui leading-snug font-medium text-muted-foreground">
+              {t("workspace:sidebar_views")}
+            </div>
+            <MenuRadioGroup
+              value={view}
+              onValueChange={(value) => onViewChange(value as WorkspaceSidebarView)}
+            >
+              {WORKSPACE_SIDEBAR_VIEWS.map((option) => (
+                <MenuRadioItem
+                  key={option}
+                  value={option}
+                  className="min-h-7 py-1 sm:text-ui leading-snug"
+                >
+                  {t(WORKSPACE_SIDEBAR_VIEW_LABEL_KEYS[option])}
+                </MenuRadioItem>
+              ))}
+            </MenuRadioGroup>
+          </MenuGroup>
+          {view === "projects" ? <ProjectSortMenuGroups {...sortProps} firstGroupSpaced /> : null}
         </MenuGroup>
-        {view === "projects" ? <ProjectSortMenuGroups {...sortProps} firstGroupSpaced /> : null}
-        <MenuSeparator />
-        <MenuItem
-          className="min-h-7 py-1 sm:text-ui leading-snug"
-          disabled={markAllReadDisabled}
-          onClick={onMarkAllRead}
-        >
-          {t("workspace:markAllAsRead")}
-        </MenuItem>
+        <MenuGroup>
+          <MenuItem
+            className="min-h-7 py-1 sm:text-ui leading-snug"
+            disabled={markAllReadDisabled}
+            onClick={onMarkAllRead}
+          >
+            {t("workspace:markAllAsRead")}
+          </MenuItem>
+        </MenuGroup>
       </ComposerPickerMenuPopup>
     </Menu>
   );
@@ -8550,217 +8552,227 @@ export default function Sidebar() {
             className={PROJECT_CONTEXT_MENU_PANEL_CLASS_NAME}
           >
             <MenuGroup>
-              <MenuItem
-                className={PROJECT_CONTEXT_MENU_ITEM_CLASS_NAME}
-                onClick={() =>
-                  void handleProjectContextMenuAction(
-                    projectContextMenuState.projectId,
-                    "open-in-finder",
-                  )
-                }
-              >
-                <ProjectContextMenuIcon icon={FolderOpenIcon} />
-                <span>{t("workspace:project_openInFinder")}</span>
-              </MenuItem>
-              <MenuItem
-                className={PROJECT_CONTEXT_MENU_ITEM_CLASS_NAME}
-                onClick={() =>
-                  void handleProjectContextMenuAction(
-                    projectContextMenuState.projectId,
-                    "open-in-kanban",
-                  )
-                }
-              >
-                <ProjectContextMenuIcon icon={KanbanIcon} />
-                <span>{t("workspace:project_openInKanban")}</span>
-              </MenuItem>
-              <MenuItem
-                className={PROJECT_CONTEXT_MENU_ITEM_CLASS_NAME}
-                onClick={() =>
-                  void handleProjectContextMenuAction(
-                    projectContextMenuState.projectId,
-                    "copy-path",
-                  )
-                }
-              >
-                <ProjectContextMenuIcon icon={CopyIcon} />
-                <span>{t("workspace:copyPath")}</span>
-              </MenuItem>
-              <MenuSeparator />
-              {projectContextMenuIsRunning ? (
+              <MenuGroup>
                 <MenuItem
                   className={PROJECT_CONTEXT_MENU_ITEM_CLASS_NAME}
                   onClick={() =>
                     void handleProjectContextMenuAction(
                       projectContextMenuState.projectId,
-                      "stop-dev",
+                      "open-in-finder",
                     )
                   }
                 >
-                  <ProjectContextMenuIcon icon={StopFilledIcon} />
-                  <span>{t("workspace:project_stopDev")}</span>
+                  <ProjectContextMenuIcon icon={FolderOpenIcon} />
+                  <span>{t("workspace:project_openInFinder")}</span>
                 </MenuItem>
-              ) : (
                 <MenuItem
                   className={PROJECT_CONTEXT_MENU_ITEM_CLASS_NAME}
                   onClick={() =>
                     void handleProjectContextMenuAction(
                       projectContextMenuState.projectId,
-                      "start-dev",
+                      "open-in-kanban",
                     )
                   }
                 >
-                  <ProjectContextMenuIcon icon={PlayIcon} />
-                  <span>{t("workspace:runDialog_startDev")}</span>
+                  <ProjectContextMenuIcon icon={KanbanIcon} />
+                  <span>{t("workspace:project_openInKanban")}</span>
                 </MenuItem>
-              )}
-              {projectContextMenuHasOpenServer ? (
                 <MenuItem
                   className={PROJECT_CONTEXT_MENU_ITEM_CLASS_NAME}
                   onClick={() =>
                     void handleProjectContextMenuAction(
                       projectContextMenuState.projectId,
-                      "open-dev-server",
+                      "copy-path",
                     )
                   }
                 >
-                  <ProjectContextMenuIcon icon={ExternalLinkIcon} />
-                  <span>{t("workspace:project_openDevServer")}</span>
+                  <ProjectContextMenuIcon icon={CopyIcon} />
+                  <span>{t("workspace:copyPath")}</span>
                 </MenuItem>
-              ) : null}
-              <MoveProjectToSpaceMenu
-                spaceId={projectContextMenuProject.spaceId ?? null}
-                spaces={spaces}
-                voidSpace={voidSpace}
-                onMove={(spaceId) =>
-                  void handleMoveProjectToSpace(projectContextMenuProject.id, spaceId)
-                }
-              >
-                <MenuSeparator />
-                <MenuItem
-                  className={PROJECT_CONTEXT_MENU_ITEM_CLASS_NAME}
-                  onClick={() => {
-                    const projectId = projectContextMenuProject.id;
-                    handleCloseProjectContextMenu();
-                    openSpaceCreator(projectId);
-                  }}
-                >
-                  <span className={PROJECT_CONTEXT_MENU_ICON_CLASS_NAME}>
-                    <AddPlusIcon />
-                  </span>
-                  <span>{t("workspace:newSpace2")}</span>
-                </MenuItem>
-              </MoveProjectToSpaceMenu>
-              <MenuSeparator />
-              <MenuItem
-                className={PROJECT_CONTEXT_MENU_ITEM_CLASS_NAME}
-                onClick={() =>
-                  void handleProjectContextMenuAction(projectContextMenuState.projectId, "rename")
-                }
-              >
-                <ProjectContextMenuIcon icon={PencilIcon} />
-                <span>{t("workspace:editProject")}</span>
-              </MenuItem>
-              {isGroupContainerProject(projectContextMenuProject, {
-                homeDir,
-                chatWorkspaceRoot,
-                studioWorkspaceRoot,
-                groupsWorkspaceRoot,
-              }) && summaryFor(projectContextMenuState.projectId)?.configured ? (
-                <>
+              </MenuGroup>
+              <MenuGroup>
+                {projectContextMenuIsRunning ? (
                   <MenuItem
                     className={PROJECT_CONTEXT_MENU_ITEM_CLASS_NAME}
                     onClick={() =>
                       void handleProjectContextMenuAction(
                         projectContextMenuState.projectId,
-                        "edit-project-agent",
+                        "stop-dev",
                       )
                     }
                   >
-                    <ProjectContextMenuIcon icon={BotIcon} />
-                    <span>{t("workspace:editCoordinator")}</span>
+                    <ProjectContextMenuIcon icon={StopFilledIcon} />
+                    <span>{t("workspace:project_stopDev")}</span>
                   </MenuItem>
+                ) : (
                   <MenuItem
                     className={PROJECT_CONTEXT_MENU_ITEM_CLASS_NAME}
                     onClick={() =>
                       void handleProjectContextMenuAction(
                         projectContextMenuState.projectId,
-                        "toggle-pin-project-agent",
+                        "start-dev",
                       )
                     }
                   >
-                    <ProjectContextMenuIcon icon={PinIcon} />
-                    <span>
-                      {pinActionLabel(
-                        "coordinator",
-                        pinnedProjectAgentIdSet.has(projectContextMenuState.projectId),
-                      )}
-                    </span>
+                    <ProjectContextMenuIcon icon={PlayIcon} />
+                    <span>{t("workspace:runDialog_startDev")}</span>
                   </MenuItem>
-                </>
-              ) : null}
-              <MenuItem
-                className={PROJECT_CONTEXT_MENU_ITEM_CLASS_NAME}
-                onClick={() =>
-                  void handleProjectContextMenuAction(projectContextMenuState.projectId, "relocate")
-                }
-              >
-                <ProjectContextMenuIcon icon={FolderOpenIcon} />
-                <span>{t("workspace:changeProjectPath2")}</span>
-              </MenuItem>
-              <MenuItem
-                className={PROJECT_CONTEXT_MENU_ITEM_CLASS_NAME}
-                onClick={() =>
-                  void handleProjectContextMenuAction(
-                    projectContextMenuState.projectId,
-                    "toggle-pin",
-                  )
-                }
-              >
-                <ProjectContextMenuIcon icon={PinIcon} />
-                <span>{pinActionLabel("project", projectContextMenuIsPinned)}</span>
-              </MenuItem>
-              {projectContextMenuHasArchivableThreads || projectContextMenuHasAnyThreads ? (
-                <MenuSeparator />
-              ) : null}
-              {projectContextMenuHasArchivableThreads ? (
+                )}
+                {projectContextMenuHasOpenServer ? (
+                  <MenuItem
+                    className={PROJECT_CONTEXT_MENU_ITEM_CLASS_NAME}
+                    onClick={() =>
+                      void handleProjectContextMenuAction(
+                        projectContextMenuState.projectId,
+                        "open-dev-server",
+                      )
+                    }
+                  >
+                    <ProjectContextMenuIcon icon={ExternalLinkIcon} />
+                    <span>{t("workspace:project_openDevServer")}</span>
+                  </MenuItem>
+                ) : null}
+                <MoveProjectToSpaceMenu
+                  spaceId={projectContextMenuProject.spaceId ?? null}
+                  spaces={spaces}
+                  voidSpace={voidSpace}
+                  onMove={(spaceId) =>
+                    void handleMoveProjectToSpace(projectContextMenuProject.id, spaceId)
+                  }
+                >
+                  <MenuGroup>
+                    <MenuItem
+                      className={PROJECT_CONTEXT_MENU_ITEM_CLASS_NAME}
+                      onClick={() => {
+                        const projectId = projectContextMenuProject.id;
+                        handleCloseProjectContextMenu();
+                        openSpaceCreator(projectId);
+                      }}
+                    >
+                      <span className={PROJECT_CONTEXT_MENU_ICON_CLASS_NAME}>
+                        <AddPlusIcon />
+                      </span>
+                      <span>{t("workspace:newSpace2")}</span>
+                    </MenuItem>
+                  </MenuGroup>
+                </MoveProjectToSpaceMenu>
+              </MenuGroup>
+              <MenuGroup>
+                <MenuItem
+                  className={PROJECT_CONTEXT_MENU_ITEM_CLASS_NAME}
+                  onClick={() =>
+                    void handleProjectContextMenuAction(projectContextMenuState.projectId, "rename")
+                  }
+                >
+                  <ProjectContextMenuIcon icon={PencilIcon} />
+                  <span>{t("workspace:editProject")}</span>
+                </MenuItem>
+                {isGroupContainerProject(projectContextMenuProject, {
+                  homeDir,
+                  chatWorkspaceRoot,
+                  studioWorkspaceRoot,
+                  groupsWorkspaceRoot,
+                }) && summaryFor(projectContextMenuState.projectId)?.configured ? (
+                  <>
+                    <MenuItem
+                      className={PROJECT_CONTEXT_MENU_ITEM_CLASS_NAME}
+                      onClick={() =>
+                        void handleProjectContextMenuAction(
+                          projectContextMenuState.projectId,
+                          "edit-project-agent",
+                        )
+                      }
+                    >
+                      <ProjectContextMenuIcon icon={BotIcon} />
+                      <span>{t("workspace:editCoordinator")}</span>
+                    </MenuItem>
+                    <MenuItem
+                      className={PROJECT_CONTEXT_MENU_ITEM_CLASS_NAME}
+                      onClick={() =>
+                        void handleProjectContextMenuAction(
+                          projectContextMenuState.projectId,
+                          "toggle-pin-project-agent",
+                        )
+                      }
+                    >
+                      <ProjectContextMenuIcon icon={PinIcon} />
+                      <span>
+                        {pinActionLabel(
+                          "coordinator",
+                          pinnedProjectAgentIdSet.has(projectContextMenuState.projectId),
+                        )}
+                      </span>
+                    </MenuItem>
+                  </>
+                ) : null}
                 <MenuItem
                   className={PROJECT_CONTEXT_MENU_ITEM_CLASS_NAME}
                   onClick={() =>
                     void handleProjectContextMenuAction(
                       projectContextMenuState.projectId,
-                      "archive-threads",
+                      "relocate",
                     )
                   }
                 >
-                  <ProjectContextMenuIcon icon={ArchiveIcon} />
-                  <span>{t("workspace:project_archiveThreads")}</span>
+                  <ProjectContextMenuIcon icon={FolderOpenIcon} />
+                  <span>{t("workspace:changeProjectPath2")}</span>
                 </MenuItem>
-              ) : null}
-              {projectContextMenuHasAnyThreads ? (
                 <MenuItem
                   className={PROJECT_CONTEXT_MENU_ITEM_CLASS_NAME}
                   onClick={() =>
                     void handleProjectContextMenuAction(
                       projectContextMenuState.projectId,
-                      "delete-threads",
+                      "toggle-pin",
                     )
                   }
                 >
-                  <ProjectContextMenuIcon icon={Trash2} />
-                  <span>{t("workspace:project_deleteThreads")}</span>
+                  <ProjectContextMenuIcon icon={PinIcon} />
+                  <span>{pinActionLabel("project", projectContextMenuIsPinned)}</span>
                 </MenuItem>
-              ) : null}
-              <MenuSeparator />
-              <MenuItem
-                className={PROJECT_CONTEXT_MENU_ITEM_CLASS_NAME}
-                onClick={() =>
-                  void handleProjectContextMenuAction(projectContextMenuState.projectId, "delete")
-                }
-              >
-                <ProjectContextMenuIcon icon={XIcon} />
-                <span>{t("workspace:edit_remove")}</span>
-              </MenuItem>
+                {projectContextMenuHasArchivableThreads || projectContextMenuHasAnyThreads ? (
+                  <MenuGroup>
+                    {projectContextMenuHasArchivableThreads ? (
+                      <MenuItem
+                        className={PROJECT_CONTEXT_MENU_ITEM_CLASS_NAME}
+                        onClick={() =>
+                          void handleProjectContextMenuAction(
+                            projectContextMenuState.projectId,
+                            "archive-threads",
+                          )
+                        }
+                      >
+                        <ProjectContextMenuIcon icon={ArchiveIcon} />
+                        <span>{t("workspace:project_archiveThreads")}</span>
+                      </MenuItem>
+                    ) : null}
+                    {projectContextMenuHasAnyThreads ? (
+                      <MenuItem
+                        className={PROJECT_CONTEXT_MENU_ITEM_CLASS_NAME}
+                        onClick={() =>
+                          void handleProjectContextMenuAction(
+                            projectContextMenuState.projectId,
+                            "delete-threads",
+                          )
+                        }
+                      >
+                        <ProjectContextMenuIcon icon={Trash2} />
+                        <span>{t("workspace:project_deleteThreads")}</span>
+                      </MenuItem>
+                    ) : null}
+                  </MenuGroup>
+                ) : null}
+              </MenuGroup>
+              <MenuGroup>
+                <MenuItem
+                  className={PROJECT_CONTEXT_MENU_ITEM_CLASS_NAME}
+                  onClick={() =>
+                    void handleProjectContextMenuAction(projectContextMenuState.projectId, "delete")
+                  }
+                >
+                  <ProjectContextMenuIcon icon={XIcon} />
+                  <span>{t("workspace:edit_remove")}</span>
+                </MenuItem>
+              </MenuGroup>
             </MenuGroup>
           </ComposerPickerMenuPopup>
         </Menu>

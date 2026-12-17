@@ -13,6 +13,7 @@ import { useWorkspacePathsStore } from "~/workspacePathsStore";
 import { ProjectSidebarIcon } from "~/components/ProjectSidebarIcon";
 import {
   Dialog,
+  DialogCloseFooter,
   DialogDescription,
   DialogHeader,
   DialogPanel,
@@ -126,6 +127,7 @@ export function GroupLinkProjectDialog(props: {
             )}
           </div>
         </DialogPanel>
+        <DialogCloseFooter />
       </DialogPopup>
     </Dialog>
   );

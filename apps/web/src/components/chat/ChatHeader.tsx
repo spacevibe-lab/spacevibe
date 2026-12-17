@@ -43,7 +43,7 @@ import {
 } from "./chatHeaderControls";
 import { DiffStat } from "../ui/diff-stat";
 import { IconButton } from "../ui/icon-button";
-import { Menu, MenuGroup, MenuGroupLabel, MenuItem, MenuSeparator, MenuTrigger } from "../ui/menu";
+import { Menu, MenuGroup, MenuGroupLabel, MenuItem, MenuTrigger } from "../ui/menu";
 import { ComposerPickerMenuPopup } from "./ComposerPickerMenuPopup";
 import { OpenInPicker } from "./OpenInPicker";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
@@ -962,7 +962,7 @@ export function ChatHeader({
                   </MenuItem>
                 ))}
               </MenuGroup>
-              <MenuSeparator />
+
               <MenuGroup>
                 <MenuGroupLabel>{t("chat:continueInANewThread")}</MenuGroupLabel>
                 {handoffActionTargets.map((target) => (

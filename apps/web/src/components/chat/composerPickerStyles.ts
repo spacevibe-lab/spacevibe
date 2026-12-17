@@ -179,30 +179,28 @@ export const RAISED_SURFACE_CHROME_CLASS_NAME = `border ${RAISED_SURFACE_BORDER_
  *  dark mode (via `--surface-border`) instead of dropping to shadow-only separation. */
 export const COMPOSER_INPUT_SURFACE_CLASS_NAME = `chat-composer-surface squircle border ${RAISED_SURFACE_BORDER_CLASS_NAME} ${COMPOSER_SURFACE_SHADOW_CLASS_NAME} transition-colors duration-200`;
 
-/** Shell for floating menus, pickers, and popovers: the shared overlay fill over a backdrop
- *  blur. FLOATING_OVERLAY_SURFACE_CLASS_NAME hands the fill to index.css and, on a translucent
- *  window where the blur cannot hide what sits behind the popup, marks it for the cutout. */
-export const APP_TRANSLUCENT_POPUP_SURFACE_BASE_CLASS_NAME = `${FLOATING_OVERLAY_SURFACE_CLASS_NAME} relative overflow-hidden border border-border bg-popover/70 text-popover-foreground before:pointer-events-none before:absolute before:inset-0 before:-z-1 before:rounded-[inherit] before:backdrop-blur-2xl before:backdrop-saturate-150`;
+/** Shell for floating menus, pickers, and popovers: the shared floating surface (see
+ *  FLOATING_OVERLAY_SURFACE_CLASS_NAME), clipped to the radius the caller sets. */
+export const APP_POPUP_SURFACE_BASE_CLASS_NAME = `${FLOATING_OVERLAY_SURFACE_CLASS_NAME} relative overflow-hidden`;
 
 /** Default floating popup shell (dropdown menus, selects, popovers). */
-export const APP_TRANSLUCENT_POPUP_SURFACE_CLASS_NAME = `${APP_TRANSLUCENT_POPUP_SURFACE_BASE_CLASS_NAME} rounded-2xl shadow-xl`;
+export const APP_POPUP_SURFACE_CLASS_NAME = `${APP_POPUP_SURFACE_BASE_CLASS_NAME} rounded-[var(--radius-menu)]`;
 
 /**
- * Frosted surface chrome shared by every plain tooltip (default TooltipPopup) and
- * the sidebar hover cards: the translucent shell at the tooltip's tighter
- * `rounded-lg` radius with a lifted shadow. The sidebar hover cards extend this
- * with their fixed width, so a plain tooltip, the thread card, and the project
- * card all read as one surface and can never drift apart. Composer-attached
- * picker tooltips deliberately stay on the picker chrome instead (see
+ * Surface chrome shared by every plain tooltip (default TooltipPopup) and the sidebar hover
+ * cards: the floating surface at the tooltip's 8px radius. The sidebar hover cards extend
+ * this with their fixed width, so a plain tooltip, the thread card, and the project card
+ * all read as one surface and can never drift apart. Composer-attached picker tooltips
+ * deliberately stay on the picker chrome instead (see
  * COMPOSER_PICKER_TOOLTIP_SURFACE_CLASS_NAME) so they match the menus they open.
  */
-export const APP_TOOLTIP_SURFACE_CLASS_NAME = `${APP_TRANSLUCENT_POPUP_SURFACE_BASE_CLASS_NAME} rounded-lg shadow-xl`;
+export const APP_TOOLTIP_SURFACE_CLASS_NAME = `${APP_POPUP_SURFACE_BASE_CLASS_NAME} rounded-lg`;
 
-/** Shared border, radius, and shadow for composer-attached popup panels. */
-export const COMPOSER_PICKER_MENU_SURFACE_CHROME_CLASS_NAME = `border border-border ${COMPOSER_PICKER_RADIUS_CLASS_NAME} ${COMPOSER_SURFACE_SHADOW_CLASS_NAME}`;
+/** Shared radius for composer-attached popup panels (border, fill and shadow come from the floating surface). */
+export const COMPOSER_PICKER_MENU_SURFACE_CHROME_CLASS_NAME = "rounded-[var(--radius-menu)]";
 
 /** Visual shell for composer picker dropdown panels (menus attached to the composer). */
-export const COMPOSER_PICKER_MENU_SURFACE_CLASS_NAME = `${APP_TRANSLUCENT_POPUP_SURFACE_BASE_CLASS_NAME} ${COMPOSER_PICKER_MENU_SURFACE_CHROME_CLASS_NAME}`;
+export const COMPOSER_PICKER_MENU_SURFACE_CLASS_NAME = `${APP_POPUP_SURFACE_BASE_CLASS_NAME} ${COMPOSER_PICKER_MENU_SURFACE_CHROME_CLASS_NAME}`;
 
 /** Scrollable list body inside open picker panels. */
 export const COMPOSER_PICKER_MENU_POPUP_BODY_CLASS_NAME = `relative z-1 w-full min-w-0 overflow-y-auto overscroll-contain ${COMPOSER_PICKER_MODEL_LIST_SCROLL_CLASS_NAME}`;

@@ -14,7 +14,7 @@ import {
   Menu,
   MenuRadioGroup,
   MenuRadioItem,
-  MenuSeparator,
+  MenuGroup,
   MenuSub,
   MenuSubTrigger,
   MenuTrigger,
@@ -59,60 +59,63 @@ export function KanbanTaskExtrasMenu({
         <PlusIcon aria-hidden="true" className="size-4" />
       </MenuTrigger>
       <ComposerPickerMenuPopup align="start">
-        <MenuSub>
-          <MenuSubTrigger>{t("chat:mode_label")}</MenuSubTrigger>
-          <ComposerPickerMenuSubPopup>
-            <MenuRadioGroup
-              value={interactionMode}
-              onValueChange={(value) => {
-                if (value === "default" || value === "plan" || value === "debug") {
-                  onInteractionModeChange(value);
-                }
-              }}
-            >
-              <MenuRadioItem value="default">
-                <span className="inline-flex items-center gap-2">
-                  <MessageCircleIcon className="size-4 shrink-0" />
-                  {t("settings:reasoningModes_default")}
-                </span>
-              </MenuRadioItem>
-              <MenuRadioItem value="plan">
-                <span className="inline-flex items-center gap-2">
-                  <ListTodoIcon className="size-4 shrink-0" />
-                  {t("workspace:plan_badge")}
-                </span>
-              </MenuRadioItem>
-              <MenuRadioItem value="debug">
-                <span className="inline-flex items-center gap-2">
-                  <BugIcon className="size-4 shrink-0" />
-                  {t("chat:debug")}
-                </span>
-              </MenuRadioItem>
-            </MenuRadioGroup>
-          </ComposerPickerMenuSubPopup>
-        </MenuSub>
-        <MenuSeparator />
-        <MenuRadioGroup
-          value={envMode}
-          onValueChange={(value) => {
-            if (value === "local" || value === "worktree") {
-              onEnvModeChange(value);
-            }
-          }}
-        >
-          <MenuRadioItem value="local">
-            <span className="inline-flex items-center gap-2">
-              <NamedIcon name="macbook-air" className="size-4 shrink-0" />
-              {t("computer:worktreeMode_local")}
-            </span>
-          </MenuRadioItem>
-          <MenuRadioItem value="worktree">
-            <span className="inline-flex items-center gap-2">
-              <WorktreeIcon className="size-4 shrink-0" aria-hidden />
-              {t("common:worktreeMode_worktree")}
-            </span>
-          </MenuRadioItem>
-        </MenuRadioGroup>
+        <MenuGroup>
+          <MenuSub>
+            <MenuSubTrigger>{t("chat:mode_label")}</MenuSubTrigger>
+            <ComposerPickerMenuSubPopup>
+              <MenuRadioGroup
+                value={interactionMode}
+                onValueChange={(value) => {
+                  if (value === "default" || value === "plan" || value === "debug") {
+                    onInteractionModeChange(value);
+                  }
+                }}
+              >
+                <MenuRadioItem value="default">
+                  <span className="inline-flex items-center gap-2">
+                    <MessageCircleIcon className="size-4 shrink-0" />
+                    {t("settings:reasoningModes_default")}
+                  </span>
+                </MenuRadioItem>
+                <MenuRadioItem value="plan">
+                  <span className="inline-flex items-center gap-2">
+                    <ListTodoIcon className="size-4 shrink-0" />
+                    {t("workspace:plan_badge")}
+                  </span>
+                </MenuRadioItem>
+                <MenuRadioItem value="debug">
+                  <span className="inline-flex items-center gap-2">
+                    <BugIcon className="size-4 shrink-0" />
+                    {t("chat:debug")}
+                  </span>
+                </MenuRadioItem>
+              </MenuRadioGroup>
+            </ComposerPickerMenuSubPopup>
+          </MenuSub>
+        </MenuGroup>
+        <MenuGroup>
+          <MenuRadioGroup
+            value={envMode}
+            onValueChange={(value) => {
+              if (value === "local" || value === "worktree") {
+                onEnvModeChange(value);
+              }
+            }}
+          >
+            <MenuRadioItem value="local">
+              <span className="inline-flex items-center gap-2">
+                <NamedIcon name="macbook-air" className="size-4 shrink-0" />
+                {t("computer:worktreeMode_local")}
+              </span>
+            </MenuRadioItem>
+            <MenuRadioItem value="worktree">
+              <span className="inline-flex items-center gap-2">
+                <WorktreeIcon className="size-4 shrink-0" aria-hidden />
+                {t("common:worktreeMode_worktree")}
+              </span>
+            </MenuRadioItem>
+          </MenuRadioGroup>
+        </MenuGroup>
       </ComposerPickerMenuPopup>
     </Menu>
   );

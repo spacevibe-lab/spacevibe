@@ -10,7 +10,7 @@ import * as React from "react";
 
 import { cn } from "~/lib/utils";
 import {
-  APP_TRANSLUCENT_POPUP_SURFACE_BASE_CLASS_NAME,
+  APP_POPUP_SURFACE_BASE_CLASS_NAME,
   COMPOSER_PICKER_MENU_POPUP_BODY_CLASS_NAME,
   COMPOSER_PICKER_MENU_POPUP_VIEWPORT_CLASS_NAME,
   COMPOSER_PICKER_OPTION_RADIUS_CLASS_NAME,
@@ -159,8 +159,8 @@ function SelectPopup({
   const alignItemWithTrigger = alignItemWithTriggerProp ?? true;
   const viewportClassName = cn(
     COMPOSER_PICKER_MENU_POPUP_VIEWPORT_CLASS_NAME,
-    APP_TRANSLUCENT_POPUP_SURFACE_BASE_CLASS_NAME,
-    "rounded-[var(--radius-menu)] shadow-[shadow:var(--shadow-elevated)]",
+    APP_POPUP_SURFACE_BASE_CLASS_NAME,
+    "rounded-[var(--radius-menu)]",
     shellClassName,
   );
 
@@ -281,18 +281,15 @@ function SelectItem({
   );
 }
 
-function SelectSeparator({ className, ...props }: SelectPrimitive.Separator.Props) {
+/** Select groups are split by 8px of space, never by a line. */
+function SelectGroup({ className, ...props }: SelectPrimitive.Group.Props) {
   return (
-    <SelectPrimitive.Separator
-      className={cn("mx-2 my-1 h-px bg-border", className)}
-      data-slot="select-separator"
+    <SelectPrimitive.Group
+      className={cn("not-first:mt-2 empty:hidden", className)}
+      data-slot="select-group"
       {...props}
     />
   );
-}
-
-function SelectGroup(props: SelectPrimitive.Group.Props) {
-  return <SelectPrimitive.Group data-slot="select-group" {...props} />;
 }
 
 function SelectGroupLabel(props: SelectPrimitive.GroupLabel.Props) {
@@ -313,7 +310,6 @@ export {
   SelectValue,
   SelectPopup,
   SelectItem,
-  SelectSeparator,
   SelectGroup,
   SelectGroupLabel,
 };

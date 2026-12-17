@@ -22,7 +22,6 @@ import {
   MenuGroupLabel,
   MenuRadioGroup,
   MenuRadioItem,
-  MenuSeparator as MenuDivider,
   MenuTrigger,
 } from "../ui/menu";
 import { type ProviderOptions } from "../../providerModelOptions";
@@ -369,13 +368,9 @@ export const TraitsMenuContent = memo(function TraitsMenuContentImpl({
   const defaultAgent = defaultAgentForProvider(provider);
   const selectedAgent = getSelectedAgentValue(provider, modelOptions);
   const hasAgentControls = agentOptions.length > 0 && defaultAgent !== null;
-  const hasPriorContextWindowSection = thinkingEnabled !== null;
   // Resolved up here rather than inline. React Compiler cannot lower a `??` in an object-key
   // position, which would make it skip this component entirely.
   const contextWindowTraitId = contextWindowDescriptor?.id ?? "contextWindow";
-  const hasPriorEffortSection = thinkingEnabled !== null || contextWindowOptions.length > 1;
-  const hasPriorFastModeSection =
-    thinkingEnabled !== null || effortLevels.length > 0 || contextWindowOptions.length > 1;
 
   const commitTraitOptions = useComposerTraitCommit({
     threadId,
@@ -431,7 +426,6 @@ export const TraitsMenuContent = memo(function TraitsMenuContentImpl({
       ) : null}
       {contextWindowOptions.length > 1 ? (
         <>
-          {hasPriorContextWindowSection ? <MenuDivider /> : null}
           <TraitRadioSection
             label={contextWindowDescriptor?.label ?? t("chat:traitsPicker_context")}
             value={contextWindow ?? defaultContextWindow ?? ""}
@@ -447,7 +441,6 @@ export const TraitsMenuContent = memo(function TraitsMenuContentImpl({
       ) : null}
       {effortLevels.length > 0 ? (
         <>
-          {hasPriorEffortSection ? <MenuDivider /> : null}
           <TraitRadioSection
             label={
               provider === "opencode"
@@ -486,7 +479,6 @@ export const TraitsMenuContent = memo(function TraitsMenuContentImpl({
       ) : null}
       {includeFastMode && supportsFastModeControl && !showsFastModeEffortToggle ? (
         <>
-          {hasPriorFastModeSection ? <MenuDivider /> : null}
           <TraitRadioSection
             label={t("chat:traitsPicker_speed")}
             value={fastModeEnabled ? "on" : "off"}
@@ -501,7 +493,6 @@ export const TraitsMenuContent = memo(function TraitsMenuContentImpl({
       ) : null}
       {hasAgentControls ? (
         <>
-          {hasVisibleControls ? <MenuDivider /> : null}
           <TraitRadioSection
             label={t("chat:traitsPicker_agent")}
             value={selectedAgent ?? defaultAgent ?? ""}

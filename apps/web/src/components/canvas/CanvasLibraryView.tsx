@@ -53,7 +53,7 @@ import {
   MenuItem,
   MenuRadioGroup,
   MenuRadioItem,
-  MenuSeparator,
+  MenuGroup,
   MenuSub,
   MenuSubTrigger,
   MenuTrigger,
@@ -367,102 +367,114 @@ export default function CanvasLibraryView() {
         <ComposerPickerMenuPopup
           {...(anchor ? { anchor, align: "start", side: "bottom", sideOffset: 0 } : {})}
         >
-          <MenuItem onClick={() => open(resource)}>{t("workspace:canvasOpen")}</MenuItem>
-          {!archived && (
+          <MenuGroup>
+            <MenuItem onClick={() => open(resource)}>{t("workspace:canvasOpen")}</MenuItem>
+            {!archived && (
+              <MenuItem
+                disabled={busy}
+                onClick={() => {
+                  setRenaming(resource);
+                  setRenameOpen(true);
+                }}
+              >
+                {t("workspace:canvasMenuRename")}
+              </MenuItem>
+            )}
+            {resource.kind === "work" && (
+              <MenuItem
+                disabled={busy}
+                onClick={() =>
+                  void action(t("workspace:canvasDuplicateFailed", { title: resource.title }), () =>
+                    ensureNativeApi().canvas.duplicate({
+                      workId: resource.id,
+                      id: randomUUID(),
+                      title: `${resource.title.slice(0, 105)} ${t("workspace:canvasCopySuffix")}`,
+                    }),
+                  )
+                }
+              >
+                {t("workspace:canvasDuplicate")}
+              </MenuItem>
+            )}
+            {!archived && (
+              <MenuSub>
+                <MenuSubTrigger disabled={busy}>{t("workspace:canvasMoveTo")}</MenuSubTrigger>
+                <ComposerPickerMenuSubPopup>
+                  <MenuGroup>
+                    <MenuItem
+                      disabled={resource.folderId === null}
+                      onClick={() => update(resource, moveFailed, { folderId: null })}
+                    >
+                      <CanvasIcon className="size-3.5 shrink-0 opacity-70" />
+                      {t("workspace:canvasFiles")}
+                    </MenuItem>
+                  </MenuGroup>
+                  {destinations.length > 0 && (
+                    <MenuGroup>
+                      {destinations.map(({ folder, depth }) => (
+                        <MenuItem
+                          key={folder.id}
+                          data-folder-depth={depth}
+                          disabled={resource.folderId === folder.id}
+                          style={canvasFolderRowIndent(depth)}
+                          onClick={() => update(resource, moveFailed, { folderId: folder.id })}
+                        >
+                          <FolderIcon className="size-3.5 shrink-0 opacity-70" />
+                          <span className="truncate">{folder.title}</span>
+                        </MenuItem>
+                      ))}
+                    </MenuGroup>
+                  )}
+                </ComposerPickerMenuSubPopup>
+              </MenuSub>
+            )}
+            {!archived && resource.kind === "work" && (
+              <MenuSub>
+                <MenuSubTrigger disabled={busy}>{t("workspace:canvasProject")}</MenuSubTrigger>
+                <ComposerPickerMenuSubPopup>
+                  <MenuRadioGroup
+                    value={resource.projectId ?? ""}
+                    onValueChange={(value: string) =>
+                      update(
+                        resource,
+                        t("workspace:canvasProjectChangeFailed", { title: resource.title }),
+                        { projectId: (value || null) as ProjectId | null },
+                      )
+                    }
+                  >
+                    <MenuRadioItem value="">{t("workspace:canvasStandalone")}</MenuRadioItem>
+                    {projects.map((project) => (
+                      <MenuRadioItem key={project.id} value={project.id}>
+                        <span className="truncate">{project.name}</span>
+                      </MenuRadioItem>
+                    ))}
+                  </MenuRadioGroup>
+                </ComposerPickerMenuSubPopup>
+              </MenuSub>
+            )}
+          </MenuGroup>
+          <MenuGroup>
             <MenuItem
-              disabled={busy}
-              onClick={() => {
-                setRenaming(resource);
-                setRenameOpen(true);
-              }}
-            >
-              {t("workspace:canvasMenuRename")}
-            </MenuItem>
-          )}
-          {resource.kind === "work" && (
-            <MenuItem
-              disabled={busy}
+              disabled={busy || blockedByFolder}
               onClick={() =>
-                void action(t("workspace:canvasDuplicateFailed", { title: resource.title }), () =>
-                  ensureNativeApi().canvas.duplicate({
-                    workId: resource.id,
-                    id: randomUUID(),
-                    title: `${resource.title.slice(0, 105)} ${t("workspace:canvasCopySuffix")}`,
-                  }),
-                )
+                resource.archivedAt
+                  ? update(
+                      resource,
+                      t("workspace:canvasRestoreFailed", { title: resource.title }),
+                      {
+                        archived: false,
+                      },
+                    )
+                  : archive(resource)
               }
             >
-              {t("workspace:canvasDuplicate")}
+              {blockedByFolder
+                ? t("workspace:canvasRestoreFolderFirst")
+                : resource.archivedAt
+                  ? t("workspace:canvasRestore")
+                  : t("workspace:canvasArchive")}
             </MenuItem>
-          )}
-          {!archived && (
-            <MenuSub>
-              <MenuSubTrigger disabled={busy}>{t("workspace:canvasMoveTo")}</MenuSubTrigger>
-              <ComposerPickerMenuSubPopup>
-                <MenuItem
-                  disabled={resource.folderId === null}
-                  onClick={() => update(resource, moveFailed, { folderId: null })}
-                >
-                  <CanvasIcon className="size-3.5 shrink-0 opacity-70" />
-                  {t("workspace:canvasFiles")}
-                </MenuItem>
-                {destinations.length > 0 && <MenuSeparator />}
-                {destinations.map(({ folder, depth }) => (
-                  <MenuItem
-                    key={folder.id}
-                    data-folder-depth={depth}
-                    disabled={resource.folderId === folder.id}
-                    style={canvasFolderRowIndent(depth)}
-                    onClick={() => update(resource, moveFailed, { folderId: folder.id })}
-                  >
-                    <FolderIcon className="size-3.5 shrink-0 opacity-70" />
-                    <span className="truncate">{folder.title}</span>
-                  </MenuItem>
-                ))}
-              </ComposerPickerMenuSubPopup>
-            </MenuSub>
-          )}
-          {!archived && resource.kind === "work" && (
-            <MenuSub>
-              <MenuSubTrigger disabled={busy}>{t("workspace:canvasProject")}</MenuSubTrigger>
-              <ComposerPickerMenuSubPopup>
-                <MenuRadioGroup
-                  value={resource.projectId ?? ""}
-                  onValueChange={(value: string) =>
-                    update(
-                      resource,
-                      t("workspace:canvasProjectChangeFailed", { title: resource.title }),
-                      { projectId: (value || null) as ProjectId | null },
-                    )
-                  }
-                >
-                  <MenuRadioItem value="">{t("workspace:canvasStandalone")}</MenuRadioItem>
-                  {projects.map((project) => (
-                    <MenuRadioItem key={project.id} value={project.id}>
-                      <span className="truncate">{project.name}</span>
-                    </MenuRadioItem>
-                  ))}
-                </MenuRadioGroup>
-              </ComposerPickerMenuSubPopup>
-            </MenuSub>
-          )}
-          <MenuSeparator />
-          <MenuItem
-            disabled={busy || blockedByFolder}
-            onClick={() =>
-              resource.archivedAt
-                ? update(resource, t("workspace:canvasRestoreFailed", { title: resource.title }), {
-                    archived: false,
-                  })
-                : archive(resource)
-            }
-          >
-            {blockedByFolder
-              ? t("workspace:canvasRestoreFolderFirst")
-              : resource.archivedAt
-                ? t("workspace:canvasRestore")
-                : t("workspace:canvasArchive")}
-          </MenuItem>
+          </MenuGroup>
         </ComposerPickerMenuPopup>
       </Menu>
     );

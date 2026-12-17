@@ -640,6 +640,7 @@
   "reviewAgainstBaseBranch": "Review Against Base Branch",
   "reviewUncommittedChanges": "Review Uncommitted Changes",
   "runInBackgroundCtrlB": "Run in background (ctrl+b)",
+  "runInBackgroundTooltip": "Run in background",
   "providerModelPicker_searchModels": "Search models or providers",
   "spacevibeCheckedItsContext": "SpaceVibe checked its context",
   "spacevibeIsCreatingThreads": "SpaceVibe is creating threads",

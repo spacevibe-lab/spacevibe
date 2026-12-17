@@ -390,12 +390,7 @@ export function OnboardingDialog(props: {
   };
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
-      <DialogPopup
-        fullScreen
-        showCloseButton={false}
-        initialFocus={surfaceRef}
-        className="overflow-hidden bg-background"
-      >
+      <DialogPopup fullScreen initialFocus={surfaceRef} className="overflow-hidden bg-background">
         {/* Remount per open so a replay from Settings starts at the first step. */}
         {open ? (
           <OnboardingFlow

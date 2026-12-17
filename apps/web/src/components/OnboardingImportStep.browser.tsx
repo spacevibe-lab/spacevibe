@@ -99,7 +99,7 @@ function ImportStepHarness(props: {
   const scan = useOnboardingImportScan(props.providers ?? ["codex"]);
   return (
     <Dialog open>
-      <DialogPopup fullScreen showCloseButton={false}>
+      <DialogPopup fullScreen>
         <ImportStep
           scan={scan}
           detectionPending={false}

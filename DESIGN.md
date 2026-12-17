@@ -269,10 +269,10 @@ The light theme takes the same scale once its values land (approved, D56; see se
 
 The system is flat with tonal layering. Panels sit one tone above the canvas; floating surfaces add a soft ambient shadow. Buttons and cards carry no shadow.
 
-| Token               | Light                                                                   | Dark                                                                    | Use                |
-| ------------------- | ----------------------------------------------------------------------- | ----------------------------------------------------------------------- | ------------------ |
-| `--shadow-elevated` | `0 12px 32px -12px rgb(0 0 0 / 0.16), 0 2px 6px -2px rgb(0 0 0 / 0.06)` | `0 16px 40px -12px rgb(0 0 0 / 0.6), 0 2px 8px -2px rgb(0 0 0 / 0.32)`  | Menus, popovers    |
-| `--shadow-dialog`   | `0 20px 44px -12px rgb(0 0 0 / 0.18), 0 2px 8px -2px rgb(0 0 0 / 0.06)` | `0 20px 50px -12px rgb(0 0 0 / 0.75), 0 2px 8px -2px rgb(0 0 0 / 0.36)` | Dialogs and sheets |
+| Token               | Light                                                                   | Dark                                                                    | Use                               |
+| ------------------- | ----------------------------------------------------------------------- | ----------------------------------------------------------------------- | --------------------------------- |
+| `--shadow-elevated` | `0 12px 32px -12px rgb(0 0 0 / 0.16), 0 2px 6px -2px rgb(0 0 0 / 0.06)` | `0 16px 40px -12px rgb(0 0 0 / 0.6), 0 2px 8px -2px rgb(0 0 0 / 0.32)`  | Menus, popovers, tooltips, toasts |
+| `--shadow-dialog`   | `0 20px 44px -12px rgb(0 0 0 / 0.18), 0 2px 8px -2px rgb(0 0 0 / 0.06)` | `0 20px 50px -12px rgb(0 0 0 / 0.75), 0 2px 8px -2px rgb(0 0 0 / 0.36)` | Dialogs and sheets                |
 
 **The No-Button-Shadow Rule.** Depth for a control comes from a new variant, not from a shadow (`components/ui/button.tsx`).
 
@@ -296,11 +296,13 @@ Three tiers, chosen by importance rather than taste (`components/ui/button.tsx`)
 
 A 28×28px hit box with a centred 16px icon and an 8px radius (`components/ui/icon-button.tsx`). Icon-only controls show their name and keyboard shortcut in the styled tooltip (`Search ⌘K`).
 
-A shortcut shown anywhere (tooltip, menu, field hint, settings list) renders through `ShortcutKbd` (`components/ui/kbd.tsx`) from the keybinding label, so macOS shows `⌘F` and other platforms `Ctrl+F`. Never type a shortcut as words ("Cmd F", "Cmd+Enter") in a label, hint or description. Doc only.
+A shortcut shown anywhere (tooltip, menu, field hint, settings list) renders through `ShortcutKbd` (`components/ui/kbd.tsx`) from the keybinding label, so macOS shows `⌘F` and other platforms `Ctrl+F`. A tooltip with a shortcut uses `ShortcutTooltip` (`components/ui/shortcut-tooltip.tsx`): the name, then the capsule, never `Name (⌘F)`. The capsule's label is `--color-text-foreground-secondary` on its 5% (12% in dark) fill: 5.2:1 in dark and 4.9:1 in light, where the muted text it replaced measured 4.0:1 in dark. Never type a shortcut as words ("Cmd F", "Cmd+Enter") in a label, hint or description. Doc only.
 
 ### List rows and menus
 
-List rows (`TreeRow`, sidebar rows, menu and command items) are 28px high with an 8px radius. Menus are 14px-radius panels (12px in the dark SpaceVibe preset) with `--shadow-elevated`. Menus stay compact: variants of one action (handoff targets, copy variants, fork targets) share one parent row that opens a submenu instead of each taking a top-level line. Imperative context menus get this from `children` on `ContextMenuItem` via `apps/web/src/lib/contextMenuGroup.ts` (a native submenu on desktop, a flyout in the browser); React menus use `MenuSub` from `apps/web/src/components/ui/menu.tsx`. A group with a single entry stays a plain row. The open thread row takes the open-item fill, not an accent bar.
+List rows (`TreeRow`, sidebar rows, menu and command items) are 28px high with an 8px radius. Menus are `--radius-menu` panels (14px; 12px in the dark SpaceVibe preset) on the floating surface below. A menu has no separator lines: groups (`MenuGroup`, `SelectGroup`, `ComboboxGroup`) are split by 8px of space, and a run of rows that needs a break becomes its own group. `ContextMenuItem.separatorBefore` keeps its name but the browser flyout draws 8px of space, not a line (native macOS menus keep theirs).
+
+**The Floating-Surface Rule.** Menu, select, combobox, popover, tooltip, hover card and toast share one material, `FLOATING_OVERLAY_SURFACE_CLASS_NAME` in `apps/web/src/surfaceStyles.ts`: the theme's popover fill at full opacity, a 1px `--border` ring and `--shadow-elevated`. No backdrop blur, no translucent fill, no glass cutout, also on a glass window. Radius comes from the role: tooltip 8px (`rounded-lg`), menu and popover `--radius-menu`, toast `--radius-toast`. Dialogs and the palette take `--shadow-dialog` instead. Why: a see-through menu over text read as clutter, and one recipe keeps every popup the same weight (owner, D7). Popover titles are 500 (`PopoverTitle`). Menus stay compact: variants of one action (handoff targets, copy variants, fork targets) share one parent row that opens a submenu instead of each taking a top-level line. Imperative context menus get this from `children` on `ContextMenuItem` via `apps/web/src/lib/contextMenuGroup.ts` (a native submenu on desktop, a flyout in the browser); React menus use `MenuSub` from `apps/web/src/components/ui/menu.tsx`. A group with a single entry stays a plain row. The open thread row takes the open-item fill, not an accent bar.
 
 ### Inputs
 
@@ -309,6 +311,8 @@ List rows (`TreeRow`, sidebar rows, menu and command items) are 28px high with a
 ### Cards, dialogs and sheets
 
 Cards are 16px-radius panels with a 1px ring. Dialogs are 22px-radius panels (16px in the dark SpaceVibe preset) with `--shadow-dialog`; one-time announcements reuse `AnnouncementSheet`. Open/close motion comes from `lib/disclosureMotion.ts`, including reduced motion.
+
+**The Stage Rule.** A dialog or alert dialog sits on a stage: centred in the main column (the area right of the sidebar), not the window, under the full-window `bg-black/60` scrim. `apps/web/src/lib/mainColumnStage.ts` publishes the column as `--main-column-left` and `--main-column-width`; with no column (onboarding, no sidebar) the stage is the window. A dialog has no close X: Esc and a footer button close it, and a dialog with no other action gets a secondary Close (`DialogCloseFooter`). Footer buttons are 32px tall with 12px side padding, as wide as their label and 12px apart, with no keycaps inside. The title is `font-display` at 500 in `text-ui-xl` with `leading-6`. The popup is the popover fill at full opacity with a 1px `--border` ring, `--radius-dialog` and `--shadow-dialog`, no blur. A body that overflows scrolls inside the popup with a visible scrollbar and no bottom fade; the header and footer stay put. Why: the user keeps their place in the column they were working in, and Cancel and Esc are enough to leave (owner, D6 and D7). Exception: the illustrated feature announcement keeps the close on its hero, because it may have no dismiss button. `apps/web/src/components/ui/dialog.browser.tsx` checks the stage, the missing X, Esc and the 32px buttons.
 
 ### Data & Feedback
 

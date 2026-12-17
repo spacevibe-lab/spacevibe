@@ -116,7 +116,7 @@ export function ShortcutRecorderDialog({
   const keyWellRef = useRef<HTMLDivElement>(null);
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogPopup className="max-w-[380px]" showCloseButton={false} initialFocus={keyWellRef}>
+      <DialogPopup className="max-w-[380px]" initialFocus={keyWellRef}>
         {/* Recording state lives below DialogPopup, which unmounts its children once
             closed. A reopen during the closing animation keeps them mounted, so the
             session key starts every open from the binding being edited. */}

@@ -1,9 +1,8 @@
 "use client";
 
 import { Dialog as DialogPrimitive } from "@base-ui/react/dialog";
-import { XIcon } from "~/lib/icons";
 import { cn } from "~/lib/utils";
-import { Button, dialogActionButtonClassName } from "~/components/ui/button";
+import { Button } from "~/components/ui/button";
 import { ScrollArea } from "~/components/ui/scroll-area";
 import { useTranslation } from "~/i18n";
 
@@ -34,13 +33,19 @@ function DialogBackdrop({ className, ...props }: DialogPrimitive.Backdrop.Props)
   );
 }
 
+/**
+ * The stage: dialogs centre in the main column (the area right of the sidebar), whose rect
+ * `lib/mainColumnStage.ts` publishes as `--main-column-left` / `--main-column-width`. Without a
+ * column (onboarding, no sidebar) the variables are unset and the stage is the window. The scrim
+ * stays full-window.
+ */
+const dialogStageViewportClassName =
+  "fixed inset-y-0 left-[var(--main-column-left,0px)] z-50 grid w-[var(--main-column-width,100%)] grid-rows-[1fr_auto_1fr] justify-items-center p-4";
+
 function DialogViewport({ className, ...props }: DialogPrimitive.Viewport.Props) {
   return (
     <DialogPrimitive.Viewport
-      className={cn(
-        "fixed inset-0 z-50 grid grid-rows-[1fr_auto_1fr] justify-items-center p-4",
-        className,
-      )}
+      className={cn(dialogStageViewportClassName, className)}
       data-slot="dialog-viewport"
       {...props}
     />
@@ -48,23 +53,15 @@ function DialogViewport({ className, ...props }: DialogPrimitive.Viewport.Props)
 }
 
 /**
- * Single dialog surface: a fully opaque popover fill, a 22px (`--radius-dialog`) shell with a
- * hairline border, and a soft ambient lift (`--shadow-dialog`) — mirrors the command-palette / composer aesthetic.
- * Dialogs have no backdrop blur, so a translucent fill reads muddy over the dark
- * backdrop; keep this surface opaque. */
+ * Single dialog surface: the opaque popover fill, a `--radius-dialog` shell with a 1px border and
+ * `--shadow-dialog`. No glass or blur: keep this surface opaque. */
 const dialogPopupClassName =
   "-translate-y-[calc(1.25rem*var(--nested-dialogs))] relative row-start-2 flex max-h-full min-h-0 w-full min-w-0 max-w-lg scale-[calc(1-0.1*var(--nested-dialogs))] flex-col rounded-[var(--radius-dialog)] border border-[color:var(--color-border)] bg-popover text-[var(--color-text-foreground)] shadow-[shadow:var(--shadow-dialog)] opacity-[calc(1-0.1*var(--nested-dialogs))] transition-[scale,opacity,translate] duration-200 ease-in-out will-change-transform data-nested:data-ending-style:translate-y-8 data-nested:data-starting-style:translate-y-8 data-nested-dialog-open:origin-top data-ending-style:scale-98 data-starting-style:scale-98 data-ending-style:opacity-0 data-starting-style:opacity-0";
 
-// Capsule-shaped buttons (class contains `rounded-full`) keep their own pill
-// geometry in footers, so they are excluded from the sizing override.
-const dialogFooterButtonSlotSelector =
-  "[&_[data-slot=button]:not([class*='size-9']):not([class*='size-8']):not([class*='size-7']):not([class*='rounded-full'])]";
-
-const dialogFooterButtonClassName = dialogActionButtonClassName
-  .split(/\s+/)
-  .filter(Boolean)
-  .map((className) => `${dialogFooterButtonSlotSelector}:${className.replace(/!/g, "\\!")}`)
-  .join(" ");
+// Footer buttons are 32px tall with 12px side padding (the Button `default` padding), as wide as
+// their label. Icon-only and capsule-shaped buttons keep their own geometry.
+const dialogFooterButtonClassName =
+  "[&_[data-slot=button]:not([class*='size-9']):not([class*='size-8']):not([class*='size-7']):not([class*='rounded-full'])]:!h-8 [&_[data-slot=button]:not([class*='size-9']):not([class*='size-8']):not([class*='size-7']):not([class*='rounded-full'])]:!rounded-md";
 
 /** Shared label style for form fields inside dialogs (SpaceEditorDialog, CreateProjectDialog). */
 const dialogFieldLabelClassName = "text-ui-sm font-medium text-muted-foreground";
@@ -79,26 +76,21 @@ const dialogFullScreenPopupClassName =
 function DialogPopup({
   className,
   children,
-  showCloseButton: showCloseButtonProp,
   bottomStickOnMobile: bottomStickOnMobileProp,
   fullScreen = false,
   ...props
 }: DialogPrimitive.Popup.Props & {
-  showCloseButton?: boolean;
   bottomStickOnMobile?: boolean;
   /** Fill the whole window instead of floating a centered card. */
   fullScreen?: boolean;
 }) {
-  const { t } = useTranslation();
-
-  const showCloseButton = showCloseButtonProp ?? true;
   const bottomStickOnMobile = !fullScreen && (bottomStickOnMobileProp ?? true);
   return (
     <DialogPortal>
       <DialogBackdrop />
       <DialogViewport
         className={cn(
-          fullScreen && "grid-rows-1 p-0",
+          fullScreen && "left-0 w-full grid-rows-1 p-0",
           bottomStickOnMobile && "max-sm:grid-rows-[1fr_auto] max-sm:p-0 max-sm:pt-12",
         )}
       >
@@ -114,15 +106,6 @@ function DialogPopup({
           {...props}
         >
           {children}
-          {showCloseButton && (
-            <DialogPrimitive.Close
-              aria-label={t("common:app_close")}
-              className="absolute end-2 top-2"
-              render={<Button size="icon-sm" variant="ghost" />}
-            >
-              <XIcon />
-            </DialogPrimitive.Close>
-          )}
         </DialogPrimitive.Popup>
       </DialogViewport>
     </DialogPortal>
@@ -153,7 +136,7 @@ function DialogFooter({
   return (
     <div
       className={cn(
-        "flex flex-col-reverse gap-2 sm:flex-row sm:justify-end",
+        "flex flex-col-reverse gap-3 sm:flex-row sm:justify-end",
         dialogFooterButtonClassName,
         variant === "default" &&
           "px-4 py-3 in-[[data-slot=dialog-panel]]:px-0 in-[[data-slot=dialog-panel]]:pb-0",
@@ -167,10 +150,20 @@ function DialogFooter({
   );
 }
 
+/** Footer for a dialog with no other action: one secondary Close (Esc closes too). */
+function DialogCloseFooter({ variant }: { variant?: "default" | "bare" }) {
+  const { t } = useTranslation();
+  return (
+    <DialogFooter {...(variant ? { variant } : {})}>
+      <DialogClose render={<Button variant="outline" />}>{t("common:app_close")}</DialogClose>
+    </DialogFooter>
+  );
+}
+
 function DialogTitle({ className, ...props }: DialogPrimitive.Title.Props) {
   return (
     <DialogPrimitive.Title
-      className={cn("font-heading font-semibold text-lg leading-tight", className)}
+      className={cn("font-display font-medium text-ui-xl leading-6", className)}
       data-slot="dialog-title"
       {...props}
     />
@@ -189,12 +182,16 @@ function DialogDescription({ className, ...props }: DialogPrimitive.Description.
 
 function DialogPanel({
   className,
-  scrollFade: scrollFadeProp,
+  scrollFade,
   ...props
 }: React.ComponentProps<"div"> & { scrollFade?: boolean }) {
-  const scrollFade = scrollFadeProp ?? true;
+  // The body scrolls inside the popup with its scrollbar always visible; no edge fade by default.
   return (
-    <ScrollArea scrollFade={scrollFade}>
+    <ScrollArea
+      className="**:data-[slot=scroll-area-scrollbar]:opacity-100"
+      scrollFade={scrollFade ?? false}
+      scrollbarGutter
+    >
       <div
         className={cn(
           "px-4 pb-4 pt-1 in-[[data-slot=dialog-popup]:has([data-slot=dialog-header])]:pt-0 in-[[data-slot=dialog-popup]:has(>[data-slot=dialog-footer])]:pb-3",
@@ -211,6 +208,7 @@ function DialogPanel({
 export {
   dialogFieldLabelClassName,
   dialogFooterButtonClassName,
+  dialogStageViewportClassName,
   DialogCreateHandle,
   Dialog,
   DialogTrigger,
@@ -220,6 +218,7 @@ export {
   DialogPopup,
   DialogHeader,
   DialogFooter,
+  DialogCloseFooter,
   DialogTitle,
   DialogDescription,
   DialogPanel,

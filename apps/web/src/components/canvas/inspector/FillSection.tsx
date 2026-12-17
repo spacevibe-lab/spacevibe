@@ -15,7 +15,7 @@ import {
   Menu,
   MenuRadioGroup,
   MenuRadioItem,
-  MenuSeparator,
+  MenuGroup,
   MenuSub,
   MenuSubTrigger,
   MenuTrigger,
@@ -486,24 +486,25 @@ function FillMenu({
         </MenuRadioGroup>
         {bottom ? null : (
           <>
-            <MenuSeparator />
-            <MenuSub>
-              <MenuSubTrigger>{t("workspace:canvasInspectorBlendMode")}</MenuSubTrigger>
-              <ComposerPickerMenuSubPopup>
-                <MenuRadioGroup
-                  value={fill.blend}
-                  onValueChange={(next) => {
-                    if (typeof next === "string") onBlend(next);
-                  }}
-                >
-                  {BLEND_MODES.map(([value, key]) => (
-                    <MenuRadioItem closeOnClick key={value} value={value}>
-                      {t(key)}
-                    </MenuRadioItem>
-                  ))}
-                </MenuRadioGroup>
-              </ComposerPickerMenuSubPopup>
-            </MenuSub>
+            <MenuGroup>
+              <MenuSub>
+                <MenuSubTrigger>{t("workspace:canvasInspectorBlendMode")}</MenuSubTrigger>
+                <ComposerPickerMenuSubPopup>
+                  <MenuRadioGroup
+                    value={fill.blend}
+                    onValueChange={(next) => {
+                      if (typeof next === "string") onBlend(next);
+                    }}
+                  >
+                    {BLEND_MODES.map(([value, key]) => (
+                      <MenuRadioItem closeOnClick key={value} value={value}>
+                        {t(key)}
+                      </MenuRadioItem>
+                    ))}
+                  </MenuRadioGroup>
+                </ComposerPickerMenuSubPopup>
+              </MenuSub>
+            </MenuGroup>
           </>
         )}
       </ComposerPickerMenuPopup>

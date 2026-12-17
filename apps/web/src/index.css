@@ -3883,8 +3883,8 @@ diffs-container {
   border-top-right-radius: calc(var(--composer-radius) - 1px);
 }
 
-/* Composer glass — the same material as the floating menus/pickers
-   (`APP_TRANSLUCENT_POPUP_SURFACE_BASE_CLASS_NAME`) and the sidebar.
+/* Composer glass — the same material as the sidebar. (Menus, pickers, popovers, tooltips and
+   toasts are not glass: they share the opaque floating surface, FLOATING_OVERLAY_SURFACE_CLASS_NAME.)
 
    The blur lives on a `::before` at `z-index: -1` rather than on the element itself,
    exactly like the popup primitive: `backdrop-filter` on the element would make it a
@@ -4013,54 +4013,6 @@ diffs-container {
     var(--app-glass-raised-surface);
 }
 
-/* ─── Floating overlays ───────────────────────────────────────────────────────────
-   Menus, pickers, popovers, tooltips, and toasts share the composer's material
-   (`--app-overlay-surface`, theme.logic). What keeps the content behind them from
-   reading through depends on the window:
-     • Opaque window: the backdrop blur on the surface frosts it.
-     • Translucent window: a blur cannot do that. Over a see-through region Chromium
-       composites the blurred copy over the sharp original, so text stays readable.
-       glassOverlayCutout.ts cuts the page out from under each overlay instead, leaving
-       only the window's coat and the natively blurred desktop behind it, and the blur
-       is dropped (it would only lay a second copy of the coat under the fill). The
-       same cutout serves raised surfaces floating inside the page (a floating side
-       panel, the PR composer), which is why they share the docked surfaces' tint.
-   `--app-overlay-backing` is that coat where the body does not paint one. */
-:is(.app-popup-surface, .composer-picker-menu-surface) {
-  background:
-    linear-gradient(var(--app-overlay-surface), var(--app-overlay-surface)),
-    var(--app-overlay-backing, transparent);
-}
-
-:root[data-window-material="translucent"] :is(.app-popup-surface, .composer-picker-menu-surface) {
-  -webkit-backdrop-filter: none !important;
-  backdrop-filter: none !important;
-}
-
-/* An overlay sitting on another portaled layer (a select or tooltip inside a dialog) has
-   nothing cut out from under it: that layer is not the page. The thin fill would leave the
-   layer's text readable through it, so it goes near-opaque there (`data-glass-backed`,
-   glassOverlayCutout.ts). The same holds for an overlay rendered inside the page instead of
-   portaled (the message trail's turn preview): the cutout cannot remove the page from under
-   something that is part of it. Hover cards also use this backing: opening one must not
-   re-clip and re-composite the entire app every time the pointer crosses a sidebar row. */
-:root[data-window-material="translucent"]
-  :is(.app-popup-surface, .composer-picker-menu-surface):is(
-    [data-glass-backed],
-    [data-slot="tooltip-popup"],
-    [data-slot="preview-card-popup"]
-  ),
-:root[data-window-material="translucent"]
-  #root
-  :is(.app-popup-surface, .composer-picker-menu-surface) {
-  background: color-mix(in srgb, var(--popover) 96%, transparent);
-}
-
-:root[data-window-material="translucent"] .app-popup-surface::before {
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
-}
-
 /* A composer portaled next to the app root (the selection composer) is cut out like any
    other overlay in both translucent modes. Sidebar-only glass also needs the coat backing. */
 :root[data-window-material="translucent"] body > :not(#root) .chat-composer-surface {
@@ -4094,18 +4046,6 @@ diffs-container {
     var(--scroll-edge-fade-glass);
 }
 
-/* Frosted translucent shell shared by floating menus & pickers (dropdown menus,
-   selects, popovers, comboboxes) and composer pickers. Background + blur are
-   theme-aware via the tokens set in theme.logic (control-opaque @70% + blur). */
-.composer-picker-menu-surface {
-  background: var(
-    --app-composer-picker-surface,
-    color-mix(in oklab, var(--popover) 70%, transparent)
-  );
-  -webkit-backdrop-filter: var(--app-composer-picker-backdrop-filter, blur(32px));
-  backdrop-filter: var(--app-composer-picker-backdrop-filter, blur(32px));
-}
-
 /* Density tokens per size modifier (--normal / --small). Width is opt-in below. */
 .composer-picker-menu--normal {
   --picker-menu-body-p: 0.25rem;
@@ -4115,8 +4055,6 @@ diffs-container {
   --picker-option-gap: 0.5rem;
   --picker-option-icon-size: 1.125rem;
   --picker-section-py: 0.375rem;
-  --picker-separator-my: 0.25rem;
-  --picker-separator-mx: 0.5rem;
   --picker-sub-chevron-ms: auto;
   --picker-sub-chevron-size: 1rem;
   --picker-sub-chevron-opacity: 0.8;
@@ -4130,8 +4068,6 @@ diffs-container {
   --picker-option-gap: 0.4375rem;
   --picker-option-icon-size: 0.75rem;
   --picker-section-py: 0.3125rem;
-  --picker-separator-my: 0.1875rem;
-  --picker-separator-mx: 0.4375rem;
   --picker-sub-chevron-ms: auto;
   --picker-sub-chevron-size: 0.75rem;
   --picker-sub-chevron-opacity: 0.8;
@@ -4216,14 +4152,6 @@ diffs-container {
 .composer-picker-menu--normal [data-slot="menu-label"],
 .composer-picker-menu-wide--normal [data-slot="menu-label"] {
   padding-block: var(--picker-section-py);
-}
-
-.composer-picker-menu--small [data-slot="menu-separator"],
-.composer-picker-menu-wide--small [data-slot="menu-separator"],
-.composer-picker-menu--normal [data-slot="menu-separator"],
-.composer-picker-menu-wide--normal [data-slot="menu-separator"] {
-  margin-block: var(--picker-separator-my);
-  margin-inline: var(--picker-separator-mx);
 }
 
 .composer-picker-menu--small [data-slot="menu-popup-body"],

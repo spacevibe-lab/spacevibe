@@ -55,14 +55,7 @@ import { Button } from "./ui/button";
 import { Collapsible, CollapsiblePanel } from "./ui/collapsible";
 import { DisclosureChevron } from "./ui/DisclosureChevron";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "./ui/tooltip";
-import {
-  Menu,
-  MenuItem,
-  MenuRadioGroup,
-  MenuRadioItem,
-  MenuSeparator,
-  MenuTrigger,
-} from "./ui/menu";
+import { Menu, MenuItem, MenuRadioGroup, MenuRadioItem, MenuGroup, MenuTrigger } from "./ui/menu";
 import type { ThreadWorkspacePatch } from "../types";
 import { useTranslation } from "~/i18n";
 
@@ -582,30 +575,30 @@ export default function BranchToolbar({
       {/* Rate limits are noise while drafting a new chat — no session has run yet. */}
       {hasServerThread ? (
         <>
-          <MenuSeparator />
-
-          <Collapsible open={rateLimitsOpen} onOpenChange={setRateLimitsOpen}>
-            <MenuItem closeOnClick={false} onClick={() => setRateLimitsOpen((open) => !open)}>
-              <NamedIcon name="clock" className="size-3.5 text-muted-foreground" />
-              <span className="min-w-0 flex-1 truncate">{t("common:rateLimitsRemaining")}</span>
-              <DisclosureChevron open={rateLimitsOpen} className="text-muted-foreground" />
-            </MenuItem>
-            <CollapsiblePanel>
-              <ProviderUsagePanelContent
-                provider={activeProvider}
-                rateLimits={usageSummary.rateLimits}
-                usageLines={usageSummary.usageLines}
-                notice={usageSummary.usageNotice}
-                isLoading={usageSummary.isLoading}
-                resetCredits={usageSummary.resetCredits}
-                resetCreditsSurface="popover"
-                learnMoreHref={usageSummary.learnMoreHref}
-                showTitle={false}
-                showLearnMore={true}
-                className="px-2 pb-1 pt-1"
-              />
-            </CollapsiblePanel>
-          </Collapsible>
+          <MenuGroup>
+            <Collapsible open={rateLimitsOpen} onOpenChange={setRateLimitsOpen}>
+              <MenuItem closeOnClick={false} onClick={() => setRateLimitsOpen((open) => !open)}>
+                <NamedIcon name="clock" className="size-3.5 text-muted-foreground" />
+                <span className="min-w-0 flex-1 truncate">{t("common:rateLimitsRemaining")}</span>
+                <DisclosureChevron open={rateLimitsOpen} className="text-muted-foreground" />
+              </MenuItem>
+              <CollapsiblePanel>
+                <ProviderUsagePanelContent
+                  provider={activeProvider}
+                  rateLimits={usageSummary.rateLimits}
+                  usageLines={usageSummary.usageLines}
+                  notice={usageSummary.usageNotice}
+                  isLoading={usageSummary.isLoading}
+                  resetCredits={usageSummary.resetCredits}
+                  resetCreditsSurface="popover"
+                  learnMoreHref={usageSummary.learnMoreHref}
+                  showTitle={false}
+                  showLearnMore={true}
+                  className="px-2 pb-1 pt-1"
+                />
+              </CollapsiblePanel>
+            </Collapsible>
+          </MenuGroup>
         </>
       ) : null}
     </ComposerEnvironmentPicker>

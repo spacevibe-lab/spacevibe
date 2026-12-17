@@ -174,7 +174,4 @@ function Button({ className, variant, size, shape, render, ...props }: ButtonPro
   });
 }
 
-/** Dialog footers and inline error actions share this sizing override. */
-const dialogActionButtonClassName = "!h-auto !min-h-8 !rounded-md !px-3 !py-1 sm:!min-h-7";
-
-export { Button, buttonVariants, dialogActionButtonClassName, headerButtonDarkBorderClassName };
+export { Button, buttonVariants, headerButtonDarkBorderClassName };

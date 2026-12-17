@@ -15,7 +15,6 @@ import {
   MenuGroup,
   MenuGroupLabel,
   MenuItem,
-  MenuSeparator,
   MenuTrigger,
 } from "./ui/menu";
 import { ComposerPickerMenuPopup } from "./chat/ComposerPickerMenuPopup";
@@ -107,10 +106,11 @@ export function DebugFeatureFlagsMenu() {
             );
           })}
         </MenuGroup>
-        <MenuSeparator />
-        <div className="px-2 py-1.5 text-ui-xs leading-4 text-[var(--color-text-foreground-tertiary)]">
-          {t("common:storedOnlyInThisBrowserProfile")}
-        </div>
+        <MenuGroup>
+          <div className="px-2 py-1.5 text-ui-xs leading-4 text-[var(--color-text-foreground-tertiary)]">
+            {t("common:storedOnlyInThisBrowserProfile")}
+          </div>
+        </MenuGroup>
       </ComposerPickerMenuPopup>
     </Menu>
   );

@@ -7,6 +7,7 @@ import type { ResolvedKeybindingsConfig } from "@spacevibe/contracts";
 import { useEffect, useRef, useState } from "react";
 import {
   Dialog,
+  DialogCloseFooter,
   DialogDescription,
   DialogHeader,
   DialogPanel,
@@ -128,6 +129,7 @@ function ShortcutsDialogContent(props: {
           </div>
         )}
       </DialogPanel>
+      <DialogCloseFooter />
     </>
   );
 }

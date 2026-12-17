@@ -38,7 +38,7 @@ import { Button } from "../../ui/button";
 import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "../../ui/collapsible";
 import { DisclosureChevron } from "../../ui/DisclosureChevron";
 import { IconButton } from "../../ui/icon-button";
-import { Menu, MenuCheckboxItem, MenuItem, MenuSeparator, MenuTrigger } from "../../ui/menu";
+import { Menu, MenuCheckboxItem, MenuItem, MenuGroup, MenuTrigger } from "../../ui/menu";
 import { ProviderInstanceStatusLine } from "../accounts/ProviderAccountsList";
 import { providerAccountRowModel } from "../accounts/providerAccountRowModel";
 import {
@@ -284,48 +284,52 @@ export function AgentCard(
                   }
                 />
                 <ComposerPickerMenuPopup align="end" side="bottom" className="min-w-52">
-                  <MenuCheckboxItem
-                    variant="switch"
-                    checked={state.isShownInPicker}
-                    disabled={state.isChecking || !state.isAvailable}
-                    onCheckedChange={(checked) => props.onHiddenChange(!checked)}
-                  >
-                    {t("settings:providers_showInModelPicker")}
-                  </MenuCheckboxItem>
-                  {props.onMove ? (
-                    <>
-                      <MenuItem disabled={!props.canMoveUp} onClick={() => props.onMove?.(-1)}>
-                        {t("settings:agents_moveUp")}
-                      </MenuItem>
-                      <MenuItem disabled={!props.canMoveDown} onClick={() => props.onMove?.(1)}>
-                        {t("settings:agents_moveDown")}
-                      </MenuItem>
-                    </>
-                  ) : null}
-                  {props.accountsManaged ? (
-                    <>
-                      <MenuSeparator />
-                      {loneAccount && !layout.showAccountRows ? (
-                        <MenuItem onClick={() => props.onOpenAccount(loneAccount.instanceId)}>
-                          {t("settings:accounts_openAccount", { value0: loneAccount.name })}
+                  <MenuGroup>
+                    <MenuCheckboxItem
+                      variant="switch"
+                      checked={state.isShownInPicker}
+                      disabled={state.isChecking || !state.isAvailable}
+                      onCheckedChange={(checked) => props.onHiddenChange(!checked)}
+                    >
+                      {t("settings:providers_showInModelPicker")}
+                    </MenuCheckboxItem>
+                    {props.onMove ? (
+                      <>
+                        <MenuItem disabled={!props.canMoveUp} onClick={() => props.onMove?.(-1)}>
+                          {t("settings:agents_moveUp")}
                         </MenuItem>
-                      ) : null}
-                      <MenuItem onClick={props.onAddAccount}>
-                        {t("settings:agents_addAccountMenu")}
-                      </MenuItem>
-                      <MenuItem
-                        disabled={!props.canImportDirectory}
-                        title={props.importDirectoryTitle}
-                        onClick={props.onImportDirectory}
-                      >
-                        {t("settings:agents_importDirectoryMenu")}
-                      </MenuItem>
-                    </>
-                  ) : null}
-                  <MenuSeparator />
-                  <MenuItem disabled={props.enablementDisabled} onClick={props.onDisable}>
-                    {t("settings:agents_turnOff")}
-                  </MenuItem>
+                        <MenuItem disabled={!props.canMoveDown} onClick={() => props.onMove?.(1)}>
+                          {t("settings:agents_moveDown")}
+                        </MenuItem>
+                      </>
+                    ) : null}
+                    {props.accountsManaged ? (
+                      <>
+                        <MenuGroup>
+                          {loneAccount && !layout.showAccountRows ? (
+                            <MenuItem onClick={() => props.onOpenAccount(loneAccount.instanceId)}>
+                              {t("settings:accounts_openAccount", { value0: loneAccount.name })}
+                            </MenuItem>
+                          ) : null}
+                          <MenuItem onClick={props.onAddAccount}>
+                            {t("settings:agents_addAccountMenu")}
+                          </MenuItem>
+                          <MenuItem
+                            disabled={!props.canImportDirectory}
+                            title={props.importDirectoryTitle}
+                            onClick={props.onImportDirectory}
+                          >
+                            {t("settings:agents_importDirectoryMenu")}
+                          </MenuItem>
+                        </MenuGroup>
+                      </>
+                    ) : null}
+                  </MenuGroup>
+                  <MenuGroup>
+                    <MenuItem disabled={props.enablementDisabled} onClick={props.onDisable}>
+                      {t("settings:agents_turnOff")}
+                    </MenuItem>
+                  </MenuGroup>
                 </ComposerPickerMenuPopup>
               </Menu>
               <CollapsibleTrigger

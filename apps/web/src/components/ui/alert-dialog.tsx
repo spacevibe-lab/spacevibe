@@ -3,7 +3,7 @@
 import { AlertDialog as AlertDialogPrimitive } from "@base-ui/react/alert-dialog";
 
 import { cn } from "~/lib/utils";
-import { dialogFooterButtonClassName } from "~/components/ui/dialog";
+import { dialogFooterButtonClassName, dialogStageViewportClassName } from "~/components/ui/dialog";
 
 const AlertDialogCreateHandle = AlertDialogPrimitive.createHandle;
 
@@ -31,10 +31,7 @@ function AlertDialogBackdrop({ className, ...props }: AlertDialogPrimitive.Backd
 function AlertDialogViewport({ className, ...props }: AlertDialogPrimitive.Viewport.Props) {
   return (
     <AlertDialogPrimitive.Viewport
-      className={cn(
-        "fixed inset-0 z-50 grid grid-rows-[1fr_auto_1fr] justify-items-center p-4",
-        className,
-      )}
+      className={cn(dialogStageViewportClassName, className)}
       data-slot="alert-dialog-viewport"
       {...props}
     />
@@ -95,7 +92,7 @@ function AlertDialogFooter({
   return (
     <div
       className={cn(
-        "flex flex-col-reverse gap-2 px-4 sm:flex-row sm:justify-end",
+        "flex flex-col-reverse gap-3 px-4 sm:flex-row sm:justify-end",
         dialogFooterButtonClassName,
         variant === "default" && "py-3",
         variant === "bare" && "pb-4 pt-3",
@@ -110,7 +107,7 @@ function AlertDialogFooter({
 function AlertDialogTitle({ className, ...props }: AlertDialogPrimitive.Title.Props) {
   return (
     <AlertDialogPrimitive.Title
-      className={cn("font-heading font-semibold text-lg leading-tight", className)}
+      className={cn("font-display font-medium text-ui-xl leading-6", className)}
       data-slot="alert-dialog-title"
       {...props}
     />

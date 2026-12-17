@@ -19,8 +19,8 @@ import {
   SelectTrigger,
   SelectValue,
   SelectPopup,
+  SelectGroup,
   SelectItem,
-  SelectSeparator,
 } from "../ui/select";
 import { canvasFolderRowIndent, canvasFolderTree } from "./canvasFolderTree";
 
@@ -105,27 +105,32 @@ export function CanvasResourceDialog({
                 </SelectTrigger>
                 {/* Folders as their tree, as the library's Move to menu lists them. */}
                 <SelectPopup surface="composer">
-                  <SelectItem value="">
-                    <span className="flex items-center gap-2">
-                      <CanvasIcon className="size-3.5 shrink-0 opacity-70" />
-                      {t("workspace:canvasFiles")}
-                    </span>
-                  </SelectItem>
-                  {tree.length > 0 && <SelectSeparator />}
-                  {tree.map(({ folder, depth }) => (
-                    <SelectItem
-                      key={folder.id}
-                      value={folder.id}
-                      data-folder-depth={depth}
-                      // A select row's own start padding is `px-3`.
-                      style={canvasFolderRowIndent(depth, "calc(var(--spacing) * 3)")}
-                    >
-                      <span className="flex min-w-0 items-center gap-2">
-                        <FolderIcon className="size-3.5 shrink-0 opacity-70" />
-                        <span className="truncate">{folder.title}</span>
+                  <SelectGroup>
+                    <SelectItem value="">
+                      <span className="flex items-center gap-2">
+                        <CanvasIcon className="size-3.5 shrink-0 opacity-70" />
+                        {t("workspace:canvasFiles")}
                       </span>
                     </SelectItem>
-                  ))}
+                  </SelectGroup>
+                  {tree.length > 0 && (
+                    <SelectGroup>
+                      {tree.map(({ folder, depth }) => (
+                        <SelectItem
+                          key={folder.id}
+                          value={folder.id}
+                          data-folder-depth={depth}
+                          // A select row's own start padding is `px-3`.
+                          style={canvasFolderRowIndent(depth, "calc(var(--spacing) * 3)")}
+                        >
+                          <span className="flex min-w-0 items-center gap-2">
+                            <FolderIcon className="size-3.5 shrink-0 opacity-70" />
+                            <span className="truncate">{folder.title}</span>
+                          </span>
+                        </SelectItem>
+                      ))}
+                    </SelectGroup>
+                  )}
                 </SelectPopup>
               </Select>
             </div>

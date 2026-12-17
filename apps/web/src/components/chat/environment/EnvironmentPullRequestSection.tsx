@@ -43,7 +43,7 @@ import {
   MenuItem,
   MenuRadioGroup,
   MenuRadioItem,
-  MenuSeparator,
+  MenuGroup,
   MenuSub,
   MenuSubTrigger,
   MenuTrigger,
@@ -860,7 +860,7 @@ export function EnvironmentPullRequestSection({
           </MenuItem>
 
           {settledState === null ? (
-            <>
+            <MenuGroup>
               <MenuSub keepOpenOnFocusOut>
                 <MenuSubTrigger disabled={loading}>
                   <MenuRowLabel
@@ -966,42 +966,45 @@ export function EnvironmentPullRequestSection({
                   />
                 </MenuSubTrigger>
                 <ComposerPickerMenuSubPopup side={SUBMENU_SIDE} className="w-60 min-w-60">
-                  <MenuItem
-                    disabled={repairs.comments === 0}
-                    onClick={() => attachContextCard("comments")}
-                  >
-                    <MenuRowLabel
-                      icon={<ChatBubbleIcon className={MENU_ICON_CLASS_NAME} aria-hidden />}
-                      label={t("git:comments")}
-                      trailing={repairs.comments > 0 ? repairs.comments : null}
-                    />
-                  </MenuItem>
-                  <MenuItem
-                    disabled={repairs.failingChecks === 0}
-                    onClick={() => attachContextCard("checks")}
-                  >
-                    <MenuRowLabel
-                      icon={<CircleAlertIcon className={MENU_ICON_CLASS_NAME} aria-hidden />}
-                      label={t("git:failingChecks")}
-                      trailing={repairs.failingChecks > 0 ? repairs.failingChecks : null}
-                    />
-                  </MenuItem>
-                  <MenuItem
-                    disabled={!repairs.conflicts}
-                    onClick={() => attachContextCard("conflicts")}
-                  >
-                    <MenuRowLabel
-                      icon={<GitMergeConflictIcon className={MENU_ICON_CLASS_NAME} aria-hidden />}
-                      label={t("git:mergeConflicts")}
-                    />
-                  </MenuItem>
-                  <MenuSeparator />
-                  <MenuItem onClick={() => attachContextCard("everything")}>
-                    <MenuRowLabel
-                      icon={<HammerIcon className={MENU_ICON_CLASS_NAME} aria-hidden />}
-                      label={t("git:everything")}
-                    />
-                  </MenuItem>
+                  <MenuGroup>
+                    <MenuItem
+                      disabled={repairs.comments === 0}
+                      onClick={() => attachContextCard("comments")}
+                    >
+                      <MenuRowLabel
+                        icon={<ChatBubbleIcon className={MENU_ICON_CLASS_NAME} aria-hidden />}
+                        label={t("git:comments")}
+                        trailing={repairs.comments > 0 ? repairs.comments : null}
+                      />
+                    </MenuItem>
+                    <MenuItem
+                      disabled={repairs.failingChecks === 0}
+                      onClick={() => attachContextCard("checks")}
+                    >
+                      <MenuRowLabel
+                        icon={<CircleAlertIcon className={MENU_ICON_CLASS_NAME} aria-hidden />}
+                        label={t("git:failingChecks")}
+                        trailing={repairs.failingChecks > 0 ? repairs.failingChecks : null}
+                      />
+                    </MenuItem>
+                    <MenuItem
+                      disabled={!repairs.conflicts}
+                      onClick={() => attachContextCard("conflicts")}
+                    >
+                      <MenuRowLabel
+                        icon={<GitMergeConflictIcon className={MENU_ICON_CLASS_NAME} aria-hidden />}
+                        label={t("git:mergeConflicts")}
+                      />
+                    </MenuItem>
+                  </MenuGroup>
+                  <MenuGroup>
+                    <MenuItem onClick={() => attachContextCard("everything")}>
+                      <MenuRowLabel
+                        icon={<HammerIcon className={MENU_ICON_CLASS_NAME} aria-hidden />}
+                        label={t("git:everything")}
+                      />
+                    </MenuItem>
+                  </MenuGroup>
                 </ComposerPickerMenuSubPopup>
               </MenuSub>
 
@@ -1050,98 +1053,99 @@ export function EnvironmentPullRequestSection({
                   </ComposerPickerMenuSubPopup>
                 </MenuSub>
               ) : null}
-            </>
+            </MenuGroup>
           ) : null}
 
-          {settledState === null ? <MenuSeparator /> : null}
-
-          {canRunActions || canReopen ? (
-            <MenuSub keepOpenOnFocusOut>
-              <MenuSubTrigger disabled={actionPending}>
+          <MenuGroup>
+            {canRunActions || canReopen ? (
+              <MenuSub keepOpenOnFocusOut>
+                <MenuSubTrigger disabled={actionPending}>
+                  <MenuRowLabel
+                    icon={<GitPullRequestIcon className={MENU_ICON_CLASS_NAME} aria-hidden />}
+                    label={t("chat:detail_status")}
+                    trailing={statusTrailing}
+                  />
+                </MenuSubTrigger>
+                <ComposerPickerMenuSubPopup side={SUBMENU_SIDE} className="w-56 min-w-56">
+                  {canReopen ? (
+                    <MenuItem disabled={actionPending} onClick={() => runAction("reopen")}>
+                      <MenuRowLabel
+                        icon={<GitPullRequestIcon className={MENU_ICON_CLASS_NAME} aria-hidden />}
+                        label={t("git:reopen")}
+                      />
+                    </MenuItem>
+                  ) : (
+                    <MenuRadioGroup
+                      value={displayPr.isDraft ? "draft" : "ready"}
+                      onValueChange={(value) => {
+                        if (value === "draft" && !displayPr.isDraft) runAction("draft");
+                        if (value === "ready" && displayPr.isDraft) runAction("ready");
+                        // Closing is one more status option, but it still confirms first.
+                        if (value === "closed") setConfirmAction({ kind: "close" });
+                      }}
+                    >
+                      <MenuRadioItem value="draft" disabled={actionPending}>
+                        <GitPullRequestDraftIcon className={MENU_ICON_CLASS_NAME} aria-hidden />
+                        <span>{t("git:column_draft")}</span>
+                      </MenuRadioItem>
+                      <MenuRadioItem value="ready" disabled={actionPending}>
+                        <GitPullRequestIcon className={MENU_ICON_CLASS_NAME} aria-hidden />
+                        <span>{t("git:readyForReview")}</span>
+                      </MenuRadioItem>
+                      <MenuRadioItem value="closed" disabled={actionPending}>
+                        <GitPullRequestClosedIcon className={MENU_ICON_CLASS_NAME} aria-hidden />
+                        <span>{t("chat:closed")}</span>
+                      </MenuRadioItem>
+                    </MenuRadioGroup>
+                  )}
+                </ComposerPickerMenuSubPopup>
+              </MenuSub>
+            ) : (
+              <MenuItem disabled>
                 <MenuRowLabel
                   icon={<GitPullRequestIcon className={MENU_ICON_CLASS_NAME} aria-hidden />}
                   label={t("chat:detail_status")}
                   trailing={statusTrailing}
                 />
-              </MenuSubTrigger>
-              <ComposerPickerMenuSubPopup side={SUBMENU_SIDE} className="w-56 min-w-56">
-                {canReopen ? (
-                  <MenuItem disabled={actionPending} onClick={() => runAction("reopen")}>
-                    <MenuRowLabel
-                      icon={<GitPullRequestIcon className={MENU_ICON_CLASS_NAME} aria-hidden />}
-                      label={t("git:reopen")}
-                    />
-                  </MenuItem>
-                ) : (
-                  <MenuRadioGroup
-                    value={displayPr.isDraft ? "draft" : "ready"}
-                    onValueChange={(value) => {
-                      if (value === "draft" && !displayPr.isDraft) runAction("draft");
-                      if (value === "ready" && displayPr.isDraft) runAction("ready");
-                      // Closing is one more status option, but it still confirms first.
-                      if (value === "closed") setConfirmAction({ kind: "close" });
-                    }}
-                  >
-                    <MenuRadioItem value="draft" disabled={actionPending}>
-                      <GitPullRequestDraftIcon className={MENU_ICON_CLASS_NAME} aria-hidden />
-                      <span>{t("git:column_draft")}</span>
-                    </MenuRadioItem>
-                    <MenuRadioItem value="ready" disabled={actionPending}>
-                      <GitPullRequestIcon className={MENU_ICON_CLASS_NAME} aria-hidden />
-                      <span>{t("git:readyForReview")}</span>
-                    </MenuRadioItem>
-                    <MenuRadioItem value="closed" disabled={actionPending}>
-                      <GitPullRequestClosedIcon className={MENU_ICON_CLASS_NAME} aria-hidden />
-                      <span>{t("chat:closed")}</span>
-                    </MenuRadioItem>
-                  </MenuRadioGroup>
-                )}
-              </ComposerPickerMenuSubPopup>
-            </MenuSub>
-          ) : (
-            <MenuItem disabled>
-              <MenuRowLabel
-                icon={<GitPullRequestIcon className={MENU_ICON_CLASS_NAME} aria-hidden />}
-                label={t("chat:detail_status")}
-                trailing={statusTrailing}
-              />
-            </MenuItem>
-          )}
-          {activeThreadId ? (
-            <MenuItem onClick={() => attachContextCard("reference")}>
-              <MenuRowLabel
-                icon={<ChatBubblePlusIcon className={MENU_ICON_CLASS_NAME} aria-hidden />}
-                label={t("git:transcriptSelection_addToChat")}
-              />
-            </MenuItem>
-          ) : null}
+              </MenuItem>
+            )}
+            {activeThreadId ? (
+              <MenuItem onClick={() => attachContextCard("reference")}>
+                <MenuRowLabel
+                  icon={<ChatBubblePlusIcon className={MENU_ICON_CLASS_NAME} aria-hidden />}
+                  label={t("git:transcriptSelection_addToChat")}
+                />
+              </MenuItem>
+            ) : null}
+          </MenuGroup>
           {threadPullRequestLinks !== null ? (
             <>
-              <MenuSeparator />
-              {displayPrIsLinked ? (
+              <MenuGroup>
+                {displayPrIsLinked ? (
+                  <MenuItem
+                    onClick={() => {
+                      unlinkPullRequest(displayPr.url);
+                      setMenuOpen(false);
+                    }}
+                  >
+                    <MenuRowLabel
+                      icon={<XIcon className={MENU_ICON_CLASS_NAME} aria-hidden />}
+                      label={t("git:unlinkPullRequest")}
+                    />
+                  </MenuItem>
+                ) : null}
                 <MenuItem
                   onClick={() => {
-                    unlinkPullRequest(displayPr.url);
                     setMenuOpen(false);
+                    setLinkDialogOpen(true);
                   }}
                 >
                   <MenuRowLabel
-                    icon={<XIcon className={MENU_ICON_CLASS_NAME} aria-hidden />}
-                    label={t("git:unlinkPullRequest")}
+                    icon={<PlusIcon className={MENU_ICON_CLASS_NAME} aria-hidden />}
+                    label={t("git:linkPullRequest")}
                   />
                 </MenuItem>
-              ) : null}
-              <MenuItem
-                onClick={() => {
-                  setMenuOpen(false);
-                  setLinkDialogOpen(true);
-                }}
-              >
-                <MenuRowLabel
-                  icon={<PlusIcon className={MENU_ICON_CLASS_NAME} aria-hidden />}
-                  label={t("git:linkPullRequest")}
-                />
-              </MenuItem>
+              </MenuGroup>
             </>
           ) : null}
         </ComposerPickerMenuPopup>

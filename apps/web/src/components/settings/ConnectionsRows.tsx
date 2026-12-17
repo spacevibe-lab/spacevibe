@@ -38,7 +38,7 @@ import { cn } from "~/lib/utils";
 import { ComposerPickerMenuPopup } from "../chat/ComposerPickerMenuPopup";
 import { Button } from "../ui/button";
 import { CopyTextButton } from "../ui/copyTextButton";
-import { Menu, MenuCheckboxItem, MenuItem, MenuSeparator, MenuTrigger } from "../ui/menu";
+import { Menu, MenuCheckboxItem, MenuItem, MenuGroup, MenuTrigger } from "../ui/menu";
 import { SettingsListRow } from "./SettingsPanelPrimitives";
 
 const ICON_CLASS_NAME = "size-5";
@@ -230,10 +230,11 @@ export function HostRow({
               ) : null}
               {onForget ? (
                 <>
-                  <MenuSeparator />
-                  <MenuItem variant="destructive" onClick={onForget}>
-                    Forget pairing
-                  </MenuItem>
+                  <MenuGroup>
+                    <MenuItem variant="destructive" onClick={onForget}>
+                      Forget pairing
+                    </MenuItem>
+                  </MenuGroup>
                 </>
               ) : null}
             </ComposerPickerMenuPopup>

@@ -16,6 +16,7 @@ import { Button } from "~/components/ui/button";
 import { CopyTextButton } from "~/components/ui/copyTextButton";
 import {
   Dialog,
+  DialogCloseFooter,
   dialogFieldLabelClassName,
   DialogPopup,
   DialogTitle,
@@ -370,6 +371,7 @@ export function McpConnectorConnectDialog(props: {
             </div>
           </div>
         ) : null}
+        <DialogCloseFooter />
       </DialogPopup>
     </Dialog>
   );
