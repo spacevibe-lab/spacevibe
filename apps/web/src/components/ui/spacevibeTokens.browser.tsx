@@ -291,8 +291,8 @@ describe("SpaceVibe live token rendering", () => {
     applyThemeToRoot(resolveThemePack(DEFAULT_THEME_STATE, "dark"), "dark", {
       windowTranslucency: "native",
     });
-    expect(getComputedStyle(railPanel).backgroundColor).toBe("rgb(27, 27, 27)");
-    expect(getComputedStyle(railChip).backgroundColor).toBe("rgb(27, 27, 27)");
+    expect(getComputedStyle(railPanel).backgroundColor).toBe("rgb(27, 27, 29)");
+    expect(getComputedStyle(railChip).backgroundColor).toBe("rgb(27, 27, 29)");
 
     applyThemeToRoot(resolveThemePack(DEFAULT_THEME_STATE, "light"), "light", {
       windowTranslucency: "native",

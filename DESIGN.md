@@ -4,11 +4,11 @@ description: A multi-provider coding-agent workspace; quiet neutral chrome that 
 colors:
   spacevibe-pink: "#e34998"
   spacevibe-pink-deep: "#c42878"
-  canvas-dark: "#131313"
-  panel-dark: "#1b1b1b"
-  control-dark: "#242426"
+  canvas-dark: "#131315"
+  panel-dark: "#1b1b1d"
+  control-dark: "#242427"
   ink-dark: "#fcfcfc"
-  canvas-light: "#f9f9f9"
+  canvas-light: "#f9f9fb"
   surface-light: "#ffffff"
   control-light: "#f2f2f5"
   ink-light: "#0d0d0d"
@@ -159,14 +159,16 @@ The mood is calm, precise and lightly decorated. Most of every screen (about 88%
 
 A near-monochrome palette with a single pink accent that follows the user's chosen accent at runtime.
 
+**The Graphite Rule.** Surface, fill and line greys carry one faint cool hue, OKLCH hue 286 at chroma 0.006 or less, so they still read as neutral grey but are not flat pure grey. Text greys (ink, muted) stay pure. Never tint a grey toward yellow, orange or brown: even a faint warm tint reads as a brown cast (owner, 2026-12-17).
+
 ### Primary Foundation
 
 | Name     | Light                | Dark                                                               | Role                                                                                                                                                                |
 | -------- | -------------------- | ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Canvas   | #f9f9f9              | #131313                                                            | Window background and the main column                                                                                                                               |
-| Panel    | #ffffff              | #1b1b1b                                                            | The floating cards (sidebar, right dock), menus, popovers, dialogs, and inner surfaces that must lift off the flat main column (composer, summary and notice cards) |
-| Control  | #f2f2f5              | #242426                                                            | Neutral button and input fills                                                                                                                                      |
-| Hairline | `--border`, 5% black | `--border`, about 10% white (#262626 in the dark SpaceVibe preset) | Rings around cards, inputs, menus, popovers and toasts; `--app-surface-divider` is 60% of it for the vertical pane splits inside a route                            |
+| Canvas   | #f9f9fb              | #131315                                                            | Window background and the main column                                                                                                                               |
+| Panel    | #ffffff              | #1b1b1d                                                            | The floating cards (sidebar, right dock), menus, popovers, dialogs, and inner surfaces that must lift off the flat main column (composer, summary and notice cards) |
+| Control  | #f2f2f5              | #242427                                                            | Neutral button and input fills                                                                                                                                      |
+| Hairline | `--border`, 5% black | `--border`, about 10% white (#262629 in the dark SpaceVibe preset) | Rings around cards, inputs, menus, popovers and toasts; `--app-surface-divider` is 60% of it for the vertical pane splits inside a route                            |
 
 ### Accent & Interactive
 
@@ -178,10 +180,10 @@ Role tokens for the workspace chrome. In the dark SpaceVibe preset they take the
 
 | Role                                                                     | Dark (SpaceVibe preset)                                     | Replaces                                  |
 | ------------------------------------------------------------------------ | ----------------------------------------------------------- | ----------------------------------------- |
-| Row hover (`--row-hover`)                                                | #222224                                                     | The current hover fill                    |
-| Open item (`--open-item`): open thread row, open page's icon, active tab | #2c2c2e                                                     | The accent bar on the selected thread row |
-| Ring (`--border`)                                                        | #262626                                                     | The hairline                              |
-| Muted text (`muted-foreground`)                                          | #8f8f8f                                                     | The neutral-500 mix                       |
+| Row hover (`--row-hover`)                                                | #222225                                                     | The current hover fill                    |
+| Open item (`--open-item`): open thread row, open page's icon, active tab | #2c2c2f                                                     | The accent bar on the selected thread row |
+| Ring (`--border`)                                                        | #262629                                                     | The hairline                              |
+| Muted text (`muted-foreground`)                                          | #939393                                                     | The neutral-500 mix                       |
 | Thread status (`--thread-status-needs-you`, `-working`, `-done`)         | Needs you #fe9a00, working #2b7fff, done and unread #00bc7d | New; PR state keeps `--status-*`          |
 
 Hover is fainter than the open item so the open thread stays the brightest row while another row is hovered. The thread status tokens are set once in `apps/web/src/index.css` for every theme; the darker light set is not built yet. Tailwind reads each role as `bg-row-hover`, `bg-open-item` and so on, and each defaults to the fill that plays the role elsewhere.
@@ -189,7 +191,7 @@ Hover is fainter than the open item so the open thread stays the brightest row w
 ### Typography & Text Hierarchy
 
 - **Ink** (#0d0d0d light / #fcfcfc dark): body text.
-- **Secondary:** `muted-foreground`, a neutral-500 mix (#8f8f8f in the dark SpaceVibe preset).
+- **Secondary:** `muted-foreground`, a neutral-500 mix (#939393 in the dark SpaceVibe preset, at least 4.5:1 on the open item).
 - **Tertiary:** `--color-text-foreground-tertiary`.
 
 ### Functional States
@@ -477,7 +479,7 @@ For prompting a design tool or drawing a mock. Every phrase below restates a rul
 
 ### Color References
 
-SpaceVibe Pink #e34998 (dark) / #c42878 (light), Canvas #131313 / #f9f9f9, Panel #1b1b1b / #ffffff, Control #242426 / #f2f2f5, Ink #fcfcfc / #0d0d0d.
+SpaceVibe Pink #e34998 (dark) / #c42878 (light), Canvas #131315 / #f9f9fb, Panel #1b1b1d / #ffffff, Control #242427 / #f2f2f5, Ink #fcfcfc / #0d0d0d.
 
 ### Component Prompts
 
@@ -499,23 +501,23 @@ The light theme and other theme packs keep today's tones and radii. The values b
 
 | Role                                                     | Dark                                                        | Light (agent-derived)                                       | Replaces                             |
 | -------------------------------------------------------- | ----------------------------------------------------------- | ----------------------------------------------------------- | ------------------------------------ |
-| Window, Card, Field                                      | #131313, #1b1b1b, #242426                                   | #f9f9f9, #ffffff, #f2f2f5                                   | Canvas, Panel, Control (same values) |
-| Row hover                                                | #222224                                                     | #f4f4f5                                                     | The current hover fill               |
-| Open item: open thread row, open page's icon, active tab | #2c2c2e                                                     | #ebebed                                                     | The current selected fill            |
-| Terminal (`--terminal-surface`)                          | #171717                                                     | #f1f1f2                                                     | New                                  |
-| Ring                                                     | #262626                                                     | #e4e4e7                                                     | The hairline (`--border`)            |
-| Muted text                                               | #8f8f8f                                                     | #666666                                                     | `muted-foreground`                   |
+| Window, Card, Field                                      | #131315, #1b1b1d, #242427                                   | #f9f9fb, #ffffff, #f2f2f5                                   | Canvas, Panel, Control (same values) |
+| Row hover                                                | #222225                                                     | #f4f4f6                                                     | The current hover fill               |
+| Open item: open thread row, open page's icon, active tab | #2c2c2f                                                     | #ebebee                                                     | The current selected fill            |
+| Terminal (`--terminal-surface`)                          | #171719                                                     | #f1f1f3                                                     | New                                  |
+| Ring                                                     | #262629                                                     | #e4e4e8                                                     | The hairline (`--border`)            |
+| Muted text                                               | #939393                                                     | #666666                                                     | `muted-foreground`                   |
 | Thread status                                            | Needs you #fe9a00, working #2b7fff, done and unread #00bc7d | Needs you #c96a00, working #1d6fe8, done and unread #0f8a5f | New; PR state keeps `--status-*`     |
 | Interrupted banner red                                   | #fb414a                                                     | #c10007 (5.67:1 on the banner tint)                         | Light red-500 #fb2c36 (D60)          |
 | Review label on the outcome card                         | Unchanged                                                   | #c42878 on #fdf0f6 (4.84:1)                                 | Light #e34998 on #fdf2f7 (D61)       |
 
-The dark column of the first five roles shipped (Color Palette, Workspace roles); the dark interrupted red is not built either. The light column is the agent's proposal (D56, 2026-12-14: the owner asked the agent to derive it), not an owner pick like the dark one. Window, card and field keep today's light tones. The status colours are darker than the dark set because #fe9a00 and #00bc7d fall under 3:1 on white. Requirement: muted text at least 4.5:1 and every status glyph at least 3:1 on window, card and open item (measured: muted 4.82–5.74, needs you 3.18–3.79, working 3.93–4.68, done 3.66–4.36). The interrupted red and the Review label are agent-derived the same way (D60, D61, accepted by the owner on 2026-12-14) and need at least 4.5:1. The red colours the `Alert` error variant's icon, border and tint and the `destructive-outline` button text in `ThreadErrorBanner.tsx`; the banner tint is the red at 4% over the window, and the old #fb2c36 measures 3.61:1 on it. The Review label reuses the shipped light accent, so no new pink is introduced; the old pair measures 3.39:1.
+The dark column of the first five roles shipped (Color Palette, Workspace roles); the dark interrupted red is not built either. The light column is the agent's proposal (D56, 2026-12-14: the owner asked the agent to derive it), not an owner pick like the dark one. Card and field keep today's light tones; window, hover, open item, terminal and ring take the Graphite hue (2026-12-17), and only the window and sidebar of these are built. The status colours are darker than the dark set because #fe9a00 and #00bc7d fall under 3:1 on white. Requirement: muted text at least 4.5:1 and every status glyph at least 3:1 on window, card and open item (measured: muted 4.82–5.74, needs you 3.18–3.79, working 3.93–4.68, done 3.66–4.36). The interrupted red and the Review label are agent-derived the same way (D60, D61, accepted by the owner on 2026-12-14) and need at least 4.5:1. The red colours the `Alert` error variant's icon, border and tint and the `destructive-outline` button text in `ThreadErrorBanner.tsx`; the banner tint is the red at 4% over the window, and the old #fb2c36 measures 3.61:1 on it. The Review label reuses the shipped light accent, so no new pink is introduced; the old pair measures 3.39:1.
 
 ### Not built yet
 
 - **Spaces row.** One 28px switcher row replacing today's space name row and tab strip: the active space's icon and name with a chevron, between the search row and Pinned. Its menu lists Void and each space with icon, name, ⌘⌥ number and activity dot, then New space and Edit space. Dragging a project onto the row opens the menu to drop it on a space; Move to space stays in the project context menu. Every action of today's strip (select, create, edit, rename, delete, reorder, drop a project) stays reachable from the row or its menu. Approved, but building it is deferred and has no slot in the build order (D43).
-- **User prompt.** A right-aligned bubble (#242426, 16px radius, at most 80% of the lane). Replaces the outcome-first "no bubble" prompt line in Chat transcript.
-- **Terminal.** A 240px strip across the bottom of the main column, #171717 (the terminal token), no line above it, a row of terminal tabs with new and close. ⌘J and the top-bar terminal toggle open it in place of today's full-column overlay, with the chat still visible. The overlay's terminal-only layout becomes a maximize button on the strip that grows it to the full column and back. The strip keeps what the overlay terminal has today: several terminals as tabs, terminal search, scroll to bottom, Add to chat from a selection, session exit and retire handling. The right-panel Terminal pane kind stays in the `+` menu for a terminal beside the chat (D51).
+- **User prompt.** A right-aligned bubble (#242427, 16px radius, at most 80% of the lane). Replaces the outcome-first "no bubble" prompt line in Chat transcript.
+- **Terminal.** A 240px strip across the bottom of the main column, #171719 (the terminal token), no line above it, a row of terminal tabs with new and close. ⌘J and the top-bar terminal toggle open it in place of today's full-column overlay, with the chat still visible. The overlay's terminal-only layout becomes a maximize button on the strip that grows it to the full column and back. The strip keeps what the overlay terminal has today: several terminals as tabs, terminal search, scroll to bottom, Add to chat from a selection, session exit and retire handling. The right-panel Terminal pane kind stays in the `+` menu for a terminal beside the chat (D51).
 
 ### States
 

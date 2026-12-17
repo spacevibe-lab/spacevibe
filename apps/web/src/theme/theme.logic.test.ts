@@ -442,9 +442,9 @@ describe("SpaceVibe preset", () => {
   it.each([
     {
       variant: "light" as const,
-      canvas: "#f9f9f9",
+      canvas: "#f9f9fb",
       card: "#ffffff",
-      sidebar: "#f9f9f9",
+      sidebar: "#f9f9fb",
       control: "#f2f2f5",
       accent: "#c42878",
       primaryHover: "#b0246c",
@@ -453,10 +453,10 @@ describe("SpaceVibe preset", () => {
     },
     {
       variant: "dark" as const,
-      canvas: "#131313",
-      card: "#1b1b1b",
-      sidebar: "#1b1b1b",
-      control: "#242426",
+      canvas: "#131315",
+      card: "#1b1b1d",
+      sidebar: "#1b1b1d",
+      control: "#242427",
       accent: "#e34998",
       primaryHover: "#cc4289",
       // The preset pink takes white text like Uniswap (owner decision, 3.7:1); only
@@ -487,7 +487,7 @@ describe("SpaceVibe preset", () => {
       c.minContrast,
     );
     if (c.variant === "dark") {
-      expect(variables["--border"]).toBe("#262626");
+      expect(variables["--border"]).toBe("#262629");
     } else {
       expect(variables["--border"]).toMatch(/, 0\.1\)$/);
     }
@@ -639,7 +639,7 @@ describe("SpaceVibe preset", () => {
       windowTranslucency: "native",
     });
     expect(lightBuild.material).toBe("translucent");
-    expect(lightBuild.variables["--background"]).toBe("#f9f9f9");
+    expect(lightBuild.variables["--background"]).toBe("#f9f9fb");
     expect(lightBuild.variables["--card"]).toBe("#ffffff");
     expect(lightBuild.variables["--primary"]).toBe("#c42878");
   });
@@ -841,17 +841,47 @@ describe("workspace redesign tokens", () => {
 
   it("sets the section 9 dark values on the SpaceVibe preset", () => {
     const variables = build("dark");
-    expect(variables["--border"]).toBe("#262626");
-    expect(variables["--color-border"]).toBe("#262626");
-    expect(variables["--sidebar-border"]).toBe("#262626");
-    expect(variables["--muted-foreground"]).toBe("#8f8f8f");
-    expect(variables["--color-text-secondary"]).toBe("#8f8f8f");
-    expect(variables["--color-background-button-secondary-hover"]).toBe("#222224");
-    expect(variables["--sidebar-accent"]).toBe("#222224");
-    expect(variables["--sidebar-selected"]).toBe("#2c2c2e");
-    expect(variables["--row-hover"]).toBe("#222224");
-    expect(variables["--open-item"]).toBe("#2c2c2e");
-    expect(variables["--terminal-surface"]).toBe("#171717");
+    expect(variables["--border"]).toBe("#262629");
+    expect(variables["--color-border"]).toBe("#262629");
+    expect(variables["--sidebar-border"]).toBe("#262629");
+    expect(variables["--muted-foreground"]).toBe("#939393");
+    expect(variables["--color-text-secondary"]).toBe("#939393");
+    expect(variables["--color-background-button-secondary-hover"]).toBe("#222225");
+    expect(variables["--sidebar-accent"]).toBe("#222225");
+    expect(variables["--sidebar-selected"]).toBe("#2c2c2f");
+    expect(variables["--row-hover"]).toBe("#222225");
+    expect(variables["--open-item"]).toBe("#2c2c2f");
+    expect(variables["--terminal-surface"]).toBe("#171719");
+  });
+
+  it("moves a saved pre-Graphite SpaceVibe dark surface to the Graphite seed", () => {
+    const seed = getCodeThemeSeed("spacevibe", "dark");
+    expect(seed.surface).toBe("#131315");
+    const saved = parseStoredThemeState(
+      JSON.stringify({
+        chromeThemes: { dark: { ...seed, surface: "#131313" } },
+        codeThemeIds: { dark: "spacevibe" },
+      }),
+    );
+    expect(saved.chromeThemes.dark.surface).toBe("#131315");
+    const { variables, workspaceTokens } = buildThemeCssVariables(
+      resolveThemePack(saved, "dark"),
+      "dark",
+    );
+    expect(workspaceTokens).toBe(true);
+    expect(variables["--background"]).toBe("#131315");
+    expect(variables["--color-background-surface"]).toBe("#131315");
+    expect(Object.values(variables)).not.toContain("#131313");
+  });
+
+  it("leaves #131313 alone on other theme packs", () => {
+    const saved = parseStoredThemeState(
+      JSON.stringify({
+        chromeThemes: { dark: { ...getCodeThemeSeed("codex", "dark"), surface: "#131313" } },
+        codeThemeIds: { dark: "codex" },
+      }),
+    );
+    expect(saved.chromeThemes.dark.surface).toBe("#131313");
   });
 
   it("reports whether the redesign values applied, which scopes the radius scale", () => {

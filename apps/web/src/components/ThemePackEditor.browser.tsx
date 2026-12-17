@@ -119,7 +119,7 @@ it.each(["dark", "light"] as const)(
       ...codex,
       accent,
       opaqueWindows: true,
-      surface: variant === "dark" ? "#131313" : "#ffffff",
+      surface: variant === "dark" ? "#131315" : "#ffffff",
     });
     expect(saved.chromeThemes[variant]).toEqual(spacevibe);
     expect(saved.chromeThemes[otherVariant]).toEqual(stored.chromeThemes[otherVariant]);
