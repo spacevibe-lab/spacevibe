@@ -3120,7 +3120,7 @@ export const MessagesTimeline = memo(function MessagesTimeline({
           const liveStepCount = countTurnSteps(liveTurnSteps, liveTurnSteps.length);
           return (
             <div
-              ref={syncRunningCardAnimations}
+              ref={syncRunningCardSubtreeAnimations}
               className="flex min-w-0 flex-col gap-3"
               data-working-state={workingState}
             >
@@ -3334,17 +3334,10 @@ export const MessagesTimeline = memo(function MessagesTimeline({
 type TimelineMessage = Extract<MessagesTimelineRow, { kind: "message" }>["message"];
 // Reuse stable row references so streaming updates only force React work for
 // rows whose visible content actually changed.
-// The running card's shimmer lives on a descendant of the row wrapper, so the wrapper's
-// own animation list is empty; pin the whole subtree to the document timeline origin.
-function syncRunningCardAnimations(element: Element | null): void {
-  if (!element || typeof element.getAnimations !== "function") return;
-  for (const animation of element.getAnimations({ subtree: true })) {
-    try {
-      animation.startTime = 0;
-    } catch {
-      // A detached or already-finished animation cannot be re-timed; leave it alone.
-    }
-  }
+// The running card's shimmer lives on a descendant of the row wrapper, so the wrapper's own
+// animation list is empty; pin the looping animations of the whole subtree instead.
+function syncRunningCardSubtreeAnimations(element: Element | null): void {
+  syncAnimationsToTimelineOrigin(element, { subtree: true });
 }
 
 function sameEntries(previous: readonly WorkLogEntry[], next: readonly WorkLogEntry[]): boolean {

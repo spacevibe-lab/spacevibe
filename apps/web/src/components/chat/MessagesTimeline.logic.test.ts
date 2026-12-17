@@ -1038,7 +1038,17 @@ describe("deriveMessagesTimelineRows", () => {
       activeTurnId: TurnId.makeUnsafe("t2"),
       timelineEntries: entries,
     });
-    expect(messageRow(idle, "untagged")?.assistantTurnInProgress).toBeFalsy();
+    // Once idle the turn settles: the untagged reply is no longer live and folds into the
+    // settled turn's narration instead of keeping a row of its own.
+    expect(messageRow(idle, "untagged")).toBeUndefined();
+    const foldedNarration = idle.flatMap((row) =>
+      row.kind === "message"
+        ? (row.collapsedTurnItems ?? []).filter((item) => item.kind === "narration")
+        : [],
+    );
+    expect(foldedNarration.map((item) => item.message.id)).toContain(
+      MessageId.makeUnsafe("untagged"),
+    );
   });
 
   it("keeps an untagged live reply as the terminal answer of its unfolded turn", () => {

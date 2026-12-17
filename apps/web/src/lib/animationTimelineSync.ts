@@ -14,12 +14,22 @@ import { useLayoutEffect, type RefObject } from "react";
  * period is unchanged, so two instances with the same keyframes and duration are in phase
  * from then on. Safe to call on elements without animations (reduced motion, not yet
  * styled) and in environments without the Web Animations API.
+ *
+ * With `subtree`, descendants' animations are pinned too, but only the ones that loop
+ * forever: re-timing a finite fade or transition to the origin would make it jump to its end.
  */
-export function syncAnimationsToTimelineOrigin(element: Element | null): void {
+export function syncAnimationsToTimelineOrigin(
+  element: Element | null,
+  options?: { readonly subtree?: boolean },
+): void {
   if (!element || typeof element.getAnimations !== "function") {
     return;
   }
-  for (const animation of element.getAnimations()) {
+  const subtree = options?.subtree === true;
+  for (const animation of element.getAnimations(subtree ? { subtree: true } : undefined)) {
+    if (subtree && animation.effect?.getTiming().iterations !== Infinity) {
+      continue;
+    }
     try {
       animation.startTime = 0;
     } catch {

@@ -10,13 +10,11 @@ import { AppNavigationButtons } from "./AppNavigationButtons";
 vi.mock("~/env", () => ({ isElectron: false }));
 
 describe("app navigation buttons on the web", () => {
-  it("show without an Electron shell", async () => {
+  it("stay hidden without an Electron shell", async () => {
     const screen = await render(<AppNavigationButtons />);
     try {
-      await expect.element(page.getByRole("button", { name: "Back", exact: true })).toBeVisible();
-      await expect
-        .element(page.getByRole("button", { name: "Forward", exact: true }))
-        .toBeVisible();
+      expect(page.getByRole("button", { name: "Back", exact: true }).all()).toHaveLength(0);
+      expect(page.getByRole("button", { name: "Forward", exact: true }).all()).toHaveLength(0);
     } finally {
       await screen.unmount();
     }

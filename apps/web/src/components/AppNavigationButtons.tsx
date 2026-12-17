@@ -1,10 +1,12 @@
 // FILE: AppNavigationButtons.tsx
-// Purpose: Renders browser-style route back/forward controls in the app shell chrome.
+// Purpose: Renders Electron-only browser-style route back/forward controls. Plain web builds
+//          leave them to the browser's own back and forward.
 // Layer: Shared web shell chrome
 // Depends on: appNavigation history helpers, header Button/Tooltip primitives
 
 import { ArrowLeftIcon, ArrowRightIcon } from "~/lib/icons";
 import { goBackInAppHistory, goForwardInAppHistory, useAppNavigationState } from "~/appNavigation";
+import { isDesktopPresentation } from "~/lib/hosts/workspacePresentation";
 import { cn, isMacNavigatorPlatform } from "~/lib/utils";
 import { Button } from "./ui/button";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "./ui/tooltip";
@@ -17,6 +19,10 @@ export function AppNavigationButtons({ className }: { className?: string }) {
   const isMac = isMacNavigatorPlatform();
   const backShortcutLabel = isMac ? "⌘[" : t("common:altLeft");
   const forwardShortcutLabel = isMac ? "⌘]" : t("common:altRight");
+
+  if (!isDesktopPresentation) {
+    return null;
+  }
 
   return (
     <div

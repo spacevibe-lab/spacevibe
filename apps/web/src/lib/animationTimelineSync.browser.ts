@@ -42,4 +42,24 @@ describe("syncAnimationsToTimelineOrigin", () => {
     expect(stepInterval(spinner, 1300)).toBe(50);
     expect(stepInterval(shimmer, 2000)).toBe(50);
   });
+
+  it("pins a subtree's looping animations and leaves its finite ones alone", async () => {
+    const row = document.createElement("div");
+    row.className = "status-sync-test";
+    const shimmer = document.createElement("span");
+    shimmer.className = "shimmer";
+    shimmer.textContent = "Working…";
+    const fade = document.createElement("span");
+    row.append(shimmer, fade);
+    document.body.append(row);
+    const fadeAnimation = fade.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 10_000 });
+
+    await new Promise<void>((resolve) => window.setTimeout(resolve, 50));
+    const fadeStart = fadeAnimation.startTime;
+    syncAnimationsToTimelineOrigin(row, { subtree: true });
+
+    expect(shimmer.getAnimations()[0]!.startTime).toBe(0);
+    expect(fadeAnimation.startTime).toBe(fadeStart);
+    expect(fadeAnimation.playState).toBe("running");
+  });
 });

@@ -243,12 +243,14 @@ function SidebarLeadingControlsAnchor({
       className={cn(LEADING_CONTROLS_CLASS, active && "[-webkit-app-region:no-drag]")}
     >
       <div className="size-7 shrink-0 sm:size-6" />
-      {/* The real buttons are always 32px and the toggle follows them, so the box must match
-          or the toggle overhangs it. */}
-      <div className="flex shrink-0 items-center gap-0.5">
-        <div className="size-8" />
-        <div className="size-8" />
-      </div>
+      {/* Same condition as AppNavigationButtons. The real buttons are always 32px and the toggle
+          follows them, so the box must match or the toggle overhangs it. */}
+      {isDesktopPresentation ? (
+        <div className="flex shrink-0 items-center gap-0.5">
+          <div className="size-8" />
+          <div className="size-8" />
+        </div>
+      ) : null}
     </div>
   );
 }
