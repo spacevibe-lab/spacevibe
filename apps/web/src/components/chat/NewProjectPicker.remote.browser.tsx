@@ -40,6 +40,7 @@ import {
   removeWorkspaceSession,
   updateWorkspaceSession,
 } from "../../lib/hosts/workspaceSessions";
+import { cancelRemoteClone, isRemoteCloneRunning } from "../../lib/remoteProjectClone";
 import { useRemoteProjectSpacesStore } from "../../remoteProjectSpacesStore";
 import { useStore } from "../../store";
 import { initialState } from "../../storeState";
@@ -113,7 +114,10 @@ beforeEach(async () => {
   });
 });
 
-afterEach(() => {
+afterEach(async () => {
+  // The clone run is owned outside the component, so a test must end it.
+  cancelRemoteClone();
+  await vi.waitFor(() => expect(isRemoteCloneRunning()).toBe(false));
   removeWorkspaceSession("build-host");
   sessionStorage.clear();
   useRemoteProjectSpacesStore.setState({ spaceByCheckout: {} });
@@ -342,7 +346,12 @@ describe("cloning on another computer", () => {
 
   it("keeps the clone's folder name change for that computer too", async () => {
     const clone = vi.fn<NonNullable<WorkspaceNavigation["cloneGitHubProject"]>>(
-      () => new Promise(() => undefined),
+      (_input, options) =>
+        new Promise((_resolve, reject) => {
+          options.signal.addEventListener("abort", () => reject(new Error("cancelled")), {
+            once: true,
+          });
+        }),
     );
     addComputer({ cloneGitHubProject: clone });
     const screen = await render(<ProjectPicker newProjectFlow={flow()} />);
@@ -393,6 +402,289 @@ describe("a computer that cannot be reached", () => {
         .element(page.getByTestId("new-project-github-row"))
         .toHaveTextContent("This computer is unavailable. Reconnect or choose another computer.");
       await expect.element(page.getByTestId("new-project-github-row")).toBeDisabled();
+    } finally {
+      await screen.unmount();
+    }
+  });
+});
+
+describe("one project at a time on another computer", () => {
+  it("while a clone runs the computer chip and every create row are locked, and Cancel still works", async () => {
+    const clone = vi.fn<NonNullable<WorkspaceNavigation["cloneGitHubProject"]>>(
+      (_input, options) =>
+        new Promise((_resolve, reject) => {
+          options.signal.addEventListener("abort", () => reject(new Error("cancelled")), {
+            once: true,
+          });
+        }),
+    );
+    const createProject = vi.fn<WorkspaceNavigation["createProject"]>();
+    addComputer({
+      cloneGitHubProject: clone,
+      createProject,
+      browseFolders: remoteBrowse([{ name: "ledger", fullPath: "/remote/ledger" }]),
+    });
+    const screen = await render(<ProjectPicker newProjectFlow={flow()} />);
+    try {
+      await page.getByTestId("workspace-picker-trigger").click();
+      await page.getByTestId("new-project-search").fill("owner/repo");
+      await page.getByTestId("new-project-github-row").click();
+      await expect.poll(() => clone.mock.calls.length).toBe(1);
+
+      // Switching the computer would strand the clone; the chip cannot be used meanwhile.
+      await page.getByTestId("workspace-picker-trigger").click();
+      await expect
+        .element(page.getByTestId("new-project-computer").getByRole("button"))
+        .toBeDisabled();
+      await expect.element(page.getByTestId("new-project-clone-progress")).toBeVisible();
+      await expect.element(page.getByTestId("new-project-clear")).toBeDisabled();
+      await expect.element(page.getByTestId("new-project-cancel-clone")).toBeEnabled();
+
+      await page.getByTestId("new-project-cancel-clone").click();
+      await expect.element(page.getByRole("alert")).toHaveTextContent(/Clone cancelled/i);
+      // Cancel settled the run: progress is gone and the chip is usable again.
+      expect(page.getByTestId("new-project-clone-progress").elements()).toHaveLength(0);
+      await expect
+        .element(page.getByTestId("new-project-computer").getByRole("button"))
+        .toBeEnabled();
+      expect(createProject).not.toHaveBeenCalled();
+    } finally {
+      await screen.unmount();
+    }
+  });
+
+  it("while a create runs, the chip and the other rows are locked", async () => {
+    let finishCreate!: () => void;
+    const createProject = vi.fn<WorkspaceNavigation["createProject"]>(
+      () =>
+        new Promise((resolve) => {
+          finishCreate = () => resolve({ projectId: PROJECT_ID, path: "/remote-chat" });
+        }),
+    );
+    addComputer({
+      createProject,
+      browseFolders: remoteBrowse([
+        { name: "ledger", fullPath: "/remote/ledger" },
+        { name: "other", fullPath: "/remote/other" },
+      ]),
+    });
+    const screen = await render(<ProjectPicker newProjectFlow={flow()} />);
+    try {
+      await page.getByTestId("workspace-picker-trigger").click();
+      await page.getByRole("option", { name: /ledger/ }).click();
+      await expect.poll(() => createProject.mock.calls.length).toBe(1);
+      await expect
+        .element(page.getByTestId("new-project-computer").getByRole("button"))
+        .toBeDisabled();
+      await expect.element(page.getByRole("option", { name: /other/ })).toBeDisabled();
+      await expect.element(page.getByTestId("new-project-choose-folder")).toBeDisabled();
+      finishCreate();
+      await expect.poll(() => appHistory.location.href).toContain("/remote?environment=");
+      expect(createProject).toHaveBeenCalledTimes(1);
+    } finally {
+      await screen.unmount();
+    }
+  });
+
+  it("a clone keeps running when its page is left, files the Space and does not open the workspace", async () => {
+    let complete!: (value: { projectId: ProjectId; path: string; created: boolean }) => void;
+    const clone = vi.fn<NonNullable<WorkspaceNavigation["cloneGitHubProject"]>>(
+      () =>
+        new Promise((resolve) => {
+          complete = resolve;
+        }),
+    );
+    addComputer({ cloneGitHubProject: clone });
+    const screen = await render(<ProjectPicker newProjectFlow={flow()} />);
+    await page.getByTestId("workspace-picker-trigger").click();
+    await page.getByTestId("new-project-search").fill("owner/repo");
+    await page.getByTestId("new-project-github-row").click();
+    await expect.poll(() => clone.mock.calls.length).toBe(1);
+
+    await screen.unmount();
+    expect(clone.mock.calls[0]?.[1].signal.aborted).toBe(false);
+
+    complete({ projectId: PROJECT_ID, path: "/remote-chat", created: true });
+    await expect
+      .poll(() => Object.values(useRemoteProjectSpacesStore.getState().spaceByCheckout))
+      .toContain(SPACE_ID);
+    // The user already left: no jump into the workspace.
+    expect(appHistory.location.href).toBe("/");
+  });
+});
+
+describe("keys on another computer", () => {
+  it("a stray Enter does nothing until an arrow moves to a row", async () => {
+    const createProject = vi.fn<WorkspaceNavigation["createProject"]>(async () => ({
+      projectId: PROJECT_ID,
+      path: "/remote-chat",
+    }));
+    addComputer({
+      createProject,
+      browseFolders: remoteBrowse([
+        { name: "ledger", fullPath: "/remote/ledger" },
+        { name: "other", fullPath: "/remote/other" },
+      ]),
+    });
+    const screen = await render(<ProjectPicker newProjectFlow={flow()} />);
+    try {
+      await page.getByTestId("workspace-picker-trigger").click();
+      await expect.element(page.getByRole("option", { name: /ledger/ })).toBeVisible();
+      expect(document.querySelector("[data-lit=true]")).toBeNull();
+      await userEvent.keyboard("{Enter}");
+      expect(createProject).not.toHaveBeenCalled();
+
+      await userEvent.keyboard("{ArrowDown}{Enter}");
+      await expect.poll(() => createProject.mock.calls.length).toBe(1);
+      expect(createProject.mock.calls[0]?.[0]).toMatchObject({ workspaceRoot: "/remote/ledger" });
+    } finally {
+      await screen.unmount();
+    }
+  });
+
+  it("a typed path is lit at once, as on this computer", async () => {
+    const createProject = vi.fn<WorkspaceNavigation["createProject"]>(async () => ({
+      projectId: PROJECT_ID,
+      path: "/remote-chat",
+    }));
+    addComputer({
+      createProject,
+      browseFolders: vi.fn(async () => ({
+        parentPath: "/remote",
+        entries: [{ name: "ledger", fullPath: "/remote/ledger" }],
+      })),
+    });
+    const screen = await render(<ProjectPicker newProjectFlow={flow()} />);
+    try {
+      await page.getByTestId("workspace-picker-trigger").click();
+      await page.getByTestId("new-project-search").fill("/remote/led");
+      await expect.element(page.getByRole("option", { name: /^ledger/ })).toBeVisible();
+      await userEvent.keyboard("{Enter}");
+      await expect.poll(() => createProject.mock.calls.length).toBe(1);
+    } finally {
+      await screen.unmount();
+    }
+  });
+});
+
+describe("the picker's computer", () => {
+  it("goes back to this computer when the picker closes; the request applied once", async () => {
+    addComputer({ browseFolders: remoteBrowse([]) });
+    const screen = await render(<ProjectPicker newProjectFlow={flow()} />);
+    try {
+      await page.getByTestId("workspace-picker-trigger").click();
+      await expect
+        .element(page.getByTestId("new-project-computer"))
+        .toHaveTextContent("Build computer");
+      await userEvent.keyboard("{Escape}");
+      await expect.poll(() => page.getByTestId("new-project-picker").elements().length).toBe(0);
+      await page.getByTestId("workspace-picker-trigger").click();
+      await expect
+        .element(page.getByTestId("new-project-computer"))
+        .toHaveTextContent("This computer");
+    } finally {
+      await screen.unmount();
+    }
+  });
+
+  it('"Connect a computer…" leads to Connections, with or without another computer', async () => {
+    const screen = await render(
+      <ProjectPicker newProjectFlow={flow({ requestedComputer: null })} />,
+    );
+    try {
+      await page.getByTestId("workspace-picker-trigger").click();
+      await page.getByTestId("new-project-computer").getByRole("button").click();
+      await page.getByRole("menuitem", { name: "Connect a computer…" }).click();
+      await expect.poll(() => appHistory.location.href).toBe("/settings?section=connections");
+    } finally {
+      await screen.unmount();
+    }
+  });
+});
+
+describe("what a failed add on another computer says", () => {
+  it("adds the meaning of a duplicate-folder error and reads an error from another realm", async () => {
+    const createProject = vi
+      .fn<WorkspaceNavigation["createProject"]>()
+      .mockRejectedValueOnce({
+        message:
+          "Orchestration command invariant failed (project.create): Project 'p' already uses workspace root '/remote/ledger'",
+      })
+      .mockRejectedValueOnce({ message: "Frame refused the folder" });
+    addComputer({
+      createProject,
+      browseFolders: remoteBrowse([{ name: "ledger", fullPath: "/remote/ledger" }]),
+    });
+    const screen = await render(<ProjectPicker newProjectFlow={flow()} />);
+    try {
+      await page.getByTestId("workspace-picker-trigger").click();
+      await page.getByRole("option", { name: /ledger/ }).click();
+      await expect.element(page.getByRole("alert")).toHaveTextContent(/already linked/);
+      await page.getByRole("option", { name: /ledger/ }).click();
+      await expect.element(page.getByRole("alert")).toHaveTextContent("Frame refused the folder");
+    } finally {
+      await screen.unmount();
+    }
+  });
+
+  it("a clone's failure carries the same meaning", async () => {
+    const clone = vi.fn<NonNullable<WorkspaceNavigation["cloneGitHubProject"]>>(async () => {
+      throw { message: "Project directory does not exist: /nope" };
+    });
+    addComputer({ cloneGitHubProject: clone });
+    const screen = await render(<ProjectPicker newProjectFlow={flow()} />);
+    try {
+      await page.getByTestId("workspace-picker-trigger").click();
+      await page.getByTestId("new-project-search").fill("owner/repo");
+      await page.getByTestId("new-project-github-row").click();
+      await expect.element(page.getByRole("alert")).toHaveTextContent(/absolute path/);
+    } finally {
+      await screen.unmount();
+    }
+  });
+});
+
+describe("typed paths on another computer", () => {
+  it("offers the typed path when that computer's listing fails, and its refusal is shown", async () => {
+    const createProject = vi.fn<WorkspaceNavigation["createProject"]>(async () => {
+      throw new Error("No such folder on Build computer");
+    });
+    addComputer({
+      createProject,
+      browseFolders: vi.fn(async () => {
+        throw new Error("listing failed");
+      }),
+    });
+    const screen = await render(<ProjectPicker newProjectFlow={flow()} />);
+    try {
+      await page.getByTestId("workspace-picker-trigger").click();
+      await page.getByTestId("new-project-search").fill("/remote/somewhere");
+      await expect
+        .element(page.getByTestId("new-project-use-typed"))
+        .toHaveTextContent("/remote/somewhere");
+      await page.getByTestId("new-project-use-typed").click();
+      await expect
+        .element(page.getByRole("alert"))
+        .toHaveTextContent("No such folder on Build computer");
+    } finally {
+      await screen.unmount();
+    }
+  });
+
+  it("refuses a folder whose path ends in whitespace instead of creating its trimmed sibling", async () => {
+    const createProject = vi.fn<WorkspaceNavigation["createProject"]>();
+    addComputer({
+      createProject,
+      browseFolders: remoteBrowse([{ name: "ledger ", fullPath: "/remote/ledger " }]),
+    });
+    const screen = await render(<ProjectPicker newProjectFlow={flow()} />);
+    try {
+      await page.getByTestId("workspace-picker-trigger").click();
+      await page.getByRole("option", { name: /ledger/ }).click();
+      await expect
+        .element(page.getByRole("alert"))
+        .toHaveTextContent(/starts or ends with whitespace/);
+      expect(createProject).not.toHaveBeenCalled();
     } finally {
       await screen.unmount();
     }

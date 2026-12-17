@@ -152,6 +152,7 @@ async function cloneProjectForPendingDraft(
     });
     if (snapshot) syncSnapshot(snapshot);
     if (!project) throw new Error(PROJECT_CREATE_SYNC_ERROR);
+    useStore.getState().setProjectExpanded(project.id, true);
     return project.id;
   } finally {
     unsubscribe();
@@ -165,6 +166,15 @@ function pendingCloneRoot(clone: NonNullable<DraftPendingProject["clone"]>): str
   return `${parent}${separator}${clone.directoryName}`;
 }
 
+/** The recorded Space, unless it was deleted since the pick; null is Void and always exists. */
+export function resolvePendingSpaceId(recorded: SpaceId | null | undefined): SpaceId | null {
+  if (recorded === undefined) return readActiveSpaceId();
+  if (recorded === null) return null;
+  const state = useStore.getState();
+  const gone = state.threadsHydrated && !state.spaces.some((space) => space.id === recorded);
+  return gone ? readActiveSpaceId() : recorded;
+}
+
 async function createProjectForPendingDraft(
   input: PendingDraftProjectInput,
   pending: DraftPendingProject,
@@ -174,8 +184,9 @@ async function createProjectForPendingDraft(
   if (!api) {
     throw new Error("App is still connecting. Try again in a moment.");
   }
-  // The Space recorded when the folder was picked (null is Void); without one, the active Space now.
-  const spaceId = pending.spaceId !== undefined ? pending.spaceId : readActiveSpaceId();
+  // The Space recorded when the folder was picked (null is Void); without one, or when that Space
+  // was deleted since, the active Space now.
+  const spaceId = resolvePendingSpaceId(pending.spaceId);
   let projectId: ProjectId;
   if (pending.clone) {
     projectId = await cloneProjectForPendingDraft(
@@ -204,6 +215,8 @@ async function createProjectForPendingDraft(
       throw new Error(PROJECT_CREATE_SYNC_ERROR);
     }
     projectId = creationResult.project.id;
+    // A folder that was a project before and left collapsed there comes back open.
+    if (creationResult.created) useStore.getState().setProjectExpanded(projectId, true);
   }
   // The draft may have been discarded while the server worked; the project stays either way.
   // Branch, worktree and the staged folder belong to the old project, so the move resets them.

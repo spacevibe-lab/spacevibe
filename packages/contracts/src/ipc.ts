@@ -1,4 +1,9 @@
-import type { ConfirmRequest, DesktopConfirmRequest, DesktopConfirmResponse } from "./confirm";
+import type {
+  ConfirmRequest,
+  DesktopConfirmCancel,
+  DesktopConfirmRequest,
+  DesktopConfirmResponse,
+} from "./confirm";
 import type {
   CanvasStreamEvent,
   CanvasBindChatInput,
@@ -1194,8 +1199,13 @@ export interface DesktopBridge {
     listener: (request: DesktopQuitConfirmationRequest) => void,
   ) => () => void;
   replyQuitConfirmation: (response: DesktopQuitConfirmationResponse) => void;
-  /** Main asks this window to show the in-app confirm; answer with `replyConfirm`. */
-  onConfirmRequest?: (listener: (request: DesktopConfirmRequest) => void) => () => void;
+  /**
+   * Main asks this window to show the in-app confirm; answer with `replyConfirm`. A cancel message
+   * means main already answered by itself: close that confirm without replying.
+   */
+  onConfirmRequest?: (
+    listener: (request: DesktopConfirmRequest | DesktopConfirmCancel) => void,
+  ) => () => void;
   replyConfirm?: (response: DesktopConfirmResponse) => void;
   /** Current `webContents` page zoom (1 = 100%). Used to keep macOS traffic-light gutter aligned. */
   getZoomFactor: () => number;

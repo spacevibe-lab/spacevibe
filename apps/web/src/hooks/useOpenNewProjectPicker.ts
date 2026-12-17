@@ -6,6 +6,8 @@
 
 import type { SpaceId } from "@spacevibe/contracts";
 
+import { appHistory } from "../appNavigation";
+import { delegateAddProjectToHost } from "../lib/hosts/workspaceFrame";
 import { useNewProjectPickerRequestStore } from "../newProjectPickerRequestStore";
 import { toastManager } from "../components/ui/toast";
 import { useHandleNewChat } from "./useHandleNewChat";
@@ -18,9 +20,20 @@ export interface OpenNewProjectPickerInput {
   computerId?: string;
 }
 
+/** The computer of the remote workspace on screen, so "+" there adds to that computer. */
+function readRouteComputerId(): string | undefined {
+  const { pathname, search } = appHistory.location;
+  if (pathname !== "/remote") return undefined;
+  return new URLSearchParams(search).get("environment") ?? undefined;
+}
+
 export function useOpenNewProjectPicker() {
   const { handleNewChat } = useHandleNewChat();
   return useStableCallback(async (input: OpenNewProjectPickerInput = {}): Promise<void> => {
+    // Inside a remote workspace frame the host owns the picker.
+    if (delegateAddProjectToHost()) return;
+    // Read before the new page replaces the route.
+    const computerId = input.computerId ?? readRouteComputerId();
     // The home-chat draft needs no project, so this works with zero projects.
     const result = await handleNewChat();
     if (!result.ok || !result.threadId) {
@@ -34,7 +47,7 @@ export function useOpenNewProjectPicker() {
     useNewProjectPickerRequestStore.getState().open({
       threadId: result.threadId,
       ...(input.spaceId !== undefined ? { spaceId: input.spaceId } : {}),
-      ...(input.computerId !== undefined ? { computerId: input.computerId } : {}),
+      ...(computerId !== undefined ? { computerId } : {}),
     });
   });
 }

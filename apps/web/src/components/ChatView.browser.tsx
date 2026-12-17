@@ -4639,6 +4639,37 @@ describe("ChatView transcript geometry (full app)", () => {
     }
   });
 
+  it("consumes the entry's request once: a later pick on the same draft uses the active Space", async () => {
+    const spaceId = SpaceId.makeUnsafe("space-asked-once");
+    useSpacesUiStore.getState().setActiveSpaceId(null);
+    const restoreFolderApi = installNewFolderNativeApi({ pickedPath: "/repo/later-pick" });
+    useComposerDraftStore.getState().setProjectDraftThreadId(PROJECT_ID, THREAD_ID);
+    const mounted = await mountChatView({
+      viewport: DEFAULT_VIEWPORT,
+      snapshot: createDraftOnlySnapshot(),
+    });
+    try {
+      useNewProjectPickerRequestStore.getState().open({ threadId: THREAD_ID, spaceId });
+      await expect.element(page.getByTestId("new-project-picker")).toBeVisible();
+      // The page took the request when it opened the picker.
+      expect(useNewProjectPickerRequestStore.getState().request).toBeNull();
+
+      await userEvent.keyboard("{Escape}");
+      await expect.poll(() => page.getByTestId("new-project-picker").elements().length).toBe(0);
+      await page.getByTestId("project-picker-trigger").click();
+      await page.getByText("Choose a folder…").click();
+      await vi.waitFor(() =>
+        expect(
+          useComposerDraftStore.getState().getDraftThread(THREAD_ID)?.pendingProject,
+        ).toMatchObject({ root: "/repo/later-pick", spaceId: null }),
+      );
+    } finally {
+      restoreFolderApi();
+      await mounted.cleanup();
+      useNewProjectPickerRequestStore.setState({ request: null });
+    }
+  });
+
   it("opens the picker for the rail Space whose Add project button was clicked and files the pick there", async () => {
     const currentSpaceId = SpaceId.makeUnsafe("rail-current");
     const destinationSpaceId = SpaceId.makeUnsafe("rail-destination");

@@ -40,12 +40,20 @@ function watchRendererGone(ownerWindow: BrowserWindow, onGone: () => void): () =
   const contents = ownerWindow.webContents;
   ownerWindow.once("closed", onGone);
   contents.once("destroyed", onGone);
-  contents.once("did-start-loading", onGone);
+  // Not `did-start-loading`: it is the tab spinner and also starts for a subframe (a remote
+  // workspace iframe) while the page, and its confirm, are still there.
+  const onNavigationStart = (details: {
+    readonly isMainFrame: boolean;
+    readonly isSameDocument: boolean;
+  }) => {
+    if (details.isMainFrame && !details.isSameDocument) onGone();
+  };
+  contents.on("did-start-navigation", onNavigationStart);
   contents.once("render-process-gone", onGone);
   return () => {
     ownerWindow.removeListener("closed", onGone);
     contents.removeListener("destroyed", onGone);
-    contents.removeListener("did-start-loading", onGone);
+    contents.removeListener("did-start-navigation", onNavigationStart);
     contents.removeListener("render-process-gone", onGone);
   };
 }

@@ -25,9 +25,11 @@ import {
   type ResolvedKeybindingsConfig,
   type RuntimeMode,
   type ServerProviderStatus,
+  type SpaceId,
   type ThreadGoalAchievement,
   type TurnId,
 } from "@spacevibe/contracts";
+import { describeErrorMessage } from "@spacevibe/shared/errorMessages";
 import { resolveLatestTailUserMessageEditTarget } from "@spacevibe/shared/conversationEdit";
 import { getModelCapabilities, resolveApiModelId } from "@spacevibe/shared/model";
 import { isProviderDeliveryBlockDetail } from "@spacevibe/shared/providerDeliveryBlock";
@@ -47,10 +49,12 @@ import {
   useCallback,
   useEffect,
   useEffectEvent,
+  useId,
   useLayoutEffect,
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
   type ReactNode,
 } from "react";
 import { useCopyThreadIdToClipboard } from "~/hooks/useCopyToClipboard";
@@ -246,7 +250,8 @@ import {
 import { useStore } from "../store";
 import { isElectron } from "../env";
 import { useWindowFolderDrop } from "../hooks/useWindowFolderDrop";
-import { FOLDER_DROP_ZONE_ATTRIBUTE } from "./chat/NewProjectPicker";
+import { isInFolderDropZone } from "./chat/NewProjectPicker";
+import { readRemoteCloneProgress, subscribeRemoteCloneProgress } from "../lib/remoteProjectClone";
 import { useOpenNewProjectPicker } from "../hooks/useOpenNewProjectPicker";
 import { useNewProjectPickerRequestStore } from "../newProjectPickerRequestStore";
 import { useLatestProjectStore } from "../latestProjectStore";
@@ -5354,10 +5359,17 @@ export default function ChatView({
     setComposerDraftProviderModelOptions,
     threadId,
   ]);
-  // The Space and computer an entry point asked for, while this page is the one it opened.
+  // The Space and computer an entry point asked for. The store's request is consumed once, when
+  // the picker opens; this page keeps what it carried only while that picker session lasts, so
+  // a later pick on a reused draft (the home chat) never inherits it.
   const pickerRequest = useNewProjectPickerRequestStore((store) =>
     store.request?.threadId === threadId ? store.request : null,
   );
+  const [openedPickerRequest, setOpenedPickerRequest] = useState<{
+    readonly id: number;
+    readonly spaceId?: SpaceId | null;
+    readonly computerId?: string;
+  } | null>(null);
   const {
     onEnvModeChange,
     handleResetWorkspaceToHome,
@@ -5384,7 +5396,7 @@ export default function ChatView({
     composerEditorRef,
     scheduleComposerFocus,
     newChatDefault,
-    ...(pickerRequest?.spaceId !== undefined ? { spaceId: pickerRequest.spaceId } : {}),
+    ...(openedPickerRequest?.spaceId !== undefined ? { spaceId: openedPickerRequest.spaceId } : {}),
   });
   // New-project flow: suggestions above the composer, and the picker's open state, which hides
   // them.
@@ -5392,28 +5404,43 @@ export default function ChatView({
   const projectSuggestions = useProjectSuggestions(newProjectFlowEnabled);
   const [projectPickerOpen, setProjectPickerOpen] = useState(false);
   // An entry point (sidebar "+", ⌘K, a keybinding) asked for this page's picker to be open.
-  const markPickerRequestOpened = useNewProjectPickerRequestStore((store) => store.markOpened);
-  const pickerRequestToOpen =
-    pickerRequest && !pickerRequest.opened && newProjectFlowEnabled ? pickerRequest.id : null;
+  const consumePickerRequest = useNewProjectPickerRequestStore((store) => store.consume);
   useEffect(() => {
-    if (pickerRequestToOpen === null) return;
+    if (!pickerRequest || !newProjectFlowEnabled) return;
     setProjectPickerOpen(true);
-    markPickerRequestOpened(pickerRequestToOpen);
-  }, [markPickerRequestOpened, pickerRequestToOpen]);
-  // A folder dropped on the open picker or on the suggestion list is picked like "Choose a
-  // folder…" (desktop only, where the dropped item carries its path). Drops anywhere else, such as
-  // files onto the composer, keep their own meaning.
+    setOpenedPickerRequest({
+      id: pickerRequest.id,
+      ...(pickerRequest.spaceId !== undefined ? { spaceId: pickerRequest.spaceId } : {}),
+      ...(pickerRequest.computerId !== undefined ? { computerId: pickerRequest.computerId } : {}),
+    });
+    consumePickerRequest(pickerRequest.id);
+  }, [consumePickerRequest, newProjectFlowEnabled, pickerRequest]);
+  // The request ends with the picker session. A remote clone that closed the picker keeps it, so
+  // a failed clone reopens the picker on the same Space.
+  const remoteCloneRunning = useSyncExternalStore(
+    subscribeRemoteCloneProgress,
+    () => readRemoteCloneProgress() !== null,
+    () => false,
+  );
+  useEffect(() => {
+    if (openedPickerRequest && !projectPickerOpen && !remoteCloneRunning) {
+      setOpenedPickerRequest(null);
+    }
+  }, [openedPickerRequest, projectPickerOpen, remoteCloneRunning]);
+  // A folder dropped on the open picker is picked like "Choose a folder…" (desktop only, where
+  // the dropped item carries its path). Drops anywhere else, such as files onto the composer or
+  // over the suggestion list, keep their own meaning. Each pane listens to its own picker only.
+  const folderDropZoneId = useId();
   const isFolderDropTarget = useWindowFolderDrop({
     enabled: isElectron && newProjectFlowEnabled,
-    scope: (target) =>
-      target instanceof Element && target.closest(`[${FOLDER_DROP_ZONE_ATTRIBUTE}]`) !== null,
+    scope: (target) => isInFolderDropZone(target, folderDropZoneId),
     onFolder: (dropped) => {
       setProjectPickerOpen(false);
       handleCreateProjectFromPickerPath(dropped).catch((error: unknown) => {
         toastManager.add({
           type: "error",
           title: "Could not use that folder",
-          description: error instanceof Error ? error.message : "Try again.",
+          description: describeErrorMessage(error, "Try again."),
         });
       });
     },
@@ -5423,8 +5450,9 @@ export default function ChatView({
     ? {
         folderDropActive: isFolderDropTarget,
         resolveSpaceId: resolvePickSpaceId,
-        requestedComputer: pickerRequest
-          ? { id: pickerRequest.id, computerId: pickerRequest.computerId }
+        folderDropZoneId,
+        requestedComputer: openedPickerRequest
+          ? { id: openedPickerRequest.id, computerId: openedPickerRequest.computerId }
           : null,
         pendingProject: draftPendingProject,
         onPickPendingProject: handlePickPendingProject,
@@ -6524,7 +6552,6 @@ export default function ChatView({
             suggestions={projectSuggestions}
             pickedRoot={draftPendingProject?.root ?? null}
             hidden={projectPickerOpen}
-            dropActive={isFolderDropTarget}
             onPick={(root) => {
               void handleCreateProjectFromPickerPath(root);
             }}

@@ -40,6 +40,7 @@ export type NewProjectFlowProps = Pick<
   | "resolveSpaceId"
   | "requestedComputer"
   | "folderDropActive"
+  | "folderDropZoneId"
   | "open"
   | "onOpenChange"
 >;

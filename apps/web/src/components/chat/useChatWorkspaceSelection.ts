@@ -8,6 +8,7 @@ import {
 import { workspaceRootsEqual } from "@spacevibe/shared/threadWorkspace";
 import type { RefObject } from "react";
 import { useCallback, useSyncExternalStore } from "react";
+import { useTranslation } from "~/i18n";
 import { newCommandId } from "~/lib/utils";
 import { readNativeApi } from "~/nativeApi";
 import type { NewChatDefault } from "../../appSettings";
@@ -100,6 +101,7 @@ export function useChatWorkspaceSelection({
   newChatDefault,
   spaceId: pickSpaceId,
 }: ChatWorkspaceSelectionInput) {
+  const { t } = useTranslation();
   const syncServerShellSnapshot = useStore((store) => store.syncServerShellSnapshot);
   const setStoreThreadWorkspace = useStore((store) => store.setThreadWorkspace);
   const setDraftThreadContext = useComposerDraftStore((store) => store.setDraftThreadContext);
@@ -384,6 +386,10 @@ export function useChatWorkspaceSelection({
       if (!isLocalDraftThread) {
         return;
       }
+      // Project registration trims paths, which would register a sibling folder instead.
+      if (workspaceRoot !== workspaceRoot.trim()) {
+        throw new Error(t("workspace:projectFolderPathWhitespaceUnsupported"));
+      }
       const api = readNativeApi();
       if (!api) {
         throw new Error("App is still connecting. Try again in a moment.");
@@ -414,6 +420,7 @@ export function useChatWorkspaceSelection({
       resolvePickSpaceId,
       scheduleComposerFocus,
       setDraftPendingProject,
+      t,
       threadId,
     ],
   );

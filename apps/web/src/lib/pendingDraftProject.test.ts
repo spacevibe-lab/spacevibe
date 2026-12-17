@@ -468,6 +468,68 @@ describe("pendingDraftProject", () => {
     );
   });
 
+  it("falls back to the active Space when the recorded one was deleted since the pick", async () => {
+    createOrRecoverProjectFromPath.mockResolvedValue(createdProjectResult());
+    const deleted = SpaceId.makeUnsafe("space-deleted");
+    const kept = SpaceId.makeUnsafe("space-kept");
+    useStore.setState({
+      ...useStore.getState(),
+      threadsHydrated: true,
+      spaces: [{ id: kept }] as never,
+    });
+    useComposerDraftStore.getState().setDraftPendingProject(threadId, {
+      root: "/work/new-folder",
+      createFolder: false,
+      spaceId: deleted,
+    });
+
+    await resolvePendingDraftProject({ threadId, newChatDefault, api });
+
+    const input = createOrRecoverProjectFromPath.mock.calls[0]?.[0] as { spaceId: unknown };
+    expect(input.spaceId).not.toBe(deleted);
+  });
+
+  it("keeps a recorded Space that still exists, and Void", async () => {
+    createOrRecoverProjectFromPath.mockResolvedValue(createdProjectResult());
+    const kept = SpaceId.makeUnsafe("space-kept");
+    useStore.setState({
+      ...useStore.getState(),
+      threadsHydrated: true,
+      spaces: [{ id: kept }] as never,
+    });
+    useComposerDraftStore
+      .getState()
+      .setDraftPendingProject(threadId, { root: "/work/a", createFolder: false, spaceId: kept });
+    await resolvePendingDraftProject({ threadId, newChatDefault, api });
+    expect(createOrRecoverProjectFromPath).toHaveBeenLastCalledWith(
+      expect.objectContaining({ spaceId: kept }),
+    );
+
+    useComposerDraftStore.getState().setProjectDraftThreadId(oldProjectId, threadId);
+    useComposerDraftStore
+      .getState()
+      .setDraftPendingProject(threadId, { root: "/work/b", createFolder: false, spaceId: null });
+    await resolvePendingDraftProject({ threadId, newChatDefault, api });
+    expect(createOrRecoverProjectFromPath).toHaveBeenLastCalledWith(
+      expect.objectContaining({ spaceId: null }),
+    );
+  });
+
+  it("opens the new project in the sidebar, even if its folder was left collapsed before", async () => {
+    createOrRecoverProjectFromPath.mockResolvedValue(createdProjectResult());
+    useStore.setState({
+      ...useStore.getState(),
+      projects: [{ id: newProjectId, cwd: "/work/new-folder", expanded: false }] as never,
+    });
+    useComposerDraftStore
+      .getState()
+      .setDraftPendingProject(threadId, { root: "/work/new-folder", createFolder: false });
+
+    await resolvePendingDraftProject({ threadId, newChatDefault, api });
+
+    expect(useStore.getState().projects[0]?.expanded).toBe(true);
+  });
+
   it("keeps another draft's text when the resolved project already had a draft", async () => {
     createOrRecoverProjectFromPath.mockResolvedValue(createdProjectResult());
     const otherThreadId = ThreadId.makeUnsafe("thread-with-text");

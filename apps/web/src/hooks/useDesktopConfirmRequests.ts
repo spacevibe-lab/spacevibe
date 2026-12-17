@@ -13,12 +13,28 @@ export function useDesktopConfirmRequests(): void {
     const subscribe = window.desktopBridge?.onConfirmRequest;
     const reply = window.desktopBridge?.replyConfirm;
     if (typeof subscribe !== "function" || typeof reply !== "function") return;
-    return subscribe((message) => {
+    const open = new Map<string, AbortController>();
+    const unsubscribe = subscribe((message) => {
+      if ("cancel" in message) {
+        // Main gave up on this request and the native box answers: close ours without a reply.
+        open.get(message.requestId)?.abort();
+        return;
+      }
+      const controller = new AbortController();
+      open.set(message.requestId, controller);
       reply({ requestId: message.requestId, phase: "ready" });
-      void showConfirmDialogFallback(message.request).then(
-        (confirmed) => reply({ requestId: message.requestId, phase: "decision", confirmed }),
-        () => reply({ requestId: message.requestId, phase: "decision", confirmed: false }),
+      void showConfirmDialogFallback(message.request, { signal: controller.signal }).then(
+        (confirmed) => {
+          const cancelled = controller.signal.aborted;
+          open.delete(message.requestId);
+          if (!cancelled) reply({ requestId: message.requestId, phase: "decision", confirmed });
+        },
+        () => {
+          open.delete(message.requestId);
+          reply({ requestId: message.requestId, phase: "decision", confirmed: false });
+        },
       );
     });
+    return unsubscribe;
   }, []);
 }

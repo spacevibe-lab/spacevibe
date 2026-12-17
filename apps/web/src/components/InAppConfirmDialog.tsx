@@ -5,7 +5,7 @@
 // Depends on: the alert dialog frame, ProviderIcon and the `ConfirmRequest` contract.
 
 import type { ConfirmItem, ConfirmRequest } from "@spacevibe/contracts";
-import { Fragment, useRef, useState } from "react";
+import { Component, Fragment, type ReactNode, useRef, useState } from "react";
 
 import { ProviderIcon } from "~/components/ProviderIcon";
 import {
@@ -55,12 +55,39 @@ function ConfirmItemBlock({ item }: { item: ConfirmItem }) {
   );
 }
 
+/**
+ * A confirm that throws while rendering must still answer: it resolves `false` and lets the host
+ * go, so the confirm queue never waits on a dialog that cannot show.
+ */
+export class InAppConfirmBoundary extends Component<
+  { children?: ReactNode; onFailed: () => void },
+  { failed: boolean }
+> {
+  override state = { failed: false };
+
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+
+  override componentDidCatch(error: unknown) {
+    console.error("[confirm] The in-app confirm failed to render", error);
+    this.props.onFailed();
+  }
+
+  override render() {
+    return this.state.failed ? null : this.props.children;
+  }
+}
+
 export function InAppConfirmDialog({
   request,
+  dismissed = false,
   onAnswer,
   onClosed,
 }: {
   request: ConfirmRequest;
+  /** Closes the confirm without an answer, for a request nobody is waiting on any more. */
+  dismissed?: boolean;
   onAnswer: (confirmed: boolean) => void;
   /** After the exit transition, so the host can unmount. */
   onClosed: () => void;
@@ -80,7 +107,7 @@ export function InAppConfirmDialog({
 
   return (
     <AlertDialog
-      open={open}
+      open={open && !dismissed}
       onOpenChange={(next) => {
         if (!next) answer(false);
       }}

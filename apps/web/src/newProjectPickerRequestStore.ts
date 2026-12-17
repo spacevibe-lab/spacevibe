@@ -15,15 +15,14 @@ export interface NewProjectPickerRequest {
   readonly spaceId?: SpaceId | null;
   /** The computer the picker starts on; absent means this computer. */
   readonly computerId?: string;
-  /** True once the page has opened the picker, so coming back to the page does not reopen it. */
-  readonly opened: boolean;
 }
 
 interface NewProjectPickerRequestStore {
   request: NewProjectPickerRequest | null;
   nextId: number;
-  open: (input: Omit<NewProjectPickerRequest, "id" | "opened">) => void;
-  markOpened: (id: number) => void;
+  open: (input: Omit<NewProjectPickerRequest, "id">) => void;
+  /** The page took the request: it is consumed once, so later picks never see it. */
+  consume: (id: number) => void;
 }
 
 export const useNewProjectPickerRequestStore = create<NewProjectPickerRequestStore>((set, get) => ({
@@ -31,10 +30,7 @@ export const useNewProjectPickerRequestStore = create<NewProjectPickerRequestSto
   nextId: 1,
   open: (input) => {
     const id = get().nextId;
-    set({ request: { ...input, id, opened: false }, nextId: id + 1 });
+    set({ request: { ...input, id }, nextId: id + 1 });
   },
-  markOpened: (id) =>
-    set((state) =>
-      state.request?.id === id ? { request: { ...state.request, opened: true } } : state,
-    ),
+  consume: (id) => set((state) => (state.request?.id === id ? { request: null } : state)),
 }));

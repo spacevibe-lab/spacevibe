@@ -178,3 +178,15 @@ export function workspaceRoute(environmentId: string, path = "/"): string {
   if (!isWorkspacePath(path)) throw new Error("Invalid workspace route");
   return `/remote?${new URLSearchParams({ environment: environmentId, path })}`;
 }
+
+/**
+ * Inside a remote workspace frame, adding a project is the host's job: the host opens its New
+ * project picker on this computer, filing the Space in its own store. Returns whether the request
+ * was handed to the host (false outside a frame).
+ */
+export function delegateAddProjectToHost(): boolean {
+  const frame = readWorkspaceFrame();
+  if (!frame) return false;
+  frame.controller.createProject();
+  return true;
+}

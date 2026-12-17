@@ -553,6 +553,134 @@ describe("typed paths", () => {
   });
 });
 
+describe("typed paths the listing cannot resolve", () => {
+  it("offers the typed path as it is when the listing fails, and lets the server decide", async () => {
+    installNativeApi({
+      browse: vi.fn(async () => {
+        throw new Error("browse unavailable");
+      }),
+    });
+    const onCreateProjectFromPath = vi.fn();
+    const screen = await render(
+      <ProjectPicker newProjectFlow={flow()} onCreateProjectFromPath={onCreateProjectFromPath} />,
+    );
+    try {
+      await page.getByTestId("workspace-picker-trigger").click();
+      await page.getByTestId("new-project-search").fill("/x/somewhere");
+      await expect
+        .element(page.getByTestId("new-project-use-typed"))
+        .toHaveTextContent("/x/somewhere");
+      expect(page.getByTestId("new-project-missing").elements()).toHaveLength(0);
+      await userEvent.keyboard("{Enter}");
+      expect(onCreateProjectFromPath).toHaveBeenCalledExactlyOnceWith("/x/somewhere");
+    } finally {
+      await screen.unmount();
+    }
+  });
+
+  it("offers it without any listing at all when this build cannot browse folders", async () => {
+    Object.defineProperty(window, "nativeApi", {
+      configurable: true,
+      value: { projects: {}, dialogs: { pickFolder: vi.fn() } } as unknown as NativeApi,
+    });
+    const screen = await render(
+      <ProjectPicker newProjectFlow={flow()} onCreateProjectFromPath={vi.fn()} />,
+    );
+    try {
+      await page.getByTestId("workspace-picker-trigger").click();
+      await page.getByTestId("new-project-search").fill("/x/somewhere");
+      await expect.element(page.getByTestId("new-project-use-typed")).toBeVisible();
+    } finally {
+      await screen.unmount();
+    }
+  });
+});
+
+describe("paths with whitespace at an end", () => {
+  it("refuses a typed path with spaces around it instead of registering the trimmed sibling", async () => {
+    installNativeApi({
+      browse: vi.fn(async () => ({
+        parentPath: "/x",
+        entries: [{ name: "repo", fullPath: "/x/repo" }],
+      })),
+    });
+    const onCreateProjectFromPath = vi.fn();
+    const screen = await render(
+      <ProjectPicker newProjectFlow={flow()} onCreateProjectFromPath={onCreateProjectFromPath} />,
+    );
+    try {
+      await page.getByTestId("workspace-picker-trigger").click();
+      await page.getByTestId("new-project-search").fill("/x/repo ");
+      await expect.element(page.getByTestId("new-project-use-typed")).toBeVisible();
+      await userEvent.keyboard("{Enter}");
+      await expect
+        .element(page.getByRole("alert"))
+        .toHaveTextContent(/starts or ends with whitespace/);
+      expect(onCreateProjectFromPath).not.toHaveBeenCalled();
+    } finally {
+      await screen.unmount();
+    }
+  });
+
+  it("refuses a picked folder whose path ends in whitespace, and a clone parent that does", async () => {
+    const pickFolder = vi.fn(async () => "/x/with space ");
+    installNativeApi({ pickFolder });
+    const onCreateProjectFromPath = vi.fn();
+    const newFlow = flow();
+    const screen = await render(
+      <ProjectPicker newProjectFlow={newFlow} onCreateProjectFromPath={onCreateProjectFromPath} />,
+    );
+    try {
+      await page.getByTestId("workspace-picker-trigger").click();
+      await page.getByTestId("new-project-choose-folder").click();
+      await expect
+        .element(page.getByRole("alert"))
+        .toHaveTextContent(/starts or ends with whitespace/);
+      expect(onCreateProjectFromPath).not.toHaveBeenCalled();
+
+      await page.getByTestId("new-project-search").fill("openai/codex");
+      await page.getByTestId("new-project-change-clone").click();
+      await expect
+        .element(page.getByRole("alert"))
+        .toHaveTextContent(/starts or ends with whitespace/);
+      await page.getByTestId("new-project-github-row").click();
+      // The parent stays the default: the clone is not aimed at the rejected folder.
+      expect(newFlow.onPickPendingProject).toHaveBeenCalledWith(
+        expect.objectContaining({
+          clone: expect.objectContaining({ destinationParent: HOME }),
+        }),
+      );
+    } finally {
+      await screen.unmount();
+    }
+  });
+});
+
+describe("what a failed add says", () => {
+  it('adds what a duplicate-folder error usually means to "Add without a chat"', async () => {
+    const onAddPendingWithoutChat = vi.fn(async () => {
+      throw new Error(
+        "Orchestration command invariant failed (project.create): Project 'p' already uses workspace root '/x/repo'",
+      );
+    });
+    const screen = await render(
+      <ProjectPicker
+        newProjectFlow={flow({
+          onAddPendingWithoutChat,
+          pendingProject: { root: "/x/repo", createFolder: false },
+        })}
+      />,
+    );
+    try {
+      await page.getByTestId("project-picker-trigger").click();
+      await page.getByTestId("new-project-add-without-chat").click();
+      await expect.element(page.getByRole("alert")).toHaveTextContent(/already linked/);
+    } finally {
+      await screen.unmount();
+    }
+  });
+});
+
 describe("choose a folder and clone gates", () => {
   it("closing the folder browser is a cancel, not an error", async () => {
     const pickFolder = vi.fn(async () => null);

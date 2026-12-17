@@ -1,10 +1,15 @@
 import { describe, expect, it, vi } from "vitest";
-import type { ConfirmRequest, DesktopConfirmRequest } from "@spacevibe/contracts";
+import type {
+  ConfirmRequest,
+  DesktopConfirmCancel,
+  DesktopConfirmRequest,
+} from "@spacevibe/contracts";
 
 import {
   confirmRequestToNativeMessage,
   makeRendererConfirmBroker,
   parseConfirmRequest,
+  parseDesktopConfirmCancel,
   parseDesktopConfirmRequest,
   parseDesktopConfirmResponse,
 } from "./rendererConfirm";
@@ -19,7 +24,7 @@ const request: ConfirmRequest = {
 
 function brokerWith(id = "r1") {
   const broker = makeRendererConfirmBroker(() => id);
-  const sent: DesktopConfirmRequest[] = [];
+  const sent: (DesktopConfirmRequest | DesktopConfirmCancel)[] = [];
   return {
     broker,
     sent,
@@ -98,6 +103,36 @@ describe("renderer confirm broker", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it("tells the renderer to cancel a request it timed out on, and ignores its late answers", async () => {
+    const { broker, sent, ask } = brokerWith();
+    await expect(ask({ readyTimeoutMs: 10 })).resolves.toBeNull();
+    expect(sent).toEqual([
+      { requestId: "r1", request },
+      { requestId: "r1", cancel: true },
+    ]);
+    broker.receiveResponse({ requestId: "r1", phase: "ready" });
+    broker.receiveResponse({ requestId: "r1", phase: "decision", confirmed: true });
+  });
+
+  it("sends no cancel after an ack or an answer", async () => {
+    const { broker, sent, ask } = brokerWith();
+    const answer = ask({ readyTimeoutMs: 10 });
+    broker.receiveResponse({ requestId: "r1", phase: "ready" });
+    broker.receiveResponse({ requestId: "r1", phase: "decision", confirmed: true });
+    await expect(answer).resolves.toBe(true);
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    expect(sent).toEqual([{ requestId: "r1", request }]);
+  });
+
+  it("parses a cancel message", () => {
+    expect(parseDesktopConfirmCancel({ requestId: "a", cancel: true })).toEqual({
+      requestId: "a",
+      cancel: true,
+    });
+    expect(parseDesktopConfirmCancel({ requestId: "a", cancel: false })).toBeNull();
+    expect(parseDesktopConfirmCancel({ requestId: " ", cancel: true })).toBeNull();
   });
 
   it("hands the question back to the native box when the switch is off", async () => {

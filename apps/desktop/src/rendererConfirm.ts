@@ -6,6 +6,7 @@
 
 import {
   ConfirmRequest,
+  type DesktopConfirmCancel,
   type DesktopConfirmRequest,
   type DesktopConfirmResponse,
 } from "@spacevibe/contracts";
@@ -16,6 +17,13 @@ export const DEFAULT_CONFIRM_READY_TIMEOUT_MS = 1500;
 
 export function parseConfirmRequest(value: unknown): ConfirmRequest | null {
   return Option.getOrNull(Schema.decodeUnknownOption(ConfirmRequest)(value));
+}
+
+export function parseDesktopConfirmCancel(payload: unknown): DesktopConfirmCancel | null {
+  if (payload == null || typeof payload !== "object") return null;
+  const record = payload as { readonly requestId?: unknown; readonly cancel?: unknown };
+  if (typeof record.requestId !== "string" || record.requestId.trim().length === 0) return null;
+  return record.cancel === true ? { requestId: record.requestId, cancel: true } : null;
 }
 
 export function parseDesktopConfirmRequest(payload: unknown): DesktopConfirmRequest | null {
@@ -61,7 +69,7 @@ export interface RendererConfirmBroker {
    */
   readonly ask: (input: {
     readonly request: ConfirmRequest;
-    readonly send: (message: DesktopConfirmRequest) => void;
+    readonly send: (message: DesktopConfirmRequest | DesktopConfirmCancel) => void;
     readonly isRendererAvailable: () => boolean;
     /** Registers a callback for the window going away; returns how to stop watching. */
     readonly watchGone?: (onGone: () => void) => () => void;
@@ -98,7 +106,14 @@ export function makeRendererConfirmBroker(
         const requestId = createRequestId();
         let stopWatching: (() => void) | undefined;
         const timer = setTimeout(() => {
-          if (!entry.acked) entry.settle(null);
+          if (entry.acked || !pending.has(requestId)) return;
+          entry.settle(null);
+          // Main answers with the native box now: a late ack must not leave the in-app one up.
+          try {
+            input.send({ requestId, cancel: true });
+          } catch {
+            // The window is gone, so there is no confirm left to close.
+          }
         }, input.readyTimeoutMs ?? DEFAULT_CONFIRM_READY_TIMEOUT_MS);
         const entry: PendingConfirm = {
           acked: false,

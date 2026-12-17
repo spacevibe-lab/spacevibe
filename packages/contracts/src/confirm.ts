@@ -44,6 +44,15 @@ export interface DesktopConfirmRequest {
 }
 
 /**
+ * Main → renderer, on the same channel: main has settled `requestId` (no ack in time), so the
+ * renderer closes that confirm, queued or on screen, without answering.
+ */
+export interface DesktopConfirmCancel {
+  readonly requestId: string;
+  readonly cancel: true;
+}
+
+/**
  * Renderer → main: `ready` acks that this window will show it, `unsupported` hands the question
  * back to the native box (the in-app confirm is switched off), `decision` is the answer.
  */
