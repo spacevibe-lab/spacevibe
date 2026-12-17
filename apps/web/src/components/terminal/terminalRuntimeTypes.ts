@@ -38,6 +38,8 @@ export interface TerminalRuntimeConfig {
   cwd: string;
   runtimeEnv?: Record<string, string>;
   providerAuthInstanceId?: string;
+  /** `terminal` paints xterm with `--terminal-surface` instead of the pane's surface. */
+  surface?: "terminal";
   callbacks: TerminalRuntimeCallbacks;
 }
 
@@ -55,6 +57,7 @@ export interface TerminalPendingWrite {
 export type TerminalRuntimeStatus = "connecting" | "replaying" | "ready" | "exited" | "error";
 
 export interface TerminalRuntimeEntry {
+  surface?: "terminal" | undefined;
   runtimeKey: string;
   threadId: string;
   terminalId: string;

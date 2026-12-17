@@ -3,7 +3,7 @@
 // with a dock-terminal pane focused closes that pane, and ctrl+1/ctrl+2 keep
 // switching the full-width workspace between Terminal and Chat.
 
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ResolvedKeybindingsConfig } from "@spacevibe/contracts";
 
 // --- Minimal React hook harness (mirrors useChatTerminalController.test.ts) ---
@@ -133,9 +133,10 @@ vi.mock("../ChatView.logic", () => ({ resolveCycledModelSlug: () => null }));
 vi.mock("./ComposerSubagentStrip.logic", () => ({
   collectForegroundRunningSubagentStripItems: () => [],
 }));
+const findShortcut = vi.hoisted(() => ({ capture: vi.fn((_input: unknown) => false) }));
 vi.mock("./threadFind.logic", () => ({
   eventTargetsInAppBrowser: () => false,
-  shouldCaptureChatFindShortcut: () => false,
+  shouldCaptureChatFindShortcut: (input: unknown) => findShortcut.capture(input),
 }));
 vi.mock("./ComposerModelPicker.logic", () => ({ MODEL_PICKER_POPUP_ATTRIBUTE: "data-x" }));
 vi.mock("./useChatProjectScripts", () => ({}));
@@ -175,6 +176,7 @@ const shortcut = (key: string, mod = true, ctrl = false) => ({
 // DEFAULT_KEYBINDINGS), in declaration order — last match wins at resolve time.
 const KEYBINDINGS: ResolvedKeybindingsConfig = [
   { command: "terminal.close", shortcut: shortcut("w"), whenAst: id("terminalFocus") },
+  { command: "chat.find", shortcut: shortcut("f") },
   {
     command: "terminal.workspace.closeActive",
     shortcut: shortcut("w"),
@@ -224,6 +226,8 @@ function mountHarness(options: HarnessOptions = {}) {
   const calls = {
     closeTerminal: vi.fn(),
     closeActiveWorkspaceView: vi.fn(),
+    focusTerminal: vi.fn(),
+    setTerminalOpen: vi.fn(),
     setTerminalWorkspaceTab: vi.fn(),
     onCloseActiveThreadTab: vi.fn(() => true),
     onCloseDockTerminalPane: vi.fn(),
@@ -257,6 +261,8 @@ function mountHarness(options: HarnessOptions = {}) {
         (workspaceLayout === "terminal-only" || workspaceActiveTab === "terminal"),
       terminalWorkspaceChatTabActive:
         terminalWorkspaceOpen && workspaceLayout === "both" && workspaceActiveTab === "chat",
+      terminalMaximized: terminalWorkspaceOpen && workspaceLayout === "terminal-only",
+      terminalSplit: terminalWorkspaceOpen && workspaceLayout === "both",
       keybindings: KEYBINDINGS,
       toggleComposerFocus: vi.fn(),
       shouldRenderChatPaneContent: true,
@@ -273,11 +279,12 @@ function mountHarness(options: HarnessOptions = {}) {
       handleTraitsPickerOpenChange: vi.fn(),
       cycleEffort: vi.fn(() => false),
       toggleTerminalVisibility: vi.fn(),
-      setTerminalOpen: vi.fn(),
+      setTerminalOpen: calls.setTerminalOpen,
       closeTerminal: calls.closeTerminal,
       createTerminalFromShortcut: vi.fn(),
       openNewFullWidthTerminal: vi.fn(),
       closeActiveWorkspaceView: calls.closeActiveWorkspaceView,
+      focusTerminal: calls.focusTerminal,
       setTerminalWorkspaceTab: calls.setTerminalWorkspaceTab,
       onCloseActiveThreadTab: calls.onCloseActiveThreadTab,
       onCloseDockTerminalPane: calls.onCloseDockTerminalPane,
@@ -295,6 +302,87 @@ function mountHarness(options: HarnessOptions = {}) {
   render();
   return { calls, render, threadId };
 }
+
+describe("mod+w with the terminal strip open", () => {
+  afterEach(() => {
+    fakeDocument.activeElement = null;
+  });
+
+  it("closes the thread tab, not the shell, while the chat has the keyboard", () => {
+    fakeDocument.activeElement = null as never;
+    const { calls } = mountHarness({ terminalOpen: true });
+    const event = keydown("w", { meta: true });
+    expect(calls.onCloseActiveThreadTab).toHaveBeenCalledTimes(1);
+    expect(calls.closeActiveWorkspaceView).not.toHaveBeenCalled();
+    expect(calls.closeTerminal).not.toHaveBeenCalled();
+    expect(calls.setTerminalOpen).not.toHaveBeenCalled();
+    expect(event.defaultPrevented).toBe(true);
+  });
+
+  it("puts the strip away without ending its shell when no thread tab can close", () => {
+    fakeDocument.activeElement = null as never;
+    const { calls } = mountHarness({ terminalOpen: true });
+    calls.onCloseActiveThreadTab.mockReturnValue(false);
+    keydown("w", { meta: true });
+    expect(calls.setTerminalOpen).toHaveBeenCalledWith(false);
+    expect(calls.closeActiveWorkspaceView).not.toHaveBeenCalled();
+    expect(calls.closeTerminal).not.toHaveBeenCalled();
+  });
+
+  it("does not end a shell for a terminal outside the strip that has the keyboard", () => {
+    fakeDocument.activeElement = new FakeElement(["xterm-helper-textarea"], {}) as never;
+    const { calls } = mountHarness({ terminalOpen: true });
+    keydown("w", { meta: true });
+    expect(calls.closeActiveWorkspaceView).not.toHaveBeenCalled();
+    expect(calls.closeTerminal).not.toHaveBeenCalled();
+  });
+
+  it("closes the active terminal tab while a shell in the strip has the keyboard", () => {
+    const { calls, threadId } = mountHarness({ terminalOpen: true });
+    fakeDocument.activeElement = new FakeElement(["xterm-helper-textarea"], {
+      "[data-terminal-strip]": { getAttribute: () => threadId as string },
+    }) as never;
+    keydown("w", { meta: true });
+    expect(calls.closeActiveWorkspaceView).toHaveBeenCalledTimes(1);
+    expect(calls.onCloseActiveThreadTab).not.toHaveBeenCalled();
+  });
+
+  it("does not end a shell while the keyboard is in another pane's strip", () => {
+    const { calls } = mountHarness({ terminalOpen: true });
+    fakeDocument.activeElement = new FakeElement(["xterm-helper-textarea"], {
+      "[data-terminal-strip]": { getAttribute: () => "another-thread" },
+    }) as never;
+    keydown("w", { meta: true });
+    expect(calls.closeActiveWorkspaceView).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["in the strip", true],
+    ["in the chat", false],
+  ])("treats find as the terminal's chord while the keyboard is %s", (_case, inStrip) => {
+    findShortcut.capture.mockClear();
+    const { threadId } = mountHarness({ terminalOpen: true });
+    fakeDocument.activeElement = (
+      inStrip
+        ? new FakeElement([], {
+            "[data-terminal-strip]": { getAttribute: () => threadId as string },
+          })
+        : null
+    ) as never;
+    keydown("f", { meta: true });
+    expect(findShortcut.capture).toHaveBeenCalledWith(
+      expect.objectContaining({ terminalMaximized: inStrip }),
+    );
+  });
+
+  it("closes the active terminal tab while the terminal is maximized", () => {
+    fakeDocument.activeElement = null as never;
+    const { calls } = mountHarness({ terminalOpen: true, workspaceLayout: "terminal-only" });
+    keydown("w", { meta: true });
+    expect(calls.closeActiveWorkspaceView).toHaveBeenCalledTimes(1);
+    expect(calls.onCloseActiveThreadTab).not.toHaveBeenCalled();
+  });
+});
 
 describe("mod+w chord ownership", () => {
   it("closes the active thread tab on a regular chat surface", () => {
@@ -440,6 +528,9 @@ describe("workspace tab switching (issue #1984)", () => {
           terminalWorkspaceOpen &&
           terminalState.workspaceLayout === "both" &&
           terminalState.workspaceActiveTab === "chat",
+        terminalMaximized:
+          terminalWorkspaceOpen && terminalState.workspaceLayout === "terminal-only",
+        terminalSplit: terminalWorkspaceOpen && terminalState.workspaceLayout === "both",
         keybindings: KEYBINDINGS,
         toggleComposerFocus: vi.fn(),
         shouldRenderChatPaneContent: true,
@@ -462,6 +553,9 @@ describe("workspace tab switching (issue #1984)", () => {
         createTerminalFromShortcut: vi.fn(),
         openNewFullWidthTerminal: vi.fn(),
         closeActiveWorkspaceView: vi.fn(),
+        focusTerminal: () => {
+          useTerminalStateStore.getState().setTerminalWorkspaceTab(threadId, "terminal");
+        },
         setTerminalWorkspaceTab: (tab: "terminal" | "chat") => {
           useTerminalStateStore.getState().setTerminalWorkspaceTab(threadId, tab);
         },

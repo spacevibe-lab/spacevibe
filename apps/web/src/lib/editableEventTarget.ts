@@ -16,8 +16,18 @@ export function isEditableEventTarget(event: globalThis.KeyboardEvent): boolean 
   return target instanceof HTMLElement && target.isContentEditable;
 }
 
-/** Whether a visible overlay owns keyboard interaction instead of the supplied surface. */
-export function hasOpenDismissibleOverlay(surface?: Element | null): boolean {
+const TOAST_VIEWPORT_SELECTOR =
+  '[data-slot="toast-viewport"], [data-slot="toast-viewport-anchored"]';
+
+/**
+ * Whether a visible overlay owns keyboard interaction instead of the supplied surface.
+ * Toasts render as `role="dialog"` without taking the keyboard; pass `ignoreToasts` where
+ * one on screen must not count.
+ */
+export function hasOpenDismissibleOverlay(
+  surface?: Element | null,
+  options?: { ignoreToasts?: boolean },
+): boolean {
   return Array.from(
     document.querySelectorAll<HTMLElement>(
       '[role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"], [data-slot="context-menu-popup"], [data-slot="preview-card-popup"], [data-testid="composer-extras-panel"]',
@@ -25,6 +35,7 @@ export function hasOpenDismissibleOverlay(surface?: Element | null): boolean {
   ).some(
     (element) =>
       (!surface || !element.contains(surface)) &&
+      !(options?.ignoreToasts && element.closest(TOAST_VIEWPORT_SELECTOR)) &&
       !element.closest('[inert], [aria-hidden="true"]') &&
       element.getClientRects().length > 0,
   );

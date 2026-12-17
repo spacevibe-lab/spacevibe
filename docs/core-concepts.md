@@ -663,7 +663,7 @@ scaling beyond one task.
 `mod` means Command on macOS and Ctrl on Windows or Linux.
 
 - `mod+n` — create a task
-- `mod+j` — toggle the terminal panel
+- `mod+j` — toggle the terminal strip under the chat
 - `mod+d` — toggle the diff view
 - `mod+shift+b` — toggle the browser
 - `mod+\` — split the current view

@@ -914,7 +914,7 @@
      the role today; the runtime theme sets the redesign values for the dark SpaceVibe preset only. */
   --row-hover: var(--sidebar-accent);
   --open-item: var(--sidebar-selected);
-  --terminal-surface: var(--background);
+  --terminal-surface: color-mix(in srgb, var(--foreground) 3%, var(--background));
   --thread-status-needs-you: #fe9a00;
   --thread-status-working: #2b7fff;
   --thread-status-done: #00bc7d;
@@ -3595,6 +3595,12 @@ diffs-container {
    over an opaque parent (maximized dock) the clear terminal simply shows that surface. */
 :root[data-window-translucency="window"] {
   --app-terminal-surface: transparent;
+}
+
+/* The chat's terminal strip: its pane and viewport paint the terminal tone, which is what
+   separates the strip from the chat above it (no line). Glass keeps it clear. */
+.app-terminal-strip {
+  --app-content-surface: var(--app-terminal-surface, var(--terminal-surface));
 }
 
 /* xterm's stylesheet backs the viewport with black, normally hidden under the theme fill. */

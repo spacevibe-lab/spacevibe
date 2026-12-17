@@ -577,7 +577,7 @@ function stopVisibilityRecovery(entry: TerminalRuntimeEntry): void {
 }
 
 function syncTheme(entry: TerminalRuntimeEntry): void {
-  const nextTheme = terminalThemeFromApp();
+  const nextTheme = terminalThemeFromApp(entry.surface);
   const nextFontFamily = getTerminalFontFamily();
   const nextFontSize = getTerminalFontSizePx();
   const nextFontWeight = getTerminalFontWeight();
@@ -885,6 +885,12 @@ export function syncRuntimeConfig(
   }
   if (config.providerAuthInstanceId === undefined) delete entry.providerAuthInstanceId;
   else entry.providerAuthInstanceId = config.providerAuthInstanceId;
+  if (entry.surface !== config.surface) {
+    // A parked shell can come back on the other surface (strip vs full column).
+    entry.surface = config.surface;
+    if (isEntryActivelyVisible(entry)) syncTheme(entry);
+    else entry.pendingThemeSync = true;
+  }
   entry.callbacks = config.callbacks;
 }
 
@@ -897,7 +903,7 @@ export function createRuntimeEntry(config: TerminalRuntimeConfig): TerminalRunti
   const imageAddon = new ImageAddon();
   const searchAddon = new SearchAddon();
   const unicode11Addon = new Unicode11Addon();
-  const theme = terminalThemeFromApp();
+  const theme = terminalThemeFromApp(config.surface);
   const terminalOptions: SpaceVibeTerminalOptions = {
     cursorBlink: true,
     fontSize: getTerminalFontSizePx(),
@@ -1275,7 +1281,8 @@ function scheduleAutomaticTerminalFocus(
 ): void {
   // Automatic activation must not bring a background window forward. Recheck
   // after the frame too: the user may blur the window or choose another control.
-  if (!document.hasFocus() || hasOpenDismissibleOverlay(entry.container)) return;
+  if (!document.hasFocus() || hasOpenDismissibleOverlay(entry.container, { ignoreToasts: true }))
+    return;
   window.requestAnimationFrame(() => {
     if (
       entry.disposed ||
@@ -1283,7 +1290,7 @@ function scheduleAutomaticTerminalFocus(
       !entry.viewState.isVisible ||
       !entry.container?.isConnected ||
       !document.hasFocus() ||
-      hasOpenDismissibleOverlay(entry.container)
+      hasOpenDismissibleOverlay(entry.container, { ignoreToasts: true })
     ) {
       return;
     }

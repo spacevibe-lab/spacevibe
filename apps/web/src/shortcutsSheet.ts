@@ -221,13 +221,13 @@ const AVAILABLE_NOW_DEFINITIONS: readonly ShortcutDefinition[] = [
   },
   {
     command: "terminal.new",
-    label: "Focus terminal",
-    description: "Open or focus the terminal panel for this thread.",
+    label: "New terminal tab",
+    description: "Open the terminal, or another tab when it is already open.",
   },
   {
     command: "terminal.close",
     label: "Close terminal",
-    description: "Close the terminal session for this thread.",
+    description: "Close the active terminal tab and end its shell.",
   },
   {
     command: "diff.toggle",

@@ -1753,10 +1753,8 @@ describe("shouldRenderProviderHealthBanner", () => {
     ["a terminal thread is active", "terminal", false, false],
     ["the terminal workspace tab is active", "chat", true, false],
     ["the chat surface is showing", "chat", false, true],
-  ] as const)("when %s", (_case, threadEntryPoint, terminalWorkspaceTerminalTabActive, shown) => {
-    expect(
-      shouldRenderProviderHealthBanner({ threadEntryPoint, terminalWorkspaceTerminalTabActive }),
-    ).toBe(shown);
+  ] as const)("when %s", (_case, threadEntryPoint, terminalMaximized, shown) => {
+    expect(shouldRenderProviderHealthBanner({ threadEntryPoint, terminalMaximized })).toBe(shown);
   });
 });
 

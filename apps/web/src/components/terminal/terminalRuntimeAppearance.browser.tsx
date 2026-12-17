@@ -57,6 +57,14 @@ describe("terminalThemeFromApp", () => {
     expect(theme.selectionBackground).toMatch(/^rgba\(\d+, \d+, \d+, 0\.\d+\)$/);
   });
 
+  it("paints the terminal strip with its surface, over the theme pack's terminal background", () => {
+    root.style.setProperty("--color-token-terminal-background", "#0f0f11");
+    root.style.setProperty("--terminal-surface", "#f1f1f3");
+
+    expect(terminalThemeFromApp("terminal").background).toBe("rgb(241, 241, 243)");
+    expect(terminalThemeFromApp().background).toBe("rgb(15, 15, 17)");
+  });
+
   it("clears the background, and flags it for transparency, on a glass window", () => {
     root.style.setProperty("--color-token-terminal-background", "#0f0f11");
     expect(isTerminalBackgroundTranslucent(terminalThemeFromApp())).toBe(false);

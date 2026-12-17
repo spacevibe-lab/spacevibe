@@ -15928,12 +15928,170 @@ describe("ChatView transcript geometry (full app)", () => {
       (path) => path === `/${THREAD_ID}`,
       "Opening the original chat should return to its transcript.",
     );
-    await vi.waitFor(() => expect(renderedTerminalAside()?.closest("[inert]")).toBeTruthy());
+    // The strip sits under the chat, so coming back to the chat leaves it on screen.
+    await vi.waitFor(() => expect(renderedTerminalAside()?.closest("[inert]")).toBeNull());
 
     await dispatchConfiguredShortcutWhenReady(window, { key: "j" });
-    await vi.waitFor(() => expect(renderedTerminalAside()?.closest("[inert]")).toBeNull());
-    await dispatchConfiguredShortcutWhenReady(window, { key: "j" });
     await vi.waitFor(() => expect(renderedTerminalAside()).toBeNull());
+    await dispatchConfiguredShortcutWhenReady(window, { key: "j" });
+    await vi.waitFor(() => expect(renderedTerminalAside()?.closest("[inert]")).toBeNull());
+  });
+
+  it("opens the terminal as a strip with the chat usable, adds tabs, and maximizes", async () => {
+    await using mounted = await mountChatView({
+      viewport: DEFAULT_VIEWPORT,
+      snapshot: createSnapshotForTargetUser({
+        targetMessageId: MessageId.makeUnsafe("terminal-strip"),
+        targetText: "Terminal strip",
+      }),
+      configureFixture: (nextFixture) => {
+        nextFixture.serverConfig = {
+          ...nextFixture.serverConfig,
+          keybindings: [
+            {
+              command: "terminal.toggle",
+              shortcut: {
+                key: "j",
+                metaKey: false,
+                ctrlKey: false,
+                shiftKey: false,
+                altKey: false,
+                modKey: true,
+              },
+            },
+          ],
+        };
+      },
+    });
+    void mounted;
+    const strip = () => document.querySelector<HTMLElement>("[data-terminal-strip]");
+    const composer = () => document.querySelector<HTMLElement>('[data-chat-composer-form="true"]');
+
+    await waitForServerConfigToApply();
+    await dispatchConfiguredShortcutWhenReady(window, { key: "j" });
+    await vi.waitFor(() => expect(strip()?.dataset.terminalStrip).toBe("strip"));
+    expect(composer()?.closest("[inert]")).toBeNull();
+    const stripRect = strip()!.getBoundingClientRect();
+    expect(Math.round(stripRect.height)).toBe(240);
+    expect(composer()!.getBoundingClientRect().bottom).toBeLessThanOrEqual(stripRect.top + 1);
+
+    expect(strip()!.querySelectorAll("[data-surface-tab]")).toHaveLength(1);
+    await page.getByLabelText("New terminal", { exact: true }).click();
+    await vi.waitFor(() => expect(strip()!.querySelectorAll("[data-surface-tab]")).toHaveLength(2));
+
+    await page.getByLabelText("Maximize terminal", { exact: true }).click();
+    await vi.waitFor(() => expect(strip()?.dataset.terminalStrip).toBe("maximized"));
+    // The chat stays mounted behind the maximized terminal, out of reach.
+    await vi.waitFor(() => expect(composer()?.closest("[inert]")).toBeTruthy());
+    expect(strip()!.querySelectorAll("[data-surface-tab]")).toHaveLength(2);
+
+    await page.getByLabelText("Restore terminal", { exact: true }).click();
+    await vi.waitFor(() => expect(strip()?.dataset.terminalStrip).toBe("strip"));
+
+    await page.getByLabelText("Hide terminal", { exact: true }).click();
+    await vi.waitFor(() => expect(strip()).toBeNull());
+    await dispatchConfiguredShortcutWhenReady(window, { key: "j" });
+    await vi.waitFor(() => expect(strip()?.querySelectorAll("[data-surface-tab]")).toHaveLength(2));
+  });
+
+  it("leaves the keyboard in the terminal strip when the composer becomes enabled again", async () => {
+    const requestId = ApprovalRequestId.makeUnsafe("approval-terminal-strip-focus");
+    const snapshot = createSnapshotForTargetUser({
+      targetMessageId: MessageId.makeUnsafe("terminal-strip-focus"),
+      targetText: "Terminal strip focus",
+    });
+    const thread = snapshot.threads[0]!;
+    const pendingThread = {
+      ...thread,
+      activities: [
+        {
+          id: EventId.makeUnsafe("terminal-strip-focus-request"),
+          createdAt: NOW_ISO,
+          kind: "approval.requested",
+          summary: "Command approval requested",
+          tone: "approval" as const,
+          turnId: null,
+          sequence: 1,
+          payload: { requestId, requestKind: "command", detail: "Command: git status" },
+        },
+      ],
+      pendingInteractions: [
+        {
+          interactionKind: "approval" as const,
+          requestId,
+          threadId: thread.id,
+          turnId: null,
+          lifecycleGeneration: null,
+          status: "pending" as const,
+          decision: null,
+          responseCommandId: null,
+          responseRequestedAt: null,
+          createdAt: NOW_ISO,
+          resolvedAt: null,
+        },
+      ],
+    };
+    await using mounted = await mountChatView({
+      viewport: DEFAULT_VIEWPORT,
+      snapshot: { ...snapshot, threads: [pendingThread] },
+      configureFixture: (nextFixture) => {
+        nextFixture.serverConfig = {
+          ...nextFixture.serverConfig,
+          keybindings: [
+            {
+              command: "terminal.toggle",
+              shortcut: {
+                key: "j",
+                metaKey: false,
+                ctrlKey: false,
+                shiftKey: false,
+                altKey: false,
+                modKey: true,
+              },
+            },
+          ],
+        };
+      },
+    });
+    void mounted;
+    const strip = () => document.querySelector<HTMLElement>("[data-terminal-strip]");
+    const editor = () =>
+      document.querySelector<HTMLElement>('[data-chat-composer-form="true"] [contenteditable]');
+
+    await expect.element(page.getByRole("button", { name: /Approve once/u })).toBeVisible();
+    await waitForServerConfigToApply();
+    await dispatchConfiguredShortcutWhenReady(window, { key: "j" });
+    await vi.waitFor(() => expect(strip()?.dataset.terminalStrip).toBe("strip"));
+    await waitForLayout();
+
+    const shellInput = document.createElement("input");
+    strip()!.append(shellInput);
+    try {
+      shellInput.focus();
+      expect(document.activeElement).toBe(shellInput);
+
+      useStore.getState().syncServerReadModel({
+        ...fixture.snapshot,
+        snapshotSequence: fixture.snapshot.snapshotSequence + 1,
+        threads: [
+          {
+            ...pendingThread,
+            pendingInteractions: pendingThread.pendingInteractions.map((interaction) => ({
+              ...interaction,
+              status: "confirmed" as const,
+              decision: "accept" as const,
+              resolvedAt: NOW_ISO,
+            })),
+          },
+        ],
+      });
+      await vi.waitFor(() => expect(editor()?.getAttribute("contenteditable")).toBe("true"));
+      await waitForLayout();
+      await waitForLayout();
+      expect(document.activeElement).toBe(shellInput);
+    } finally {
+      shellInput.remove();
+    }
   });
 
   it("promotes terminal-first shortcut threads so they render as terminal rows", async () => {

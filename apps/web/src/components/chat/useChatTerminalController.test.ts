@@ -82,6 +82,7 @@ const terminalHarness = vi.hoisted(() => {
     splitTerminalDown: vi.fn(),
     splitTerminalUp: vi.fn(),
     newTerminal: vi.fn(),
+    addTerminal: vi.fn(),
     newTerminalTab: vi.fn(),
     openNewFullWidthTerminal: vi.fn(),
     setActiveTerminal: vi.fn(),
@@ -127,6 +128,7 @@ const terminalHarness = vi.hoisted(() => {
 });
 
 const nativeApi = vi.hoisted(() => ({ confirm: vi.fn() }));
+const terminalFocus = vi.hoisted(() => ({ focused: false }));
 const terminalSession = vi.hoisted(() => ({ disposeAndClose: vi.fn() }));
 const terminalLogic = vi.hoisted(() => ({ shouldAutoDelete: vi.fn() }));
 
@@ -140,6 +142,10 @@ vi.mock("../../terminalStateStore", () => ({
   selectThreadTerminalState: () => terminalHarness.terminalState,
   useTerminalStateStore: (selector: (state: unknown) => unknown) =>
     selector({ terminalStateByThreadId: {}, ...terminalHarness.actions }),
+}));
+
+vi.mock("../../lib/terminalFocus", () => ({
+  isTerminalStripFocused: () => terminalFocus.focused,
 }));
 
 vi.mock("../../nativeApi", () => ({
@@ -168,7 +174,7 @@ const THREAD_ID = ThreadId.makeUnsafe("thread-a");
 describe("useChatTerminalController", () => {
   const onDeletePlaceholderThread = vi.fn();
 
-  const render = (isFocusedPane = false) => {
+  const render = (isFocusedPane = false, isEditorRail = false) => {
     reactHarness.beginRender();
     return useChatTerminalController({
       threadId: THREAD_ID,
@@ -182,6 +188,7 @@ describe("useChatTerminalController", () => {
         proposedPlans: [],
       },
       activeProjectPresent: true,
+      isEditorRail,
       isFocusedPane,
       isServerThread: true,
       confirmTerminalClose: true,
@@ -195,6 +202,7 @@ describe("useChatTerminalController", () => {
     terminalHarness.terminalState = terminalHarness.makeTerminalState(["terminal-1"]);
     for (const action of Object.values(terminalHarness.actions)) action.mockReset();
     nativeApi.confirm.mockReset().mockResolvedValue(true);
+    terminalFocus.focused = false;
     terminalSession.disposeAndClose.mockReset();
     terminalLogic.shouldAutoDelete.mockReset().mockReturnValue(false);
     onDeletePlaceholderThread.mockReset();
@@ -209,8 +217,97 @@ describe("useChatTerminalController", () => {
       THREAD_ID,
       "workspace",
     );
-    expect(terminalHarness.actions.setTerminalOpen).toHaveBeenCalledWith(THREAD_ID, true);
+    expect(terminalHarness.actions.addTerminal).not.toHaveBeenCalled();
     expect(terminalHarness.actions.newTerminal).not.toHaveBeenCalled();
+  });
+
+  it("opens another tab when the terminal is already on screen", () => {
+    terminalHarness.terminalState = {
+      ...terminalHarness.makeTerminalState(["terminal-1"]),
+      entryPoint: "chat" as never,
+      presentationMode: "workspace" as never,
+    };
+    render().createTerminalFromShortcut();
+    expect(terminalHarness.actions.addTerminal).toHaveBeenCalledWith(THREAD_ID, "terminal-new");
+    expect(render().terminalFocusRequestId).toBe(1);
+  });
+
+  it("reopens a chat thread's terminal as the strip, even if it was maximized before", () => {
+    terminalHarness.terminalState = {
+      ...terminalHarness.makeTerminalState(["terminal-1"]),
+      entryPoint: "chat" as never,
+      terminalOpen: false,
+      presentationMode: "workspace" as never,
+      workspaceLayout: "terminal-only" as never,
+    };
+    render().toggleTerminalVisibility();
+    expect(terminalHarness.actions.setTerminalWorkspaceLayout).toHaveBeenCalledWith(
+      THREAD_ID,
+      "both",
+    );
+    expect(terminalHarness.actions.setTerminalPresentationMode).toHaveBeenCalledWith(
+      THREAD_ID,
+      "workspace",
+    );
+  });
+
+  it.each(["terminal-first thread", "editor rail"])(
+    "keeps one full-column terminal in a %s",
+    (kind) => {
+      const isEditorRail = kind === "editor rail";
+      terminalHarness.terminalState = {
+        ...terminalHarness.makeTerminalState(["terminal-1"]),
+        entryPoint: (isEditorRail ? "chat" : "terminal") as never,
+        presentationMode: "workspace" as never,
+      };
+      render(false, isEditorRail).createTerminalFromShortcut();
+      expect(terminalHarness.actions.addTerminal).not.toHaveBeenCalled();
+      expect(terminalHarness.actions.setTerminalWorkspaceTab).toHaveBeenCalledWith(
+        THREAD_ID,
+        "terminal",
+      );
+    },
+  );
+
+  it.each([
+    ["strip while the chat has the keyboard", "chat", "both", "chat", false, true, false],
+    ["maximized terminal", "chat", "terminal-only", "terminal", false, true, true],
+    ["editor rail on its chat tab", "chat", "both", "chat", true, false, false],
+    ["editor rail on its terminal tab", "chat", "both", "terminal", true, true, true],
+    ["terminal-first thread on its chat tab", "terminal", "both", "chat", false, false, false],
+    [
+      "terminal-first thread on its terminal tab",
+      "terminal",
+      "both",
+      "terminal",
+      false,
+      true,
+      true,
+    ],
+  ])("shows the %s", (_case, entryPoint, layout, tab, isEditorRail, visible, maximized) => {
+    terminalHarness.terminalState = {
+      ...terminalHarness.makeTerminalState(["terminal-1"]),
+      entryPoint: entryPoint as never,
+      presentationMode: "workspace" as never,
+      workspaceLayout: layout as never,
+      workspaceActiveTab: tab as never,
+    };
+    const result = render(false, isEditorRail);
+    expect(result.terminalVisible).toBe(visible);
+    expect(result.terminalMaximized).toBe(maximized);
+  });
+
+  it.each([
+    ["both", "terminal-only"],
+    ["terminal-only", "both"],
+  ])("maximize takes a %s layout to %s", (from, to) => {
+    terminalHarness.terminalState = {
+      ...terminalHarness.makeTerminalState(["terminal-1"]),
+      presentationMode: "workspace" as never,
+      workspaceLayout: from as never,
+    };
+    render().toggleTerminalMaximized();
+    expect(terminalHarness.actions.setTerminalWorkspaceLayout).toHaveBeenCalledWith(THREAD_ID, to);
   });
 
   it("delivers controller terminal actions only to the focused execution pane", () => {
@@ -218,15 +315,14 @@ describe("useChatTerminalController", () => {
     openWorkspaceTerminal();
     const result = render(true);
     expect(result.terminalFocusRequestId).toBe(1);
-    expect(terminalHarness.actions.setTerminalOpen).toHaveBeenCalledWith(THREAD_ID, true);
-    expect(terminalHarness.actions.setTerminalWorkspaceTab).toHaveBeenCalledWith(
+    expect(terminalHarness.actions.setTerminalPresentationMode).toHaveBeenCalledWith(
       THREAD_ID,
-      "terminal",
+      "workspace",
     );
 
     render(false);
     expect(() => openWorkspaceTerminal()).toThrow("Open a chat");
-    expect(terminalHarness.actions.setTerminalOpen).toHaveBeenCalledTimes(1);
+    expect(terminalHarness.actions.setTerminalPresentationMode).toHaveBeenCalledTimes(1);
   });
 
   it("honors close confirmation before deleting a final placeholder terminal thread", async () => {
@@ -279,7 +375,25 @@ describe("useChatTerminalController", () => {
     expect(onDeletePlaceholderThread).not.toHaveBeenCalled();
   });
 
+  it("does not take the keyboard when a shell ends while the user is in the chat", () => {
+    terminalHarness.terminalState = {
+      ...terminalHarness.makeTerminalState(["terminal-1", "terminal-2"]),
+      entryPoint: "chat" as never,
+      presentationMode: "workspace" as never,
+    };
+    render().requestTerminalFocus();
+    expect(render().terminalAutoFocus).toBe(true);
+
+    render().handleTerminalSessionExited("terminal-1");
+
+    expect(terminalHarness.actions.closeTerminal).toHaveBeenCalledWith(THREAD_ID, "terminal-1");
+    const result = render();
+    expect(result.terminalFocusRequestId).toBe(1);
+    expect(result.terminalAutoFocus).toBe(false);
+  });
+
   it("finalizes a naturally exited terminal without confirmation or placeholder deletion", () => {
+    terminalFocus.focused = true;
     terminalHarness.terminalState = {
       ...terminalHarness.makeTerminalState(["terminal-1"]),
       runningTerminalIds: ["terminal-1"],

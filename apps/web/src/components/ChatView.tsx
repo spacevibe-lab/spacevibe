@@ -46,6 +46,7 @@ import {
   lazy,
   useCallback,
   useEffect,
+  useEffectEvent,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -359,6 +360,8 @@ import {
 } from "./chat/ComposerModelPicker";
 import { ProviderInstancePicker } from "./chat/ProviderInstancePicker";
 import { ComposerPendingApprovalPanel } from "./chat/ComposerPendingApprovalPanel";
+import { ThreadTerminalStrip } from "./chat/ThreadTerminalStrip";
+import { isThreadTerminalSurfaceFocused } from "../lib/terminalFocus";
 import { HubPendingApprovals } from "./chat/group/HubPendingApprovals";
 import { ComposerDelegatedThreadsCapsule } from "./chat/ComposerDelegatedThreadsCapsule";
 import { ComposerRunningAgentsCapsule } from "./chat/ComposerRunningAgentsCapsule";
@@ -516,11 +519,6 @@ import { Skeleton } from "./ui/skeleton";
 import { toastManager } from "./ui/toast";
 import { isSidechatThread, isStandaloneSidechatThread } from "@spacevibe/shared/sidechatThread";
 import { useTranslation } from "~/i18n";
-
-// The terminal panel loads xterm plus its addons (~223 KB gzip). Its mount point
-// is conditional, so loading it lazily keeps the terminal stack out of the initial
-// chat bundle and defers the cost to the first time a terminal is actually opened.
-const ThreadTerminalDrawer = lazy(() => import("./ThreadTerminalDrawer"));
 
 const EMPTY_ACTIVITIES: OrchestrationThreadActivity[] = [];
 const EMPTY_MESSAGES: ChatMessage[] = [];
@@ -1261,6 +1259,10 @@ export default function ChatView({
     terminalWorkspaceOpen,
     terminalWorkspaceTerminalTabActive,
     terminalWorkspaceChatTabActive,
+    terminalFillsColumn,
+    terminalVisible,
+    terminalMaximized,
+    terminalAutoFocus,
     setTerminalOpen,
     setTerminalPresentationMode,
     setTerminalWorkspaceLayout,
@@ -1270,8 +1272,12 @@ export default function ChatView({
     openChatThreadPageInStore: storeOpenChatThreadPage,
     openTerminalThreadPageInStore: storeOpenTerminalThreadPage,
     toggleTerminalVisibility,
+    toggleTerminalMaximized,
+    focusTerminal,
+    addTerminalTab,
     createTerminalFromShortcut,
     openNewFullWidthTerminal,
+    activateTerminal,
     closeTerminal,
     handleTerminalSessionExited,
     closeActiveWorkspaceView,
@@ -1280,6 +1286,7 @@ export default function ChatView({
     activeThreadId,
     activeThread,
     activeProjectPresent: activeProject !== undefined,
+    isEditorRail,
     isFocusedPane,
     isServerThread,
     confirmTerminalClose: settings.confirmTerminalTabClose,
@@ -3019,15 +3026,17 @@ export default function ChatView({
       (activeThread.session !== null && activeThread.session.status !== "closed")),
   );
   const isTerminalPrimarySurface = terminalState.entryPoint === "terminal";
-  const isTerminalEnvironmentContext =
-    isTerminalPrimarySurface || terminalWorkspaceTerminalTabActive;
+  const isTerminalEnvironmentContext = isTerminalPrimarySurface || terminalMaximized;
   const shouldShowProviderHealthBanner = shouldRenderProviderHealthBanner({
     threadEntryPoint: terminalState.entryPoint,
-    terminalWorkspaceTerminalTabActive,
+    terminalMaximized,
   });
-  // Terminal-only threads should not pay to mount the hidden chat/composer pane.
+  // Terminal-only threads should not pay to mount the hidden chat/composer pane. A chat thread
+  // keeps it while its terminal is maximized, so Restore returns to the same transcript position.
   const shouldRenderChatPaneContent = !(
-    terminalWorkspaceTerminalTabActive && terminalState.workspaceLayout === "terminal-only"
+    terminalVisible &&
+    isTerminalPrimarySurface &&
+    terminalState.workspaceLayout === "terminal-only"
   );
   const setThreadError = useCallback(
     (targetThreadId: ThreadId | null, error: string | null) => {
@@ -3102,6 +3111,15 @@ export default function ChatView({
     pendingComposerFocusRef.current = false;
     editor.focusAtEnd();
   }, [composerEditorRef, pendingComposerFocusRef, isComposerEditorDisabled]);
+  // For focus that follows state rather than a request: a thread switch, or the editor becoming
+  // enabled again. It must not leave a shell mid-command, where the next Enter would send a prompt.
+  const focusComposerUnlessInTerminal = useCallback(() => {
+    if (isThreadTerminalSurfaceFocused()) {
+      pendingComposerFocusRef.current = false;
+      return;
+    }
+    focusComposer();
+  }, [pendingComposerFocusRef, focusComposer]);
   const toggleComposerFocus = useCallback(() => {
     const editor = composerEditorRef.current;
     if (editor?.isFocused()) {
@@ -3128,20 +3146,24 @@ export default function ChatView({
   const composerFocusRequestNonce = useComposerFocusRequestStore(
     (store) => store.requestsByThreadId[threadId] ?? 0,
   );
+  const handledComposerFocusRequestRef = useRef<string | null>(null);
   useEffect(() => {
-    if (composerFocusRequestNonce > 0) {
-      scheduleComposerFocus();
-    }
-  }, [composerFocusRequestNonce, scheduleComposerFocus]);
+    if (composerFocusRequestNonce === 0) return;
+    // Once per request: this also re-runs when the editor becomes enabled again.
+    const request = `${threadId}:${composerFocusRequestNonce}`;
+    if (handledComposerFocusRequestRef.current === request) return;
+    handledComposerFocusRequestRef.current = request;
+    scheduleComposerFocus();
+  }, [composerFocusRequestNonce, scheduleComposerFocus, threadId]);
   useEffect(() => {
     if (!pendingComposerFocusRef.current) return;
     const frame = window.requestAnimationFrame(() => {
-      focusComposer();
+      focusComposerUnlessInTerminal();
     });
     return () => {
       window.cancelAnimationFrame(frame);
     };
-  }, [pendingComposerFocusRef, focusComposer, threadId]);
+  }, [pendingComposerFocusRef, focusComposerUnlessInTerminal, threadId]);
   useEffect(() => {
     let pendingFrame: number | null = null;
     const handleWindowFocus = () => {
@@ -3881,15 +3903,17 @@ export default function ChatView({
     return () => window.clearTimeout(settle);
   }, [setIsRevertingCheckpoint, activeThread?.id]);
 
+  // Read at the switch only: opening or resizing the terminal strip must not move focus here.
+  const terminalOwnsThreadFocus = useEffectEvent(() => terminalMaximized);
   useEffect(() => {
-    if (!activeThread?.id || terminalState.terminalOpen || isInactiveSplitPane) return;
+    if (!activeThread?.id || terminalOwnsThreadFocus() || isInactiveSplitPane) return;
     const frame = window.requestAnimationFrame(() => {
-      focusComposer();
+      focusComposerUnlessInTerminal();
     });
     return () => {
       window.cancelAnimationFrame(frame);
     };
-  }, [activeThread?.id, focusComposer, isInactiveSplitPane, terminalState.terminalOpen]);
+  }, [activeThread?.id, focusComposerUnlessInTerminal, isInactiveSplitPane]);
 
   useLayoutEffect(() => {
     // ChatView stays mounted across thread switches, so clear thread-local overlays before paint.
@@ -3992,14 +4016,16 @@ export default function ChatView({
 
   useEffect(() => {
     if (!activeThreadId) return;
-    const previous = terminalOpenByThreadRef.current[activeThreadId] ?? false;
+    // A thread seen for the first time may carry a strip left open earlier; only a strip
+    // that opens in front of the user takes focus.
+    const previous = terminalOpenByThreadRef.current[activeThreadId];
     const current = Boolean(terminalState.terminalOpen);
 
-    if (!previous && current) {
+    if (previous === false && current) {
       terminalOpenByThreadRef.current[activeThreadId] = current;
       requestTerminalFocus();
       return;
-    } else if (previous && !current) {
+    } else if (previous === true && !current) {
       terminalOpenByThreadRef.current[activeThreadId] = current;
       const frame = window.requestAnimationFrame(() => {
         focusComposer();
@@ -4038,20 +4064,24 @@ export default function ChatView({
       return;
     }
 
-    if (terminalState.workspaceActiveTab === "terminal") {
+    if (terminalMaximized) {
       requestTerminalFocus();
+      return;
+    }
+    if (terminalState.workspaceActiveTab !== "chat") {
       return;
     }
 
     const frame = window.requestAnimationFrame(() => {
-      focusComposer();
+      focusComposerUnlessInTerminal();
     });
     return () => {
       window.cancelAnimationFrame(frame);
     };
   }, [
-    focusComposer,
+    focusComposerUnlessInTerminal,
     requestTerminalFocus,
+    terminalMaximized,
     terminalState.workspaceActiveTab,
     terminalWorkspaceOpen,
   ]);
@@ -4323,6 +4353,9 @@ export default function ChatView({
     createTerminalFromShortcut,
     openNewFullWidthTerminal,
     closeActiveWorkspaceView,
+    focusTerminal,
+    terminalMaximized,
+    terminalSplit: terminalVisible && !terminalMaximized,
     setTerminalWorkspaceTab,
     onCloseActiveThreadTab,
     onCloseDockTerminalPane,
@@ -6971,7 +7004,7 @@ export default function ChatView({
             : {})}
           isSidechat={isSidechatThread(activeThread)}
           hideSidebarControls={isEditorRail}
-          hideHandoffControls={terminalWorkspaceTerminalTabActive || isEditorRail}
+          hideHandoffControls={terminalMaximized || isEditorRail}
           minimalChrome={isCenteredEmptyLanding}
           isGitRepo={isGitRepo}
           openInTarget={threadWorkspaceCwd}
@@ -6997,7 +7030,7 @@ export default function ChatView({
           rightDockOpen={rightDockOpen}
           {...(onToggleRightDock ? { onToggleRightDock } : {})}
           terminalToggle={{
-            open: terminalWorkspaceTerminalTabActive,
+            open: terminalVisible,
             onToggle: toggleTerminalVisibility,
             shortcutLabel: terminalToggleShortcutLabel,
           }}
@@ -7010,7 +7043,7 @@ export default function ChatView({
             isEditorRail && activeProject
               ? {
                   projectId: activeProject.id,
-                  activeSurface: terminalWorkspaceTerminalTabActive ? "terminal" : "chat",
+                  activeSurface: terminalVisible ? "terminal" : "chat",
                   terminalAvailable: terminalState.terminalOpen,
                   terminalHasRunningActivity: terminalState.runningTerminalIds.length > 0,
                   onNewChat: onNewEditorChat,
@@ -7044,7 +7077,7 @@ export default function ChatView({
           timelineEntries={timelineEntries}
           threadId={threadId}
           className={cn(
-            terminalWorkspaceTerminalTabActive && "invisible",
+            terminalMaximized && "invisible",
             !isEditorRail && desktopTopBarWindowControlsGutterClassName,
           )}
           onClose={() => setThreadFindOpen(false)}
@@ -7094,10 +7127,10 @@ export default function ChatView({
           <div
             // `inert`, not aria-hidden: hiding a subtree that still holds focus (the composer
             // or the terminal) is blocked by the browser; inert also releases that focus.
-            inert={terminalWorkspaceTerminalTabActive}
+            inert={terminalMaximized}
             className={cn(
               "flex min-h-0 min-w-0 flex-1 flex-col",
-              terminalWorkspaceTerminalTabActive ? "pointer-events-none invisible" : "",
+              terminalMaximized ? "pointer-events-none invisible" : "",
             )}
           >
             {shouldRenderChatPaneContent && isCenteredEmptyLanding ? (
@@ -7239,7 +7272,7 @@ export default function ChatView({
                     availableEditors={availableEditors}
                     emptyStateContent={transcriptEmptyStateContent}
                     emptyStateProjectName={activeProjectDisplayName}
-                    terminalWorkspaceTerminalTabActive={terminalWorkspaceTerminalTabActive}
+                    terminalMaximized={terminalMaximized}
                     onMessagesScroll={onMessagesScroll}
                     onMessagesClickCapture={onMessagesClickCapture}
                     onMessagesMouseUp={onMessagesMouseUp}
@@ -7341,23 +7374,21 @@ export default function ChatView({
           </div>
 
           {terminalWorkspaceOpen ? (
-            <div
-              inert={!terminalWorkspaceTerminalTabActive}
-              className={cn(
-                "absolute inset-0 min-h-0 min-w-0 transition-all duration-200 ease-out",
-                terminalWorkspaceTerminalTabActive
-                  ? "translate-y-0 opacity-100"
-                  : "pointer-events-none translate-y-1 opacity-0",
-              )}
-            >
-              <Suspense fallback={null}>
-                <ThreadTerminalDrawer
-                  key={`${activeThread.id}-workspace`}
-                  {...terminalDrawerProps}
-                  isVisible={terminalWorkspaceTerminalTabActive}
-                />
-              </Suspense>
-            </div>
+            <ThreadTerminalStrip
+              terminalState={terminalState}
+              drawerKey={`${activeThread.id}-workspace`}
+              drawerProps={terminalDrawerProps}
+              visible={terminalVisible}
+              maximized={terminalMaximized}
+              fillsColumn={terminalFillsColumn}
+              autoFocus={terminalAutoFocus}
+              hideShortcutLabel={terminalToggleShortcutLabel}
+              onSelectTerminal={activateTerminal}
+              onCloseTerminal={(terminalId) => void closeTerminal(terminalId)}
+              onNewTerminal={addTerminalTab}
+              onToggleMaximized={toggleTerminalMaximized}
+              onHide={() => setTerminalOpen(false)}
+            />
           ) : null}
 
           {/* Environment overlay — always mounted so open/close can transition in lockstep with inset. */}

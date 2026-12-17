@@ -204,6 +204,81 @@ describe("terminalStateStore actions", () => {
     ).toEqual([]);
   });
 
+  describe("terminal tabs", () => {
+    const state = () =>
+      selectThreadTerminalState(
+        useTerminalStateStore.getState().terminalStateByThreadId,
+        THREAD_ID,
+      );
+
+    it("adds a tab beside the running shell and selects it", () => {
+      const store = useTerminalStateStore.getState();
+      store.setTerminalOpen(THREAD_ID, true);
+      store.addTerminal(THREAD_ID, "second");
+      expect(state().terminalIds).toEqual(["default", "second"]);
+      expect(state().activeTerminalId).toBe("second");
+      expect(state().terminalLabelsById).toEqual({ default: "Terminal 1", second: "Terminal 2" });
+      expect(state().retiredTerminalIds ?? []).toEqual([]);
+    });
+
+    it("opens the first shell instead of adding a tab when none exists yet", () => {
+      useTerminalStateStore.getState().addTerminal(THREAD_ID, "second");
+      expect(state().terminalOpen).toBe(true);
+      expect(state().terminalIds).toEqual(["default"]);
+      expect(state().hasTerminalTabs).toBeUndefined();
+    });
+
+    it("keeps every tab through persistence", () => {
+      const store = useTerminalStateStore.getState();
+      store.setTerminalOpen(THREAD_ID, true);
+      store.addTerminal(THREAD_ID, "second");
+      useTerminalStateStore.setState({
+        terminalStateByThreadId: sanitizePersistedTerminalStateByThreadId(
+          JSON.parse(JSON.stringify(useTerminalStateStore.getState().terminalStateByThreadId)),
+        ),
+      });
+      expect(state().terminalIds).toEqual(["default", "second"]);
+      expect(state().retiredTerminalIds ?? []).toEqual([]);
+    });
+
+    it.each([
+      ["a middle tab hands over to the tab on its right", "second", "third"],
+      ["the last tab hands over to the tab on its left", "third", "second"],
+    ])("closing %s", (_case, closing, nextActive) => {
+      const store = useTerminalStateStore.getState();
+      store.setTerminalOpen(THREAD_ID, true);
+      store.addTerminal(THREAD_ID, "second");
+      store.addTerminal(THREAD_ID, "third");
+      store.setActiveTerminal(THREAD_ID, closing);
+      store.closeTerminal(THREAD_ID, closing);
+      expect(state().terminalIds).not.toContain(closing);
+      expect(state().activeTerminalId).toBe(nextActive);
+      expect(state().terminalOpen).toBe(true);
+      expect(state().dockTerminalIdsByPaneId).toBeUndefined();
+    });
+
+    it("leaves the selected tab alone when a background tab closes", () => {
+      const store = useTerminalStateStore.getState();
+      store.setTerminalOpen(THREAD_ID, true);
+      store.addTerminal(THREAD_ID, "second");
+      store.closeTerminal(THREAD_ID, "default");
+      expect(state().terminalIds).toEqual(["second"]);
+      expect(state().activeTerminalId).toBe("second");
+    });
+
+    it("closes the strip with its last tab", () => {
+      const store = useTerminalStateStore.getState();
+      store.setTerminalOpen(THREAD_ID, true);
+      store.addTerminal(THREAD_ID, "second");
+      store.closeTerminal(THREAD_ID, "second");
+      store.closeTerminal(THREAD_ID, "default");
+      expect(state().terminalOpen).toBe(false);
+      expect(state().hasSession).toBe(false);
+      expect(state().terminalIds).toHaveLength(1);
+      expect(state().hasTerminalTabs).toBeUndefined();
+    });
+  });
+
   it("stores terminal labels and removes them when a terminal closes", () => {
     const store = useTerminalStateStore.getState();
     store.newTerminal(THREAD_ID, "terminal-2");

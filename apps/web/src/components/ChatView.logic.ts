@@ -305,9 +305,9 @@ export function shouldOfferComposerResume(input: {
 
 export function shouldRenderProviderHealthBanner(input: {
   threadEntryPoint: ThreadPrimarySurface;
-  terminalWorkspaceTerminalTabActive: boolean;
+  terminalMaximized: boolean;
 }): boolean {
-  return input.threadEntryPoint === "chat" && !input.terminalWorkspaceTerminalTabActive;
+  return input.threadEntryPoint === "chat" && !input.terminalMaximized;
 }
 
 // Big-paste cards are sent only by the normal chat path; non-chat composer flows

@@ -503,13 +503,11 @@ export function eventTargetsInAppBrowser(target: EventTarget | null): boolean {
 
 export function shouldCaptureChatFindShortcut(input: {
   shouldRenderChatPaneContent: boolean;
-  terminalWorkspaceTerminalTabActive: boolean;
+  terminalMaximized: boolean;
   inAppBrowserFocused: boolean;
 }): boolean {
   return (
-    input.shouldRenderChatPaneContent &&
-    !input.terminalWorkspaceTerminalTabActive &&
-    !input.inAppBrowserFocused
+    input.shouldRenderChatPaneContent && !input.terminalMaximized && !input.inAppBrowserFocused
   );
 }
 
