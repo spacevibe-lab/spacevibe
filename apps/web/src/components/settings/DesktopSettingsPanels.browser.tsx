@@ -134,10 +134,8 @@ describe("NotificationsSettingsPanel", () => {
     await mounted.unmount();
   });
 
-  it("draws one Notifications group with short hints on a page", async () => {
-    const mounted = await render(
-      <NotificationsSettingsPanel active layout="page" {...settingsBinding()} />,
-    );
+  it("draws one Notifications group with short hints", async () => {
+    const mounted = await render(<NotificationsSettingsPanel active {...settingsBinding()} />);
 
     const headings = [...document.querySelectorAll("h2")].map((h) => h.textContent);
     expect(headings).toEqual(["Notifications"]);

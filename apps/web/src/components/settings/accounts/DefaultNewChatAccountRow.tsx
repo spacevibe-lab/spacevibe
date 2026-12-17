@@ -51,11 +51,7 @@ export function DefaultNewChatAccountRow({
   settings,
   defaults,
   updateSettings,
-  layout,
-}: AppSettingsBinding & {
-  /** "page": the Chats page's New chats group, where the group hint says what it is for. */
-  readonly layout?: "page";
-}) {
+}: AppSettingsBinding) {
   const { t } = useTranslation();
   const options = useMemo(() => listNewChatAccountOptions(settings), [settings]);
   // resolveNewChatDefault drops a stored account that is gone, off, or on another agent.
@@ -73,7 +69,6 @@ export function DefaultNewChatAccountRow({
     <SettingsRow
       id="setting-default-provider"
       title="settings:general_newChatAccount"
-      description={layout === "page" ? undefined : "settings:general_newChatAccountDescription"}
       resetAction={
         isDirty ? (
           <SettingResetButton

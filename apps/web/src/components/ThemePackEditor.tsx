@@ -57,11 +57,6 @@ type ThemePackEditorProps = {
   isActive?: boolean;
   mode?: ThemeMode;
   variant: ThemeVariant;
-  /**
-   * "page": the code theme select keeps one width, so a long label truncates instead of
-   * pushing the select past the card's edge.
-   */
-  layout?: "page" | undefined;
 };
 
 const HEX_COLOR_RE = /^#[0-9a-fA-F]{6}$/;
@@ -91,7 +86,6 @@ export function ThemePackEditor({
   variant,
   isActive: isActiveProp,
   mode: modeProp,
-  layout,
 }: ThemePackEditorProps) {
   const { t } = useTranslation();
 
@@ -205,8 +199,9 @@ export function ThemePackEditor({
               size="sm"
               className={cn(
                 SETTINGS_CONTROL_RADIUS_CLASS_NAME,
-                "ml-1 min-w-0 flex-1 gap-2 sm:min-w-52 sm:flex-none",
-                layout === "page" && "sm:w-52",
+                // One width, so a long label truncates instead of pushing the select
+                // past the card's edge.
+                "ml-1 min-w-0 flex-1 gap-2 sm:w-52 sm:min-w-52 sm:flex-none",
               )}
               aria-label={t("common:codeTheme", { value0: titleLabel })}
             >

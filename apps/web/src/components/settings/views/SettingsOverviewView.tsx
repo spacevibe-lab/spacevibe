@@ -1,5 +1,5 @@
 // FILE: SettingsOverviewView.tsx
-// Purpose: Settings › Overview (`settings-pages` switch): what needs the user now (sign-ins,
+// Purpose: Settings › Overview: what needs the user now (sign-ins,
 //          agent CLI updates) and four cards that open the Agents, Usage, Devices and Storage
 //          pages, each with the figure that page leads with.
 // Layer: Settings view

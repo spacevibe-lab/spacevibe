@@ -20,13 +20,13 @@ function headings(): string[] {
   return [...document.querySelectorAll("h2")].map((heading) => heading.textContent ?? "");
 }
 
-describe("LayoutSettingsView on a page", () => {
+describe("LayoutSettingsView", () => {
   afterEach(() => {
     document.body.innerHTML = "";
   });
 
   it("draws the Sidebar, Chat header and Environment groups with their anchors", async () => {
-    await render(<LayoutSettingsView {...binding()} layout="page" />);
+    await render(<LayoutSettingsView {...binding()} />);
 
     expect(headings()).toEqual(["Sidebar", "Chat header", "Environment"]);
     expect(document.getElementById("settings-section-layout")).not.toBeNull();
@@ -36,19 +36,10 @@ describe("LayoutSettingsView on a page", () => {
     }
   });
 
-  it("has no Hand off or Project actions switch on either layout", async () => {
-    for (const page of [true, false]) {
-      const screen = await render(
-        page ? (
-          <LayoutSettingsView {...binding()} layout="page" />
-        ) : (
-          <LayoutSettingsView {...binding()} />
-        ),
-      );
-      expect(document.getElementById("setting-thread-tabs")).not.toBeNull();
-      expect(document.getElementById("setting-hand-off")).toBeNull();
-      expect(document.getElementById("setting-project-actions")).toBeNull();
-      await screen.unmount();
-    }
+  it("has no Hand off or Project actions switch", async () => {
+    await render(<LayoutSettingsView {...binding()} />);
+    expect(document.getElementById("setting-thread-tabs")).not.toBeNull();
+    expect(document.getElementById("setting-hand-off")).toBeNull();
+    expect(document.getElementById("setting-project-actions")).toBeNull();
   });
 });

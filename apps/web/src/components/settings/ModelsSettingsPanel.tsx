@@ -30,10 +30,7 @@ import { PlusIcon, XIcon } from "~/lib/icons";
 import { resolveProviderDiscoveryCwd } from "~/lib/providerDiscovery";
 import { serverConfigQueryOptions } from "~/lib/serverReactQuery";
 import { cn } from "~/lib/utils";
-import {
-  SETTINGS_CARD_ROW_DIVIDER_CLASS_NAME,
-  SETTINGS_INSET_LIST_CLASS_NAME,
-} from "~/settingsPanelStyles";
+import { SETTINGS_INSET_LIST_CLASS_NAME } from "~/settingsPanelStyles";
 
 import { Button } from "../ui/button";
 import { DisclosureRegion } from "../ui/DisclosureRegion";
@@ -106,15 +103,12 @@ export function ModelsSettingsPanel({
   updateSettings,
   resetEpoch,
   active,
-  layout,
   part,
 }: AppSettingsBinding & {
   readonly resetEpoch: number;
   readonly active: boolean;
-  /** "page" draws the Agents page groups ("Git writing", "Models") with their hints. */
-  readonly layout?: "page";
-  /** On a page, which group this copy draws, so another group can sit between the two. */
-  readonly part?: "gitWriting" | "models";
+  /** Which Agents page group this copy draws, so another group can sit between the two. */
+  readonly part: "gitWriting" | "models";
 }) {
   const { t } = useTranslation();
 
@@ -128,9 +122,8 @@ export function ModelsSettingsPanel({
     Partial<Record<ProviderKind, string | null>>
   >({});
   const [showAllCustomModels, setShowAllCustomModels] = useState(false);
-  // On a page the slug editor opens from the row's Add button.
+  // The slug editor opens from the row's Add button.
   const [customModelEditorOpen, setCustomModelEditorOpen] = useState(false);
-  const page = layout === "page";
   const enabledCustomModelProviderSettings = useMemo(
     () =>
       CUSTOM_MODEL_EDITOR_PROVIDER_SETTINGS.filter(
@@ -237,7 +230,7 @@ export function ModelsSettingsPanel({
       ),
     [enabledCustomModelProviderSettings, settings],
   );
-  // "Codex: slug-a, slug-b · Claude: slug-c", the page row's hint.
+  // "Codex: slug-a, slug-b · Claude: slug-c", the row's hint.
   const savedCustomModelSummary = enabledCustomModelProviderSettings
     .flatMap((config) => {
       const slugs = getCustomModelsForProvider(settings, config.provider);
@@ -333,7 +326,7 @@ export function ModelsSettingsPanel({
     settings.sourceControlWritingStyle !== defaults.sourceControlWritingStyle ||
     settings.sourceControlCustomInstructions !== defaults.sourceControlCustomInstructions;
 
-  // The slug editor and saved list; a page opens it from Add, the old page always shows it.
+  // The slug editor and saved list, opened from the row's Add button.
   const customModelEditor = (
     <>
       {selectedCustomModelProviderSettings ? (
@@ -437,7 +430,8 @@ export function ModelsSettingsPanel({
     <SettingsRow
       id="setting-source-control-writing-style"
       title="settings:sourceControlWritingStyle"
-      description={page ? "settings:agents_writingStyleHint" : t(writingOption.description)}
+      // What the chosen style does; the options themselves show only their names.
+      description={t(writingOption.description)}
       resetAction={
         isWritingStyleDirty ? (
           <SettingResetButton
@@ -491,11 +485,7 @@ export function ModelsSettingsPanel({
       id="setting-spacevibe-attribution"
       settingKey="gitAttributionEnabled"
       title="settings:addSpaceVibeAttribution"
-      description={
-        page
-          ? "settings:agents_attributionHint"
-          : "settings:addsCreatedWithSpaceVibeToTheEndOfPullRequests"
-      }
+      description="settings:agents_attributionHint"
       resetLabel="settings:addSpaceVibeAttribution2"
       ariaLabel="settings:addSpaceVibeAttributionToPullRequests"
     />
@@ -504,7 +494,6 @@ export function ModelsSettingsPanel({
     <SettingsRow
       id="setting-git-writing-model"
       title="settings:changed_gitWritingModel"
-      description={page ? undefined : "settings:usedForGeneratedCommitMessagesPRTitlesAndBranch"}
       resetAction={
         isGitTextGenerationModelDirty ? (
           <SettingResetButton
@@ -550,71 +539,46 @@ export function ModelsSettingsPanel({
     <SettingsRow
       id="setting-saved-model-slugs"
       title="settings:models_savedModelSlugs"
-      description={
-        page
-          ? savedCustomModelSummary || t("settings:agents_savedSlugsEmpty")
-          : "settings:addCustomModelSlugsForSupportedProviders"
+      description={savedCustomModelSummary || t("settings:agents_savedSlugsEmpty")}
+      // Add stays away while every agent that takes custom slugs is off.
+      control={
+        selectedCustomModelProviderSettings ? (
+          <Button
+            variant="secondary"
+            className="shrink-0"
+            aria-expanded={customModelEditorOpen}
+            onClick={() => setCustomModelEditorOpen((open) => !open)}
+          >
+            <PlusIcon className="size-3.5" />
+            {t("settings:agents_add")}
+          </Button>
+        ) : null
       }
-      {...(page
-        ? {
-            control: (
-              <Button
-                variant="secondary"
-                className="shrink-0"
-                aria-expanded={customModelEditorOpen}
-                onClick={() => setCustomModelEditorOpen((open) => !open)}
-              >
-                <PlusIcon className="size-3.5" />
-                {t("settings:agents_add")}
-              </Button>
-            ),
-          }
-        : {})}
       resetAction={
         savedCustomModelRows.length > 0 ? (
           <SettingResetButton label={t("settings:customModels")} onClick={resetCustomModels} />
         ) : null
       }
     >
-      {page ? (
-        <DisclosureRegion open={customModelEditorOpen}>
-          <div className="mt-3">{customModelEditor}</div>
-        </DisclosureRegion>
-      ) : (
-        <div className={cn("mt-4 pt-4", SETTINGS_CARD_ROW_DIVIDER_CLASS_NAME)}>
-          {customModelEditor}
-        </div>
-      )}
+      <DisclosureRegion open={customModelEditorOpen}>
+        <div className="mt-3">{customModelEditor}</div>
+      </DisclosureRegion>
     </SettingsRow>
   );
 
-  if (page) {
-    return part === "models" ? (
-      <SettingsSection title="settings:nav_models" divided={false}>
-        {customModelsRow}
-      </SettingsSection>
-    ) : (
-      <SettingsSection
-        title="settings:agents_gitWriting"
-        description="settings:agents_gitWritingHint"
-        divided={false}
-      >
-        {gitWritingModelRow}
-        {writingStyleRow}
-        {attributionRow}
-      </SettingsSection>
-    );
-  }
-
-  return (
-    <div className="space-y-6">
-      <SettingsSection title="settings:models_generationDefaults">
-        {writingStyleRow}
-        {attributionRow}
-        {gitWritingModelRow}
-      </SettingsSection>
-
-      <SettingsSection title="settings:changed_customModels">{customModelsRow}</SettingsSection>
-    </div>
+  return part === "models" ? (
+    <SettingsSection title="settings:nav_models" divided={false}>
+      {customModelsRow}
+    </SettingsSection>
+  ) : (
+    <SettingsSection
+      title="settings:agents_gitWriting"
+      description="settings:agents_gitWritingHint"
+      divided={false}
+    >
+      {gitWritingModelRow}
+      {writingStyleRow}
+      {attributionRow}
+    </SettingsSection>
   );
 }

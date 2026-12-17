@@ -83,6 +83,12 @@ describe("ComputerSettingsPanel", () => {
     expect(render({ status: status(), active: false })).toBe("");
   });
 
+  it("marks Computer control as Beta beside its heading", () => {
+    expect(render({ status: status() })).toMatch(
+      /<h2[^>]*>Computer control<span[^>]*>Beta<\/span><\/h2>/,
+    );
+  });
+
   it("keeps the surface calm while the desktop is ready", () => {
     const markup = render({ status: status() });
     expect(markup).toContain("Connected to the desktop");

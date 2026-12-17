@@ -6,7 +6,6 @@
 import { MCP_CONNECTORS_BETA_FEATURE } from "@spacevibe/shared/betaFeatures";
 
 import { isBetaFeatureOn } from "~/betaFeatures";
-import { readSettingsPagesEnabled } from "~/featureFlags";
 import { KEYBINDINGS_ICON_NAME } from "~/lib/icons";
 
 export const SETTINGS_SECTION_IDS = [
@@ -34,13 +33,6 @@ export const SETTINGS_SECTION_IDS = [
 ] as const;
 
 export type SettingsSectionId = (typeof SETTINGS_SECTION_IDS)[number];
-export type SettingsNavGroupId =
-  | "pinned"
-  | "spacevibe"
-  | "agents"
-  | "connections"
-  | "workspace"
-  | "system";
 
 /**
  * Deep-link scroll targets inside settings panels. Each id is shared by its DOM owner and callers
@@ -55,35 +47,15 @@ export const SETTINGS_TARGETS = {
 
 export type SettingsNavItem = {
   id: SettingsSectionId;
-  group: SettingsNavGroupId;
   label: string;
-  description: string;
-  /** Stored icon name, drawn by lib/namedIcons.tsx. */
+  /** Stored icon name, drawn by lib/namedIcons.tsx; search results show it beside the section. */
   icon: string;
-  eyebrow: string;
   /**
-   * Maturity label shown beside the section name, in the sidebar and on the
-   * panel's own heading. Absent for a settled feature; one source so the two
-   * places can never disagree about what is still in beta.
+   * Maturity label shown beside the section's first heading on its page
+   * (`settingsSectionBadge`). Absent for a settled feature.
    */
   badge?: string;
 };
-
-// Keep English source keys here: callers translate at render time, while section/row ids stay stable.
-// The pinned group (Profile, Accounts) sits above every titled group and has no visible
-// heading, the way an account row tops a system settings sidebar.
-export const SETTINGS_NAV_GROUPS: ReadonlyArray<{
-  id: SettingsNavGroupId;
-  label: string;
-  hideLabel?: boolean;
-}> = [
-  { id: "pinned", label: "settings:navGroup_you", hideLabel: true },
-  { id: "spacevibe", label: "settings:navGroup_spacevibe" },
-  { id: "agents", label: "settings:navGroup_agents" },
-  { id: "connections", label: "settings:navGroup_connections" },
-  { id: "workspace", label: "settings:navGroup_workspace" },
-  { id: "system", label: "common:themeOptions_system" },
-] as const;
 
 /** Sections that exist only where their Beta-only feature is on. */
 const SETTINGS_SECTION_BETA_FEATURES: Partial<Record<SettingsSectionId, string>> = {
@@ -102,179 +74,120 @@ export function isSettingsSectionAvailable(
 const ALL_SETTINGS_NAV_ITEMS: readonly SettingsNavItem[] = [
   {
     id: "accounts",
-    group: "pinned",
     label: "settings:nav_accounts",
-    description: "settings:nav_accountsDescription",
     icon: "people-id-card",
-    eyebrow: "Agent sign-ins",
   },
   {
     id: "general",
-    group: "spacevibe",
     label: "settings:nav_general",
-    description: "settings:nav_generalDescription",
     icon: "settings-gear-4",
-    eyebrow: "Workflow defaults",
   },
   {
     id: "appearance",
-    group: "spacevibe",
     label: "common:nav_appearance",
-    description: "settings:customizeTheThemeTypographyDensityAndTimeFormat",
     icon: "color-palette",
-    eyebrow: "Visual language",
   },
   {
     id: "layout",
-    group: "spacevibe",
     label: "settings:nav_layout",
-    description: "settings:nav_layoutDescription",
     icon: "layout-sidebar",
-    eyebrow: "Sidebar and panels",
   },
   {
     id: "behavior",
-    group: "spacevibe",
     label: "settings:nav_chats",
-    description: "settings:controlLiveResponsesFollowUpsReviewDefaultsAndSafety",
     icon: "chat-bubbles",
-    eyebrow: "Interaction rules",
   },
   {
     id: "notifications",
-    group: "spacevibe",
     label: "settings:nav_notifications",
-    description: "settings:chooseHowSpaceVibeTellsYouWhenWorkFinishesOr",
     icon: "bell",
-    eyebrow: "Alerts",
   },
   {
     id: "shortcuts",
-    group: "spacevibe",
     label: "settings:nav_keyboardShortcuts",
-    description: "settings:changeAddOrRemoveTheShortcutForEverySpaceVibe",
     icon: KEYBINDINGS_ICON_NAME,
-    eyebrow: "Key bindings",
   },
   {
     id: "providers",
-    group: "agents",
     label: "settings:nav_providers",
-    description: "settings:chooseVisibleCodingAgentsAndManageTheirInstalledCLI",
     icon: "puzzle",
-    eyebrow: "Coding agents",
   },
   {
     id: "models",
-    group: "agents",
     label: "settings:nav_models",
-    description: "settings:chooseTheSourceControlWritingStyleGitWritingModel",
     icon: "brain",
-    eyebrow: "Model configuration",
   },
   {
     id: "skills",
-    group: "agents",
     label: "settings:nav_skills",
-    description: "settings:reviewReusableWorkflowsDiscoveredAcrossAllConfiguredProviders",
     icon: "building-blocks",
-    eyebrow: "Reusable workflows",
   },
   {
     id: "usage",
-    group: "agents",
     label: "settings:nav_usage",
-    description: "settings:seeRemainingQuotaAndCreditsForEverySignedIn",
     icon: "gauge",
-    eyebrow: "Provider limits",
   },
   {
     id: "connectors",
-    group: "connections",
     label: "settings:connectors",
-    description: "settings:connectorsDescription",
     icon: "connectors-1",
-    eyebrow: "Remote MCP servers",
   },
   {
     id: "integrations",
-    group: "connections",
     label: "settings:nav_externalAgents",
-    description: "settings:giveCodexClaudeAndOtherLocalAgentsScopedAccess",
     icon: "plugin-1",
-    eyebrow: "External agents",
   },
   {
     id: "connections",
-    group: "connections",
     label: "settings:nav_devices",
-    description:
-      "Control this computer from your other devices, or control other computers from here.",
     icon: "globe",
-    eyebrow: "Remote access",
   },
   {
     id: "computer",
-    group: "connections",
     label: "settings:computerUse",
-    description: "settings:letAgentsSeeAndControlThisComputerSDesktop",
     icon: "computer-use",
-    eyebrow: "Desktop control",
     badge: "workspace:beta",
   },
   {
     id: "appsnap",
-    group: "connections",
     label: "settings:appSnap",
-    description: "settings:captureAnotherAppSFrontmostWindowDirectlyIntoA",
     icon: "screen-capture",
-    eyebrow: "Screen capture",
   },
   {
     id: "worktrees",
-    group: "workspace",
     label: "settings:nav_worktrees",
-    description: "settings:reviewAndCleanUpIsolatedWorkspacesCreatedBySpaceVibe",
     icon: "branch-simple",
-    eyebrow: "Workspace management",
   },
   {
     id: "archived",
-    group: "workspace",
     label: "settings:nav_archive",
-    description: "settings:findAndRestoreThreadsYouPreviouslyArchived",
     icon: "archive",
-    eyebrow: "Thread management",
   },
   {
     id: "privacy",
-    group: "system",
     label: "settings:nav_privacy",
-    description: "settings:nav_privacyDescription",
     icon: "shield",
-    eyebrow: "Sharing and access",
   },
   {
     id: "advanced",
-    group: "system",
     label: "settings:nav_advanced",
-    description: "settings:nav_advancedDescription",
     icon: "toolbox",
-    eyebrow: "System tools",
   },
   {
     id: "about",
-    group: "system",
     label: "settings:nav_about",
-    description: "settings:nav_aboutDescription",
     icon: "circle-info",
-    eyebrow: "Version and releases",
   },
 ] as const;
 
 export const SETTINGS_NAV_ITEMS: readonly SettingsNavItem[] = ALL_SETTINGS_NAV_ITEMS.filter(
   (item) => isSettingsSectionAvailable(item.id),
 );
+
+/** The section's maturity label (`workspace:beta`), or undefined once it is settled. */
+export function settingsSectionBadge(section: SettingsSectionId): string | undefined {
+  return SETTINGS_NAV_ITEMS.find((item) => item.id === section)?.badge;
+}
 
 /**
  * Stable DOM id for a settings row, derived from its (string) title. Shared by the row that
@@ -302,9 +215,8 @@ export function providerAccountAnchorId(instanceId: string): string {
  */
 export function settingsPageSearch(section: SettingsSectionId | undefined, target?: string) {
   return {
-    // General is the default page only without the `settings-pages` switch; with it, the
-    // default is another page, so General has to be named.
-    section: section === "general" && !readSettingsPagesEnabled() ? undefined : section,
+    // General is not the default page (Overview is), so it has to be named.
+    section,
     target,
     // A section names its page (settingsPages.ts), so a page picked earlier must not outlive it.
     page: undefined,

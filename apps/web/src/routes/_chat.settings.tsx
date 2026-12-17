@@ -3,7 +3,6 @@
 // Layer: Route screen
 // Exports: Settings route component for `/settings`
 
-import type { ProviderKind } from "@spacevibe/contracts";
 import { createFileRoute, useNavigate, useSearch } from "@tanstack/react-router";
 import { Fragment, type ReactNode, useEffect, useRef } from "react";
 
@@ -44,7 +43,6 @@ import { McpConnectorsSettingsPanel } from "../components/settings/McpConnectors
 import { ModelsSettingsPanel } from "../components/settings/ModelsSettingsPanel";
 import { ProvidersSettingsPanel } from "../components/settings/providers/ProvidersSettingsPanel";
 import { SkillsPageSection } from "../components/settings/SkillsPageSection";
-import { SkillsSettingsPanel } from "../components/settings/SkillsSettingsPanel";
 import { UsageSettingsPanel } from "../components/settings/UsageSettingsPanel";
 import { AboutSettingsView } from "../components/settings/views/AboutSettingsView";
 import { AppearanceSettingsView } from "../components/settings/views/AppearanceSettingsView";
@@ -56,25 +54,15 @@ import { SettingsOverviewView } from "../components/settings/views/SettingsOverv
 import { SettingsResetSection } from "../components/settings/views/SettingsResetSection";
 import { UsageLimitSettingsSection } from "../components/settings/views/UsageLimitSettingsSection";
 import { WorktreeDefaultsSection } from "../components/settings/views/WorktreeDefaultsSection";
-import { Badge } from "../components/ui/badge";
-import { Button } from "../components/ui/button";
-import { useSettingsPagesEnabled } from "../featureFlags";
 import { useDesktopTopBarTrafficLightGutterClassName } from "../hooks/useDesktopTopBarGutter";
 import { useSettingsRestoreDefaults } from "../hooks/useSettingsRestoreDefaults";
 import { useTranslation } from "../i18n";
 import { useSettingsComputerRoute } from "../lib/hosts/settingsComputer";
 import { readWorkspaceFrame } from "../lib/hosts/workspaceFrame";
-import { ResetIcon } from "../lib/icons";
 import { pinScrollTarget } from "../lib/pinScrollTarget";
 import { cn } from "../lib/utils";
 import { isProviderKind } from "../providerOrdering";
-import {
-  isHostSettingsSection,
-  normalizeSettingsSection,
-  providerAccountsSectionId,
-  SETTINGS_NAV_ITEMS,
-  type SettingsSectionId,
-} from "../settingsNavigation";
+import { isHostSettingsSection, type SettingsSectionId } from "../settingsNavigation";
 import {
   isComposedSettingsPage,
   resolveSettingsPage,
@@ -91,41 +79,22 @@ import { SETTINGS_PAGE_BACKGROUND_CLASS_NAME } from "../settingsPanelStyles";
 
 function SettingsRoute() {
   const search = useSearch({ strict: false }) as Record<string, unknown>;
-  const pagesEnabled = useSettingsPagesEnabled();
-  const redirecting = useSettingsComputerRoute(
-    pagesEnabled ? settingsRouteSection(search) : normalizeSettingsSection(search.section),
-    search,
-  );
+  const redirecting = useSettingsComputerRoute(settingsRouteSection(search), search);
   return redirecting ? null : <SettingsRouteView />;
 }
 
-/**
- * Where each visible section sits on its page (`settings-pages` switch on), or null for the
- * one-section-per-page layout. Hidden blocks keep their panels mounted, as before.
- */
-type SettingsPageLayout = ReadonlyMap<SettingsSectionId, number> | null;
-
-/** The page body stacks its blocks; without the switch it adds no element, as before. */
-function SettingsPageBody(props: { layout: SettingsPageLayout; children: ReactNode }) {
-  if (!props.layout) return <>{props.children}</>;
-  return <div className="flex flex-col gap-6">{props.children}</div>;
-}
+/** Where each visible section's block sits on its page (its CSS order). */
+type SettingsPageLayout = ReadonlyMap<SettingsSectionId, number>;
 
 /**
- * The always-mounted panels. On a page they sit directly in the body so every block is a
- * sibling of the others; without the switch they keep their old wrapper.
+ * A section's block on its page. Blocks off the page stay mounted but hidden, so their
+ * panels keep drafts, request guards and pending mutations for the route's lifetime.
  */
-function SettingsMountedPanels(props: { layout: SettingsPageLayout; children: ReactNode }) {
-  if (props.layout) return <>{props.children}</>;
-  return <div className="contents">{props.children}</div>;
-}
-
 function SettingsSectionBlock(props: {
   layout: SettingsPageLayout;
   section: SettingsSectionId;
   children: ReactNode;
 }) {
-  if (!props.layout) return <>{props.children}</>;
   const order = props.layout.get(props.section);
   return (
     <div
@@ -143,42 +112,31 @@ function SettingsRouteView() {
   const { t } = useTranslation();
   const isController = !readWorkspaceFrame();
   const routeSearch = useSearch({ strict: false }) as Record<string, unknown>;
-  const pagesEnabled = useSettingsPagesEnabled();
-  const activeSection = normalizeSettingsSection(routeSearch.section);
-  const activePage = pagesEnabled ? settingsPage(resolveSettingsPage(routeSearch)) : null;
-  const settingsTarget = activePage
-    ? resolveSettingsScrollTarget(routeSearch)
-    : typeof routeSearch.target === "string"
-      ? routeSearch.target
-      : null;
+  const activePage = settingsPage(resolveSettingsPage(routeSearch));
+  const settingsTarget = resolveSettingsScrollTarget(routeSearch);
   const settingsProviderTarget =
     typeof routeSearch.provider === "string" && isProviderKind(routeSearch.provider)
       ? routeSearch.provider
       : null;
   const settingsAccountTarget =
-    (activePage ? activePage.sections.includes("accounts") : activeSection === "accounts") &&
-    typeof routeSearch.account === "string"
+    activePage.sections.includes("accounts") && typeof routeSearch.account === "string"
       ? routeSearch.account
       : null;
   // An open account replaces its page, as it replaced the Accounts page. Otherwise the
   // accounts sit inside the agent cards, so the Accounts block draws nothing on the page. A
   // computer's own frame shows only the sections that computer owns.
-  const pageLayout: SettingsPageLayout = activePage
-    ? new Map(
-        (settingsAccountTarget
-          ? (["accounts"] as const)
-          : activePage.sections.filter((section) => section !== "accounts")
-        )
-          .filter((section) => isController || isHostSettingsSection(section))
-          .map((section, index) => [section, settingsSectionOrder(activePage.id, section, index)]),
-      )
-    : null;
-  // Chats and System mix rows from several sections; their views place their own groups.
-  const composedPage = activePage !== null && isComposedSettingsPage(activePage.id);
-  const viewLayout = composedPage ? ({ layout: "page" } as const) : {};
-  const isSectionVisible = (section: SettingsSectionId) =>
-    pageLayout ? pageLayout.has(section) : activeSection === section;
-  const activeSectionItem = SETTINGS_NAV_ITEMS.find((item) => item.id === activeSection)!;
+  const pageLayout: SettingsPageLayout = new Map(
+    (settingsAccountTarget
+      ? (["accounts"] as const)
+      : activePage.sections.filter((section) => section !== "accounts")
+    )
+      .filter((section) => isController || isHostSettingsSection(section))
+      .map((section, index) => [section, settingsSectionOrder(activePage.id, section, index)]),
+  );
+  // Chats, Appearance and System mix rows from several sections; their views place their
+  // own groups.
+  const composedPage = isComposedSettingsPage(activePage.id);
+  const isSectionVisible = (section: SettingsSectionId) => pageLayout.has(section);
   const navigate = useNavigate();
   const contentScrollRef = useRef<HTMLDivElement>(null);
   const openAccount = (instanceId: string | null) => {
@@ -190,18 +148,6 @@ function SettingsRouteView() {
         account: instanceId ?? undefined,
         provider: undefined,
         target: undefined,
-      }),
-    });
-  };
-  const manageAccounts = (provider: ProviderKind) => {
-    void navigate({
-      to: "/settings",
-      search: (previous) => ({
-        ...previous,
-        section: "accounts",
-        account: undefined,
-        provider: undefined,
-        target: providerAccountsSectionId(provider),
       }),
     });
   };
@@ -223,7 +169,7 @@ function SettingsRouteView() {
   useEffect(() => {
     if (settingsTarget) return;
     contentScrollRef.current?.scrollTo({ top: 0 });
-  }, [activePage?.id, settingsAccountTarget, settingsTarget]);
+  }, [activePage.id, settingsAccountTarget, settingsTarget]);
 
   // Deep links and sidebar search targets all resolve to stable DOM ids in the active panel.
   // On a page the blocks above the target load after the first scroll, so the target is
@@ -234,39 +180,28 @@ function SettingsRouteView() {
     const frame = window.requestAnimationFrame(() => {
       const target = document.getElementById(settingsTarget);
       const container = contentScrollRef.current;
-      if (activePage && target && container) {
-        release = pinScrollTarget(container, target);
-        return;
-      }
-      target?.scrollIntoView({ block: "start", behavior: "smooth" });
+      if (target && container) release = pinScrollTarget(container, target);
     });
     return () => {
       window.cancelAnimationFrame(frame);
       release?.();
     };
-  }, [activeSection, activePage, settingsTarget]);
+  }, [activePage, settingsTarget]);
 
   const renderRouteOwnedPanel = (section: SettingsSectionId) => {
     switch (section) {
       case "general":
-        return <GeneralSettingsView {...binding} {...viewLayout} />;
+        return <GeneralSettingsView {...binding} />;
       case "appearance":
-        return <AppearanceSettingsView {...binding} {...viewLayout} />;
+        return <AppearanceSettingsView {...binding} />;
       case "layout":
-        return <LayoutSettingsView {...binding} {...viewLayout} />;
+        return <LayoutSettingsView {...binding} />;
       case "behavior":
-        return <ChatsSettingsView {...binding} {...viewLayout} />;
+        return <ChatsSettingsView {...binding} />;
       case "privacy":
-        return <PrivacySettingsView {...viewLayout} />;
+        return <PrivacySettingsView />;
       case "about":
-        return <AboutSettingsView {...viewLayout} />;
-      case "worktrees":
-        // On a page the defaults sit in the Worktrees block, above the list.
-        return isController && !pageLayout ? (
-          <div className="mb-6">
-            <WorktreeDefaultsSection {...binding} />
-          </div>
-        ) : null;
+        return <AboutSettingsView />;
       case "shortcuts":
         return (
           <div className="space-y-6">
@@ -275,7 +210,7 @@ function SettingsRouteView() {
           </div>
         );
       case "skills":
-        return pageLayout ? <SkillsPageSection /> : <SkillsSettingsPanel />;
+        return <SkillsPageSection />;
       case "usage":
         return <UsageSettingsPanel overviewExtra={<UsageLimitSettingsSection {...binding} />} />;
       default:
@@ -320,58 +255,23 @@ function SettingsRouteView() {
             <div
               className={cn(
                 "mx-auto w-full px-6 py-8",
-                (
-                  activePage
-                    ? activePage.id === "tools" || activePage.id === "usage"
-                    : activeSection === "connectors" || activeSection === "usage"
-                )
-                  ? "max-w-4xl"
-                  : "max-w-2xl",
+                activePage.id === "tools" || activePage.id === "usage" ? "max-w-4xl" : "max-w-2xl",
               )}
             >
-              <SettingsComputerPicker
-                section={activePage ? settingsRouteSection(routeSearch) : activeSection}
-              />
+              <SettingsComputerPicker section={settingsRouteSection(routeSearch)} />
               <div className="mb-8 flex items-start justify-between gap-4">
                 <div className="min-w-0">
                   <h1 className="flex items-center gap-2 text-xl font-medium tracking-tight text-foreground">
-                    {t(activePage ? activePage.label : activeSectionItem.label)}
-                    {!activePage && activeSectionItem.badge ? (
-                      <Badge
-                        variant="outline"
-                        className="rounded-full px-2 font-normal tracking-normal text-muted-foreground"
-                      >
-                        {t(activeSectionItem.badge)}
-                      </Badge>
-                    ) : null}
+                    {t(activePage.label)}
                   </h1>
                   {/* Pages carry no description: each group says what it is for. */}
-                  {activePage ? null : (
-                    <p className="mt-1.5 text-ui leading-relaxed text-muted-foreground">
-                      {t(activeSectionItem.description)}
-                    </p>
-                  )}
                 </div>
-                {(activePage ? activePage.id === "shortcuts" : activeSection === "shortcuts") ? (
-                  <KeyboardShortcutsResetButton />
-                ) : isController && !activePage ? (
-                  <Button
-                    size="xs"
-                    variant="outline"
-                    className="shrink-0"
-                    disabled={changedSettingLabels.length === 0}
-                    onClick={() => void restoreDefaults()}
-                  >
-                    <ResetIcon className="size-3.5" />
-                    {t("settings:advanced_restoreDefaults")}
-                  </Button>
-                ) : null}
+                {activePage.id === "shortcuts" ? <KeyboardShortcutsResetButton /> : null}
               </div>
 
-              {/* Without the pages switch this is the active section's panel; with it, a block
-                  per route-owned section of the page, ordered by the page. */}
-              <SettingsPageBody layout={pageLayout}>
-                {activePage?.id === "overview" ? (
+              {/* A block per route-owned section of the page, ordered by the page. */}
+              <div className="flex flex-col gap-6">
+                {activePage.id === "overview" ? (
                   <SettingsOverviewView
                     settings={settings}
                     updateSettingsAndWait={updateSettingsAndWait}
@@ -383,147 +283,130 @@ function SettingsRouteView() {
                     }
                   />
                 ) : null}
-                {pageLayout
-                  ? [...pageLayout.keys()].map((section) => {
-                      const panel = renderRouteOwnedPanel(section);
-                      if (!panel) return null;
-                      if (composedPage) return <Fragment key={section}>{panel}</Fragment>;
-                      return (
-                        <SettingsSectionBlock key={section} layout={pageLayout} section={section}>
-                          {panel}
-                        </SettingsSectionBlock>
-                      );
-                    })
-                  : renderRouteOwnedPanel(activeSection)}
+                {[...pageLayout.keys()].map((section) => {
+                  const panel = renderRouteOwnedPanel(section);
+                  if (!panel) return null;
+                  if (composedPage) return <Fragment key={section}>{panel}</Fragment>;
+                  return (
+                    <SettingsSectionBlock key={section} layout={pageLayout} section={section}>
+                      {panel}
+                    </SettingsSectionBlock>
+                  );
+                })}
                 {/* Restore every setting moved from the page header to System › Reset. */}
-                {activePage?.id === "system" && isController ? (
+                {activePage.id === "system" && isController ? (
                   <SettingsResetSection
                     changedCount={changedSettingLabels.length}
                     onRestore={() => void restoreDefaults()}
                   />
                 ) : null}
                 {/* Devices keeps the remote-access keep-awake that used to sit in General. */}
-                {activePage?.id === "devices" && pageLayout && isController ? (
+                {activePage.id === "devices" && isController ? (
                   <div className="empty:hidden" style={{ order: pageLayout.size }}>
                     <RemoteAccessPowerSection />
                   </div>
                 ) : null}
                 {/* These workflow owners stay mounted so drafts, request guards, and pending
                   mutations retain route lifetime while inactive panels render no DOM. */}
-                <SettingsMountedPanels layout={pageLayout}>
-                  <SettingsSectionBlock layout={pageLayout} section="notifications">
-                    <NotificationsSettingsPanel
-                      active={isSectionVisible("notifications")}
-                      settings={settings}
-                      defaults={defaults}
-                      updateSettings={updateSettings}
-                      {...(pageLayout ? { layout: "page" as const } : {})}
-                    />
-                  </SettingsSectionBlock>
-                  <SettingsSectionBlock layout={pageLayout} section="appsnap">
-                    <AppSnapSettingsPanel
-                      active={isSectionVisible("appsnap")}
-                      settings={settings}
-                      defaults={defaults}
-                      updateSettings={updateSettings}
-                    />
-                  </SettingsSectionBlock>
-                  <SettingsSectionBlock layout={pageLayout} section="computer">
-                    <ComputerSettingsPanel
-                      active={isSectionVisible("computer")}
-                      settings={settings}
-                      defaults={defaults}
-                      updateSettings={updateSettings}
-                    />
-                  </SettingsSectionBlock>
-                  <SettingsSectionBlock layout={pageLayout} section="worktrees">
-                    {pageLayout && isController && isSectionVisible("worktrees") ? (
-                      <div className="mb-6">
-                        <WorktreeDefaultsSection {...binding} />
-                      </div>
-                    ) : null}
-                    <WorktreesSettingsPanel active={isSectionVisible("worktrees")} />
-                  </SettingsSectionBlock>
-                  <SettingsSectionBlock layout={pageLayout} section="archived">
-                    <ArchivedSettingsPanel active={isSectionVisible("archived")} />
-                  </SettingsSectionBlock>
-                  <SettingsSectionBlock layout={pageLayout} section="models">
-                    <ModelsSettingsPanel
-                      active={isSectionVisible("models")}
-                      settings={settings}
-                      defaults={defaults}
-                      updateSettings={updateSettings}
-                      resetEpoch={resetEpoch}
-                      {...(pageLayout
-                        ? { layout: "page" as const, part: "gitWriting" as const }
-                        : {})}
-                    />
-                  </SettingsSectionBlock>
-                  {/* The Models group closes the Agents page, after Skills; it is the same
-                      panel drawing its other group. */}
-                  {pageLayout ? (
-                    <div
-                      hidden={!pageLayout.has("models")}
-                      style={pageLayout.has("models") ? { order: pageLayout.size } : undefined}
-                    >
-                      <ModelsSettingsPanel
-                        active={isSectionVisible("models")}
-                        settings={settings}
-                        defaults={defaults}
-                        updateSettings={updateSettings}
-                        resetEpoch={resetEpoch}
-                        layout="page"
-                        part="models"
-                      />
+                <SettingsSectionBlock layout={pageLayout} section="notifications">
+                  <NotificationsSettingsPanel
+                    active={isSectionVisible("notifications")}
+                    settings={settings}
+                    defaults={defaults}
+                    updateSettings={updateSettings}
+                  />
+                </SettingsSectionBlock>
+                <SettingsSectionBlock layout={pageLayout} section="appsnap">
+                  <AppSnapSettingsPanel
+                    active={isSectionVisible("appsnap")}
+                    settings={settings}
+                    defaults={defaults}
+                    updateSettings={updateSettings}
+                  />
+                </SettingsSectionBlock>
+                <SettingsSectionBlock layout={pageLayout} section="computer">
+                  <ComputerSettingsPanel
+                    active={isSectionVisible("computer")}
+                    settings={settings}
+                    defaults={defaults}
+                    updateSettings={updateSettings}
+                  />
+                </SettingsSectionBlock>
+                <SettingsSectionBlock layout={pageLayout} section="worktrees">
+                  {isController && isSectionVisible("worktrees") ? (
+                    <div className="mb-6">
+                      <WorktreeDefaultsSection {...binding} />
                     </div>
                   ) : null}
-                  <SettingsSectionBlock layout={pageLayout} section="accounts">
-                    <AccountsSettingsPanel
-                      active={isSectionVisible("accounts")}
-                      accountId={settingsAccountTarget}
-                      settings={settings}
-                      defaults={defaults}
-                      updateSettings={updateSettings}
-                      updateSettingsAndWait={updateSettingsAndWait}
-                      onOpenAccount={openAccount}
-                    />
-                  </SettingsSectionBlock>
-                  <SettingsSectionBlock layout={pageLayout} section="providers">
-                    <ProvidersSettingsPanel
-                      active={isSectionVisible("providers")}
-                      providerTarget={settingsProviderTarget}
-                      settings={settings}
-                      defaults={defaults}
-                      updateSettings={updateSettings}
-                      updateSettingsAndWait={updateSettingsAndWait}
-                      resetEpoch={resetEpoch}
-                      onManageAccounts={manageAccounts}
-                      {...(pageLayout
-                        ? {
-                            layout: "page" as const,
-                            onOpenAccount: (id: string) => openAccount(id),
-                          }
-                        : {})}
-                    />
-                  </SettingsSectionBlock>
-                  <SettingsSectionBlock layout={pageLayout} section="connectors">
-                    <McpConnectorsSettingsPanel active={isSectionVisible("connectors")} />
-                  </SettingsSectionBlock>
-                  <SettingsSectionBlock layout={pageLayout} section="integrations">
-                    <ExternalMcpSettingsPanel active={isSectionVisible("integrations")} />
-                  </SettingsSectionBlock>
-                  <SettingsSectionBlock layout={pageLayout} section="connections">
-                    <ConnectionsSettingsPanel active={isSectionVisible("connections")} />
-                  </SettingsSectionBlock>
-                  <SettingsSectionBlock layout={pageLayout} section="advanced">
-                    <AdvancedSettingsPanel
-                      active={isSectionVisible("advanced")}
-                      resetEpoch={resetEpoch}
-                      {...(pageLayout ? { layout: "page" as const } : {})}
-                    />
-                  </SettingsSectionBlock>
-                </SettingsMountedPanels>
-              </SettingsPageBody>
+                  <WorktreesSettingsPanel active={isSectionVisible("worktrees")} />
+                </SettingsSectionBlock>
+                <SettingsSectionBlock layout={pageLayout} section="archived">
+                  <ArchivedSettingsPanel active={isSectionVisible("archived")} />
+                </SettingsSectionBlock>
+                <SettingsSectionBlock layout={pageLayout} section="models">
+                  <ModelsSettingsPanel
+                    active={isSectionVisible("models")}
+                    settings={settings}
+                    defaults={defaults}
+                    updateSettings={updateSettings}
+                    resetEpoch={resetEpoch}
+                    part="gitWriting"
+                  />
+                </SettingsSectionBlock>
+                {/* The Models group closes the Agents page, after Skills; it is the same
+                      panel drawing its other group. */}
+                <div
+                  hidden={!pageLayout.has("models")}
+                  style={pageLayout.has("models") ? { order: pageLayout.size } : undefined}
+                >
+                  <ModelsSettingsPanel
+                    active={isSectionVisible("models")}
+                    settings={settings}
+                    defaults={defaults}
+                    updateSettings={updateSettings}
+                    resetEpoch={resetEpoch}
+                    part="models"
+                  />
+                </div>
+                <SettingsSectionBlock layout={pageLayout} section="accounts">
+                  <AccountsSettingsPanel
+                    active={isSectionVisible("accounts")}
+                    accountId={settingsAccountTarget}
+                    settings={settings}
+                    defaults={defaults}
+                    updateSettings={updateSettings}
+                    updateSettingsAndWait={updateSettingsAndWait}
+                    onOpenAccount={openAccount}
+                  />
+                </SettingsSectionBlock>
+                <SettingsSectionBlock layout={pageLayout} section="providers">
+                  <ProvidersSettingsPanel
+                    active={isSectionVisible("providers")}
+                    providerTarget={settingsProviderTarget}
+                    settings={settings}
+                    defaults={defaults}
+                    updateSettings={updateSettings}
+                    updateSettingsAndWait={updateSettingsAndWait}
+                    resetEpoch={resetEpoch}
+                    onOpenAccount={openAccount}
+                  />
+                </SettingsSectionBlock>
+                <SettingsSectionBlock layout={pageLayout} section="connectors">
+                  <McpConnectorsSettingsPanel active={isSectionVisible("connectors")} />
+                </SettingsSectionBlock>
+                <SettingsSectionBlock layout={pageLayout} section="integrations">
+                  <ExternalMcpSettingsPanel active={isSectionVisible("integrations")} />
+                </SettingsSectionBlock>
+                <SettingsSectionBlock layout={pageLayout} section="connections">
+                  <ConnectionsSettingsPanel active={isSectionVisible("connections")} />
+                </SettingsSectionBlock>
+                <SettingsSectionBlock layout={pageLayout} section="advanced">
+                  <AdvancedSettingsPanel
+                    active={isSectionVisible("advanced")}
+                    resetEpoch={resetEpoch}
+                  />
+                </SettingsSectionBlock>
+              </div>
             </div>
           </div>
         </div>

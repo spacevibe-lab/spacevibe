@@ -1,7 +1,7 @@
 // FILE: ProviderAgentDetailFields.tsx
 // Purpose: The body of an agent's details: the setup message, docs links, update command
 //          or self-managed update, and the provider-wide CLI fields (binary path, config
-//          folders, agent switches). Shared by the Agents list row and the Agents page card.
+//          folders, agent switches), inside an agent's card on the Agents page.
 // Layer: Settings UI
 // Exports: ProviderAgentDetailFields
 

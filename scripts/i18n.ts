@@ -136,7 +136,6 @@ const UI_COMPONENT_PROPS: Readonly<Record<string, readonly string[]>> = {
 const TRANSLATORS = new Set(["t", "translate", "sourceTranslate"]);
 const SEMANTIC_KEY = /^[a-z][A-Za-z0-9_-]*:[A-Za-z0-9_][A-Za-z0-9_.-]*$/;
 const UI_METADATA_CONTAINERS = new Set([
-  "SETTINGS_NAV_GROUPS",
   "SETTINGS_NAV_ITEMS",
   "SETTINGS_SEARCH_ENTRIES",
   "SIDEBAR_SURFACE_PICKER_COPY",

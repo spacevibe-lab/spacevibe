@@ -1,7 +1,7 @@
 // FILE: SettingsSidebarNav.tsx
-// Purpose: Settings section sidebar navigation with central icons and reference-style pill rows.
-//          Doubles as a settings search surface: typing swaps the section list for ranked
-//          row matches (same behavior as the editor file search), each jumping to its section.
+// Purpose: Settings sidebar: Overview and the nine pages under their group labels. Doubles
+//          as a settings search surface: typing swaps the page list for ranked row matches
+//          (same behavior as the editor file search), each opening the page that holds it.
 // Layer: UI component
 // Exports: SettingsSidebarNav
 
@@ -15,11 +15,7 @@ import { SearchInput } from "./ui/search-input";
 import { SidebarLeadingIcon } from "./SidebarLeadingIcon";
 import { useKeepAwakeState } from "../hooks/useKeepAwakeState";
 import { useRecoveryToolsOffered } from "../hooks/useRecoveryToolsOffered";
-import {
-  SETTINGS_NAV_GROUPS,
-  SETTINGS_NAV_ITEMS,
-  type SettingsSectionId,
-} from "../settingsNavigation";
+import { SETTINGS_NAV_ITEMS, type SettingsSectionId } from "../settingsNavigation";
 import { SETTINGS_PAGE_GROUPS, SETTINGS_PAGES, type SettingsPageId } from "../settingsPages";
 import {
   rankSettingsSearchEntries,
@@ -91,7 +87,7 @@ function SettingsSearchResultRow(props: {
   );
 }
 
-/** One nav entry; shared by the section list and the page list so both rows stay one shape. */
+/** One page in the nav. */
 function SettingsNavRow(props: {
   isActive: boolean;
   icon: string;
@@ -126,7 +122,6 @@ function SettingsNavGroup(props: {
   id: string;
   /** Null for entries above the groups (Overview), which need no heading. */
   label: string | null;
-  hideLabel?: boolean | undefined;
   children: ReactNode;
 }) {
   return (
@@ -135,10 +130,7 @@ function SettingsNavGroup(props: {
       className={SETTINGS_SIDEBAR_SECTION_CLASS_NAME}
     >
       {props.label === null ? null : (
-        <h2
-          id={`settings-nav-${props.id}`}
-          className={props.hideLabel ? "sr-only" : SETTINGS_SIDEBAR_SECTION_LABEL_CLASS_NAME}
-        >
+        <h2 id={`settings-nav-${props.id}`} className={SETTINGS_SIDEBAR_SECTION_LABEL_CLASS_NAME}>
           {props.label}
         </h2>
       )}
@@ -163,7 +155,7 @@ function SignInCountBadge(props: { count: number; title: string }) {
   );
 }
 
-/** What Settings › Overview lists under "Needs you"; mounted only with the pages switch. */
+/** How many things Settings › Overview lists under "Needs you". */
 function NeedsYouCountBadge() {
   const { t } = useTranslation();
   const count = useSettingsNeedsYou().length;
@@ -172,18 +164,11 @@ function NeedsYouCountBadge() {
 }
 
 export function SettingsSidebarNav(props: {
-  activeSection: SettingsSectionId;
+  activePage: SettingsPageId;
+  onSelectPage: (page: SettingsPageId) => void;
+  /** A search result opens the section that holds its row (the page follows the section). */
   onSelectSection: (section: SettingsSectionId, options?: { target?: string }) => void;
   searchContext?: SettingsSearchContext | undefined;
-  /** Accounts that are enabled but not signed in; badges the pinned Accounts row. */
-  accountsNeedingSignIn?: number | undefined;
-  /** With the `settings-pages` switch: the page list replaces the section list. */
-  pages?:
-    | {
-        activePage: SettingsPageId;
-        onSelectPage: (page: SettingsPageId) => void;
-      }
-    | undefined;
 }) {
   const { t } = useTranslation();
   const keepAwakeAvailable = useKeepAwakeState()?.available === true;
@@ -196,7 +181,6 @@ export function SettingsSidebarNav(props: {
   const results = rankSettingsSearchEntries(trimmedQuery, SETTINGS_SEARCH_RESULTS_LIMIT, {
     ...props.searchContext,
     keepAwakeAvailable,
-    settingsPagesEnabled: props.pages !== undefined,
     recoveryToolsOffered,
   });
 
@@ -254,76 +238,28 @@ export function SettingsSidebarNav(props: {
         )
       ) : (
         <nav aria-label={t("settings:settings_sections")} className="flex flex-col">
-          {props.pages
-            ? [{ id: "top", label: null }, ...SETTINGS_PAGE_GROUPS].map((group) => {
-                const pages = SETTINGS_PAGES.filter((page) => (page.group ?? "top") === group.id);
-                if (pages.length === 0) return null;
-                return (
-                  <SettingsNavGroup
-                    key={group.id}
-                    id={group.id}
-                    label={group.label === null ? null : t(group.label)}
-                  >
-                    {pages.map((page) => (
-                      <SettingsNavRow
-                        key={page.id}
-                        isActive={page.id === props.pages?.activePage}
-                        icon={page.icon}
-                        label={t(page.label)}
-                        trailing={page.id === "overview" ? <NeedsYouCountBadge /> : null}
-                        onSelect={() => props.pages?.onSelectPage(page.id)}
-                      />
-                    ))}
-                  </SettingsNavGroup>
-                );
-              })
-            : SETTINGS_NAV_GROUPS.map((group) => {
-                const items = SETTINGS_NAV_ITEMS.filter((item) => item.group === group.id);
-                if (items.length === 0) return null;
-                return (
-                  <SettingsNavGroup
-                    key={group.id}
-                    id={group.id}
-                    label={t(group.label)}
-                    hideLabel={group.hideLabel}
-                  >
-                    {items.map((item) => {
-                      const signInCount =
-                        item.id === "accounts" ? (props.accountsNeedingSignIn ?? 0) : 0;
-                      return (
-                        <SettingsNavRow
-                          key={item.id}
-                          isActive={item.id === props.activeSection}
-                          icon={item.icon}
-                          label={t(item.label)}
-                          trailing={
-                            <>
-                              {item.badge ? (
-                                <Badge
-                                  variant="outline"
-                                  size="sm"
-                                  className="ml-auto rounded-full px-1.5 font-normal text-muted-foreground"
-                                >
-                                  {t(item.badge)}
-                                </Badge>
-                              ) : null}
-                              {signInCount > 0 ? (
-                                <SignInCountBadge
-                                  count={signInCount}
-                                  title={t("settings:accounts_needSignIn", {
-                                    count: signInCount,
-                                  })}
-                                />
-                              ) : null}
-                            </>
-                          }
-                          onSelect={() => props.onSelectSection(item.id)}
-                        />
-                      );
-                    })}
-                  </SettingsNavGroup>
-                );
-              })}
+          {[{ id: "top", label: null }, ...SETTINGS_PAGE_GROUPS].map((group) => {
+            const pages = SETTINGS_PAGES.filter((page) => (page.group ?? "top") === group.id);
+            if (pages.length === 0) return null;
+            return (
+              <SettingsNavGroup
+                key={group.id}
+                id={group.id}
+                label={group.label === null ? null : t(group.label)}
+              >
+                {pages.map((page) => (
+                  <SettingsNavRow
+                    key={page.id}
+                    isActive={page.id === props.activePage}
+                    icon={page.icon}
+                    label={t(page.label)}
+                    trailing={page.id === "overview" ? <NeedsYouCountBadge /> : null}
+                    onSelect={() => props.onSelectPage(page.id)}
+                  />
+                ))}
+              </SettingsNavGroup>
+            );
+          })}
         </nav>
       )}
     </div>

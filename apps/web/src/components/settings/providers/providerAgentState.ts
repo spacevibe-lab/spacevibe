@@ -1,7 +1,6 @@
 // FILE: providerAgentState.ts
-// Purpose: What one agent's row or card shows about its setup, picker visibility and CLI
-//          version: the labels, the update button, and the setup message. Shared by the
-//          Agents list row and the Agents page card so both read a status the same way.
+// Purpose: What one agent's card on the Agents page shows about its setup, picker
+//          visibility and CLI version: the labels, the update button, and the setup message.
 // Layer: Settings UI logic
 // Exports: providerAgentState, ProviderAgentState, ProviderAgentStateInput
 

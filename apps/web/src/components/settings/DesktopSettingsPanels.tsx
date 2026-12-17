@@ -66,14 +66,8 @@ export function NotificationsSettingsPanel({
   defaults,
   updateSettings,
   active,
-  layout,
-}: AppSettingsBinding & {
-  readonly active: boolean;
-  /** "page": the Notifications group on the Chats page, with its shorter hints. */
-  readonly layout?: "page" | undefined;
-}) {
+}: AppSettingsBinding & { readonly active: boolean }) {
   const { t } = useTranslation();
-  const page = layout === "page";
 
   const [browserNotificationPermission, setBrowserNotificationPermission] = useState(
     readBrowserNotificationPermissionState,
@@ -160,7 +154,6 @@ export function NotificationsSettingsPanel({
       <SettingsRow
         id="setting-activity-toasts"
         title="settings:changed_activityToasts"
-        description={page ? undefined : "settings:showAnInAppToastWhenAChatOr"}
         resetAction={
           settings.enableTaskCompletionToasts !== defaults.enableTaskCompletionToasts ? (
             <SettingResetButton
@@ -187,11 +180,7 @@ export function NotificationsSettingsPanel({
       <SettingsRow
         id="setting-desktop-notifications"
         title="settings:changed_desktopNotifications"
-        description={
-          page
-            ? "settings:chats_desktopNotificationsHint"
-            : "settings:showAnOSNotificationWhenAChatOrManaged"
-        }
+        description="settings:chats_desktopNotificationsHint"
         status={buildNotificationSettingsSupportText(browserNotificationPermission)}
         resetAction={
           settings.enableSystemTaskCompletionNotifications !==
@@ -226,11 +215,7 @@ export function NotificationsSettingsPanel({
       <SettingsRow
         id="setting-wait-for-subagents"
         title="settings:waitForSubagents"
-        description={
-          page
-            ? "settings:chats_waitForSubagentsHint"
-            : "settings:alertOnceTheAgentAndAllOfItsBackground"
-        }
+        description="settings:chats_waitForSubagentsHint"
         resetAction={
           settings.notifyAfterSubagentsFinish !== defaults.notifyAfterSubagentsFinish ? (
             <SettingResetButton
@@ -256,21 +241,14 @@ export function NotificationsSettingsPanel({
     </>
   );
 
-  if (page) {
-    return (
-      <SettingsSection
-        title="settings:nav_notifications"
-        description="settings:chats_notificationsHint"
-        divided={false}
-      >
-        {rows}
-      </SettingsSection>
-    );
-  }
   return (
-    <div className="space-y-6">
-      <SettingsSection title="settings:notifications_activityAlerts">{rows}</SettingsSection>
-    </div>
+    <SettingsSection
+      title="settings:nav_notifications"
+      description="settings:chats_notificationsHint"
+      divided={false}
+    >
+      {rows}
+    </SettingsSection>
   );
 }
 

@@ -21,7 +21,7 @@ export type RecentView =
   | {
       kind: "settings";
       section?: string | undefined;
-      /** A Settings page (`settings-pages` switch); a section, when present, wins. */
+      /** A Settings page; a section, when present, wins. */
       page?: string | undefined;
     }
   | {

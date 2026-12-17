@@ -68,15 +68,15 @@ describe("AdvancedSettingsPanel", () => {
     harness.allThreadsMessageless = false;
   });
 
-  it("draws the page's Repair group only where a repair applies", async () => {
+  it("draws the Repair group only where a repair applies", async () => {
     harness.auth = { authenticated: false, role: "client" };
     harness.threadShells = [{ id: "thread-1" }];
-    const mounted = await render(<AdvancedSettingsPanel active resetEpoch={0} layout="page" />);
+    const mounted = await render(<AdvancedSettingsPanel active resetEpoch={0} />);
     expect(mounted.container.childElementCount).toBe(0);
     await mounted.unmount();
 
     harness.auth = { authenticated: true, role: "client" };
-    await render(<AdvancedSettingsPanel active resetEpoch={0} layout="page" />);
+    await render(<AdvancedSettingsPanel active resetEpoch={0} />);
     const headings = [...document.querySelectorAll("h2")].map((h) => h.textContent);
     expect(headings).toEqual(["Repair"]);
     expect(document.getElementById("setting-this-browser")).not.toBeNull();
@@ -99,8 +99,8 @@ describe("AdvancedSettingsPanel", () => {
       expect(disclosureButton.element().getAttribute("aria-expanded")).toBe("true"),
     );
 
-    // Version and the app tour live on About and General.
-    expect(page.getByRole("button", { name: "Replay tour" }).elements()).toHaveLength(0);
+    // Version and the app tour live on About and Getting started.
+    expect(page.getByRole("button", { name: "Start", exact: true }).elements()).toHaveLength(0);
   });
 
   it("renders the application version in the About section", async () => {
@@ -113,7 +113,7 @@ describe("AdvancedSettingsPanel", () => {
     useFeatureTourStore.getState().close();
     await render(<AppTourSettingsRow />);
 
-    await page.getByRole("button", { name: "Replay tour" }).click();
+    await page.getByRole("button", { name: "Start", exact: true }).click();
 
     expect(harness.navigate).toHaveBeenCalledWith({ to: "/" });
     await vi.waitFor(() => expect(useFeatureTourStore.getState().replay).toBe(true));

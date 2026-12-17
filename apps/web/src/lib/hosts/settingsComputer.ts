@@ -3,12 +3,7 @@
 
 import { useRouter } from "@tanstack/react-router";
 import { useLayoutEffect } from "react";
-import { readSettingsPagesEnabled } from "../../featureFlags";
-import {
-  isHostSettingsSection,
-  normalizeSettingsSection,
-  type SettingsSectionId,
-} from "../../settingsNavigation";
+import { isHostSettingsSection, type SettingsSectionId } from "../../settingsNavigation";
 import { settingsRouteSection } from "../../settingsPages";
 import { readExecutionContext } from "./executionContext";
 import { readWorkspaceFrame, workspaceRoute } from "./workspaceFrame";
@@ -76,11 +71,7 @@ export function useRemoteSettingsComputerRoute(
   const search = settings
     ? Object.fromEntries(new URLSearchParams(path.slice("/settings?".length)))
     : null;
-  const routeSection = search
-    ? readSettingsPagesEnabled()
-      ? settingsRouteSection(search)
-      : normalizeSettingsSection(search.section)
-    : null;
+  const routeSection = search ? settingsRouteSection(search) : null;
   const localPath =
     search && routeSection && !isHostSettingsSection(routeSection) ? settingsPath(search) : null;
 
