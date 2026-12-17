@@ -10,6 +10,8 @@ export const RELEASE_WORKSPACE_MANIFEST_PATHS = [
   "packages/contracts/package.json",
   "packages/shared/package.json",
   "scripts/package.json",
+  // An explicit workspace in the root package.json: a staged install fails without it.
+  "landing/package.json",
 ] as const;
 
 export const RELEASE_LOCKFILE_PATH = "bun.lock";
