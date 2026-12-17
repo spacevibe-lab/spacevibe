@@ -47,7 +47,7 @@ export function StatTileGrid({
   const grid = (
     <div
       className={`${STAT_TILE_GRID_BASE} ${
-        fitContainer ? "@lg:grid-cols-3 @xl:grid-cols-5" : "sm:grid-cols-3 lg:grid-cols-5"
+        fitContainer ? "@lg:grid-cols-3 @2xl:grid-cols-5" : "sm:grid-cols-3 lg:grid-cols-5"
       }`}
     >
       {tiles.map((tile) => (
