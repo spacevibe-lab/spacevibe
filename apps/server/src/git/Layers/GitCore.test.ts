@@ -1324,26 +1324,30 @@ it.layer(TestLayer)("git integration", (it) => {
 
         const realGitCore = yield* GitCore;
         let refreshFetchAttempts = 0;
+        const refreshFetchAttempted = yield* Deferred.make<void>();
         const core = yield* makeIsolatedGitCore((input) => {
           if (input.args[0] === "fetch") {
             refreshFetchAttempts += 1;
-            return Effect.fail(
-              new GitCommandError({
-                operation: "git.test.refreshFailure",
-                command: `git ${input.args.join(" ")}`,
-                cwd: input.cwd,
-                detail: "simulated fetch timeout",
-              }),
+            return Deferred.succeed(refreshFetchAttempted, undefined).pipe(
+              Effect.andThen(
+                Effect.fail(
+                  new GitCommandError({
+                    operation: "git.test.refreshFailure",
+                    command: `git ${input.args.join(" ")}`,
+                    cwd: input.cwd,
+                    detail: "simulated fetch timeout",
+                  }),
+                ),
+              ),
             );
           }
           return realGitCore.execute(input);
         });
         yield* core.checkoutBranch({ cwd: source, branch: featureBranch });
-        yield* Effect.promise(() =>
-          vi.waitFor(() => {
-            expect(refreshFetchAttempts).toBe(1);
-          }),
-        );
+        // Await the background refresh itself rather than poll against the 1 s waitFor
+        // default: its git calls can take longer than that on a loaded runner.
+        yield* Deferred.await(refreshFetchAttempted);
+        expect(refreshFetchAttempts).toBe(1);
         expect(yield* git(source, ["branch", "--show-current"])).toBe(featureBranch);
       }),
     );
@@ -1371,27 +1375,19 @@ it.layer(TestLayer)("git integration", (it) => {
         const userFetchHead = yield* git(source, ["rev-parse", "FETCH_HEAD"]);
         const realGitCore = yield* GitCore;
         let fetchArgs: readonly string[] | null = null;
-        let refreshCompleted = false;
+        const refreshCompleted = yield* Deferred.make<void>();
         const core = yield* makeIsolatedGitCore((input) => {
           if (input.args[0] === "fetch") {
             fetchArgs = [...input.args];
-            return realGitCore.execute(input).pipe(
-              Effect.tap(() =>
-                Effect.sync(() => {
-                  refreshCompleted = true;
-                }),
-              ),
-            );
+            return realGitCore
+              .execute(input)
+              .pipe(Effect.tap(() => Deferred.succeed(refreshCompleted, undefined)));
           }
           return realGitCore.execute(input);
         });
         yield* core.checkoutBranch({ cwd: source, branch: featureBranch });
-        yield* Effect.promise(() =>
-          vi.waitFor(() => {
-            expect(fetchArgs).not.toBeNull();
-            expect(refreshCompleted).toBe(true);
-          }),
-        );
+        yield* Deferred.await(refreshCompleted);
+        expect(fetchArgs).not.toBeNull();
 
         expect(yield* git(source, ["branch", "--show-current"])).toBe(featureBranch);
         expect(yield* git(source, ["rev-parse", "FETCH_HEAD"])).toBe(userFetchHead);
@@ -1426,26 +1422,25 @@ it.layer(TestLayer)("git integration", (it) => {
         yield* git(source, ["checkout", defaultBranch]);
 
         const realGitCore = yield* GitCore;
-        let fetchStarted = false;
+        const fetchStarted = yield* Deferred.make<void>();
         let releaseFetch!: () => void;
         const waitForReleasePromise = new Promise<void>((resolve) => {
           releaseFetch = resolve;
         });
         const core = yield* makeIsolatedGitCore((input) => {
           if (input.args[0] === "fetch") {
-            fetchStarted = true;
-            return Effect.promise(() =>
-              waitForReleasePromise.then(() => ({ code: 0, stdout: "", stderr: "" })),
+            return Deferred.succeed(fetchStarted, undefined).pipe(
+              Effect.andThen(
+                Effect.promise(() =>
+                  waitForReleasePromise.then(() => ({ code: 0, stdout: "", stderr: "" })),
+                ),
+              ),
             );
           }
           return realGitCore.execute(input);
         });
         yield* core.checkoutBranch({ cwd: source, branch: featureBranch });
-        yield* Effect.promise(() =>
-          vi.waitFor(() => {
-            expect(fetchStarted).toBe(true);
-          }),
-        );
+        yield* Deferred.await(fetchStarted);
         expect(yield* git(source, ["branch", "--show-current"])).toBe(featureBranch);
         releaseFetch();
       }),
@@ -3923,16 +3918,19 @@ it.layer(TestLayer)("git integration", (it) => {
         yield* git(source, ["push", "-u", "origin", initialBranch]);
 
         const realGitCore = yield* GitCore;
-        let fetchStarted = false;
+        const fetchStarted = yield* Deferred.make<void>();
         let releaseFetch!: () => void;
         const waitForRelease = new Promise<void>((resolve) => {
           releaseFetch = resolve;
         });
         const core = yield* makeIsolatedGitCore((input) => {
           if (input.args[0] === "fetch") {
-            fetchStarted = true;
-            return Effect.promise(() =>
-              waitForRelease.then(() => ({ code: 0, stdout: "", stderr: "" })),
+            return Deferred.succeed(fetchStarted, undefined).pipe(
+              Effect.andThen(
+                Effect.promise(() =>
+                  waitForRelease.then(() => ({ code: 0, stdout: "", stderr: "" })),
+                ),
+              ),
             );
           }
           return realGitCore.execute(input);
@@ -3941,11 +3939,7 @@ it.layer(TestLayer)("git integration", (it) => {
         const startedAt = performance.now();
         const status = yield* core.status({ cwd: source });
         const elapsedMs = performance.now() - startedAt;
-        yield* Effect.promise(() =>
-          vi.waitFor(() => {
-            expect(fetchStarted).toBe(true);
-          }),
-        );
+        yield* Deferred.await(fetchStarted);
         clearTimeout(fallbackRelease);
 
         expect(status.branch).toBe(initialBranch);
