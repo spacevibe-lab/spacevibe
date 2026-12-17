@@ -59,3 +59,6 @@ __screenshots__/
 
 # Impeccable design-tool artifacts (DESIGN.md at the root stays tracked)
 .impeccable/
+
+# Landing page build output
+landing/dist
