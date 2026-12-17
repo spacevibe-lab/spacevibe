@@ -204,23 +204,28 @@ const PANEL_CONTRAST_STEP: Record<ThemeVariant, number> = {
 // SpaceVibe "Preset A Tuned" chrome: separate canvas, card, sidebar, and control tones with
 // hairline borders and an accent primary whose label stays AA-readable. Applies only while
 // the SpaceVibe pack keeps its seed surface, so an edited surface uses Codex derivation.
+// Graphite neutrals (DESIGN.md, The Graphite Rule): surface, fill and line greys carry one
+// faint cool hue (OKLCH hue 286); text greys stay pure.
 const SPACEVIBE_CODE_THEME_ID = "spacevibe";
 const SPACEVIBE_PRESET_TONES: Record<
   ThemeVariant,
   { canvas: string; card: string; control: string; sidebar: string }
 > = {
-  dark: { canvas: "#131313", card: "#1b1b1b", control: "#242426", sidebar: "#1b1b1b" },
-  light: { canvas: "#f9f9f9", card: "#ffffff", control: "#f2f2f5", sidebar: "#f9f9f9" },
+  dark: { canvas: "#131315", card: "#1b1b1d", control: "#242427", sidebar: "#1b1b1d" },
+  light: { canvas: "#f9f9fb", card: "#ffffff", control: "#f2f2f5", sidebar: "#f9f9fb" },
 };
+// The dark SpaceVibe seed surface before Graphite. A saved theme still holding it moves to the
+// current seed on read, so it keeps the preset and paints the Graphite surface.
+const PRE_GRAPHITE_SPACEVIBE_DARK_SURFACE = "#131313";
 const SPACEVIBE_PRESET_BORDER_ALPHA = 0.1;
 // Workspace redesign (DESIGN.md section 9), dark SpaceVibe preset only. Other packs and the light theme keep their own tones until light
 // values are decided.
 const WORKSPACE_REDESIGN_DARK_TONES = {
-  ring: "#262626",
-  rowHover: "#222224",
-  openItem: "#2c2c2e",
-  terminal: "#171717",
-  mutedText: "#8f8f8f",
+  ring: "#262629",
+  rowHover: "#222225",
+  openItem: "#2c2c2f",
+  terminal: "#171719",
+  mutedText: "#939393",
 } as const;
 
 const CODE_THEME_SEED_PATCH_METADATA: Partial<
@@ -509,13 +514,19 @@ export function normalizeThemeState(value: unknown): ThemeState {
   const translucency = isRecord(state.translucency) ? state.translucency : {};
   const legacyDarkPack = normalizeThemePack(packs.dark, "dark");
   const legacyLightPack = normalizeThemePack(packs.light, "light");
+  const darkCodeThemeId = normalizeCodeThemeId(
+    codeThemeIds.dark ?? legacyDarkPack.codeThemeId,
+    "dark",
+    "codex",
+  );
+  const darkChromeTheme = isRecord(chromeThemes.dark)
+    ? normalizeChromeTheme(chromeThemes.dark, "dark")
+    : isRecord(packs.dark)
+      ? legacyDarkPack.theme
+      : getCodeThemeSeed("codex", "dark");
   return {
     chromeThemes: {
-      dark: isRecord(chromeThemes.dark)
-        ? normalizeChromeTheme(chromeThemes.dark, "dark")
-        : isRecord(packs.dark)
-          ? legacyDarkPack.theme
-          : getCodeThemeSeed("codex", "dark"),
+      dark: movePreGraphiteSpaceVibeSurface(darkChromeTheme, darkCodeThemeId),
       light: isRecord(chromeThemes.light)
         ? normalizeChromeTheme(chromeThemes.light, "light")
         : isRecord(packs.light)
@@ -523,7 +534,7 @@ export function normalizeThemeState(value: unknown): ThemeState {
           : getCodeThemeSeed("codex", "light"),
     },
     codeThemeIds: {
-      dark: normalizeCodeThemeId(codeThemeIds.dark ?? legacyDarkPack.codeThemeId, "dark", "codex"),
+      dark: darkCodeThemeId,
       light: normalizeCodeThemeId(
         codeThemeIds.light ?? legacyLightPack.codeThemeId,
         "light",
@@ -540,6 +551,16 @@ export function normalizeThemeState(value: unknown): ThemeState {
       light: normalizeWindowTranslucency(translucency.light, "light"),
     },
   };
+}
+
+function movePreGraphiteSpaceVibeSurface(theme: ChromeTheme, codeThemeId: string): ChromeTheme {
+  if (
+    codeThemeId !== SPACEVIBE_CODE_THEME_ID ||
+    theme.surface.toLowerCase() !== PRE_GRAPHITE_SPACEVIBE_DARK_SURFACE
+  ) {
+    return theme;
+  }
+  return { ...theme, surface: getCodeThemeSeed(SPACEVIBE_CODE_THEME_ID, "dark").surface };
 }
 
 export function parseStoredThemeState(rawValue: string | null | undefined): ThemeState {
@@ -885,7 +906,7 @@ export function buildThemeCssVariables(
   // The under-surface is reserved for the window body behind the content (see
   // --app-shell-background / --background). Sourcing the sidebar from the primary
   // surface keeps its pure color matching Codex in both light and dark.
-  // SpaceVibe preset: the sidebar sits on its own rail tone (#f9f9f9 / #1b1b1b).
+  // SpaceVibe preset: the sidebar sits on its own rail tone (#f9f9fb / #1b1b1d).
   const sidebarSurface = spaceVibePreset
     ? SPACEVIBE_PRESET_TONES[variant].sidebar
     : readCodexVariable("--color-background-surface");
