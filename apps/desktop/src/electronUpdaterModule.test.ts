@@ -28,6 +28,8 @@ describe("importElectronUpdater", () => {
     const output = execFileSync(process.execPath, ["--input-type=module", "-e", script], {
       cwd: DESKTOP_DIR,
       encoding: "utf8",
+      // Keep the child's warnings out of the run; a failure still carries its stderr.
+      stdio: ["ignore", "pipe", "pipe"],
     });
 
     expect(JSON.parse(output.trim())).toEqual({
@@ -46,6 +48,16 @@ describe("resolveElectronUpdaterModule", () => {
     } as unknown as ElectronUpdaterModule;
 
     expect(resolveElectronUpdaterModule(namespace)).toBe(namespace);
+  });
+
+  it("takes the CommonJS exports on default when the namespace lacks autoUpdater", () => {
+    const commonJsExports = { autoUpdater: {}, BaseUpdater: class {} };
+    const namespace = {
+      default: commonJsExports,
+      BaseUpdater: commonJsExports.BaseUpdater,
+    } as unknown as ElectronUpdaterModule;
+
+    expect(resolveElectronUpdaterModule(namespace)).toBe(commonJsExports);
   });
 
   it("fails loudly when neither the namespace nor its default carries autoUpdater", () => {
