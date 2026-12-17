@@ -178,10 +178,3 @@ export function workspaceRoute(environmentId: string, path = "/"): string {
   if (!isWorkspacePath(path)) throw new Error("Invalid workspace route");
   return `/remote?${new URLSearchParams({ environment: environmentId, path })}`;
 }
-
-export const OPEN_CREATE_PROJECT_EVENT = "spacevibe:open-create-project";
-export function requestCreateProjectDialog(): void {
-  const frame = readWorkspaceFrame();
-  if (frame) frame.controller.createProject();
-  else window.dispatchEvent(new Event(OPEN_CREATE_PROJECT_EVENT));
-}

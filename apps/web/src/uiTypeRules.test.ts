@@ -45,7 +45,6 @@ const ALLOWED_LEGACY_HEAVY_WEIGHTS: Readonly<Record<string, number>> = {
   "components/tasks/TasksView.tsx": 1,
   "components/ui/empty.tsx": 1,
   "components/ui/sheet.tsx": 1,
-  "confirmDialogFallback.ts": 1,
   "routes/__root.tsx": 4,
 };
 

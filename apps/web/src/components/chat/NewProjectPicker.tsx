@@ -1,7 +1,8 @@
 // FILE: NewProjectPicker.tsx
-// Purpose: The "Work in a project" picker of the new-thread page with the "new-project-picker"
-//          switch on. One field takes a search, a pasted path or owner/repo; picking a folder
-//          that is not a project yet waits on the draft until the first send.
+// Purpose: The "Work in a project" picker of the new-thread page. One field takes a search, a
+//          pasted path or owner/repo; picking a folder that is not a project yet waits on the
+//          draft until the first send. With another computer chosen, a pick creates (or clones)
+//          the project on that computer at once.
 // Layer: Chat / empty-state entrypoint
 
 import {
@@ -15,7 +16,8 @@ import {
   type KeyboardEvent,
   type ReactNode,
 } from "react";
-import type { FilesystemBrowseEntry, ProjectId } from "@spacevibe/contracts";
+import type { FilesystemBrowseEntry, ProjectId, SpaceId } from "@spacevibe/contracts";
+import { normalizeProjectDirectoryName } from "@spacevibe/shared/projectDirectoryName";
 
 import { useTranslation } from "~/i18n";
 import {
@@ -27,12 +29,14 @@ import {
   PlusIcon,
   XIcon,
 } from "~/lib/icons";
-import { requestCreateProjectDialog } from "~/lib/hosts/workspaceFrame";
+import { useRemoteProjectCreation } from "~/hooks/useRemoteProjectCreation";
+import { ComputerPicker } from "../hosts/ComputerPicker";
 import { readExecutionContext } from "~/lib/hosts/executionContext";
 import { useGitHubProvisioningAvailable } from "~/lib/githubProvisioningCapability";
 import { PENDING_CLONE_CANCELLING_MESSAGE } from "~/lib/pendingDraftProject";
 import {
   buildPendingClone,
+  defaultCloneDirectoryName,
   folderPickerDetailKey,
   resolveTypedFolderRows,
   type ProjectSuggestion,
@@ -59,7 +63,11 @@ import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
 import { PickerTriggerButton } from "./PickerTriggerButton";
 import { COMPOSER_TILE_LABEL_CLASS_NAME, COMPOSER_TILE_NAME_CLASS_NAME } from "./composerTiles";
 
+/** Marks the surfaces a dropped folder lands on (the picker, the suggestion list). */
+export const FOLDER_DROP_ZONE_ATTRIBUTE = "data-folder-drop-zone";
 const MAX_FOLDER_ROWS = 8;
+function noop(): void {}
+const NO_SUGGESTIONS: readonly ProjectSuggestion[] = [];
 const BROWSE_DEBOUNCE_MS = 120;
 
 export interface NewProjectPickerProps {
@@ -74,18 +82,27 @@ export interface NewProjectPickerProps {
   /** A folder picked by path: becomes the draft's pending project, or selects the project it is. */
   onCreateProjectFromPath?: ((workspaceRoot: string) => void | Promise<void>) | undefined;
   onResetToHome?: (() => void | Promise<void>) | undefined;
-  /** What the draft picked that is not a project yet. */
-  pendingProject: DraftPendingProject | null;
-  onPickPendingProject: (pending: DraftPendingProject) => void;
-  onClearPendingProject: () => void;
+  /**
+   * What the draft picked that is not a project yet. The pending-project props go together; a
+   * picker mounted without them (a Group's container chat) offers projects and folders only.
+   */
+  pendingProject?: DraftPendingProject | null;
+  onPickPendingProject?: ((pending: DraftPendingProject) => void) | undefined;
+  onClearPendingProject?: (() => void) | undefined;
   /** "Add without a chat": creates the pending project at once. */
-  onAddPendingWithoutChat: () => Promise<void>;
+  onAddPendingWithoutChat?: (() => Promise<void>) | undefined;
   /** The running clone's progress line; null when nothing is cloning. */
   cloneProgress?: string | null;
   /** Cancels the running clone; the message and the pick stay. */
   onCancelClone?: (() => void) | undefined;
   /** Folders from the agents' history that are not projects yet. */
-  suggestions: readonly ProjectSuggestion[];
+  suggestions?: readonly ProjectSuggestion[] | undefined;
+  /** The Space a picked folder's project is filed in (null is Void); read when the folder is picked. */
+  resolveSpaceId?: (() => SpaceId | null) | undefined;
+  /** The computer an entry point asked the picker to start on; `id` changes with each request. */
+  requestedComputer?: { readonly id: number; readonly computerId?: string | undefined } | null;
+  /** A folder is being dragged over a drop zone: the field takes the drop highlight. */
+  folderDropActive?: boolean | undefined;
   /** Controlled open state, so the suggestion list can hide while the picker is open. */
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
@@ -110,9 +127,10 @@ type PickerRow =
       disabledReason: string | null;
     }
   | { kind: "changeClone"; key: string }
+  | { kind: "cloneName"; key: string; repository: string; name: string }
   | { kind: "useTyped"; key: string; path: string; display: string }
   | { kind: "create"; key: string; path: string; parentDisplay: string }
-  | { kind: "chooseFolder"; key: string }
+  | { kind: "chooseFolder"; key: string; disabledReason: string | null }
   | { kind: "addWithoutChat"; key: string; disabled: boolean }
   | { kind: "reset"; key: string };
 
@@ -138,7 +156,7 @@ const ROW_DETAIL_CLASS_NAME = "ml-auto min-w-0 shrink truncate text-ui-sm text-m
 export const NewProjectPicker = memo(function NewProjectPicker(props: NewProjectPickerProps) {
   const { t } = useTranslation();
   const {
-    pendingProject,
+    pendingProject = null,
     onPickPendingProject,
     onClearPendingProject,
     onAddPendingWithoutChat,
@@ -158,6 +176,24 @@ export const NewProjectPicker = memo(function NewProjectPicker(props: NewProject
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [cloneParent, setCloneParent] = useState<string | null>(null);
+  // The folder name the user typed for a clone, kept only for the repository it was typed for.
+  const [cloneNameState, setCloneNameState] = useState<{
+    repository: string;
+    name: string;
+  } | null>(null);
+  const [editingCloneName, setEditingCloneName] = useState(false);
+  const [cloneNameDraft, setCloneNameDraft] = useState("");
+  // null is this computer; anything else creates and clones on that computer at once.
+  const [computerId, setComputerId] = useState<string | null>(null);
+  const remoteCreation = useRemoteProjectCreation(computerId);
+  const remote = remoteCreation.remote;
+  const requestedComputerRequestId = props.requestedComputer?.id ?? null;
+  const requestedComputerId = props.requestedComputer?.computerId ?? null;
+  useEffect(() => {
+    if (requestedComputerRequestId !== null && requestedComputerId !== null) {
+      setComputerId(requestedComputerId);
+    }
+  }, [requestedComputerId, requestedComputerRequestId]);
   const [browse, setBrowse] = useState<{
     query: string;
     parentPath: string | null;
@@ -174,6 +210,7 @@ export const NewProjectPicker = memo(function NewProjectPicker(props: NewProject
         setLitIndex(0);
         setErrorMessage(null);
         setCloneParent(null);
+        setEditingCloneName(false);
         setBrowse(null);
       }
     },
@@ -197,21 +234,33 @@ export const NewProjectPicker = memo(function NewProjectPicker(props: NewProject
     [projects],
   );
 
-  const trimmedQuery = deferredQuery.trim();
-  const pathQuery = trimmedQuery.length > 0 && isFilesystemBrowseQuery(trimmedQuery);
-  const githubAvailable = useGitHubProvisioningAvailable();
-  // Never a literal "~": without a home folder the clone waits for a parent the user picks.
-  const effectiveCloneParent = cloneParent ?? homeDir;
-  const typedRepository = useMemo(
-    () => (pathQuery ? null : parseGitHubRepositoryInput(trimmedQuery)),
-    [pathQuery, trimmedQuery],
+  const pendingEnabled = Boolean(
+    onPickPendingProject && onAddPendingWithoutChat && onClearPendingProject,
   );
+  const trimmedQuery = deferredQuery.trim();
+  // On another computer an empty field lists that computer's home folder.
+  const implicitRemoteBrowse = remote && trimmedQuery.length === 0;
+  const browseQuery = implicitRemoteBrowse ? "~/" : trimmedQuery;
+  const pathQuery = browseQuery.length > 0 && isFilesystemBrowseQuery(browseQuery);
+  const localGithubAvailable = useGitHubProvisioningAvailable();
+  const githubAvailable = remote ? remoteCreation.githubAvailable : localGithubAvailable;
+  // Another computer's folders are not abbreviated against this computer's home folder.
+  const displayHome = remote ? null : homeDir;
+  // Never a literal "~" on this computer: without a home folder the clone waits for a parent the
+  // user picks. Another computer expands "~/" itself.
+  const effectiveCloneParent = cloneParent ?? (remote ? "~/" : homeDir);
+  const typedRepository = useMemo(
+    () => (pathQuery || !pendingEnabled ? null : parseGitHubRepositoryInput(trimmedQuery)),
+    [pathQuery, pendingEnabled, trimmedQuery],
+  );
+  const cloneNameOverride =
+    typedRepository && cloneNameState?.repository === typedRepository ? cloneNameState.name : null;
   const cloneCandidate = useMemo(
     () =>
       pathQuery || !effectiveCloneParent
         ? null
-        : buildPendingClone(trimmedQuery, effectiveCloneParent),
-    [effectiveCloneParent, pathQuery, trimmedQuery],
+        : buildPendingClone(trimmedQuery, effectiveCloneParent, cloneNameOverride),
+    [cloneNameOverride, effectiveCloneParent, pathQuery, trimmedQuery],
   );
 
   // Typing a path lists the matching folders live.
@@ -220,32 +269,38 @@ export const NewProjectPicker = memo(function NewProjectPicker(props: NewProject
     let cancelled = false;
     const timer = window.setTimeout(() => {
       const api = readNativeApi();
-      if (!api?.filesystem) return;
-      void api.filesystem
-        .browse(folderBrowseInput(trimmedQuery))
+      const browseFolders = remote
+        ? remoteCreation.browseFolders
+        : api?.filesystem
+          ? (input: ReturnType<typeof folderBrowseInput>) => api.filesystem.browse(input)
+          : undefined;
+      if (!browseFolders) return;
+      void browseFolders(folderBrowseInput(browseQuery))
         .then((result) => {
           if (cancelled) return;
           setBrowse({
-            query: trimmedQuery,
+            query: browseQuery,
             parentPath: result.parentPath,
             entries: result.entries,
           });
         })
         .catch(() => {
           if (cancelled) return;
-          setBrowse({ query: trimmedQuery, parentPath: null, entries: [] });
+          setBrowse({ query: browseQuery, parentPath: null, entries: [] });
         });
     }, BROWSE_DEBOUNCE_MS);
     return () => {
       cancelled = true;
       window.clearTimeout(timer);
     };
-  }, [open, pathQuery, trimmedQuery]);
+  }, [browseQuery, open, pathQuery, remote, remoteCreation.browseFolders]);
 
-  const currentBrowse = pathQuery && browse?.query === trimmedQuery ? browse : null;
+  const currentBrowse = pathQuery && browse?.query === browseQuery ? browse : null;
   const loweredQuery = trimmedQuery.toLowerCase();
-  const separator = preferredPathSeparator(trimmedQuery || homeDir || "/");
+  const separator = preferredPathSeparator(browseQuery || displayHome || "/");
   const hasPending = pendingProject !== null;
+  const suggestions = props.suggestions ?? NO_SUGGESTIONS;
+  const resolveSpaceId = props.resolveSpaceId;
 
   const { rows, missingFolder } = useMemo(() => {
     const next: PickerRow[] = [];
@@ -257,30 +312,46 @@ export const NewProjectPicker = memo(function NewProjectPicker(props: NewProject
         key: "github",
         pending: githubAvailable ? cloneCandidate : null,
         repository: typedRepository,
-        disabledReason: !githubAvailable
-          ? t("workspace:updateTheSpaceVibeServerToAddGitHubProjects")
-          : !effectiveCloneParent
-            ? t("workspace:newProject_homeUnknown")
-            : cloneCandidate
-              ? null
-              : t("workspace:newProject_noMatches"),
+        disabledReason: remote
+          ? !remoteCreation.available
+            ? remoteCreation.unavailableReason
+            : !githubAvailable
+              ? remoteCreation.githubUnavailableReason
+              : cloneCandidate
+                ? null
+                : t("workspace:newProject_noMatches")
+          : !githubAvailable
+            ? t("workspace:updateTheSpaceVibeServerToAddGitHubProjects")
+            : !effectiveCloneParent
+              ? t("workspace:newProject_homeUnknown")
+              : cloneCandidate
+                ? null
+                : t("workspace:newProject_noMatches"),
       });
-      if (githubAvailable) next.push({ kind: "changeClone", key: "change-clone" });
+      if (githubAvailable) {
+        next.push({ kind: "changeClone", key: "change-clone" });
+        next.push({
+          kind: "cloneName",
+          key: "clone-name",
+          repository: typedRepository,
+          name: cloneNameOverride ?? defaultCloneDirectoryName(typedRepository) ?? "",
+        });
+      }
     } else if (pathQuery) {
       const typed = currentBrowse
         ? resolveTypedFolderRows({
-            typedPath: trimmedQuery,
-            hasTrailingSeparator: hasTrailingPathSeparator(trimmedQuery),
+            typedPath: browseQuery,
+            hasTrailingSeparator: hasTrailingPathSeparator(browseQuery),
             parentPath: currentBrowse.parentPath,
             entries: currentBrowse.entries,
           })
         : null;
-      if (typed?.existingFolder) {
+      if (typed?.existingFolder && !implicitRemoteBrowse) {
         next.push({
           kind: "useTyped",
           key: "use-typed",
           path: typed.existingFolder,
-          display: abbreviateHomePath(typed.existingFolder, homeDir),
+          display: abbreviateHomePath(typed.existingFolder, displayHome),
         });
       }
       for (const entry of currentBrowse?.entries.slice(0, MAX_FOLDER_ROWS) ?? []) {
@@ -290,7 +361,7 @@ export const NewProjectPicker = memo(function NewProjectPicker(props: NewProject
           key: `browse:${entry.fullPath}`,
           path: entry.fullPath,
           name: entry.name,
-          parentDisplay: abbreviateHomePath(trimTrailingSeparators(parent), homeDir),
+          parentDisplay: abbreviateHomePath(trimTrailingSeparators(parent), displayHome),
           completable: true,
         });
       }
@@ -300,22 +371,25 @@ export const NewProjectPicker = memo(function NewProjectPicker(props: NewProject
         if (currentBrowse && currentBrowse.entries.length === 0) {
           missing = { parentKnown: typed.createParent !== null };
         }
-        if (typed.createParent) {
+        if (typed.createParent && pendingEnabled) {
           next.push({
             kind: "create",
             key: "create-folder",
-            path: trimTrailingSeparators(expandProjectHomePath(trimmedQuery, homeDir)),
-            parentDisplay: abbreviateHomePath(trimTrailingSeparators(typed.createParent), homeDir),
+            path: trimTrailingSeparators(expandProjectHomePath(trimmedQuery, displayHome)),
+            parentDisplay: abbreviateHomePath(
+              trimTrailingSeparators(typed.createParent),
+              displayHome,
+            ),
           });
         }
       }
-    } else {
+    } else if (!remote) {
       for (const row of projectRows) {
         if (!textFilter || `${row.label} ${row.cwd}`.toLowerCase().includes(loweredQuery)) {
           next.push(row);
         }
       }
-      for (const suggestion of props.suggestions) {
+      for (const suggestion of suggestions) {
         if (
           !textFilter ||
           `${suggestion.name} ${suggestion.root}`.toLowerCase().includes(loweredQuery)
@@ -331,26 +405,41 @@ export const NewProjectPicker = memo(function NewProjectPicker(props: NewProject
         }
       }
     }
-    next.push({ kind: "chooseFolder", key: "choose-folder" });
-    next.push({ kind: "addWithoutChat", key: "add-without-chat", disabled: !hasPending });
-    if (onResetToHome && (props.showResetToHome || isProjectSelectionMode)) {
+    next.push({
+      kind: "chooseFolder",
+      key: "choose-folder",
+      disabledReason: remote && !remoteCreation.available ? remoteCreation.unavailableReason : null,
+    });
+    // Another computer creates at once, so there is nothing pending to add without a chat.
+    if (!remote && pendingEnabled) {
+      next.push({ kind: "addWithoutChat", key: "add-without-chat", disabled: !hasPending });
+    }
+    if (!remote && onResetToHome && (props.showResetToHome || isProjectSelectionMode)) {
       next.push({ kind: "reset", key: "reset" });
     }
     return { rows: next, missingFolder: missing };
   }, [
     cloneCandidate,
+    cloneNameOverride,
     currentBrowse,
+    browseQuery,
+    displayHome,
     effectiveCloneParent,
     githubAvailable,
     hasPending,
-    homeDir,
+    implicitRemoteBrowse,
+    remote,
+    remoteCreation.available,
+    remoteCreation.githubUnavailableReason,
+    remoteCreation.unavailableReason,
     isProjectSelectionMode,
     loweredQuery,
     onResetToHome,
     pathQuery,
     projectRows,
     props.showResetToHome,
-    props.suggestions,
+    suggestions,
+    pendingEnabled,
     t,
     trimmedQuery,
     typedRepository,
@@ -360,6 +449,7 @@ export const NewProjectPicker = memo(function NewProjectPicker(props: NewProject
     () =>
       rows.flatMap((row, index) =>
         (row.kind === "addWithoutChat" && row.disabled) ||
+        (row.kind === "chooseFolder" && row.disabledReason !== null) ||
         (row.kind === "github" && row.disabledReason !== null)
           ? []
           : [index],
@@ -378,8 +468,56 @@ export const NewProjectPicker = memo(function NewProjectPicker(props: NewProject
     setErrorMessage(error instanceof Error ? error.message : fallback);
   }, []);
 
+  // Another computer: the project is created there at once, filed in the Space, and opened.
+  const createOnRemote = useCallback(
+    (path: string, createIfMissing: boolean) => {
+      setBusy(true);
+      setErrorMessage(null);
+      void remoteCreation
+        .createProject({ path, spaceId: resolveSpaceId?.() ?? null, createIfMissing })
+        .then(finish)
+        .catch((error: unknown) =>
+          fail(error, t("workspace:anErrorOccurredWhileAddingTheProject")),
+        );
+    },
+    [fail, finish, remoteCreation, resolveSpaceId, t],
+  );
+
+  // Another computer: clone at once; the strip under the composer shows progress and Cancel.
+  const cloneOnRemote = useCallback(
+    (clone: NonNullable<DraftPendingProject["clone"]>) => {
+      // Closing clears the field; a failed or cancelled clone brings the picker back as it was.
+      const typed = query;
+      const parent = cloneParent;
+      const reopen = (message: string) => {
+        setQuery(typed);
+        setCloneParent(parent);
+        setOpen(true);
+        setErrorMessage(message);
+      };
+      setOpen(false);
+      void remoteCreation
+        .cloneRepository({ ...clone, spaceId: resolveSpaceId?.() ?? null })
+        .then((outcome) => {
+          if (outcome === "cancelled") reopen(t("git:cloneCancelledCheckProjects"));
+        })
+        .catch((error: unknown) => {
+          reopen(
+            error instanceof Error
+              ? error.message
+              : t("workspace:anErrorOccurredWhileAddingTheProject"),
+          );
+        });
+    },
+    [cloneParent, query, remoteCreation, resolveSpaceId, setOpen, t],
+  );
+
   const pickFolderPath = useCallback(
     (path: string) => {
+      if (remote) {
+        createOnRemote(path, false);
+        return;
+      }
       if (!onCreateProjectFromPath) {
         if (onSelectWorkspaceRoot) onSelectWorkspaceRoot(path);
         setOpen(false);
@@ -391,7 +529,16 @@ export const NewProjectPicker = memo(function NewProjectPicker(props: NewProject
         .then(finish)
         .catch((error: unknown) => fail(error, t("workspace:projectPicker_unableToSelectProject")));
     },
-    [fail, finish, onCreateProjectFromPath, onSelectWorkspaceRoot, setOpen, t],
+    [
+      createOnRemote,
+      fail,
+      finish,
+      onCreateProjectFromPath,
+      onSelectWorkspaceRoot,
+      remote,
+      setOpen,
+      t,
+    ],
   );
 
   const chooseFolderWithDialog = useCallback(
@@ -404,7 +551,7 @@ export const NewProjectPicker = memo(function NewProjectPicker(props: NewProject
       setErrorMessage(null);
       let pickedPath: string | null = null;
       try {
-        pickedPath = await api.dialogs.pickFolder();
+        pickedPath = remote ? await remoteCreation.pickFolder() : await api.dialogs.pickFolder();
       } catch (error) {
         fail(error, t("workspace:projectPicker_unableToOpenFolderPicker"));
         return;
@@ -414,7 +561,22 @@ export const NewProjectPicker = memo(function NewProjectPicker(props: NewProject
       if (!pickedPath) return;
       onPicked(pickedPath);
     },
-    [fail, t],
+    [fail, remote, remoteCreation, t],
+  );
+
+  const commitCloneName = useCallback(
+    (repository: string, draft: string) => {
+      const normalized = normalizeProjectDirectoryName(draft);
+      if (!normalized) {
+        setErrorMessage(t("workspace:chooseAValidFolderNameWithoutSlashesReservedDevice"));
+        return;
+      }
+      setErrorMessage(null);
+      setCloneNameState({ repository, name: normalized });
+      setEditingCloneName(false);
+      inputRef.current?.focus();
+    },
+    [t],
   );
 
   const activateRow = useCallback(
@@ -437,7 +599,11 @@ export const NewProjectPicker = memo(function NewProjectPicker(props: NewProject
           return;
         case "github":
           if (!row.pending || row.disabledReason) return;
-          onPickPendingProject(row.pending);
+          if (remote) {
+            if (remoteCreation.cloneProgress === null) cloneOnRemote(row.pending.clone!);
+            return;
+          }
+          onPickPendingProject?.(row.pending);
           setOpen(false);
           return;
         case "useTyped":
@@ -446,18 +612,27 @@ export const NewProjectPicker = memo(function NewProjectPicker(props: NewProject
         case "changeClone":
           void chooseFolderWithDialog(setCloneParent);
           return;
+        case "cloneName":
+          setCloneNameDraft(row.name);
+          setEditingCloneName(true);
+          return;
         case "create":
-          onPickPendingProject({ root: row.path, createFolder: true });
+          if (remote) {
+            createOnRemote(row.path, true);
+            return;
+          }
+          onPickPendingProject?.({ root: row.path, createFolder: true });
           setOpen(false);
           return;
         case "chooseFolder":
+          if (row.disabledReason) return;
           void chooseFolderWithDialog(pickFolderPath);
           return;
         case "addWithoutChat":
           if (row.disabled) return;
           setBusy(true);
           setErrorMessage(null);
-          void onAddPendingWithoutChat()
+          void onAddPendingWithoutChat?.()
             .then(finish)
             .catch((error: unknown) =>
               fail(error, t("workspace:anErrorOccurredWhileAddingTheProject")),
@@ -474,8 +649,12 @@ export const NewProjectPicker = memo(function NewProjectPicker(props: NewProject
     },
     [
       chooseFolderWithDialog,
+      cloneOnRemote,
+      createOnRemote,
       fail,
       finish,
+      remote,
+      remoteCreation.cloneProgress,
       onAddPendingWithoutChat,
       onPickPendingProject,
       onResetToHome,
@@ -510,29 +689,37 @@ export const NewProjectPicker = memo(function NewProjectPicker(props: NewProject
 
   const canPickOtherComputer =
     readExecutionContext()?.controller.capabilities.remoteConnections === true;
-  const computerChip = canPickOtherComputer ? (
-    <button
-      type="button"
-      data-testid="new-project-computer"
-      title={t("workspace:newProject_otherComputers")}
-      className="inline-flex h-5 shrink-0 items-center gap-1 rounded-lg bg-foreground/5 px-2 text-ui-xs font-medium text-[var(--color-text-foreground)] transition-colors hover:bg-foreground/10 dark:bg-foreground/12 dark:hover:bg-foreground/16"
-      onClick={() => {
-        setOpen(false);
-        requestCreateProjectDialog();
-      }}
-    >
-      <DeviceComputerIcon className="size-3.5" aria-hidden />
-      {t("workspace:newProject_thisComputer")}
-    </button>
-  ) : (
-    <span
-      data-testid="new-project-computer"
-      className="inline-flex h-5 shrink-0 items-center gap-1 rounded-lg bg-foreground/5 px-2 text-ui-xs font-medium text-[var(--color-text-foreground)] dark:bg-foreground/12"
-    >
-      <DeviceComputerIcon className="size-3.5" aria-hidden />
-      {t("workspace:newProject_thisComputer")}
-    </span>
-  );
+  const selectComputer = (id: string) => {
+    setComputerId(id === remoteCreation.localId ? null : id);
+    setCloneParent(null);
+    setEditingCloneName(false);
+    setBrowse(null);
+    setLitIndex(0);
+    setErrorMessage(null);
+  };
+  const computerChip =
+    canPickOtherComputer && pendingEnabled && remoteCreation.computers.length > 1 ? (
+      <span data-testid="new-project-computer" className="inline-flex shrink-0">
+        <ComputerPicker
+          computers={remoteCreation.computers}
+          value={remoteCreation.computerId}
+          purpose={t("workspace:newProject_addOnComputer")}
+          onChange={selectComputer}
+          onReconnect={remoteCreation.reconnect}
+          triggerIcon={<DeviceComputerIcon className="size-3.5" aria-hidden />}
+          hideChevron
+          triggerClassName="h-5 shrink-0 gap-1 rounded-lg bg-foreground/5 px-2 text-ui-xs font-medium text-[var(--color-text-foreground)] hover:bg-foreground/10 dark:bg-foreground/12 dark:hover:bg-foreground/16"
+        />
+      </span>
+    ) : (
+      <span
+        data-testid="new-project-computer"
+        className="inline-flex h-5 shrink-0 items-center gap-1 rounded-lg bg-foreground/5 px-2 text-ui-xs font-medium text-[var(--color-text-foreground)] dark:bg-foreground/12"
+      >
+        <DeviceComputerIcon className="size-3.5" aria-hidden />
+        {t("workspace:newProject_thisComputer")}
+      </span>
+    );
 
   const pendingName = pendingProject
     ? (pendingProject.clone?.directoryName ?? basename(pendingProject.root))
@@ -594,7 +781,7 @@ export const NewProjectPicker = memo(function NewProjectPicker(props: NewProject
         );
       }
       case "github": {
-        const target = row.pending ? abbreviateHomePath(row.pending.root, homeDir) : null;
+        const target = row.pending ? abbreviateHomePath(row.pending.root, displayHome) : null;
         return (
           <button
             key={row.key}
@@ -630,6 +817,47 @@ export const NewProjectPicker = memo(function NewProjectPicker(props: NewProject
           </button>
         );
       }
+      case "cloneName":
+        return editingCloneName ? (
+          <div
+            key={row.key}
+            className={cn(ROW_CLASS_NAME, "bg-[var(--color-background-elevated-secondary)]")}
+          >
+            <FolderIcon className={ROW_ICON_CLASS_NAME} aria-hidden />
+            <input
+              autoFocus
+              value={cloneNameDraft}
+              spellCheck={false}
+              autoComplete="off"
+              aria-label={t("workspace:newProject_cloneNameLabel")}
+              data-testid="new-project-clone-name-input"
+              className="font-mono h-full min-w-0 flex-1 bg-transparent text-ui outline-none"
+              onChange={(event) => setCloneNameDraft(event.target.value)}
+              onKeyDown={(event) => {
+                event.stopPropagation();
+                if (event.key === "Enter" && !event.nativeEvent.isComposing) {
+                  event.preventDefault();
+                  commitCloneName(row.repository, cloneNameDraft);
+                } else if (event.key === "Escape") {
+                  event.preventDefault();
+                  setErrorMessage(null);
+                  setEditingCloneName(false);
+                  inputRef.current?.focus();
+                }
+              }}
+            />
+          </div>
+        ) : (
+          <button
+            key={row.key}
+            {...common}
+            data-testid="new-project-clone-name"
+            className={cn(ROW_CLASS_NAME, lit && ROW_LIT_CLASS_NAME)}
+          >
+            <FolderIcon className={ROW_ICON_CLASS_NAME} aria-hidden />
+            <span className="min-w-0 truncate">{t("workspace:newProject_cloneName")}</span>
+          </button>
+        );
       case "changeClone":
         return (
           <button
@@ -662,18 +890,21 @@ export const NewProjectPicker = memo(function NewProjectPicker(props: NewProject
           <button
             key={row.key}
             {...common}
+            disabled={row.disabledReason !== null}
+            title={row.disabledReason ?? undefined}
             data-testid="new-project-choose-folder"
             className={cn(ROW_CLASS_NAME, lit && ROW_LIT_CLASS_NAME)}
           >
             <FolderIcon className={ROW_ICON_CLASS_NAME} aria-hidden />
             <span className="min-w-0 truncate">{t("workspace:newProject_chooseFolder")}</span>
             <span className={ROW_DETAIL_CLASS_NAME}>
-              {t(
-                folderPickerDetailKey({
-                  nativePicker: hasNativeFolderPicker(),
-                  platform: getNavigatorPlatform(),
-                }),
-              )}
+              {row.disabledReason ??
+                t(
+                  folderPickerDetailKey({
+                    nativePicker: hasNativeFolderPicker() && !remote,
+                    platform: getNavigatorPlatform(),
+                  }),
+                )}
             </span>
           </button>
         );
@@ -724,7 +955,11 @@ export const NewProjectPicker = memo(function NewProjectPicker(props: NewProject
   const actionRows = rows.slice(firstActionIndex);
   const nothingListed = listedRows.length === 0;
 
-  const triggerLabel = selectedProject?.label ?? t("workspace:projectPicker_workInProject");
+  // A folder that is not a project (a Group's working folder, a worktree) shows by its name.
+  const triggerLabel =
+    selectedProject?.label ??
+    (props.selectedWorkspaceRoot ? basename(props.selectedWorkspaceRoot) : null) ??
+    t("workspace:projectPicker_workInProject");
   const popoverTrigger = pendingProject ? (
     <PopoverTrigger
       render={
@@ -770,9 +1005,17 @@ export const NewProjectPicker = memo(function NewProjectPicker(props: NewProject
           align={props.align ?? "start"}
           side={props.side ?? "bottom"}
           className="w-[440px] max-w-[calc(100vw-1rem)] [&>[data-slot=popover-viewport]]:p-0"
+          {...(remote ? {} : { [FOLDER_DROP_ZONE_ATTRIBUTE]: "" })}
         >
           <div className="flex w-full min-w-0 flex-col gap-1 p-1" data-testid="new-project-picker">
-            <div className="flex h-8 items-center gap-2 rounded-lg bg-[var(--color-background-control-opaque)] px-3">
+            <div
+              className={cn(
+                "flex h-8 items-center gap-2 rounded-lg border border-transparent bg-[var(--color-background-control-opaque)] px-3",
+                props.folderDropActive &&
+                  !remote &&
+                  "border-[color:var(--color-border-focus)] bg-foreground/6",
+              )}
+            >
               <input
                 ref={inputRef}
                 autoFocus
@@ -786,6 +1029,7 @@ export const NewProjectPicker = memo(function NewProjectPicker(props: NewProject
                 onChange={(event) => {
                   setQuery(event.target.value);
                   setLitIndex(0);
+                  setEditingCloneName(false);
                 }}
                 onKeyDown={handleKeyDown}
               />
@@ -832,11 +1076,13 @@ export const NewProjectPicker = memo(function NewProjectPicker(props: NewProject
           </div>
         </PopoverPopup>
       </Popover>
-      {pendingProject ? (
+      {pendingEnabled && (pendingProject || remoteCreation.cloneProgress !== null) ? (
         <PendingProjectStrip
-          cloneProgress={props.cloneProgress ?? null}
-          onCancelClone={props.onCancelClone}
-          onClear={onClearPendingProject}
+          cloneProgress={remoteCreation.cloneProgress ?? props.cloneProgress ?? null}
+          onCancelClone={
+            remoteCreation.cloneProgress !== null ? remoteCreation.cancelClone : props.onCancelClone
+          }
+          onClear={onClearPendingProject ?? noop}
         />
       ) : null}
     </>

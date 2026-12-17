@@ -64,7 +64,7 @@ const dialogPopupClassName =
 const dialogFooterButtonClassName =
   "[&_[data-slot=button]:not([class*='size-9']):not([class*='size-8']):not([class*='size-7']):not([class*='rounded-full'])]:!h-8 [&_[data-slot=button]:not([class*='size-9']):not([class*='size-8']):not([class*='size-7']):not([class*='rounded-full'])]:!rounded-md";
 
-/** Shared label style for form fields inside dialogs (SpaceEditorDialog, CreateProjectDialog). */
+/** Shared label style for form fields inside dialogs (SpaceEditorDialog, AddProviderAccountDialog). */
 const dialogFieldLabelClassName = "text-ui-sm font-medium text-muted-foreground";
 
 const dialogPanelFieldClassName =

@@ -1,6 +1,6 @@
 // FILE: ProjectSuggestionList.tsx
 // Purpose: The quiet list above the new-thread composer: up to three folders the user's agents
-//          worked in, then a row that opens the project picker. Behind "new-project-picker".
+//          worked in, then a row that opens the project picker.
 // Layer: Chat / empty-state entrypoint
 
 import { memo } from "react";
@@ -11,6 +11,7 @@ import { formatRelativeTimeAgo } from "~/lib/relativeTime";
 import { middleTruncatePath, type ProjectSuggestion } from "~/lib/newProjectPicker";
 import { cn } from "~/lib/utils";
 import { useWorkspacePathsStore } from "../../workspacePathsStore";
+import { FOLDER_DROP_ZONE_ATTRIBUTE } from "./NewProjectPicker";
 
 /** Folders shown before the "Another folder" row. */
 export const PROJECT_SUGGESTION_LIST_ROWS = 3;
@@ -26,6 +27,8 @@ export const ProjectSuggestionList = memo(function ProjectSuggestionList(props: 
   hidden: boolean;
   onPick: (root: string) => void;
   onOpenPicker: () => void;
+  /** A folder is being dragged over the list: it takes the drop highlight. */
+  dropActive?: boolean;
 }) {
   const { t } = useTranslation();
   const homeDir = useWorkspacePathsStore((state) => state.homeDir);
@@ -38,7 +41,12 @@ export const ProjectSuggestionList = memo(function ProjectSuggestionList(props: 
       data-testid="project-suggestion-list"
       aria-hidden={props.hidden || undefined}
       inert={props.hidden}
-      className={cn("flex w-full flex-col pb-2", props.hidden && "invisible")}
+      {...{ [FOLDER_DROP_ZONE_ATTRIBUTE]: "" }}
+      className={cn(
+        "flex w-full flex-col rounded-lg border border-transparent pb-2",
+        props.hidden && "invisible",
+        props.dropActive && "border-[color:var(--color-border-focus)] bg-foreground/6",
+      )}
     >
       {rows.map((suggestion) => {
         const picked = props.pickedRoot === suggestion.root;

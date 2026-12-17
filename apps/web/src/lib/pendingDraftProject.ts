@@ -98,7 +98,7 @@ export function cancelPendingDraftProject(threadId: ThreadId): boolean {
   return true;
 }
 
-/** Clones the pending repository through the Create project dialog's local clone path. */
+/** Clones the pending repository through the shared local clone path. */
 async function cloneProjectForPendingDraft(
   api: NativeApi,
   threadId: ThreadId,

@@ -52,8 +52,8 @@ function watchRendererGone(ownerWindow: BrowserWindow, onGone: () => void): () =
 
 /**
  * Asks the owner window's renderer to show the in-app confirm and resolves with its answer. With
- * no ready window (missing, destroyed, no ack in time) or the renderer's `in-app-confirm` switch
- * off, the native box answers instead, so the native path stays the default.
+ * no ready window (missing, destroyed, no ack in time, reload or crash), the native box answers
+ * instead.
  */
 export async function confirmInDesktop(
   input: string | ConfirmRequest,

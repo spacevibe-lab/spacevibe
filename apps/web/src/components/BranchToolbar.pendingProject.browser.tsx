@@ -1,5 +1,5 @@
 // FILE: BranchToolbar.pendingProject.browser.tsx
-// Purpose: With the "new-project-picker" flow a draft can hold a folder that is not a project
+// Purpose: With the New project picker a draft can hold a folder that is not a project
 //          yet. The branch line may show that folder's branch, but no git command may write in it
 //          (or in the draft's old project) before the first message creates the project.
 // Layer: Web browser tests

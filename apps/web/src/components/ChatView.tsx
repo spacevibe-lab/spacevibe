@@ -244,7 +244,11 @@ import {
   type SplitViewPanePanelState,
 } from "../splitViewStore";
 import { useStore } from "../store";
-import { useCreateProjectDialogStore } from "../createProjectDialogStore";
+import { isElectron } from "../env";
+import { useWindowFolderDrop } from "../hooks/useWindowFolderDrop";
+import { FOLDER_DROP_ZONE_ATTRIBUTE } from "./chat/NewProjectPicker";
+import { useOpenNewProjectPicker } from "../hooks/useOpenNewProjectPicker";
+import { useNewProjectPickerRequestStore } from "../newProjectPickerRequestStore";
 import { useLatestProjectStore } from "../latestProjectStore";
 import { useSpacesUiStore } from "../spacesUiStore";
 import { isOrdinarySpaceProject } from "../lib/spaces";
@@ -5350,12 +5354,17 @@ export default function ChatView({
     setComposerDraftProviderModelOptions,
     threadId,
   ]);
+  // The Space and computer an entry point asked for, while this page is the one it opened.
+  const pickerRequest = useNewProjectPickerRequestStore((store) =>
+    store.request?.threadId === threadId ? store.request : null,
+  );
   const {
     onEnvModeChange,
     handleResetWorkspaceToHome,
     handleSelectWorkspaceRoot,
     handleSelectProjectForEmptyDraft,
     handleCreateProjectFromPickerPath,
+    resolvePickSpaceId,
     handlePickPendingProject,
     handleClearPendingProject,
     handleAddPendingProjectWithoutChat,
@@ -5375,28 +5384,48 @@ export default function ChatView({
     composerEditorRef,
     scheduleComposerFocus,
     newChatDefault,
+    ...(pickerRequest?.spaceId !== undefined ? { spaceId: pickerRequest.spaceId } : {}),
   });
-  // New-project flow (behind the "new-project-picker" switch): suggestions above the composer,
-  // and the picker's open state, which hides them.
-  const newProjectFlowEnabled =
-    DEV_SWITCHES_AVAILABLE &&
-    featureFlags["new-project-picker"] &&
-    isCenteredEmptyLanding &&
-    isLocalDraftThread &&
-    !isGroupContainer;
+  // New-project flow: suggestions above the composer, and the picker's open state, which hides
+  // them.
+  const newProjectFlowEnabled = isCenteredEmptyLanding && isLocalDraftThread && !isGroupContainer;
   const projectSuggestions = useProjectSuggestions(newProjectFlowEnabled);
   const [projectPickerOpen, setProjectPickerOpen] = useState(false);
-  // A picked folder waits on the draft only while the switch is on: with it off nothing shows it
-  // and the first send would still create a project, so the stale pick is dropped.
-  const newProjectSwitchOn = DEV_SWITCHES_AVAILABLE && featureFlags["new-project-picker"];
-  const hasStalePendingProject = draftPendingProject !== null && !newProjectSwitchOn;
+  // An entry point (sidebar "+", ⌘K, a keybinding) asked for this page's picker to be open.
+  const markPickerRequestOpened = useNewProjectPickerRequestStore((store) => store.markOpened);
+  const pickerRequestToOpen =
+    pickerRequest && !pickerRequest.opened && newProjectFlowEnabled ? pickerRequest.id : null;
   useEffect(() => {
-    if (hasStalePendingProject) {
-      useComposerDraftStore.getState().setDraftPendingProject(threadId, null);
-    }
-  }, [hasStalePendingProject, threadId]);
+    if (pickerRequestToOpen === null) return;
+    setProjectPickerOpen(true);
+    markPickerRequestOpened(pickerRequestToOpen);
+  }, [markPickerRequestOpened, pickerRequestToOpen]);
+  // A folder dropped on the open picker or on the suggestion list is picked like "Choose a
+  // folder…" (desktop only, where the dropped item carries its path). Drops anywhere else, such as
+  // files onto the composer, keep their own meaning.
+  const isFolderDropTarget = useWindowFolderDrop({
+    enabled: isElectron && newProjectFlowEnabled,
+    scope: (target) =>
+      target instanceof Element && target.closest(`[${FOLDER_DROP_ZONE_ATTRIBUTE}]`) !== null,
+    onFolder: (dropped) => {
+      setProjectPickerOpen(false);
+      handleCreateProjectFromPickerPath(dropped).catch((error: unknown) => {
+        toastManager.add({
+          type: "error",
+          title: "Could not use that folder",
+          description: error instanceof Error ? error.message : "Try again.",
+        });
+      });
+    },
+    onError: (message) => toastManager.add({ type: "error", title: message }),
+  });
   const newProjectFlow = newProjectFlowEnabled
     ? {
+        folderDropActive: isFolderDropTarget,
+        resolveSpaceId: resolvePickSpaceId,
+        requestedComputer: pickerRequest
+          ? { id: pickerRequest.id, computerId: pickerRequest.computerId }
+          : null,
         pendingProject: draftPendingProject,
         onPickPendingProject: handlePickPendingProject,
         onClearPendingProject: handleClearPendingProject,
@@ -5836,6 +5865,7 @@ export default function ChatView({
   });
   // Header "New thread" opens a chat in the current project. Home falls back to the
   // most recently used ordinary project in the active Space.
+  const openNewProjectPicker = useOpenNewProjectPicker();
   const onNewThreadFromHeader = useStableCallback(() => {
     const state = useStore.getState();
     if (!state.threadsHydrated) return;
@@ -5854,7 +5884,7 @@ export default function ChatView({
         createProjectLastActivityAtSelector()(state),
       );
     if (!targetProjectId) {
-      useCreateProjectDialogStore.getState().setOpen(true);
+      void openNewProjectPicker();
       return;
     }
     // Only a terminal joins the workspace on screen.
@@ -6475,7 +6505,7 @@ export default function ChatView({
       data-chat-composer-slot=""
       data-empty-landing-composer-block={isCenteredEmptyLanding ? "true" : undefined}
     >
-      {draftPendingProject && newProjectSwitchOn && !pendingProjectStripInContextRow ? (
+      {draftPendingProject && !pendingProjectStripInContextRow ? (
         // The picked folder's strip normally sits in the context row under the composer; where
         // that row is not drawn, the pick still shows here, with its clear button.
         <ComposerColumnFrame>
@@ -6494,6 +6524,7 @@ export default function ChatView({
             suggestions={projectSuggestions}
             pickedRoot={draftPendingProject?.root ?? null}
             hidden={projectPickerOpen}
+            dropActive={isFolderDropTarget}
             onPick={(root) => {
               void handleCreateProjectFromPickerPath(root);
             }}

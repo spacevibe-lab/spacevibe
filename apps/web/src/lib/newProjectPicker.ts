@@ -1,9 +1,10 @@
 // FILE: newProjectPicker.ts
-// Purpose: Pure helpers for the new-thread project picker behind the "new-project-picker" switch:
+// Purpose: Pure helpers for the new-thread project picker:
 //          which scanned folders to suggest, how a path is shortened, and what a typed
 //          owner/repo or GitHub URL turns into.
 // Layer: Web logic
 // Exports: ProjectSuggestion, buildProjectSuggestions, middleTruncatePath, buildPendingClone,
+//          defaultCloneDirectoryName,
 //          folderPickerDetailKey, resolveTypedFolderRows
 
 import type { ProjectImportProject } from "@spacevibe/contracts";
@@ -79,15 +80,27 @@ export function splitDisplayPath(display: string): { parent: string; name: strin
     : { parent: trimmed.slice(0, index + 1), name: trimmed.slice(index + 1) };
 }
 
-/** The pending project a typed owner/repo or GitHub URL stands for, or null for anything else. */
+/** The folder name a repository clones into by default (its name), or null when it is not valid. */
+export function defaultCloneDirectoryName(repository: string): string | null {
+  return normalizeProjectDirectoryName(repository.slice(repository.indexOf("/") + 1));
+}
+
+/**
+ * The pending project a typed owner/repo or GitHub URL stands for, or null for anything else.
+ * `directoryNameOverride` is the folder name the user typed instead of the repository's name; it
+ * must pass the same check, or there is no clone.
+ */
 export function buildPendingClone(
   query: string,
   destinationParent: string,
+  directoryNameOverride?: string | null,
 ): (DraftPendingProject & { clone: NonNullable<DraftPendingProject["clone"]> }) | null {
   const repository = parseGitHubRepositoryInput(query);
   if (!repository) return null;
-  const repositoryName = repository.slice(repository.indexOf("/") + 1);
-  const directoryName = normalizeProjectDirectoryName(repositoryName);
+  const directoryName =
+    directoryNameOverride == null
+      ? defaultCloneDirectoryName(repository)
+      : normalizeProjectDirectoryName(directoryNameOverride);
   if (!directoryName) return null;
   return {
     root: joinProjectPath(destinationParent, directoryName),

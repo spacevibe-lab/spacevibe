@@ -62,6 +62,7 @@ import {
 import { render } from "vitest-browser-react";
 
 import { type ComposerImageAttachment, useComposerDraftStore } from "../composerDraftStore";
+import { useNewProjectPickerRequestStore } from "../newProjectPickerRequestStore";
 import {
   AUTO_SCROLL_BOTTOM_THRESHOLD_PX,
   getScrollContainerDistanceFromBottom,
@@ -77,7 +78,6 @@ import {
 import { extractTrailingBrowserAnnotations } from "../lib/browserAnnotations";
 import { isMacNavigatorPlatform, randomUUID } from "../lib/utils";
 import { STARRED_MODELS_STORAGE_KEY } from "../lib/starredModels";
-import { setFeatureFlagEnabled } from "../featureFlags";
 import { readNativeApi } from "../nativeApi";
 import { DEFAULT_THEME_STATE, getCodeThemeSeed } from "~/theme/theme.logic";
 import { emitWsTransportState } from "../wsTransportEvents";
@@ -796,6 +796,15 @@ function withActiveHomeChatThread(snapshot: OrchestrationReadModel): Orchestrati
     threads: snapshotWithHomeProject.threads.map((thread) =>
       thread.id === THREAD_ID ? { ...thread, projectId: HOME_PROJECT_ID } : thread,
     ),
+  };
+}
+
+// A home folder and chat root, which opening a new home chat (and so adding a project) needs.
+function configureHomeFolders(nextFixture: TestFixture): void {
+  nextFixture.welcome = {
+    ...nextFixture.welcome,
+    homeDir: "/Users/tester",
+    chatWorkspaceRoot: "/Users/tester/Documents/SpaceVibe",
   };
 }
 
@@ -4599,7 +4608,38 @@ describe("ChatView transcript geometry (full app)", () => {
     }
   });
 
-  it("creates a project in the rail Space whose Add project button was clicked", async () => {
+  it("opens its picker when an entry asks for it and files the pick in the Space it named", async () => {
+    const spaceId = SpaceId.makeUnsafe("space-asked-by-the-entry");
+    useSpacesUiStore.getState().setActiveSpaceId(null);
+    const restoreFolderApi = installNewFolderNativeApi({ pickedPath: "/repo/asked-for" });
+    useComposerDraftStore.getState().setProjectDraftThreadId(PROJECT_ID, THREAD_ID);
+    const mounted = await mountChatView({
+      viewport: DEFAULT_VIEWPORT,
+      snapshot: createDraftOnlySnapshot(),
+    });
+    try {
+      await expect.element(page.getByTestId("project-picker-trigger")).toBeInTheDocument();
+      expect(page.getByTestId("new-project-picker").elements()).toHaveLength(0);
+
+      useNewProjectPickerRequestStore.getState().open({ threadId: THREAD_ID, spaceId });
+      await expect.element(page.getByTestId("new-project-picker")).toBeVisible();
+
+      await page.getByText("Choose a folder…").click();
+      // The Space the entry named files the project, not the Space that is active.
+      await vi.waitFor(() =>
+        expect(
+          useComposerDraftStore.getState().getDraftThread(THREAD_ID)?.pendingProject,
+        ).toMatchObject({ root: "/repo/asked-for", spaceId }),
+      );
+      expect(hasDispatchedCommandType("project.create")).toBe(false);
+    } finally {
+      restoreFolderApi();
+      await mounted.cleanup();
+      useNewProjectPickerRequestStore.setState({ request: null });
+    }
+  });
+
+  it("opens the picker for the rail Space whose Add project button was clicked and files the pick there", async () => {
     const currentSpaceId = SpaceId.makeUnsafe("rail-current");
     const destinationSpaceId = SpaceId.makeUnsafe("rail-destination");
     const snapshot = createSnapshotForTargetUser({
@@ -4607,6 +4647,7 @@ describe("ChatView transcript geometry (full app)", () => {
       targetText: "Rail create",
     });
     useSpacesUiStore.getState().setActiveSpaceId(currentSpaceId);
+    const restoreFolderApi = installNewFolderNativeApi({ pickedPath: "/repo/rail-created" });
     const mounted = await mountChatView({
       viewport: DEFAULT_VIEWPORT,
       snapshot: {
@@ -4636,18 +4677,27 @@ describe("ChatView transcript geometry (full app)", () => {
         "Destination Space header missing",
       );
       header.querySelector<HTMLButtonElement>('button[aria-label="Add project"]')!.click();
-      await page.getByLabelText("Project folder path").fill("/repo/rail-created");
-      await page.getByRole("button", { name: "Create project", exact: true }).click();
-      await vi.waitFor(() => {
-        const request = wsRequests.find(
-          (request) =>
-            request._tag === ORCHESTRATION_WS_METHODS.dispatchCommand &&
-            "command" in request &&
-            (request.command as { workspaceRoot?: string })?.workspaceRoot === "/repo/rail-created",
-        );
-        expect((request?.command as { spaceId?: string })?.spaceId).toBe(destinationSpaceId);
-      });
+      const draftPath = await waitForURL(
+        mounted.router,
+        (path) => UUID_ROUTE_RE.test(path),
+        "Add project should land on a new-thread page.",
+      );
+      const draftId = ThreadId.makeUnsafe(draftPath.slice(1));
+      await expect.element(page.getByTestId("new-project-picker")).toBeVisible();
+
+      await page.getByText("Choose a folder…").click();
+      // The Space of the header that was clicked, not the active one, files the project.
+      await vi.waitFor(() =>
+        expect(
+          useComposerDraftStore.getState().getDraftThread(draftId)?.pendingProject,
+        ).toMatchObject({
+          root: "/repo/rail-created",
+          spaceId: destinationSpaceId,
+        }),
+      );
+      expect(hasDispatchedCommandType("project.create")).toBe(false);
     } finally {
+      restoreFolderApi();
       await mounted.cleanup();
       useSpacesUiStore.getState().setActiveSpaceId(null);
       useRailShellStore.getState().closeSpacesProject();
@@ -4767,7 +4817,7 @@ describe("ChatView transcript geometry (full app)", () => {
           newChat: vi.fn(),
           createChat: vi.fn(),
           openTerminal: vi.fn(),
-          browseFolders: vi.fn(),
+          browseFolders: vi.fn(async () => ({ parentPath: "/remote/", entries: [] })),
           openProject: vi.fn(),
           recover: vi.fn(),
         },
@@ -4785,12 +4835,11 @@ describe("ChatView transcript geometry (full app)", () => {
         "Remote destination Space header missing",
       );
       header.querySelector<HTMLButtonElement>('button[aria-label="Add project"]')!.click();
-      // The dialog focuses the name field on the next frame, which closes an open picker.
-      await expect.element(page.getByRole("textbox", { name: "Project name" })).toHaveFocus();
-      await page.getByRole("button", { name: "Project computer: This computer" }).click();
+      await expect.element(page.getByTestId("new-project-picker")).toBeVisible();
+      await page.getByTestId("new-project-computer").getByRole("button").click();
       await page.getByRole("menuitem", { name: /Remote test computer/ }).click();
-      await page.getByLabelText("Project folder path").fill(workspaceRoot);
-      await page.getByRole("button", { name: "Create project", exact: true }).click();
+      await page.getByTestId("new-project-search").fill(workspaceRoot);
+      await page.getByTestId("new-project-create-folder").click();
       await vi.waitFor(() =>
         expect(createProject).toHaveBeenCalledWith(expect.objectContaining({ workspaceRoot })),
       );
@@ -11382,7 +11431,76 @@ describe("ChatView transcript geometry (full app)", () => {
     }
   });
 
-  it("opens project creation from the Home tab strip when no project is available", async () => {
+  it("opens a new thread with the picker from the palette's Add project", async () => {
+    const mounted = await mountChatView({
+      viewport: DEFAULT_VIEWPORT,
+      snapshot: withHomeChatProject(
+        createSnapshotForTargetUser({
+          targetMessageId: "msg-user-palette-add-project" as MessageId,
+          targetText: "palette add project",
+        }),
+      ),
+      configureFixture: configureHomeFolders,
+    });
+    try {
+      await page.getByRole("button", { name: /^Search/ }).click();
+      await page.getByPlaceholder("Search chats or run a command").fill("Add project");
+      await page.getByRole("option", { name: /^Add project/ }).click();
+      await waitForURL(
+        mounted.router,
+        (path) => UUID_ROUTE_RE.test(path),
+        "The palette's Add project should land on a new-thread page.",
+      );
+      await expect.element(page.getByTestId("new-project-picker")).toBeVisible();
+    } finally {
+      await mounted.cleanup();
+    }
+  });
+
+  it("opens a new thread with the picker from the Add project shortcut", async () => {
+    const mounted = await mountChatView({
+      viewport: DEFAULT_VIEWPORT,
+      snapshot: withHomeChatProject(
+        createSnapshotForTargetUser({
+          targetMessageId: "msg-user-shortcut-add-project" as MessageId,
+          targetText: "shortcut add project",
+        }),
+      ),
+      configureFixture: (nextFixture) => {
+        configureHomeFolders(nextFixture);
+        nextFixture.serverConfig = {
+          ...nextFixture.serverConfig,
+          keybindings: [
+            {
+              command: "sidebar.addProject",
+              shortcut: {
+                key: "o",
+                metaKey: false,
+                ctrlKey: false,
+                shiftKey: true,
+                altKey: false,
+                modKey: true,
+              },
+            },
+          ],
+        };
+      },
+    });
+    try {
+      await waitForServerConfigToApply();
+      await dispatchConfiguredShortcutWhenReady(window, { key: "o", shiftKey: true });
+      await waitForURL(
+        mounted.router,
+        (path) => UUID_ROUTE_RE.test(path),
+        "The Add project shortcut should land on a new-thread page.",
+      );
+      await expect.element(page.getByTestId("new-project-picker")).toBeVisible();
+    } finally {
+      await mounted.cleanup();
+    }
+  });
+
+  it("opens a new thread with the picker from the Home tab strip when no project is available", async () => {
     enableOpenThreadTabs();
     const snapshot = withActiveHomeChatThread(
       createSnapshotForTargetUser({
@@ -11396,12 +11514,11 @@ describe("ChatView transcript geometry (full app)", () => {
         ...snapshot,
         projects: snapshot.projects.filter((project) => project.kind !== "project"),
       },
+      configureFixture: configureHomeFolders,
     });
     try {
       await page.getByRole("button", { name: "New thread in this workspace" }).click();
-      await expect
-        .element(page.getByRole("heading", { name: "Create project" }))
-        .toBeInTheDocument();
+      await expect.element(page.getByTestId("new-project-picker")).toBeVisible();
     } finally {
       await mounted.cleanup();
     }
@@ -11485,7 +11602,7 @@ describe("ChatView transcript geometry (full app)", () => {
     }
   });
 
-  it("opens Add project when the global New thread action has no usable project target", async () => {
+  it("opens a new thread with the picker when the global New thread action has no usable project target", async () => {
     useLatestProjectStore.setState({ latestProjectId: PROJECT_ID });
     const snapshot = withActiveHomeChatThread(
       createSnapshotForTargetUser({
@@ -11499,24 +11616,24 @@ describe("ChatView transcript geometry (full app)", () => {
         ...snapshot,
         projects: snapshot.projects.filter((project) => project.kind !== "project"),
       },
+      configureFixture: configureHomeFolders,
     });
 
     try {
-      const initialPath = mounted.router.state.location.pathname;
       const newThreadButton = page.getByRole("button", { name: "New thread", exact: true });
       await expect.element(newThreadButton).toBeInTheDocument();
       await newThreadButton.click();
 
+      await expect.element(page.getByTestId("new-project-picker")).toBeVisible();
       await expect
         .element(page.getByRole("heading", { name: "Create project" }))
-        .toBeInTheDocument();
-      expect(mounted.router.state.location.pathname).toBe(initialPath);
+        .not.toBeInTheDocument();
     } finally {
       await mounted.cleanup();
     }
   });
 
-  it("does not open Add project before project hydration completes", async () => {
+  it("does not open the picker before project hydration completes", async () => {
     useLatestProjectStore.setState({ latestProjectId: PROJECT_ID });
     const mounted = await mountChatView({
       viewport: DEFAULT_VIEWPORT,
@@ -11547,9 +11664,7 @@ describe("ChatView transcript geometry (full app)", () => {
       await newThreadButton.click();
       await waitForLayout();
 
-      await expect
-        .element(page.getByRole("heading", { name: "Create project" }))
-        .not.toBeInTheDocument();
+      await expect.element(page.getByTestId("new-project-picker")).not.toBeInTheDocument();
       expect(mounted.router.state.location.pathname).toBe(initialPath);
     } finally {
       await mounted.cleanup();
@@ -11589,37 +11704,20 @@ describe("ChatView transcript geometry (full app)", () => {
 
       const projectPickerTrigger = page.getByTestId("project-picker-trigger");
       await expect.element(projectPickerTrigger).toHaveTextContent("project");
-      const inlineResetButton = page.getByTestId("project-picker-reset-trigger");
       // Opening the draft autofocuses the composer on a later frame; let that settle so it
-      // cannot steal focus back between focusing the trigger and pressing Tab.
+      // cannot steal focus back between focusing the trigger and opening it.
       await vi.waitFor(() => {
         expect(page.getByTestId("composer-editor").element().contains(document.activeElement)).toBe(
           true,
         );
       });
       projectPickerTrigger.element().focus();
-      await userEvent.keyboard("{Tab}");
-      await vi.waitFor(() => {
-        expect(document.activeElement).toBe(inlineResetButton.element());
-      });
-      await userEvent.keyboard("{Shift>}{Tab}{/Shift}");
-      await vi.waitFor(() => {
-        expect(document.activeElement).toBe(projectPickerTrigger.element());
-      });
       await userEvent.keyboard("{Enter}");
 
-      await expect.element(page.getByText("New project")).toBeInTheDocument();
+      await expect.element(page.getByText("Choose a folder…")).toBeInTheDocument();
       await expect.element(page.getByText("Don't work in a project")).toBeInTheDocument();
-      await expect.element(page.getByText(/Folders on this/)).not.toBeInTheDocument();
 
-      const currentProjectOption = await waitForElement(
-        () =>
-          Array.from(document.querySelectorAll<HTMLElement>('[data-slot="combobox-item"]')).find(
-            (item) => item.textContent?.trim() === "project",
-          ) ?? null,
-        "Unable to find current project option.",
-      );
-      currentProjectOption.click();
+      await page.getByTestId("new-project-row").filter({ hasText: "project" }).click();
       await vi.waitFor(
         () => {
           expect(useComposerDraftStore.getState().getDraftThread(newThreadId)).toMatchObject({
@@ -11633,7 +11731,7 @@ describe("ChatView transcript geometry (full app)", () => {
       );
 
       await projectPickerTrigger.click();
-      await page.getByText("other", { exact: true }).click();
+      await page.getByTestId("new-project-row").filter({ hasText: "other" }).click();
 
       await vi.waitFor(
         () => {
@@ -11677,13 +11775,13 @@ describe("ChatView transcript geometry (full app)", () => {
       const newThreadId = newThreadPath.slice(1) as ThreadId;
 
       await page.getByTestId("project-picker-trigger").click();
-      const searchInput = page.getByPlaceholder("Search projects");
+      const searchInput = page.getByTestId("new-project-search");
       await vi.waitFor(() => {
         expect(document.activeElement).toBe(searchInput.element());
       });
 
       await searchInput.fill("oth");
-      await userEvent.keyboard("{ArrowDown}{Enter}");
+      await userEvent.keyboard("{Enter}");
 
       await vi.waitFor(() => {
         expect(useComposerDraftStore.getState().getDraftThread(newThreadId)).toMatchObject({
@@ -11781,14 +11879,7 @@ describe("ChatView transcript geometry (full app)", () => {
         );
 
         await page.getByTestId("workspace-picker-trigger").click();
-        const projectFolderOption = await waitForElement(
-          () =>
-            Array.from(document.querySelectorAll<HTMLElement>('[data-slot="combobox-item"]')).find(
-              (item) => item.textContent?.trim() === "project",
-            ) ?? null,
-          "Unable to find the reference folder option.",
-        );
-        projectFolderOption.click();
+        await page.getByTestId("new-project-row").filter({ hasText: "project" }).click();
         await vi.waitFor(
           () => {
             expect(useComposerDraftStore.getState().getDraftThread(newThreadId)).toMatchObject({
@@ -12103,36 +12194,19 @@ describe("ChatView transcript geometry (full app)", () => {
       expect(document.activeElement).toBe(composerEditor);
       const projectPickerTrigger = page.getByTestId("project-picker-trigger");
       await expect.element(projectPickerTrigger).toBeInTheDocument();
-      const resetProjectButton = page.getByTestId("project-picker-reset-trigger");
-      const settledComposerEditor = composerEditor;
-      await projectPickerTrigger.hover();
-      await waitForLayout();
-
-      const originalRequestAnimationFrame = window.requestAnimationFrame;
-      let frameRequestCount = 0;
-      window.requestAnimationFrame = (callback) => {
-        frameRequestCount += 1;
-        return originalRequestAnimationFrame(callback);
-      };
-      try {
-        await resetProjectButton.click();
-        await vi.waitFor(
-          () => {
-            expect(useComposerDraftStore.getState().getDraftThread(newThreadId)).toMatchObject({
-              projectId: HOME_PROJECT_ID,
-              envMode: "local",
-              branch: null,
-              worktreePath: null,
-            });
-          },
-          { timeout: 8_000, interval: 16 },
-        );
-      } finally {
-        window.requestAnimationFrame = originalRequestAnimationFrame;
-      }
-
-      expect(frameRequestCount).toBe(0);
-      expect(document.activeElement).toBe(settledComposerEditor);
+      await projectPickerTrigger.click();
+      await page.getByTestId("new-project-reset").click();
+      await vi.waitFor(
+        () => {
+          expect(useComposerDraftStore.getState().getDraftThread(newThreadId)).toMatchObject({
+            projectId: HOME_PROJECT_ID,
+            envMode: "local",
+            branch: null,
+            worktreePath: null,
+          });
+        },
+        { timeout: 8_000, interval: 16 },
+      );
       await expect.element(page.getByText("Don't work in a project")).not.toBeInTheDocument();
       await expect.element(page.getByTestId("workspace-picker-trigger")).toBeInTheDocument();
     } finally {
@@ -12180,14 +12254,7 @@ describe("ChatView transcript geometry (full app)", () => {
       await expect.element(workspacePickerTrigger).toBeInTheDocument();
       await workspacePickerTrigger.click();
 
-      const projectOption = await waitForElement(
-        () =>
-          Array.from(document.querySelectorAll<HTMLElement>('[data-slot="combobox-item"]')).find(
-            (item) => item.textContent?.trim() === "project",
-          ) ?? null,
-        "Unable to find existing project option.",
-      );
-      projectOption.click();
+      await page.getByTestId("new-project-row").filter({ hasText: "project" }).click();
 
       await vi.waitFor(
         () => {
@@ -12207,495 +12274,64 @@ describe("ChatView transcript geometry (full app)", () => {
     }
   });
 
-  it("creates and selects a new project from an empty project draft without navigating away", async () => {
+  it("opens a new thread with the New project picker from the sidebar and adds the folder without a chat", async () => {
+    const restoreFolderApi = installNewFolderNativeApi({ pickedPath: "/repo/new-project" });
     const mounted = await mountChatView({
       viewport: DEFAULT_VIEWPORT,
-      snapshot: createSnapshotForTargetUser({
-        targetMessageId: "msg-user-project-picker-new-test" as MessageId,
-        targetText: "project picker new test",
-      }),
-    });
-    const previousNativeApi = window.nativeApi;
-    const wsNativeApi = readNativeApi();
-    expect(wsNativeApi).toBeDefined();
-    const pickFolder = vi.fn(async () => "/repo/new-project");
-    let createdProjectId: ProjectId | null = null;
-    const dispatchCommand = vi.fn(async (command: unknown) => {
-      wsRequests.push({
-        _tag: ORCHESTRATION_WS_METHODS.dispatchCommand,
-        command,
-      });
-      if (recordProjectCreateCommand(command)) {
-        if (command && typeof command === "object" && "projectId" in command) {
-          createdProjectId = command.projectId as ProjectId;
-        }
-        return { sequence: fixture.snapshot.snapshotSequence };
-      }
-      return { sequence: fixture.snapshot.snapshotSequence + 1 };
-    });
-    Object.defineProperty(window, "nativeApi", {
-      configurable: true,
-      value: {
-        ...wsNativeApi,
-        dialogs: {
-          ...wsNativeApi?.dialogs,
-          pickFolder,
-        },
-        orchestration: {
-          ...wsNativeApi?.orchestration,
-          dispatchCommand,
-          getShellSnapshot: vi.fn(async () => createShellSnapshotFromReadModel(fixture.snapshot)),
-        },
-      },
-    });
-
-    try {
-      const newThreadButton = page.getByLabelText("Create new thread in Project");
-      await expect.element(newThreadButton).toBeInTheDocument();
-      await newThreadButton.click();
-
-      const newThreadPath = await waitForURL(
-        mounted.router,
-        (path) => UUID_ROUTE_RE.test(path),
-        "Route should have changed to a new draft thread UUID.",
-      );
-      const newThreadId = newThreadPath.slice(1) as ThreadId;
-
-      const projectPickerTrigger = page.getByTestId("project-picker-trigger");
-      await expect.element(projectPickerTrigger).toBeInTheDocument();
-      await projectPickerTrigger.click();
-      await page.getByText("New project").click();
-      await vi.waitFor(() => {
-        expect(pickFolder).toHaveBeenCalledTimes(1);
-      });
-
-      await vi.waitFor(
-        () => {
-          const projectCreateRequest = wsRequests.find(
-            (request) =>
-              request._tag === ORCHESTRATION_WS_METHODS.dispatchCommand &&
-              "command" in request &&
-              request.command &&
-              typeof request.command === "object" &&
-              "type" in request.command &&
-              request.command.type === "project.create" &&
-              "workspaceRoot" in request.command &&
-              request.command.workspaceRoot === "/repo/new-project",
-          );
-          expect(projectCreateRequest).toBeDefined();
-          expect(createdProjectId).not.toBeNull();
-        },
-        { timeout: 8_000, interval: 16 },
-      );
-
-      await vi.waitFor(
-        () => {
-          expect(useComposerDraftStore.getState().getDraftThread(newThreadId)).toMatchObject({
-            projectId: createdProjectId,
-            envMode: "local",
-            branch: null,
-            worktreePath: null,
-          });
-        },
-        { timeout: 8_000, interval: 16 },
-      );
-      expect(mounted.router.state.location.pathname).toBe(newThreadPath);
-    } finally {
-      if (previousNativeApi) {
-        Object.defineProperty(window, "nativeApi", {
-          configurable: true,
-          value: previousNativeApi,
-        });
-      } else {
-        Reflect.deleteProperty(window, "nativeApi");
-      }
-      await mounted.cleanup();
-    }
-  });
-
-  it.each([
-    { attentionFirst: false, reminderSeen: false, newerClientCompletion: false },
-    { attentionFirst: true, reminderSeen: true, newerClientCompletion: false },
-    { attentionFirst: true, reminderSeen: false, newerClientCompletion: false },
-    { attentionFirst: true, reminderSeen: true, newerClientCompletion: true },
-  ])(
-    "reopens a snapshot project with attentionFirst=$attentionFirst and reminderSeen=$reminderSeen, newerClientCompletion=$newerClientCompletion",
-    async ({ attentionFirst, reminderSeen, newerClientCompletion }) => {
-      const base = createSnapshotForTargetUser({
-        targetMessageId: MessageId.makeUnsafe("snapshot-project-order"),
-        targetText: "Open the existing project",
-      });
-      const neutral = {
-        ...base.threads[0]!,
-        createdAt: "2026-01-01T00:00:00.000Z",
-        updatedAt: "2026-01-01T00:00:00.000Z",
-        messages: [],
-        latestUserMessageAt: "2026-01-01T00:00:00.000Z",
-      };
-      const reminderId = OTHER_THREAD_ID;
-      const newestId = ThreadId.makeUnsafe("snapshot-project-newest");
-      const reminder = {
-        ...neutral,
-        id: reminderId,
-        title: "Returned reminder",
-        session: { ...neutral.session!, threadId: reminderId },
-        createdAt: "2026-02-01T00:00:00.000Z",
-        updatedAt: "2026-02-01T00:00:00.000Z",
-        latestUserMessageAt: "2026-02-01T00:00:00.000Z",
-        snoozeReminderAt: "2026-02-02T00:00:00.000Z",
-      };
-      const newest = {
-        ...neutral,
-        id: newestId,
-        title: "Latest project chat",
-        session: { ...neutral.session!, threadId: newestId },
-        createdAt: "2026-03-01T00:00:00.000Z",
-        updatedAt: "2026-03-01T00:00:00.000Z",
-        latestUserMessageAt: "2026-03-01T00:00:00.000Z",
-      };
-      const childId = ThreadId.makeUnsafe("snapshot-project-hidden-child");
-      const child = {
-        ...newest,
-        id: childId,
-        parentThreadId: newestId,
-        title: "Newest hidden subagent",
-        session: { ...neutral.session!, threadId: childId },
-        createdAt: "2026-04-01T00:00:00.000Z",
-        updatedAt: "2026-04-01T00:00:00.000Z",
-        latestUserMessageAt: "2026-04-01T00:00:00.000Z",
-      };
-      localStorage.setItem(
-        "spacevibe:app-settings:v1",
-        JSON.stringify({
-          sidebarThreadSortOrder: "updated_at",
-          sidebarThreadAttentionFirst: attentionFirst,
+      snapshot: withHomeChatProject(
+        createSnapshotForTargetUser({
+          targetMessageId: "msg-user-create-project-dialog-test" as MessageId,
+          targetText: "create project dialog test",
         }),
-      );
-      const mounted = await mountChatView({
-        viewport: DEFAULT_VIEWPORT,
-        snapshot: { ...base, threads: [neutral, reminder, newest, child] },
-      });
-      try {
-        if (reminderSeen)
-          useStore.getState().markThreadVisited(reminderId, "2026-02-03T00:00:00.000Z");
-        if (newerClientCompletion) {
-          // This update arrives after the response snapshot was captured. The
-          // stale response must not overwrite the client's newer completed turn.
-          useStore.getState().syncServerReadModel({
-            ...base,
-            snapshotSequence: base.snapshotSequence + 1,
-            threads: [
-              neutral,
-              {
-                ...reminder,
-                latestTurn: {
-                  turnId: TurnId.makeUnsafe("new-client-completion"),
-                  state: "completed",
-                  requestedAt: "2026-02-04T00:00:00.000Z",
-                  startedAt: "2026-02-04T00:00:01.000Z",
-                  completedAt: "2026-02-04T00:01:00.000Z",
-                  assistantMessageId: null,
-                },
-              },
-              newest,
-              child,
-            ],
-          });
-        }
-        await page.getByRole("button", { name: "Add project", exact: true }).click();
-        await page.getByLabelText("Project folder path").fill("/repo/project");
-        await page.getByRole("button", { name: "Create project", exact: true }).click();
-        const expectedId =
-          attentionFirst && (!reminderSeen || newerClientCompletion) ? reminderId : newestId;
-        await waitForURL(
-          mounted.router,
-          (path) => path === `/${expectedId}`,
-          "Snapshot project opening ignored the attention preference or visited reminder state.",
-        );
-      } finally {
-        await mounted.cleanup();
-      }
-    },
-  );
-
-  it("creates a project from the sidebar Create Project dialog and shows it in the sidebar", async () => {
-    const mounted = await mountChatView({
-      viewport: DEFAULT_VIEWPORT,
-      snapshot: createSnapshotForTargetUser({
-        targetMessageId: "msg-user-create-project-dialog-test" as MessageId,
-        targetText: "create project dialog test",
-      }),
+      ),
+      configureFixture: configureHomeFolders,
     });
 
     try {
       await page.getByRole("button", { name: "Add project", exact: true }).click();
-      await expect
-        .element(page.getByRole("heading", { name: "Create project" }))
-        .toBeInTheDocument();
-
-      await page.getByLabelText("Project folder path").fill("/repo/new-project");
-      await page.getByRole("button", { name: "Create project", exact: true }).click();
-
-      await vi.waitFor(
-        () => {
-          const projectCreateRequest = wsRequests.find(
-            (request) =>
-              request._tag === ORCHESTRATION_WS_METHODS.dispatchCommand &&
-              "command" in request &&
-              request.command &&
-              typeof request.command === "object" &&
-              "type" in request.command &&
-              request.command.type === "project.create" &&
-              "workspaceRoot" in request.command &&
-              request.command.workspaceRoot === "/repo/new-project",
-          );
-          expect(projectCreateRequest).toBeDefined();
-        },
-        { timeout: 8_000, interval: 16 },
-      );
-
-      // The dialog closes only after the new project's draft route commits.
-      await expect
-        .element(page.getByRole("heading", { name: "Create project" }))
-        .not.toBeInTheDocument();
-      await expect
-        .element(page.getByText("new-project", { exact: true }).first())
-        .toBeInTheDocument();
       const draftPath = await waitForURL(
         mounted.router,
         (path) => UUID_ROUTE_RE.test(path),
-        "Project creation should land on a draft thread route.",
+        "Add project should land on a new-thread page.",
       );
-      expect(
-        useComposerDraftStore.getState().getDraftThread(ThreadId.makeUnsafe(draftPath.slice(1))),
-      ).toMatchObject({
-        projectId: expect.any(String),
-      });
-      await expect.element(page.getByTestId("composer-editor")).toBeInTheDocument();
-    } finally {
-      await mounted.cleanup();
-    }
-  });
-
-  it("keeps the prior route and exposes an error when project draft navigation is superseded", async () => {
-    const mounted = await mountChatView({
-      viewport: DEFAULT_VIEWPORT,
-      snapshot: createSnapshotForTargetUser({
-        targetMessageId: "msg-user-create-project-superseded" as MessageId,
-        targetText: "create project superseded navigation",
-      }),
-    });
-    const previousPath = mounted.router.state.location.pathname;
-    const previousNativeApi = window.nativeApi;
-    const wsNativeApi = readNativeApi();
-    expect(wsNativeApi).toBeDefined();
-    Object.defineProperty(window, "nativeApi", {
-      configurable: true,
-      value: {
-        ...wsNativeApi,
-        orchestration: {
-          ...wsNativeApi?.orchestration,
-          dispatchCommand: vi.fn(async (command: unknown) => {
-            if (recordProjectCreateCommand(command)) {
-              return { sequence: fixture.snapshot.snapshotSequence };
-            }
-            return { sequence: fixture.snapshot.snapshotSequence + 1 };
-          }),
-          getShellSnapshot: vi.fn(async () => createShellSnapshotFromReadModel(fixture.snapshot)),
-        },
-      },
-    });
-    const navigateSpy = vi.spyOn(mounted.router, "navigate").mockImplementation(async (options) => {
-      const targetThreadId =
-        typeof options === "object" && options && "params" in options
-          ? (options.params as { threadId?: string } | undefined)?.threadId
-          : undefined;
-      if (targetThreadId) return;
-      return undefined;
-    });
-
-    try {
-      await page.getByRole("button", { name: "Add project", exact: true }).click();
-      await page.getByLabelText("Project folder path").fill("/repo/superseded-project");
-      await page.getByRole("button", { name: "Create project", exact: true }).click();
-
-      await expect
-        .element(page.getByRole("alert"))
-        .toHaveTextContent("Project creation was superseded before its chat opened.");
-      expect(mounted.router.state.location.pathname).toBe(previousPath);
-      await expect.element(page.getByTestId("composer-editor")).toBeInTheDocument();
-    } finally {
-      navigateSpy.mockRestore();
-      if (previousNativeApi) {
-        Object.defineProperty(window, "nativeApi", {
-          configurable: true,
-          value: previousNativeApi,
-        });
-      } else {
-        Reflect.deleteProperty(window, "nativeApi");
-      }
-      await mounted.cleanup();
-    }
-  });
-
-  it("creates a Space inline from the Create Project dialog and files the project into it", async () => {
-    const mounted = await mountChatView({
-      viewport: DEFAULT_VIEWPORT,
-      snapshot: createSnapshotForTargetUser({
-        targetMessageId: "msg-user-create-project-inline-space" as MessageId,
-        targetText: "create project inline space",
-      }),
-    });
-
-    const findDispatchedCommand = (
-      type: string,
-      matches: (command: Record<string, unknown>) => boolean,
-    ) =>
-      wsRequests
-        .map(readDispatchedCommand)
-        .find((command) => command?.type === type && matches(command));
-
-    try {
-      await page.getByRole("button", { name: "Add project", exact: true }).click();
+      const draftId = ThreadId.makeUnsafe(draftPath.slice(1));
+      await expect.element(page.getByTestId("new-project-picker")).toBeVisible();
       await expect
         .element(page.getByRole("heading", { name: "Create project" }))
-        .toBeInTheDocument();
-
-      await page.getByRole("button", { name: "New space", exact: true }).click();
-      await expect.element(page.getByRole("heading", { name: "New space" })).toBeInTheDocument();
-      await page.getByLabelText("Name", { exact: true }).fill("Focus");
-      await page.getByRole("button", { name: "Create space", exact: true }).click();
-
-      // The nested editor closes, the space.create command is dispatched, and
-      // the fresh space is preselected as the project's destination.
-      await expect
-        .element(page.getByRole("heading", { name: "New space" }))
         .not.toBeInTheDocument();
-      let createdSpaceId: unknown;
+      expect(hasDispatchedCommandType("project.create")).toBe(false);
+
+      await page.getByText("Choose a folder…").click();
+      await vi.waitFor(() =>
+        expect(
+          useComposerDraftStore.getState().getDraftThread(draftId)?.pendingProject,
+        ).toMatchObject({
+          root: "/repo/new-project",
+        }),
+      );
+      // Picking the folder created nothing; "Add without a chat" does, and the sidebar shows it.
+      expect(hasDispatchedCommandType("project.create")).toBe(false);
+      await page.getByTestId("project-picker-trigger").click();
+      await page.getByTestId("new-project-add-without-chat").click();
       await vi.waitFor(
         () => {
-          const spaceCreateCommand = findDispatchedCommand(
-            "space.create",
-            (command) => command.name === "Focus",
-          );
-          expect(spaceCreateCommand).toBeDefined();
-          createdSpaceId = spaceCreateCommand?.spaceId;
+          const projectCreateRequest = wsRequests
+            .map(readDispatchedCommand)
+            .find(
+              (command) =>
+                command?.type === "project.create" && command.workspaceRoot === "/repo/new-project",
+            );
+          expect(projectCreateRequest).toBeDefined();
         },
         { timeout: 8_000, interval: 16 },
       );
-      await expect.element(page.getByText("Focus", { exact: true }).first()).toBeInTheDocument();
-
-      await page.getByLabelText("Project folder path").fill("/repo/spaced-project");
-      await page.getByRole("button", { name: "Create project", exact: true }).click();
-
-      await vi.waitFor(
-        () => {
-          const projectCreateCommand = findDispatchedCommand(
-            "project.create",
-            (command) => command.workspaceRoot === "/repo/spaced-project",
-          );
-          expect(projectCreateCommand).toBeDefined();
-          expect(projectCreateCommand?.spaceId).toBe(createdSpaceId);
-        },
-        { timeout: 8_000, interval: 16 },
-      );
-    } finally {
-      await mounted.cleanup();
-    }
-  });
-
-  it("rolls back the provisional Space when project creation fails", async () => {
-    const currentSpaceId = SpaceId.makeUnsafe("space-current");
-    const destinationSpaceId = SpaceId.makeUnsafe("space-destination");
-    const baseSnapshot = createSnapshotForTargetUser({
-      targetMessageId: "msg-user-create-project-space-rollback" as MessageId,
-      targetText: "create project space rollback",
-    });
-    useSpacesUiStore.getState().setActiveSpaceId(currentSpaceId);
-    const mounted = await mountChatView({
-      viewport: DEFAULT_VIEWPORT,
-      snapshot: {
-        ...baseSnapshot,
-        spaces: [
-          {
-            id: currentSpaceId,
-            name: "Current",
-            icon: "bag",
-            sortOrder: 0,
-            createdAt: NOW_ISO,
-            updatedAt: NOW_ISO,
-            deletedAt: null,
-          },
-          {
-            id: destinationSpaceId,
-            name: "Destination",
-            icon: "target",
-            sortOrder: 1,
-            createdAt: NOW_ISO,
-            updatedAt: NOW_ISO,
-            deletedAt: null,
-          },
-        ],
-        projects: baseSnapshot.projects.map((project) => ({
-          ...project,
-          spaceId: currentSpaceId,
-        })),
-      },
-    });
-    const previousNativeApi = window.nativeApi;
-    const wsNativeApi = readNativeApi();
-    expect(wsNativeApi).toBeDefined();
-    Object.defineProperty(window, "nativeApi", {
-      configurable: true,
-      value: {
-        ...wsNativeApi,
-        orchestration: {
-          ...wsNativeApi?.orchestration,
-          dispatchCommand: vi.fn(async () => {
-            throw new Error("Project creation failed for test.");
-          }),
-        },
-      },
-    });
-
-    try {
-      await page.getByRole("button", { name: "Add project", exact: true }).click();
-      await page.getByLabelText("Project folder path").fill("/repo/failing-project");
-      const spaceTrigger = await waitForElement(
-        () =>
-          document.querySelector<HTMLButtonElement>(
-            '[data-slot="dialog-popup"] [data-slot="select-trigger"]',
-          ),
-        "Unable to find the Create Project Space selector.",
-      );
-      spaceTrigger.click();
-      const destinationOption = await waitForElement(
-        () =>
-          Array.from(document.querySelectorAll<HTMLElement>('[data-slot="select-item"]')).find(
-            (item) => item.textContent?.trim() === "Destination",
-          ) ?? null,
-        "Unable to find the destination Space option.",
-      );
-      destinationOption.click();
-      await page.getByRole("button", { name: "Create project", exact: true }).click();
-
       await expect
-        .element(page.getByRole("alert"))
-        .toHaveTextContent("Project creation failed for test.");
-      expect(useSpacesUiStore.getState().activeSpaceId).toBe(currentSpaceId);
-      await expect
-        .element(page.getByRole("heading", { name: "Create project" }))
+        .element(page.getByText("new-project", { exact: true }).first())
         .toBeInTheDocument();
+      expect(mounted.router.state.location.pathname).toBe(draftPath);
+      await expect.element(page.getByTestId("composer-editor")).toBeInTheDocument();
     } finally {
-      useSpacesUiStore.getState().setActiveSpaceId(null);
-      if (previousNativeApi) {
-        Object.defineProperty(window, "nativeApi", {
-          configurable: true,
-          value: previousNativeApi,
-        });
-      } else {
-        Reflect.deleteProperty(window, "nativeApi");
-      }
+      restoreFolderApi();
       await mounted.cleanup();
     }
   });
@@ -13039,8 +12675,7 @@ describe("ChatView transcript geometry (full app)", () => {
     }
   });
 
-  it("with the new project picker on, a picked folder becomes a project only when the first message is sent", async () => {
-    setFeatureFlagEnabled("new-project-picker", true);
+  it("a picked folder becomes a project only when the first message is sent", async () => {
     const restoreSendApi = installDeterministicSendNativeApi();
     const restoreFolderApi = installNewFolderNativeApi({ pickedPath: "/repo/new-project" });
     useComposerDraftStore.getState().setProjectDraftThreadId(PROJECT_ID, THREAD_ID);
@@ -13097,12 +12732,10 @@ describe("ChatView transcript geometry (full app)", () => {
       await mounted.cleanup();
       restoreFolderApi();
       restoreSendApi();
-      setFeatureFlagEnabled("new-project-picker", false);
     }
   });
 
-  it("with the new project picker on, a refused folder sends nothing and keeps the message", async () => {
-    setFeatureFlagEnabled("new-project-picker", true);
+  it("a refused folder sends nothing and keeps the message", async () => {
     const restoreSendApi = installDeterministicSendNativeApi();
     const restoreFolderApi = installNewFolderNativeApi({
       pickedPath: "/repo/refused-project",
@@ -13148,12 +12781,10 @@ describe("ChatView transcript geometry (full app)", () => {
       await mounted.cleanup();
       restoreFolderApi();
       restoreSendApi();
-      setFeatureFlagEnabled("new-project-picker", false);
     }
   });
 
-  it("with the new project picker on, a GitHub pick clones first and then creates the thread", async () => {
-    setFeatureFlagEnabled("new-project-picker", true);
+  it("a GitHub pick clones first and then creates the thread", async () => {
     const githubClones: Array<Parameters<NativeApi["projects"]["provisionFromGitHub"]>[0]> = [];
     const restoreSendApi = installDeterministicSendNativeApi();
     const restoreFolderApi = installNewFolderNativeApi({
@@ -13211,12 +12842,10 @@ describe("ChatView transcript geometry (full app)", () => {
       await mounted.cleanup();
       restoreFolderApi();
       restoreSendApi();
-      setFeatureFlagEnabled("new-project-picker", false);
     }
   });
 
-  it("with the new project picker on, a failed clone keeps the message and the pick", async () => {
-    setFeatureFlagEnabled("new-project-picker", true);
+  it("a failed clone keeps the message and the pick", async () => {
     const githubClones: Array<Parameters<NativeApi["projects"]["provisionFromGitHub"]>[0]> = [];
     const restoreSendApi = installDeterministicSendNativeApi();
     const restoreFolderApi = installNewFolderNativeApi({
@@ -13251,12 +12880,10 @@ describe("ChatView transcript geometry (full app)", () => {
       await mounted.cleanup();
       restoreFolderApi();
       restoreSendApi();
-      setFeatureFlagEnabled("new-project-picker", false);
     }
   });
 
-  it("with the new project picker on, a running clone shows its progress and Cancel keeps the message and the pick", async () => {
-    setFeatureFlagEnabled("new-project-picker", true);
+  it("a running clone shows its progress and Cancel keeps the message and the pick", async () => {
     const githubClones: Array<Parameters<NativeApi["projects"]["provisionFromGitHub"]>[0]> = [];
     const restoreSendApi = installDeterministicSendNativeApi();
     const restoreFolderApi = installNewFolderNativeApi({
@@ -13307,43 +12934,10 @@ describe("ChatView transcript geometry (full app)", () => {
       await mounted.cleanup();
       restoreFolderApi();
       restoreSendApi();
-      setFeatureFlagEnabled("new-project-picker", false);
     }
   });
 
-  it("with the new project picker off, a stale picked folder is dropped and sends nothing new", async () => {
-    setFeatureFlagEnabled("new-project-picker", false);
-    const restoreSendApi = installDeterministicSendNativeApi();
-    const restoreFolderApi = installNewFolderNativeApi({ pickedPath: "/repo/stale" });
-    useComposerDraftStore.getState().setProjectDraftThreadId(PROJECT_ID, THREAD_ID);
-    useComposerDraftStore
-      .getState()
-      .setDraftPendingProject(THREAD_ID, { root: "/repo/stale", createFolder: false });
-    const mounted = await mountChatView({
-      viewport: DEFAULT_VIEWPORT,
-      snapshot: createDraftOnlySnapshot(),
-    });
-
-    try {
-      await vi.waitFor(() =>
-        expect(
-          useComposerDraftStore.getState().getDraftThread(THREAD_ID)?.pendingProject,
-        ).toBeUndefined(),
-      );
-      expect(useComposerDraftStore.getState().getDraftThread(THREAD_ID)).toMatchObject({
-        projectId: PROJECT_ID,
-        workingDirectory: null,
-      });
-      expect(hasDispatchedCommandType("project.create")).toBe(false);
-    } finally {
-      await mounted.cleanup();
-      restoreFolderApi();
-      restoreSendApi();
-    }
-  });
-
-  it("with the new project picker on, a send the provider blocks creates no project", async () => {
-    setFeatureFlagEnabled("new-project-picker", true);
+  it("a send the provider blocks creates no project", async () => {
     const restoreSendApi = installDeterministicSendNativeApi();
     const restoreFolderApi = installNewFolderNativeApi({ pickedPath: "/repo/blocked" });
     useComposerDraftStore.getState().setProjectDraftThreadId(PROJECT_ID, THREAD_ID);
@@ -13388,12 +12982,10 @@ describe("ChatView transcript geometry (full app)", () => {
       await mounted.cleanup();
       restoreFolderApi();
       restoreSendApi();
-      setFeatureFlagEnabled("new-project-picker", false);
     }
   });
 
-  it("with the new project picker on, Add without a chat creates the project at once", async () => {
-    setFeatureFlagEnabled("new-project-picker", true);
+  it("Add without a chat creates the project at once", async () => {
     const restoreSendApi = installDeterministicSendNativeApi();
     const restoreFolderApi = installNewFolderNativeApi({ pickedPath: "/repo/add-only" });
     useComposerDraftStore.getState().setProjectDraftThreadId(PROJECT_ID, THREAD_ID);
@@ -13428,7 +13020,6 @@ describe("ChatView transcript geometry (full app)", () => {
       await mounted.cleanup();
       restoreFolderApi();
       restoreSendApi();
-      setFeatureFlagEnabled("new-project-picker", false);
     }
   });
 

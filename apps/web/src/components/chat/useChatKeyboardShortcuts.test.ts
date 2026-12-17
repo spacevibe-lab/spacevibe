@@ -128,6 +128,8 @@ vi.stubGlobal("localStorage", {
 vi.mock("~/lib/starredModels", () => ({ readStarredModelSlugs: () => [] }));
 vi.mock("../../env", () => ({ isElectron: true }));
 vi.mock("../ui/toast", () => ({ toastManager: { add: vi.fn() } }));
+// The in-app confirm renders with base-ui, which needs a browser; no shortcut here opens one.
+vi.mock("~/confirmDialogFallback", () => ({ showConfirmDialogFallback: vi.fn() }));
 vi.mock("~/projectScripts", () => ({ projectScriptIdFromCommand: () => null }));
 vi.mock("../ChatView.logic", () => ({ resolveCycledModelSlug: () => null }));
 vi.mock("./ComposerSubagentStrip.logic", () => ({

@@ -1,15 +1,12 @@
 import "../index.css";
 
 import type { ConfirmRequest, DesktopBridge, DesktopConfirmRequest } from "@spacevibe/contracts";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { render } from "vitest-browser-react";
 
 import { showConfirmDialogFallback } from "~/confirmDialogFallback";
-import { setFeatureFlagEnabled } from "~/featureFlags";
 import { useDesktopConfirmRequests } from "~/hooks/useDesktopConfirmRequests";
-
-const FLAG_STORAGE_KEY = "spacevibe:feature-flags";
 
 const threadRequest = (title: string): ConfirmRequest => ({
   title: "Delete thread?",
@@ -25,13 +22,7 @@ async function dialogGone() {
   await expect.poll(() => document.querySelector("[role='alertdialog']")).toBeNull();
 }
 
-beforeEach(() => {
-  setFeatureFlagEnabled("in-app-confirm", true);
-});
-
 afterEach(async () => {
-  setFeatureFlagEnabled("in-app-confirm", false);
-  window.localStorage.removeItem(FLAG_STORAGE_KEY);
   // Answer what a test left open, so the confirm queue is empty for the next test. Removing
   // the host would leave its confirm pending and hold every later confirm back.
   while (document.querySelector("[role='alertdialog']")) {
@@ -186,23 +177,6 @@ describe("in-app confirm", () => {
     await expect(second).resolves.toBe(true);
     await dialogGone();
   });
-
-  it("renders a request through the original dialog while the switch is off", async () => {
-    setFeatureFlagEnabled("in-app-confirm", false);
-    const answer = showConfirmDialogFallback(threadRequest("Demo"));
-
-    const popup = await vi.waitUntil(() =>
-      document.querySelector<HTMLElement>("[data-slot='alert-dialog-popup']"),
-    );
-    expect(popup.textContent).toContain("Delete thread?");
-    expect(popup.textContent).toContain("Demo");
-    expect(popup.textContent).toContain("This permanently clears conversation history");
-    expect(popup.textContent).toContain("Confirm");
-    expect(document.querySelector("[data-slot='in-app-confirm-host']")).toBeNull();
-
-    popup.querySelector<HTMLButtonElement>("button")?.click();
-    await expect(answer).resolves.toBe(false);
-  });
 });
 
 describe("desktop confirm requests", () => {
@@ -231,17 +205,6 @@ describe("desktop confirm requests", () => {
   afterEach(() => {
     if (originalBridge) window.desktopBridge = originalBridge;
     else delete window.desktopBridge;
-  });
-
-  it("answers unsupported while the switch is off, so main uses the native box", async () => {
-    setFeatureFlagEnabled("in-app-confirm", false);
-    const bridge = stubBridge();
-    await render(<Listener />);
-
-    bridge.ask({ requestId: "c1", request: { title: "Quit?", confirmLabel: "Quit" } });
-
-    expect(bridge.reply).toHaveBeenCalledWith({ requestId: "c1", phase: "unsupported" });
-    expect(document.querySelector("[role='alertdialog']")).toBeNull();
   });
 
   it("shows the in-app confirm for main and replies with the answer", async () => {

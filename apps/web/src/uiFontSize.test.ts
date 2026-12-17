@@ -12,7 +12,6 @@ const ALLOWED_LEGACY_FIXED_TEXT_SIZES: Readonly<Record<string, number>> = {
   "components/Sidebar.tsx": 1,
   "components/WorkspaceFilePreview.tsx": 1,
   "components/device/DeviceScreenStates.tsx": 1,
-  "confirmDialogFallback.ts": 1,
   "routes/__root.tsx": 1,
 };
 

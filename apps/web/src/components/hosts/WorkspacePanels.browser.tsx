@@ -1,5 +1,6 @@
 // FILE: WorkspacePanels.browser.tsx
-// Purpose: Verifies remote frame recovery from unchanged controller snapshots.
+// Purpose: Verifies remote frame recovery from unchanged controller snapshots, and that a remote
+//          workspace asking to add a project opens the New project picker on its computer.
 // Layer: Browser integration test
 
 import type {
@@ -13,7 +14,7 @@ import { render } from "vitest-browser-react";
 
 import { accountQueryKeys } from "../../lib/accountReactQuery";
 import { adoptControlAccountScope } from "../../lib/hosts/controlQueryScope";
-import { initializeExecutionContext } from "../../lib/hosts/executionContext";
+import { initializeExecutionContext, readExecutionContext } from "../../lib/hosts/executionContext";
 import { remoteHostQueryKeys } from "../../lib/hosts/queries";
 import type { WorkspaceFrameElement } from "../../lib/hosts/workspaceFrame";
 import { removeWorkspaceSession } from "../../lib/hosts/workspaceSessions";
@@ -27,6 +28,10 @@ vi.mock("@tanstack/react-router", async (original) => ({
 }));
 vi.mock("../../hooks/useHandleNewChat", () => ({
   useHandleNewChat: () => ({ handleNewChat: vi.fn() }),
+}));
+const openNewProjectPicker = vi.hoisted(() => vi.fn());
+vi.mock("../../hooks/useOpenNewProjectPicker", () => ({
+  useOpenNewProjectPicker: () => openNewProjectPicker,
 }));
 
 it("remounts a failed remote frame after an unchanged controller response", async () => {
@@ -113,5 +118,73 @@ it("remounts a failed remote frame after an unchanged controller response", asyn
     queryClient.clear();
     navigateFrame.mockRestore();
     vi.useRealTimers();
+  }
+});
+
+it("opens the New project picker on the computer whose workspace asked to add a project", async () => {
+  const account = {
+    state: "signed-in",
+    accountAuthority: "https://account.test",
+    me: { id: "owner", organization: { id: "personal" } },
+  } as AccountStatus;
+  const host = {
+    hostId: "mini-host",
+    hostName: "Mini",
+    wsPath: "/ws/remote/mini-host",
+    executionScope: {
+      environmentId: "mini",
+      accountAuthority: "https://account.test",
+      userId: "owner",
+      organizationId: "personal",
+      channel: "beta",
+    },
+    state: "connected",
+    transport: "cloudflare",
+    startedAt: "2026-11-14T17:00:00Z",
+    credentialExpiresAt: "2026-11-14T17:10:00Z",
+  } satisfies HostConnection;
+  // The window's execution context is fixed once; the first test may already have set it.
+  const local = {
+    environmentId: "local",
+    capabilities: { remoteConnections: true },
+  } as ExecutionEnvironmentDescriptor;
+  if (!readExecutionContext()) {
+    initializeExecutionContext({ controller: local, execution: local, remote: null });
+  }
+  adoptControlAccountScope(account);
+
+  const queryClient = new QueryClient();
+  queryClient.setQueryData(accountQueryKeys.status(), account);
+  queryClient.setQueryData(serverQueryKeys.config(), { keybindings: [] });
+  queryClient.setQueryData(remoteHostQueryKeys.connections(), {
+    pairedHosts: [{ hostId: host.hostId, environmentId: host.executionScope.environmentId }],
+    connections: [host],
+  });
+  const navigateFrame = vi
+    .spyOn(HTMLIFrameElement.prototype, "src", "set")
+    .mockImplementation(() => {});
+  const screen = await render(
+    <QueryClientProvider client={queryClient}>
+      <SidebarProvider>
+        <WorkspacePanels />
+      </SidebarProvider>
+    </QueryClientProvider>,
+  );
+  try {
+    const frame = () =>
+      screen.container.querySelector<WorkspaceFrameElement>(
+        'iframe[title="SpaceVibe workspace on Mini"]',
+      );
+    await expect.poll(() => frame()?.spacevibeWorkspace).toBeDefined();
+
+    frame()!.spacevibeWorkspace!.controller.createProject();
+
+    expect(openNewProjectPicker).toHaveBeenCalledExactlyOnceWith({ computerId: "mini" });
+  } finally {
+    await screen.unmount();
+    removeWorkspaceSession(host.hostId);
+    queryClient.clear();
+    navigateFrame.mockRestore();
+    openNewProjectPicker.mockClear();
   }
 });

@@ -13,7 +13,6 @@ import { useStore } from "../store";
 import { initialState } from "../storeState";
 import type { Project, SidebarThreadSummary } from "../types";
 import { useWorkspacePathsStore } from "../workspacePathsStore";
-import { useCreateProjectDialogStore } from "../createProjectDialogStore";
 
 const PROJECT_ID = ProjectId.makeUnsafe("project-picker-spacevibe");
 const PROJECT_ROOT = "/Users/tester/projects/spacevibe";
@@ -102,10 +101,10 @@ describe("ProjectPicker workspace choices", () => {
 
     try {
       await page.getByTestId("workspace-picker-trigger").click();
-      await expect.element(page.getByPlaceholder("Search projects")).toBeVisible();
-      expect(page.getByRole("option").elements()).toHaveLength(1);
+      await expect.element(page.getByTestId("new-project-search")).toBeVisible();
+      expect(page.getByTestId("new-project-row").elements()).toHaveLength(1);
 
-      await page.getByRole("option", { name: "spacevibe", exact: true }).click();
+      await page.getByTestId("new-project-row").click();
       expect(onSelectProject).toHaveBeenCalledExactlyOnceWith(PROJECT_ID);
       expect(onSelectWorkspaceRoot).not.toHaveBeenCalled();
     } finally {
@@ -138,7 +137,7 @@ describe("ProjectPicker workspace choices", () => {
 
     try {
       await page.getByTestId("workspace-picker-trigger").click();
-      await page.getByRole("option", { name: ".hermes", exact: true }).click();
+      await page.getByTestId("new-project-row").filter({ hasText: ".hermes" }).click();
       expect(onSelectProject).toHaveBeenCalledExactlyOnceWith(dotProjectId);
       expect(onSelectWorkspaceRoot).not.toHaveBeenCalled();
     } finally {
@@ -158,7 +157,7 @@ describe("ProjectPicker workspace choices", () => {
     try {
       await expect.element(page.getByTestId("project-picker-trigger")).toHaveTextContent(".hermes");
       await page.getByTestId("project-picker-trigger").click();
-      await page.getByRole("option", { name: ".hermes", exact: true }).click();
+      await page.getByTestId("new-project-row").filter({ hasText: ".hermes" }).click();
       expect(onSelectProject).toHaveBeenCalledExactlyOnceWith(dotProjectId);
     } finally {
       await screen.unmount();
@@ -170,26 +169,30 @@ describe("ProjectPicker workspace choices", () => {
 
     try {
       await page.getByTestId("workspace-picker-trigger").click();
-      await expect.element(page.getByPlaceholder("Search projects")).toBeVisible();
-      expect(page.getByRole("option").elements()).toHaveLength(1);
+      await expect.element(page.getByTestId("new-project-search")).toBeVisible();
+      expect(page.getByTestId("new-project-row").elements()).toHaveLength(1);
 
       setThreads([worktreeThread("new-worktree", "/Users/tester/worktrees/new/spacevibe")]);
       // Reopen after the store update so the assertion observes the updated choices.
       await page.getByTestId("workspace-picker-trigger").click();
-      await expect.element(page.getByPlaceholder("Search projects")).not.toBeInTheDocument();
+      await expect.element(page.getByTestId("new-project-search")).not.toBeInTheDocument();
       await page.getByTestId("workspace-picker-trigger").click();
-      await expect.element(page.getByPlaceholder("Search projects")).toBeVisible();
-      expect(page.getByRole("option").elements()).toHaveLength(1);
+      await expect.element(page.getByTestId("new-project-search")).toBeVisible();
+      expect(page.getByTestId("new-project-row").elements()).toHaveLength(1);
     } finally {
       await screen.unmount();
     }
   });
 
-  it("keeps the selected worktree available without listing other thread worktrees", async () => {
+  it("shows the selected worktree by its folder name, lists no thread worktrees, and still takes a typed path", async () => {
     setThreads([
       worktreeThread("selected", SELECTED_WORKTREE),
       worktreeThread("other", "/Users/tester/worktrees/other/spacevibe"),
     ]);
+    const restoreApi = installBrowseApi({
+      parentPath: "/Users/tester/worktrees/selected/",
+      entries: [{ name: "spacevibe", fullPath: SELECTED_WORKTREE }],
+    });
     const onSelectProject = vi.fn();
     const onSelectWorkspaceRoot = vi.fn();
     const screen = await mountPicker({
@@ -202,34 +205,31 @@ describe("ProjectPicker workspace choices", () => {
       await expect
         .element(page.getByTestId("workspace-picker-trigger"))
         .toHaveTextContent("spacevibe");
-      await expect
-        .element(page.getByTestId("workspace-picker-trigger"))
-        .toHaveTextContent(SELECTED_WORKTREE);
       await page.getByTestId("workspace-picker-trigger").click();
-      await expect.element(page.getByPlaceholder("Search projects")).toBeVisible();
-      expect(page.getByRole("option").elements()).toHaveLength(2);
-      await expect
-        .element(page.getByRole("option", { name: `spacevibe ${SELECTED_WORKTREE}`, exact: true }))
-        .toBeVisible();
+      expect(page.getByTestId("new-project-row").elements()).toHaveLength(1);
 
-      // A raw workspace remains searchable and selectable by its exact path.
-      await page.getByPlaceholder("Search projects").fill(SELECTED_WORKTREE);
-      await vi.waitFor(() => expect(page.getByRole("option").elements()).toHaveLength(1));
-      await page.getByRole("option").click();
+      // A raw workspace stays selectable by its exact path, as a workspace root, not a project.
+      await page.getByTestId("new-project-search").fill(SELECTED_WORKTREE);
+      await page.getByTestId("new-project-use-typed").click();
       expect(onSelectWorkspaceRoot).toHaveBeenCalledExactlyOnceWith(SELECTED_WORKTREE);
       expect(onSelectProject).not.toHaveBeenCalled();
     } finally {
       await screen.unmount();
+      restoreApi();
     }
   });
 });
 
-function installNativeApi(overrides: { pickFolder?: () => Promise<string | null> }) {
+function installBrowseApi(result: {
+  parentPath: string;
+  entries: { name: string; fullPath: string }[];
+}) {
   const previous = Object.getOwnPropertyDescriptor(window, "nativeApi");
   Object.defineProperty(window, "nativeApi", {
     configurable: true,
     value: {
-      dialogs: { pickFolder: overrides.pickFolder ?? (async () => null) },
+      filesystem: { browse: async () => result },
+      dialogs: { pickFolder: async () => null },
     },
   });
   return () => {
@@ -237,30 +237,3 @@ function installNativeApi(overrides: { pickFolder?: () => Promise<string | null>
     else Reflect.deleteProperty(window, "nativeApi");
   };
 }
-
-describe("ProjectPicker new projects", () => {
-  afterEach(() => {
-    useCreateProjectDialogStore.setState({ isOpen: false });
-  });
-
-  it("opens the shared Create project dialog when there is no folder dialog", async () => {
-    const pickFolder = vi.fn(async () => null);
-    const restore = installNativeApi({ pickFolder });
-    const onCreateProjectFromPath = vi.fn();
-    const screen = await mountPicker({
-      selectionMode: "project",
-      onSelectProject: vi.fn(),
-      onCreateProjectFromPath,
-    });
-    try {
-      await page.getByTestId("project-picker-trigger").click();
-      await page.getByText("New project").click();
-      await vi.waitFor(() => expect(useCreateProjectDialogStore.getState().isOpen).toBe(true));
-      expect(onCreateProjectFromPath).not.toHaveBeenCalled();
-      await expect.element(page.getByPlaceholder("Search projects")).not.toBeInTheDocument();
-    } finally {
-      await screen.unmount();
-      restore();
-    }
-  });
-});

@@ -16,7 +16,7 @@ const ALLOWED_LEGACY_THREE_DOTS: Readonly<Record<string, number>> = {
   "desktop.json": 2,
   "git.json": 12,
   "settings.json": 8,
-  "workspace.json": 14,
+  "workspace.json": 12,
 };
 const ALLOWED_LEGACY_TITLE_CASE: Readonly<Record<string, number>> = {
   "chat.json": 26,
@@ -24,7 +24,7 @@ const ALLOWED_LEGACY_TITLE_CASE: Readonly<Record<string, number>> = {
   "git.json": 3,
   "onboarding.json": 2,
   "settings.json": 8,
-  "workspace.json": 24,
+  "workspace.json": 23,
 };
 
 // desktop.json feeds the native macOS menu bar and system dialogs, which keep Title Case so they

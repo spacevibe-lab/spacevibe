@@ -67,7 +67,7 @@ export async function runProjectProvisionWithCancellationRecovery<T>(input: {
 }
 
 /**
- * The local clone path shared by the Create project dialog and a draft's pending clone: build the
+ * The local clone path of a draft's pending clone: build the
  * server-owned request, provision it, and when a cancelled request already committed, recover the
  * registered project instead of reporting a failure. `syncSnapshot` receives any fresh snapshot the
  * recovery loaded. A `provisioned` result still needs the caller to wait for the project to reach

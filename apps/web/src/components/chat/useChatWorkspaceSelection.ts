@@ -13,7 +13,6 @@ import { readNativeApi } from "~/nativeApi";
 import type { NewChatDefault } from "../../appSettings";
 import { type DraftThreadEnvMode, useComposerDraftStore } from "../../composerDraftStore";
 import type { DraftPendingProject } from "../../composerDraftDomain";
-import { DEV_SWITCHES_AVAILABLE, useFeatureFlags } from "../../featureFlags";
 import {
   addPendingProjectWithoutChat,
   cancelPendingDraftProject,
@@ -21,11 +20,7 @@ import {
   subscribePendingCloneProgress,
 } from "../../lib/pendingDraftProject";
 import { ensureHomeChatProject } from "../../lib/chatProjects";
-import {
-  PROJECT_CREATE_EXISTING_SYNC_ERROR,
-  PROJECT_CREATE_SYNC_ERROR,
-  createOrRecoverProjectFromPath,
-} from "../../lib/projectCreation";
+import { PROJECT_CREATE_SYNC_ERROR } from "../../lib/projectCreation";
 import { useProjectEnvironmentStore } from "../../projectEnvironmentStore";
 import { readActiveSpaceId } from "../../spacesUiStore";
 import { useStore } from "../../store";
@@ -110,10 +105,6 @@ export function useChatWorkspaceSelection({
   const setDraftThreadContext = useComposerDraftStore((store) => store.setDraftThreadContext);
   const moveDraftThreadToProject = useComposerDraftStore((store) => store.moveDraftThreadToProject);
   const setDraftPendingProject = useComposerDraftStore((store) => store.setDraftPendingProject);
-  // Work-in-progress switch: with it on, a picked folder that is not a project yet waits on the
-  // draft and becomes a project when the first message is sent.
-  const featureFlags = useFeatureFlags();
-  const newProjectPickerEnabled = DEV_SWITCHES_AVAILABLE && featureFlags["new-project-picker"];
   const draftThread = useComposerDraftStore(
     (store) => store.draftThreadsByThreadId[threadId] ?? null,
   );
@@ -409,45 +400,20 @@ export function useChatWorkspaceSelection({
         return;
       }
 
-      if (newProjectPickerEnabled) {
-        // Nothing is created for the folder yet: the first send (or "Add without a chat") does it.
-        setDraftPendingProject(threadId, {
-          root: workspaceRoot,
-          createFolder: false,
-          spaceId: resolvePickSpaceId(),
-        });
-        scheduleComposerFocus();
-        return;
-      }
-
-      const creationResult = await createOrRecoverProjectFromPath({
-        api,
-        workspaceRoot,
-        createIfMissing: false,
-        newChatDefault,
-        loadSnapshot: () => api.orchestration.getShellSnapshot().catch(() => null),
+      // Nothing is created for the folder yet: the first send (or "Add without a chat") does it.
+      setDraftPendingProject(threadId, {
+        root: workspaceRoot,
+        createFolder: false,
+        spaceId: resolvePickSpaceId(),
       });
-      if (creationResult.snapshot) {
-        syncServerShellSnapshot(creationResult.snapshot);
-      }
-      if (!creationResult.created && !creationResult.project) {
-        throw new Error(PROJECT_CREATE_EXISTING_SYNC_ERROR);
-      }
-      if (!creationResult.project) {
-        throw new Error(PROJECT_CREATE_SYNC_ERROR);
-      }
-      moveEmptyDraftToLocalProject(creationResult.project.id);
+      scheduleComposerFocus();
     },
     [
       handleSelectProjectForEmptyDraft,
       isLocalDraftThread,
-      moveEmptyDraftToLocalProject,
-      newChatDefault,
-      newProjectPickerEnabled,
       resolvePickSpaceId,
       scheduleComposerFocus,
       setDraftPendingProject,
-      syncServerShellSnapshot,
       threadId,
     ],
   );
@@ -496,6 +462,7 @@ export function useChatWorkspaceSelection({
     handleSelectWorkspaceRoot,
     handleSelectProjectForEmptyDraft,
     handleCreateProjectFromPickerPath,
+    resolvePickSpaceId,
     handlePickPendingProject,
     handleClearPendingProject,
     handleAddPendingProjectWithoutChat,

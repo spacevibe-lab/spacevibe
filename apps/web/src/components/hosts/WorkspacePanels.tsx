@@ -41,6 +41,7 @@ import {
 } from "@spacevibe/contracts";
 import { appHistory } from "../../appNavigation";
 import { useHandleNewChat } from "../../hooks/useHandleNewChat";
+import { useOpenNewProjectPicker } from "../../hooks/useOpenNewProjectPicker";
 import { resolveNewChatDefault, useAppSettings } from "../../appSettings";
 import {
   ensureNativeApi,
@@ -73,7 +74,6 @@ import { readDesktopWindowTranslucency } from "../../lib/desktopWindowTranslucen
 import { createWorkspaceChat, openWorkspaceTerminal } from "../../lib/hosts/workspaceCommands";
 import { addWsTransportStateListener, type WsTransportState } from "../../wsTransportEvents";
 import {
-  OPEN_CREATE_PROJECT_EVENT,
   isWorkspacePath,
   readWorkspaceFrame,
   workspaceRoute,
@@ -190,6 +190,7 @@ function WorkspacePanel({
     keybindingsRef.current = keybindingsQuery.data;
     for (const listener of keybindingsListeners.current) listener();
   }, [keybindingsQuery.data]);
+  const openNewProjectPicker = useOpenNewProjectPicker();
   const sidebar = useSidebar();
   const sidebarRef = useRef(sidebar);
   const sidebarListeners = useRef(new Set<() => void>());
@@ -277,7 +278,7 @@ function WorkspacePanel({
           subscribe: subscribeWorkspaceSessions,
           newChat: newLocalChat,
           reconnect: reconnectWorkspaceComputer,
-          createProject: () => window.dispatchEvent(new Event(OPEN_CREATE_PROJECT_EVENT)),
+          createProject: () => void openNewProjectPicker({ computerId: environmentId }),
           prepareAutomation: prepareWorkspaceAutomation,
           navigate: (path) => {
             if (isWorkspacePath(path)) appHistory.push(path);

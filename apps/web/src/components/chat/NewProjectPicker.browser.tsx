@@ -1,6 +1,6 @@
 // FILE: NewProjectPicker.browser.tsx
-// Purpose: Browser tests for the new-thread project flow behind the "new-project-picker" switch:
-//          the suggestion list, every state of the picker and the picked strip.
+// Purpose: Browser tests for the new-thread project flow: the suggestion list, every state of the
+//          picker and the picked strip.
 // Layer: Web browser tests
 
 import "../../index.css";
@@ -10,7 +10,6 @@ import { page, userEvent } from "vitest/browser";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { render } from "vitest-browser-react";
 
-import { setFeatureFlagEnabled } from "../../featureFlags";
 import type { ProjectSuggestion } from "../../lib/newProjectPicker";
 import { useStore } from "../../store";
 import { initialState } from "../../storeState";
@@ -87,7 +86,6 @@ beforeEach(async () => {
 });
 
 afterEach(() => {
-  setFeatureFlagEnabled("new-project-picker", false);
   Reflect.deleteProperty(window, "nativeApi");
   vi.restoreAllMocks();
   useStore.setState(initialState);
@@ -196,20 +194,8 @@ describe("ProjectSuggestionList", () => {
   });
 });
 
-describe("ProjectPicker with the new project switch", () => {
-  it("switch off: renders today's picker", async () => {
-    const screen = await render(<ProjectPicker newProjectFlow={flow()} />);
-    try {
-      await page.getByTestId("workspace-picker-trigger").click();
-      await expect.element(page.getByPlaceholder("Search projects")).toBeVisible();
-      expect(page.getByTestId("new-project-picker").elements()).toHaveLength(0);
-    } finally {
-      await screen.unmount();
-    }
-  });
-
+describe("ProjectPicker", () => {
   it("open: field, computer chip, both groups and the actions", async () => {
-    setFeatureFlagEnabled("new-project-picker", true);
     const screen = await render(<ProjectPicker newProjectFlow={flow()} />);
     try {
       await page.getByTestId("workspace-picker-trigger").click();
@@ -241,7 +227,6 @@ describe("ProjectPicker with the new project switch", () => {
   });
 
   it("picking a history folder hands it to the draft", async () => {
-    setFeatureFlagEnabled("new-project-picker", true);
     const onCreateProjectFromPath = vi.fn();
     const screen = await render(
       <ProjectPicker newProjectFlow={flow()} onCreateProjectFromPath={onCreateProjectFromPath} />,
@@ -258,7 +243,6 @@ describe("ProjectPicker with the new project switch", () => {
   });
 
   it("typing a path lists matching folders, shows the Tab capsule and completes on Tab", async () => {
-    setFeatureFlagEnabled("new-project-picker", true);
     const browse = vi.fn(async () => ({
       parentPath: `${HOME}/Development/`,
       entries: [
@@ -288,7 +272,6 @@ describe("ProjectPicker with the new project switch", () => {
   });
 
   it("owner/repo shows a clone row and picks a pending clone", async () => {
-    setFeatureFlagEnabled("new-project-picker", true);
     const newFlow = flow();
     const screen = await render(<ProjectPicker newProjectFlow={newFlow} />);
     try {
@@ -316,7 +299,6 @@ describe("ProjectPicker with the new project switch", () => {
   });
 
   it("changing where it clones takes the parent from the folder dialog", async () => {
-    setFeatureFlagEnabled("new-project-picker", true);
     installNativeApi({ pickFolder: vi.fn(async () => `${HOME}/Development`) });
     const newFlow = flow();
     const screen = await render(<ProjectPicker newProjectFlow={newFlow} />);
@@ -339,8 +321,79 @@ describe("ProjectPicker with the new project switch", () => {
     }
   });
 
+  it("lets the clone's folder name be changed, prefilled and checked like the old dialog did", async () => {
+    const newFlow = flow();
+    const screen = await render(<ProjectPicker newProjectFlow={newFlow} />);
+    try {
+      await page.getByTestId("workspace-picker-trigger").click();
+      await page.getByTestId("new-project-search").fill("acme/billing-worker");
+      await page.getByTestId("new-project-clone-name").click();
+      const field = page.getByTestId("new-project-clone-name-input");
+      await expect.element(field).toHaveValue("billing-worker");
+
+      // A name with a slash is not a folder name: the row keeps editing and says why.
+      await field.fill("bad/name");
+      await userEvent.keyboard("{Enter}");
+      await expect
+        .element(page.getByRole("alert"))
+        .toHaveTextContent("Choose a valid folder name without slashes");
+      expect(newFlow.onPickPendingProject).not.toHaveBeenCalled();
+
+      await field.fill("billing-api");
+      await userEvent.keyboard("{Enter}");
+      const row = page.getByTestId("new-project-github-row");
+      await expect.element(row).toHaveTextContent("Clone into ~/billing-api");
+      expect(page.getByRole("alert").elements()).toHaveLength(0);
+
+      await row.click();
+      expect(newFlow.onPickPendingProject).toHaveBeenCalledExactlyOnceWith({
+        root: `${HOME}/billing-api`,
+        createFolder: false,
+        clone: {
+          repository: "acme/billing-worker",
+          destinationParent: HOME,
+          directoryName: "billing-api",
+        },
+      });
+    } finally {
+      await screen.unmount();
+    }
+  });
+
+  it("Escape in the folder name field cancels the edit and keeps the picker open", async () => {
+    const screen = await render(<ProjectPicker newProjectFlow={flow()} />);
+    try {
+      await page.getByTestId("workspace-picker-trigger").click();
+      await page.getByTestId("new-project-search").fill("acme/billing-worker");
+      await page.getByTestId("new-project-clone-name").click();
+      await page.getByTestId("new-project-clone-name-input").fill("other");
+      await userEvent.keyboard("{Escape}");
+      await expect.element(page.getByTestId("new-project-clone-name")).toBeVisible();
+      await expect
+        .element(page.getByTestId("new-project-github-row"))
+        .toHaveTextContent("Clone into ~/billing-worker");
+    } finally {
+      await screen.unmount();
+    }
+  });
+
+  it("a mount without the new-project props offers projects and folders only", async () => {
+    const onSelectWorkspaceRoot = vi.fn();
+    const screen = await render(<ProjectPicker onSelectWorkspaceRoot={onSelectWorkspaceRoot} />);
+    try {
+      await page.getByTestId("workspace-picker-trigger").click();
+      expect(page.getByTestId("new-project-add-without-chat").elements()).toHaveLength(0);
+      await page.getByTestId("new-project-search").fill("acme/billing-worker");
+      expect(page.getByTestId("new-project-github-row").elements()).toHaveLength(0);
+      await page.getByTestId("new-project-search").fill("");
+      await page.getByRole("option", { name: /spacevibe/ }).click();
+      expect(onSelectWorkspaceRoot).toHaveBeenCalledExactlyOnceWith(existingProject.cwd);
+    } finally {
+      await screen.unmount();
+    }
+  });
+
   it("a missing folder says so and offers to create it", async () => {
-    setFeatureFlagEnabled("new-project-picker", true);
     installNativeApi({
       browse: vi.fn(async () => ({ parentPath: `${HOME}/Development/`, entries: [] })),
     });
@@ -365,7 +418,6 @@ describe("ProjectPicker with the new project switch", () => {
   });
 
   it("picked: one ghost button, the New project chip, the line and a clear button", async () => {
-    setFeatureFlagEnabled("new-project-picker", true);
     const newFlow = flow({
       pendingProject: { root: `${HOME}/work/billing-worker`, createFolder: false },
     });
@@ -398,7 +450,6 @@ describe("ProjectPicker with the new project switch", () => {
   });
 
   it("choose a folder opens the folder dialog and hands the pick over", async () => {
-    setFeatureFlagEnabled("new-project-picker", true);
     installNativeApi({ pickFolder: vi.fn(async () => "/Volumes/work/ledger") });
     const onCreateProjectFromPath = vi.fn();
     const screen = await render(
@@ -422,7 +473,6 @@ describe("typed paths", () => {
     newFlow = flow(),
     onCreateProjectFromPath = vi.fn(),
   ) {
-    setFeatureFlagEnabled("new-project-picker", true);
     installNativeApi({ browse });
     const screen = await render(
       <ProjectPicker newProjectFlow={newFlow} onCreateProjectFromPath={onCreateProjectFromPath} />,
@@ -505,7 +555,6 @@ describe("typed paths", () => {
 
 describe("choose a folder and clone gates", () => {
   it("closing the folder browser is a cancel, not an error", async () => {
-    setFeatureFlagEnabled("new-project-picker", true);
     const pickFolder = vi.fn(async () => null);
     installNativeApi({ pickFolder });
     const screen = await render(<ProjectPicker newProjectFlow={flow()} />);
@@ -520,7 +569,6 @@ describe("choose a folder and clone gates", () => {
   });
 
   it("without a home folder the clone row is off and never names a literal ~", async () => {
-    setFeatureFlagEnabled("new-project-picker", true);
     useWorkspacePathsStore.setState({ homeDir: null });
     const newFlow = flow();
     const screen = await render(<ProjectPicker newProjectFlow={newFlow} />);
@@ -539,7 +587,6 @@ describe("choose a folder and clone gates", () => {
   });
 
   it("without GitHub cloning on the server the clone row says why and cannot be picked", async () => {
-    setFeatureFlagEnabled("new-project-picker", true);
     installNativeApi({ provisionFromGitHub: false });
     const newFlow = flow();
     const screen = await render(<ProjectPicker newProjectFlow={newFlow} />);

@@ -71,7 +71,6 @@ async function renderPalette(
         threads={overrides.threads ?? [searchThread]}
         onCreateChat={vi.fn()}
         onCreateThread={vi.fn()}
-        onAddProjectPath={vi.fn().mockResolvedValue(undefined)}
         homeDir={null}
         onOpenSettings={onOpenSettings}
         onOpenUsageSettings={vi.fn()}
@@ -292,7 +291,6 @@ it("opens a source page for importing projects and hands the chosen source to th
           threads={[]}
           onCreateChat={vi.fn()}
           onCreateThread={vi.fn()}
-          onAddProjectPath={vi.fn().mockResolvedValue(undefined)}
           homeDir={null}
           onOpenSettings={vi.fn()}
           onOpenUsageSettings={vi.fn()}
@@ -363,7 +361,6 @@ describe("SidebarSearchPalette import targets", () => {
             threads={[]}
             onCreateChat={vi.fn()}
             onCreateThread={vi.fn()}
-            onAddProjectPath={async () => {}}
             homeDir={null}
             onOpenSettings={vi.fn()}
             onOpenUsageSettings={vi.fn()}

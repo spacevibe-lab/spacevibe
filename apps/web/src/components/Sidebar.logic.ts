@@ -998,14 +998,6 @@ export function resolveProjectStatusIndicator(
   return highestPriorityStatus;
 }
 
-export function findWorkspaceRootMatch<T>(
-  items: readonly T[],
-  targetWorkspaceRoot: string,
-  getWorkspaceRoot: (item: T) => string,
-): T | undefined {
-  return items.find((item) => workspaceRootsEqual(getWorkspaceRoot(item), targetWorkspaceRoot));
-}
-
 // Finds the item whose workspace root most specifically contains `targetPath`
 // (equal to it, or its closest ancestor). Used to attribute a dev server's cwd
 // to a project even when it runs from a monorepo subdirectory; the deepest root
@@ -1047,28 +1039,6 @@ export async function runExclusiveProjectAddition<T>(
 }
 
 export { runProjectProvisionWithCancellationRecovery } from "../lib/githubProjectProvisioning";
-
-// Rechecks an existing local project against the server before the add flow decides to reuse it.
-export async function recoverExistingAddProjectTarget(input: {
-  readonly existingProjectId: ProjectId | null | undefined;
-  readonly workspaceRoot: string;
-  readonly recoverByProjectId: (projectId: ProjectId) => Promise<boolean>;
-  readonly recoverByWorkspaceRoot: (workspaceRoot: string) => Promise<boolean>;
-}): Promise<"recovered" | "create"> {
-  if (!input.existingProjectId) {
-    return "create";
-  }
-
-  if (await input.recoverByProjectId(input.existingProjectId)) {
-    return "recovered";
-  }
-
-  if (await input.recoverByWorkspaceRoot(input.workspaceRoot)) {
-    return "recovered";
-  }
-
-  return "create";
-}
 
 // Translates low-level add-project failures into a short explanation without
 // hiding the original error text that developers may need for diagnosis.
@@ -1271,10 +1241,9 @@ export type ProjectEmptyState = "loading" | "empty" | null;
 // Keep the initial shell bootstrap visually distinct from a genuinely empty project list.
 export function resolveProjectEmptyState(input: {
   readonly projectCount: number;
-  readonly shouldShowProjectPathEntry: boolean;
   readonly threadsHydrated: boolean;
 }): ProjectEmptyState {
-  if (input.projectCount > 0 || input.shouldShowProjectPathEntry) {
+  if (input.projectCount > 0) {
     return null;
   }
 
