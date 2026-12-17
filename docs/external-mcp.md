@@ -18,7 +18,7 @@ and worktree pipeline.
 
 ## Create the integration
 
-1. Start SpaceVibe and open **Settings → Integrations**.
+1. Start SpaceVibe and open **Settings → Tools**.
 2. Name the connection and choose whether it may use every current and future project (the default)
    or only selected projects. Safe execution defaults restrict it to tasks it creates, isolated
    managed worktrees, and approval-required execution. Higher-impact permissions are under
@@ -163,7 +163,7 @@ checkout execution and full-access execution are independent, explicit scopes.
   Rate-limit rejections are aggregated per integration/window and old audit history is pruned.
 - Reusing a `requestId` with the same plan replays the durable result. Reusing it with a different
   plan is rejected.
-- Revoke an integration from **Settings → Integrations**. Revocation takes effect immediately; pair
+- Revoke an integration from **Settings → Tools**. Revocation takes effect immediately; pair
   a newly created integration before using the bridge again.
 
 The stdio bridge re-reads SpaceVibe's private runtime-state file on each request and requires the

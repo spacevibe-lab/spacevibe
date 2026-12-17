@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.1.4 — 2026-12-17
+
+macOS builds are signed and notarized. Windows builds are not signed yet. From 0.1.0 to 0.1.2, install it by hand: the updater in those builds never started.
+
+### Changed
+
+- The terminal opens as a strip under the chat (⌘J or the top-bar toggle), so the chat and the composer stay usable while a command runs. A chat can hold several shells as tabs: closing a tab ends that shell, and hiding the strip keeps them all running. Maximize gives the terminal the whole column, and a terminal-first chat opens maximized.
+- ⌘W (Ctrl+W on Windows and Linux) ends a shell only when the focus is in the terminal strip or the terminal is maximized.
+- Settings has new pages: Overview, then Agents, Usage and Tools, Chats, Appearance and Keyboard shortcuts, and Devices, Storage and System. Old links to a settings section open the right page, and search still finds settings by their old names.
+- Open thread tabs are turned off once for existing profiles. You can turn them back on in Settings › Appearance.
+- The SpaceVibe theme's greys are Graphite: a faint cool tint in the dark window, sidebar, fields and terminal, and in the light window and sidebar.
+
+### Fixed
+
+- A notification on screen no longer stops the terminal from taking the keyboard.
+
 ## 0.1.3 — 2026-12-17
 
 macOS builds are signed and notarized. Windows builds are not signed yet. **Install this version by hand once:** the updater in 0.1.0 to 0.1.2 never started, so those builds cannot update to it. 0.1.3 is the first build whose updater starts.

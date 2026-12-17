@@ -17,7 +17,7 @@ See the full schema for more details: [`packages/contracts/src/keybindings.ts`](
 
 ## Editing in Settings
 
-Settings → Keybindings lists every built-in command with its shortcuts and writes the same file:
+Settings → Keyboard shortcuts lists every built-in command with its shortcuts and writes the same file:
 
 - The pencil opens the recorder: press the new keys, then Save (or Enter). Escape cancels. A shortcut needs ⌘, ⌥ or ⌃ (Ctrl or Alt elsewhere) unless it is an F-key.
 - Some chords cannot be taken, because something else gets the key first. The list lives in [`apps/web/src/fixedShortcuts.ts`](apps/web/src/fixedShortcuts.ts):
@@ -258,7 +258,7 @@ The command identifiers are defined by [`STATIC_KEYBINDING_COMMANDS`](packages/c
 | `git.commitAndPush`                                      | Commit pending changes and push the active thread's repository.                                      |
 | `script.{id}.run`                                        | Run a project script, for example `script.test.run`.                                                 |
 
-The in-app code editor runs `editor.commands` through `editor.debug.stepOut` while it has focus. These commands belong to the native editor, which ships in SpaceVibe Beta only (see [BETA.md](BETA.md)); Stable keeps their defaults in the shared configuration but hides them from the Shortcuts sheet and Settings → Keybindings, and nothing runs them there. Their defaults are F-keys, which keep the same chord on every platform; on macOS, F11 is Show Desktop unless you change it in System Settings. `editor.goToSymbol`, `editor.goToLine` and `editor.problems` ship unassigned because Mod+Shift+O, Mod+G and Mod+Shift+M already add a project, toggle the terminal and open the model picker; the editor command picker (F1) reaches them. The engine's own editing chords (Ctrl+Space, Alt+F12, F8, Alt+Up and the rest) stay active while the editor has focus unless a SpaceVibe binding claims the key.
+The in-app code editor runs `editor.commands` through `editor.debug.stepOut` while it has focus. These commands belong to the native editor, which ships in SpaceVibe Beta only (see [BETA.md](BETA.md)); Stable keeps their defaults in the shared configuration but hides them from the Shortcuts sheet and Settings → Keyboard shortcuts, and nothing runs them there. Their defaults are F-keys, which keep the same chord on every platform; on macOS, F11 is Show Desktop unless you change it in System Settings. `editor.goToSymbol`, `editor.goToLine` and `editor.problems` ship unassigned because Mod+Shift+O, Mod+G and Mod+Shift+M already add a project, toggle the terminal and open the model picker; the editor command picker (F1) reaches them. The engine's own editing chords (Ctrl+Space, Alt+F12, F8, Alt+Up and the rest) stay active while the editor has focus unless a SpaceVibe binding claims the key.
 
 The legacy identifiers `terminal.split`, `terminal.splitRight`, `terminal.splitLeft`, `terminal.splitDown`, and `terminal.splitUp` remain accepted by the schema for old files. They have no defaults, are omitted from Settings, and the dispatcher ignores them so they cannot consume terminal input.
 
@@ -272,7 +272,7 @@ All three can be changed or unassigned in Settings → Keyboard shortcuts.
 
 `sidechat.toggle` defaults to ⌘⌥S on macOS and Ctrl+Alt+S elsewhere. In the single-chat view, it reopens an existing side chat (or creates one using `/side`) and focuses its composer. Pressing it again hides the panel and focuses the main composer without interrupting either chat. Escape also hides a visible side chat when no menu or dialog needs dismissal; terminal input keeps Escape. The shortcut can be changed in Settings → Keyboard shortcuts.
 
-Enter while a composer voice note is recording is not a configurable command: a plain Enter (no modifiers) finishes the recording instead of sending the typed draft. Settings → Behavior → Enter while dictating decides whether it only transcribes into the composer (the default) or also sends the message once the transcript is in.
+Enter while a composer voice note is recording is not a configurable command: a plain Enter (no modifiers) finishes the recording instead of sending the typed draft. Settings → Chats → Enter while dictating decides whether it only transcribes into the composer (the default) or also sends the message once the transcript is in.
 
 ### Key Syntax
 
