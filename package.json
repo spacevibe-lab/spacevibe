@@ -6,7 +6,8 @@
     "packages": [
       "apps/*",
       "packages/*",
-      "scripts"
+      "scripts",
+      "landing"
     ],
     "catalog": {
       "effect": "https://pkg.pr.new/Effect-TS/effect-smol/effect@8881a9b",

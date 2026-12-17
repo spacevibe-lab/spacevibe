@@ -1,0 +1,801 @@
+/* spacevibe.dev landing page. index.html carries the Tailwind utility classes;
+   this file adds the theme, page-level rules, the hero scene and the sky. */
+@import "tailwindcss";
+
+@theme {
+  --font-heading: "Cal Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono Variable", "JetBrains Mono", ui-monospace, monospace;
+}
+
+@layer base {
+  *,
+  ::before,
+  ::after {
+    border-color: #262626;
+  }
+  button {
+    cursor: pointer;
+  }
+}
+
+a:focus-visible,
+button:focus-visible {
+  outline: 2px solid #e34998;
+  outline-offset: 2px;
+}
+h1,
+h2,
+h3 {
+  text-wrap: balance;
+}
+p {
+  text-wrap: pretty;
+}
+.heading-ws {
+  word-spacing: 0.08em;
+}
+.pastel-stage {
+  background-color: #c9c4d6;
+}
+.pastel-stage::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.09;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='matrix' values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 1 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
+  background-repeat: repeat;
+}
+.pastel-stage-1 {
+  background-image:
+    radial-gradient(60% 70% at 88% 14%, #f3c6dc 0%, transparent 70%),
+    radial-gradient(70% 70% at 14% 86%, #b9c8ee 0%, transparent 70%),
+    radial-gradient(50% 50% at 42% 48%, #d9cde8 0%, transparent 70%);
+}
+.pastel-stage-2 {
+  background-image:
+    radial-gradient(60% 70% at 14% 14%, #f3c6dc 0%, transparent 70%),
+    radial-gradient(70% 70% at 86% 86%, #b9c8ee 0%, transparent 70%),
+    radial-gradient(50% 50% at 58% 46%, #d9cde8 0%, transparent 70%);
+}
+.pastel-stage-3 {
+  background-image:
+    radial-gradient(60% 70% at 86% 86%, #f3c6dc 0%, transparent 70%),
+    radial-gradient(70% 70% at 14% 14%, #b9c8ee 0%, transparent 70%),
+    radial-gradient(50% 50% at 44% 52%, #d9cde8 0%, transparent 70%);
+}
+.pastel-stage-4 {
+  background-image:
+    radial-gradient(60% 70% at 88% 14%, #f3c6dc 0%, transparent 70%),
+    radial-gradient(70% 70% at 14% 86%, #b9c8ee 0%, transparent 70%),
+    radial-gradient(50% 50% at 42% 48%, #d9cde8 0%, transparent 70%);
+}
+.pastel-stage-5 {
+  background-image:
+    radial-gradient(60% 70% at 50% 10%, #f3c6dc 0%, transparent 70%),
+    radial-gradient(70% 70% at 12% 90%, #b9c8ee 0%, transparent 70%),
+    radial-gradient(70% 70% at 88% 90%, #b9c8ee 0%, transparent 70%),
+    radial-gradient(50% 50% at 45% 48%, #d9cde8 0%, transparent 70%);
+}
+
+/* Hero scene: a fixed 900x460 drawing of three agent cards tethered to an app
+   window. Beats 1-4 come from hero.js; a .v element shows only in the beats
+   listed in its data-b. */
+.hero-scene {
+  --bg: #131313;
+  --panel: #1b1b1b;
+  --app: #171717;
+  --field: #242426;
+  --active: #2c2c2e;
+  --ring: #262626;
+  --ink: #fcfcfc;
+  --dim: #8f8f8f;
+  --shadow: #000000b3;
+  --tether: #38383a;
+  --link: #f08cc0;
+  --tint: #33212a;
+  --needs: #fe9a00;
+  --run: #2b7fff;
+  --done: #00bc7d;
+  --done-soft: #00bc7d80;
+  --add: #34d058;
+  --del: #f47067;
+  --claude: #d97757;
+  --r-xs: 4px;
+  --r-sm: 8px;
+  --r-md: 12px;
+  --r-card: 16px;
+  --r-pill: 9999px;
+  --ctl: 32px;
+  --ctl-sm: 28px;
+  --row: 28px;
+  --row-2: 44px;
+  --ic: 16px;
+  --ic-sm: 14px;
+  --ic-xs: 12px;
+  --dot: 8px;
+  --star-s: 8px;
+  --star-m: 12px;
+  --star-l: 16px;
+  --scene-w: 900px;
+  --scene-h: 460px;
+  --app-w: 564px;
+  --sb-w: 232px;
+  --ag-w: 248px;
+  --ag-h: 80px;
+  --ag-tall: 128px;
+  --t: 220ms;
+  --ui: var(--font-sans);
+  --mono: var(--font-mono);
+  position: relative;
+  width: var(--scene-w);
+  height: var(--scene-h);
+  color: var(--ink);
+  font: 400 13px/1.4 var(--ui);
+}
+.hero-wrap {
+  container-type: inline-size;
+}
+
+.hero-scene .v {
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity var(--t) ease-out,
+    transform var(--t) ease-out,
+    visibility 0s linear var(--t);
+}
+.hero-scene .v.rise {
+  transform: translateY(8px);
+}
+.hero-scene[data-beat="1"] .v[data-b~="1"],
+.hero-scene[data-beat="2"] .v[data-b~="2"],
+.hero-scene[data-beat="3"] .v[data-b~="3"],
+.hero-scene[data-beat="4"] .v[data-b~="4"] {
+  opacity: 1;
+  visibility: visible;
+  transform: none;
+  transition:
+    opacity var(--t) ease-out,
+    transform var(--t) ease-out;
+}
+.hero-scene .ck {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  transition: stroke-dashoffset 300ms ease-out 150ms;
+}
+.hero-scene[data-beat="1"] .v[data-b~="1"] .ck,
+.hero-scene[data-beat="2"] .v[data-b~="2"] .ck,
+.hero-scene[data-beat="3"] .v[data-b~="3"] .ck,
+.hero-scene[data-beat="4"] .v[data-b~="4"] .ck {
+  stroke-dashoffset: 0;
+}
+
+@keyframes hero-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes hero-flow {
+  to {
+    stroke-dashoffset: -20;
+  }
+}
+@keyframes hero-twinkle {
+  50% {
+    opacity: 0.06;
+  }
+}
+@keyframes hero-drift {
+  to {
+    transform: translateX(-50%);
+  }
+}
+@keyframes hero-trail {
+  0% {
+    stroke-dashoffset: 1;
+    opacity: 0;
+  }
+  12% {
+    opacity: 0.5;
+  }
+  45% {
+    stroke-dashoffset: 0;
+    opacity: 0.5;
+  }
+  70%,
+  100% {
+    stroke-dashoffset: 0;
+    opacity: 0;
+  }
+}
+
+.hero-scene .stk {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+}
+.hero-scene .stk > * {
+  grid-area: 1 / 1;
+  min-width: 0;
+}
+.hero-scene .tr {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+.hero-scene svg.i {
+  width: var(--ic);
+  height: var(--ic);
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.hero-scene svg.i.sm {
+  width: var(--ic-sm);
+  height: var(--ic-sm);
+}
+.hero-scene svg.i.xs {
+  width: var(--ic-xs);
+  height: var(--ic-xs);
+}
+
+.hero-scene .star {
+  position: absolute;
+  fill: var(--ink);
+  opacity: 0.16;
+  animation: hero-twinkle 4s ease-in-out infinite;
+}
+.hero-scene .star.s {
+  width: var(--star-s);
+  height: var(--star-s);
+  animation-delay: 1.3s;
+}
+.hero-scene .star.m {
+  width: var(--star-m);
+  height: var(--star-m);
+  animation-delay: 2.1s;
+}
+.hero-scene .star.l {
+  width: var(--star-l);
+  height: var(--star-l);
+}
+.hero-scene .app {
+  position: absolute;
+  left: 336px;
+  top: 0;
+  width: var(--app-w);
+  height: 100%;
+  border-radius: var(--r-card);
+  background: var(--app);
+  overflow: hidden;
+  box-shadow:
+    0 0 0 1px var(--ring),
+    0 24px 64px -24px var(--shadow);
+}
+.hero-scene .sb {
+  position: absolute;
+  left: 8px;
+  top: 8px;
+  bottom: 8px;
+  width: var(--sb-w);
+  display: flex;
+  flex-direction: column;
+  padding: 0 8px;
+  border-radius: var(--r-sm);
+  background: var(--panel);
+}
+.hero-scene .sb-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: var(--row-2);
+  flex: none;
+}
+.hero-scene .lights {
+  display: flex;
+  gap: 8px;
+  padding-left: 4px;
+}
+.hero-scene .lights i {
+  width: var(--dot);
+  height: var(--dot);
+  border-radius: var(--r-pill);
+  background: var(--active);
+}
+.hero-scene .ib {
+  display: grid;
+  place-items: center;
+  width: var(--ctl-sm);
+  height: var(--ctl-sm);
+  flex: none;
+  border-radius: var(--r-sm);
+  color: var(--dim);
+}
+.hero-scene .sb-head .mk {
+  width: var(--ic);
+  height: var(--ic);
+  fill: var(--ink);
+}
+.hero-scene .sb-head .ib:last-child,
+.hero-scene .view .ib.push {
+  margin-left: auto;
+}
+.hero-scene .search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: var(--ctl);
+  padding: 0 8px;
+  flex: none;
+  border-radius: var(--r-md);
+  background: var(--field);
+  color: var(--dim);
+}
+.hero-scene .search kbd {
+  margin-left: auto;
+  font: 400 11px var(--mono);
+}
+.hero-scene .view {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: var(--row);
+  margin-top: 4px;
+  padding-left: 8px;
+  flex: none;
+  color: var(--dim);
+  font-weight: 500;
+}
+.hero-scene .proj {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: var(--row);
+  margin-top: 8px;
+  padding: 0 8px;
+  flex: none;
+  font-weight: 500;
+}
+.hero-scene .proj .fav {
+  display: grid;
+  place-items: center;
+  width: var(--ic-sm);
+  height: var(--ic-sm);
+  flex: none;
+  border-radius: var(--r-xs);
+  background: var(--active);
+  color: var(--dim);
+  font-size: 9px;
+  font-weight: 500;
+}
+.hero-scene .proj > svg:last-child {
+  margin-left: auto;
+  color: var(--dim);
+}
+.hero-scene .thr {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--ic-xs);
+  column-gap: 8px;
+  align-content: center;
+  height: var(--row-2);
+  padding: 0 8px;
+  flex: none;
+  min-width: 0;
+}
+.hero-scene .thr .hl {
+  position: absolute;
+  inset: 0;
+  border-radius: var(--r-sm);
+  background: var(--active);
+}
+.hero-scene .thr .gl {
+  position: relative;
+  grid-row: 1;
+  grid-column: 2;
+  width: var(--ic-xs);
+  height: var(--ic-xs);
+  align-self: center;
+}
+.hero-scene .thr b {
+  position: relative;
+  grid-row: 1;
+  grid-column: 1;
+  font-weight: 400;
+}
+.hero-scene .thr small {
+  position: relative;
+  grid-row: 2;
+  grid-column: 1 / 3;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--dim);
+  font-size: 12px;
+}
+.hero-scene .thr small .pv {
+  width: var(--ic-xs);
+  height: var(--ic-xs);
+  flex: none;
+}
+.hero-scene .sb-foot {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: auto;
+  margin-bottom: 8px;
+  flex: none;
+}
+.hero-scene .sb-foot .ib:last-child {
+  margin-left: auto;
+}
+.hero-scene .spin {
+  color: var(--run);
+  animation: hero-spin 0.9s linear infinite;
+}
+.hero-scene .spin circle {
+  stroke-opacity: 0.25;
+}
+.hero-scene .need {
+  color: var(--needs);
+}
+.hero-scene .okk {
+  color: var(--done);
+}
+
+.hero-scene .main {
+  position: absolute;
+  left: 248px;
+  top: 8px;
+  right: 8px;
+  bottom: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.hero-scene .top {
+  position: relative;
+  display: flex;
+  align-items: center;
+  height: var(--row-2);
+  flex: none;
+  padding: 0 64px 0 8px;
+  font-weight: 500;
+}
+.hero-scene .top > .stk {
+  flex: 1;
+}
+.hero-scene .top kbd {
+  position: absolute;
+  right: 8px;
+  z-index: 1;
+  padding: 2px 8px;
+  border-radius: var(--r-sm);
+  background: var(--field);
+  color: var(--ink);
+  font: 400 11px var(--mono);
+}
+.hero-scene .msgs {
+  flex: 1;
+  min-height: 0;
+  align-content: start;
+  padding: 0 8px;
+  line-height: 1.5;
+}
+.hero-scene .msgs > div {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.hero-scene .you {
+  align-self: flex-end;
+  max-width: 85%;
+  padding: 8px 12px;
+  border-radius: var(--r-md);
+  background: var(--field);
+}
+.hero-scene .compose {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: var(--row-2);
+  flex: none;
+  padding: 0 8px 0 12px;
+  border-radius: var(--r-md);
+  background: var(--field);
+  color: var(--dim);
+}
+.hero-scene .compose .ib {
+  margin-left: auto;
+  border-radius: var(--r-pill);
+  background: var(--active);
+  color: var(--ink);
+}
+
+/* Tethers: the logo's loop line from a sidebar row to its agent card. */
+.hero-scene .teth {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 2;
+  pointer-events: none;
+  overflow: visible;
+}
+.hero-scene .teth path {
+  fill: none;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+}
+.hero-scene .teth .base {
+  stroke: var(--tether);
+}
+.hero-scene .teth .flow {
+  stroke: var(--run);
+  stroke-dasharray: 3 7;
+  animation: hero-flow 1.2s linear infinite;
+}
+.hero-scene .teth .wait {
+  stroke: var(--needs);
+}
+.hero-scene .teth .fin {
+  stroke: var(--done-soft);
+}
+.hero-scene .teth circle {
+  fill: var(--tether);
+}
+
+.hero-scene .ag {
+  position: absolute;
+  left: 0;
+  z-index: 3;
+  width: var(--ag-w);
+  height: var(--ag-h);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px;
+  border-radius: var(--r-card);
+  background: var(--panel);
+  box-shadow:
+    0 0 0 1px var(--ring),
+    0 16px 48px -16px var(--shadow);
+}
+.hero-scene .ag.a3 {
+  top: 48px;
+  height: var(--ag-tall);
+}
+.hero-scene .ag.a1 {
+  top: 184px;
+}
+.hero-scene .ag.a2 {
+  top: 280px;
+}
+.hero-scene .ag-h {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--dim);
+  font-size: 12px;
+}
+.hero-scene .ag-h .pv {
+  width: var(--ic-sm);
+  height: var(--ic-sm);
+  flex: none;
+}
+.hero-scene .pv.cl {
+  fill: var(--claude);
+}
+.hero-scene .pv.oc,
+.hero-scene .pv.cx {
+  fill: currentColor;
+}
+.hero-scene .ag-h .stk {
+  margin-left: auto;
+  justify-items: end;
+}
+.hero-scene .ag-h .stk > span {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+.hero-scene .ag-t {
+  font-weight: 500;
+}
+.hero-scene .ag-b {
+  flex: 1;
+  min-height: 0;
+  align-items: start;
+}
+.hero-scene .ag-b > div {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.hero-scene .mono {
+  font: 400 12px/1.4 var(--mono);
+  color: var(--dim);
+}
+.hero-scene .step {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.hero-scene .cmd {
+  align-self: flex-start;
+  max-width: 100%;
+  padding: 2px 8px;
+  border-radius: var(--r-sm);
+  background: var(--field);
+  color: var(--ink);
+}
+.hero-scene .ag-a {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+}
+.hero-scene .ag-a span {
+  display: inline-flex;
+  align-items: center;
+  height: var(--ctl-sm);
+  padding: 0 12px;
+  border-radius: var(--r-sm);
+  font-weight: 500;
+  white-space: nowrap;
+}
+.hero-scene .ag-a .ok {
+  background: var(--tint);
+  color: var(--link);
+}
+.hero-scene .ag-a .no,
+.hero-scene .ag-a .rv {
+  background: var(--field);
+  color: var(--ink);
+}
+.hero-scene .ag-a .un {
+  color: var(--dim);
+}
+.hero-scene .diff {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--dim);
+}
+.hero-scene .diff .p {
+  color: var(--add);
+}
+.hero-scene .diff .m {
+  color: var(--del);
+}
+
+/* Narrower column: drop the chat column, keep the sidebar and the cards at full size. */
+@container (max-width: 899px) {
+  .hero-scene {
+    --scene-w: 584px;
+    --app-w: 248px;
+  }
+  .hero-scene .main,
+  .hero-scene .star.far {
+    display: none;
+  }
+}
+/* Phone: the three agent cards alone, still at real size. */
+@container (max-width: 583px) {
+  .hero-scene {
+    --scene-w: 248px;
+    --scene-h: 312px;
+  }
+  .hero-scene .app,
+  .hero-scene .teth,
+  .hero-scene .star {
+    display: none;
+  }
+  .hero-scene .ag.a3 {
+    top: 0;
+  }
+  .hero-scene .ag.a1 {
+    top: 140px;
+  }
+  .hero-scene .ag.a2 {
+    top: 232px;
+  }
+}
+/* Phone: the copy spans the full width, so the sky keeps only its faint stars. */
+@media (max-width: 639px) {
+  .sky .trail {
+    display: none;
+  }
+}
+
+/* Sky: the logo's 4-point stars in three layers drifting at different speeds,
+   plus fading loop trails. Masked off the copy column. */
+.sky {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+  -webkit-mask-image: linear-gradient(90deg, #0000 0, #0000 48%, #000 68%);
+  mask-image: linear-gradient(90deg, #0000 0, #0000 48%, #000 68%);
+}
+.sky .layer {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 200%;
+  height: 100%;
+  animation: hero-drift linear infinite;
+}
+.sky .far {
+  animation-duration: 240s;
+}
+.sky .mid {
+  animation-duration: 160s;
+}
+.sky .near {
+  animation-duration: 110s;
+}
+.sky .layer svg {
+  position: absolute;
+  fill: #fcfcfc;
+}
+.sky .far svg {
+  width: 8px;
+  height: 8px;
+  opacity: 0.1;
+}
+.sky .mid svg {
+  width: 12px;
+  height: 12px;
+  opacity: 0.16;
+}
+.sky .near svg {
+  width: 16px;
+  height: 16px;
+  opacity: 0.24;
+  animation: hero-twinkle 5s ease-in-out infinite;
+}
+.sky .trail {
+  position: absolute;
+  width: 120px;
+  height: 64px;
+  overflow: visible;
+}
+.sky .trail path {
+  fill: none;
+  stroke: #8f8f8f;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 0;
+  opacity: 0.3;
+  animation: hero-trail 16s ease-in-out infinite;
+}
+.hero > div > :not(.sky) {
+  position: relative;
+  z-index: 1;
+}
+
+/* Off screen or reduced motion: nothing moves. */
+.hero[data-paused] .sky *,
+.hero[data-paused] .hero-scene * {
+  animation-play-state: paused !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
