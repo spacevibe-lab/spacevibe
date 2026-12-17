@@ -252,12 +252,8 @@ function SettingsRouteView() {
         </div>
         <div className="flex h-full min-h-0 min-w-0 flex-1 flex-col">
           <div ref={contentScrollRef} className="flex-1 overflow-y-auto">
-            <div
-              className={cn(
-                "mx-auto w-full px-6 py-8",
-                activePage.id === "tools" || activePage.id === "usage" ? "max-w-4xl" : "max-w-2xl",
-              )}
-            >
+            {/* One lane width on every page, so the title and groups never jump between pages. */}
+            <div className="mx-auto w-full max-w-2xl px-6 py-8">
               <SettingsComputerPicker section={settingsRouteSection(routeSearch)} />
               <div className="mb-8 flex items-start justify-between gap-4">
                 <div className="min-w-0">

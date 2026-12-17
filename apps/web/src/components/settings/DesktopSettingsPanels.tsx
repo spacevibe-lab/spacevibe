@@ -37,7 +37,12 @@ import {
 } from "./AppSnapPermissionSection";
 import { AppSnapShortcutControl } from "./AppSnapShortcutControl";
 import { SettingResetButton } from "./SettingControls";
-import { SettingsCard, SettingsRow, SettingsSection } from "./SettingsPanelPrimitives";
+import {
+  SettingsCard,
+  SettingsRow,
+  SettingsSection,
+  SettingsSectionShell,
+} from "./SettingsPanelPrimitives";
 import { Button } from "~/components/ui/button";
 import { Switch } from "~/components/ui/switch";
 import { toastManager } from "~/components/ui/toast";
@@ -365,28 +370,32 @@ function LocalAppSnapSettingsPanel({
 
   return (
     <div className="space-y-6">
-      <SettingsCard divided={false} className="flex items-start gap-3 px-4 py-3.5">
-        <span className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-lg border border-[color:var(--color-border)] text-muted-foreground">
-          <NamedIcon name="screen-capture" className="size-4" />
-        </span>
-        <div className="min-w-0 space-y-1">
-          <p className={SETTINGS_CARD_ROW_TITLE_CLASS_NAME}>
-            {t("settings:takeAnAppSnapToShowYourAgentAnotherApp")}
-          </p>
-          <p className={SETTINGS_CARD_ROW_DESCRIPTION_CLASS_NAME}>
-            {t("settings:pressYourTwoKeyShortcutWhileAnyAppIs")}
-          </p>
-          {!supported ? (
-            <p className={cn(SETTINGS_CARD_ROW_DESCRIPTION_CLASS_NAME, "pt-0.5")}>
-              {appSnapState
-                ? (appSnapState.message ?? t("settings:appSnapIsAvailableOnlyInTheMacOSDesktopApp"))
-                : t("settings:appSnapRequiresTheSpaceVibeDesktopAppOnMacOS")}
+      {/* The AppSnap card sits under its own label, like every group on the page. */}
+      <SettingsSectionShell title="settings:appSnap">
+        <SettingsCard divided={false} className="flex items-start gap-3 p-3">
+          <span className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-lg border border-[color:var(--color-border)] text-muted-foreground">
+            <NamedIcon name="screen-capture" className="size-4" />
+          </span>
+          <div className="min-w-0 space-y-1">
+            <p className={SETTINGS_CARD_ROW_TITLE_CLASS_NAME}>
+              {t("settings:takeAnAppSnapToShowYourAgentAnotherApp")}
             </p>
-          ) : null}
-        </div>
-      </SettingsCard>
+            <p className={SETTINGS_CARD_ROW_DESCRIPTION_CLASS_NAME}>
+              {t("settings:pressYourTwoKeyShortcutWhileAnyAppIs")}
+            </p>
+            {!supported ? (
+              <p className={cn(SETTINGS_CARD_ROW_DESCRIPTION_CLASS_NAME, "pt-0.5")}>
+                {appSnapState
+                  ? (appSnapState.message ??
+                    t("settings:appSnapIsAvailableOnlyInTheMacOSDesktopApp"))
+                  : t("settings:appSnapRequiresTheSpaceVibeDesktopAppOnMacOS")}
+              </p>
+            ) : null}
+          </div>
+        </SettingsCard>
+      </SettingsSectionShell>
 
-      <SettingsSection title="settings:capture">
+      <SettingsSection title="settings:capture" divided={false}>
         <SettingsRow
           id="setting-enable-appsnap"
           title="settings:enableAppSnap"

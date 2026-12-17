@@ -30,7 +30,7 @@ export function ConnectionsSettingsPanel({ active }: { active: boolean }) {
 
   if (capability?.remoteConnections !== true)
     return (
-      <SettingsSection title="Connections">
+      <SettingsSection title="Connections" divided={false}>
         <SettingsListRow
           title="Unavailable in this build"
           description={
@@ -77,18 +77,13 @@ function ConnectionsSsh() {
     flavor !== "remote" &&
     isBetaFeatureEnabled(SSH_HOSTS_BETA_FEATURE, flavor);
   return (
-    <SettingsSection title="SSH">
+    <SettingsSection title="SSH" divided={false}>
       {showSshSetup ? <ConnectionsSshHosts /> : null}
       <SettingsListRow
         title="Link a headless machine"
         description="A machine without a browser prints a short code. Enter it here to link it to your account."
         actions={
-          <Button
-            size="xs"
-            shape="capsule"
-            variant="subtle"
-            onClick={() => void navigate({ to: "/link" })}
-          >
+          <Button size="sm" variant="secondary" onClick={() => void navigate({ to: "/link" })}>
             Enter a code
           </Button>
         }

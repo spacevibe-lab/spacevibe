@@ -23,10 +23,7 @@ import { Loader2Icon, RefreshCwIcon } from "~/lib/icons";
 import { formatRelativeTimeAgo } from "~/lib/relativeTime";
 import { cn } from "~/lib/utils";
 import { SETTINGS_TARGETS } from "~/settingsNavigation";
-import {
-  SETTINGS_CARD_ROW_CLASS_NAME,
-  SETTINGS_INSET_RADIUS_CLASS_NAME,
-} from "~/settingsPanelStyles";
+import { SETTINGS_INSET_RADIUS_CLASS_NAME } from "~/settingsPanelStyles";
 import { ELEVATED_HOVER_SURFACE_RAISED_TEXT_CLASS_NAME } from "~/surfaceStyles";
 
 import { ProviderIcon } from "../../ProviderIcon";
@@ -36,6 +33,7 @@ import { DisclosureChevron } from "../../ui/DisclosureChevron";
 import { Switch } from "../../ui/switch";
 import {
   SettingsCard,
+  SettingsEmptyState,
   SettingsListRow,
   SettingsRow,
   SettingsSection,
@@ -212,11 +210,7 @@ export function AgentsPageSections(props: AgentsPageSectionsProps) {
               </SortableContext>
             </DndContext>
           ) : (
-            <SettingsCard>
-              <p className={cn(SETTINGS_CARD_ROW_CLASS_NAME, "text-ui text-muted-foreground")}>
-                {t("settings:agents_noAgentsOn")}
-              </p>
-            </SettingsCard>
+            <SettingsEmptyState layout="row">{t("settings:agents_noAgentsOn")}</SettingsEmptyState>
           )}
           {props.offOptions.length > 0 || props.notInstalledOptions.length > 0 ? (
             <div className="flex flex-col pt-1">

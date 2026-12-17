@@ -156,7 +156,7 @@ export function ConnectionsSshHosts() {
         title={t("settings:sshHostsTitle")}
         description={t("settings:sshHostsDescription")}
         actions={
-          <Button size="xs" shape="capsule" onClick={() => setOpen(true)}>
+          <Button size="sm" variant="secondary" onClick={() => setOpen(true)}>
             {t("settings:sshAddHostButton")}
           </Button>
         }
@@ -226,7 +226,7 @@ function SshHostRow({
         <>
           <span className="text-ui-sm text-muted-foreground">{status}</span>
           {version?.updateReady && !restarting ? (
-            <Button size="xs" shape="capsule" variant="subtle" onClick={onRestart}>
+            <Button size="sm" variant="secondary" onClick={onRestart}>
               {t("settings:sshRestartToUpdate")}
             </Button>
           ) : null}

@@ -157,13 +157,13 @@ export function ConnectionsThisComputer({
             <IconButton label="Refresh" variant="ghost" onClick={() => void refresh()}>
               <RotateCcwIcon className="size-3.5" />
             </IconButton>
-            <Button size="xs" shape="capsule" onClick={() => setDialog("add")}>
+            <Button size="sm" variant="secondary" onClick={() => setDialog("add")}>
               Connect a device
             </Button>
           </div>
         }
       >
-        <SettingsCard>
+        <SettingsCard divided={false}>
           <SettingsListRow
             title="Allow connections"
             description={
@@ -186,12 +186,7 @@ export function ConnectionsThisComputer({
                   : `${pending.length} devices are waiting for approval`
               }
               actions={
-                <Button
-                  size="xs"
-                  shape="capsule"
-                  variant="subtle"
-                  onClick={() => setDialog("review")}
-                >
+                <Button size="sm" variant="secondary" onClick={() => setDialog("review")}>
                   Review
                 </Button>
               }
@@ -216,13 +211,7 @@ export function ConnectionsThisComputer({
               title="Remote access needs repair"
               description="Devices can't verify this computer until it is repaired."
               actions={
-                <Button
-                  size="xs"
-                  shape="capsule"
-                  variant="subtle"
-                  disabled={busy}
-                  onClick={() => void repair()}
-                >
+                <Button size="sm" variant="secondary" disabled={busy} onClick={() => void repair()}>
                   Repair
                 </Button>
               }
@@ -361,14 +350,13 @@ function AccountAdvanced() {
   return (
     <div className="pt-1">
       {remote.enrollment?.host ? (
-        <SettingsSection title="This machine on your account">
+        <SettingsSection title="This machine on your account" divided={false}>
           <SettingsListRow
             title={remote.enrollment.host.name}
             description="Signing out unlinks it automatically. SpaceVibe keeps working locally."
             actions={
               <Button
-                size="xs"
-                shape="capsule"
+                size="sm"
                 variant="destructive-outline"
                 disabled={remote.unlinkLocalHost.isPending}
                 onClick={() => void unlink()}
@@ -403,7 +391,7 @@ function AccountAdvanced() {
         </SettingsSection>
       ) : null}
 
-      <SettingsSection title="Account devices">
+      <SettingsSection title="Account devices" divided={false}>
         <QueryRows
           query={devices.devicesQuery}
           loading="Loading devices…"
@@ -423,7 +411,7 @@ function AccountAdvanced() {
         </QueryRows>
       </SettingsSection>
 
-      <SettingsSection title="Active sessions">
+      <SettingsSection title="Active sessions" divided={false}>
         <QueryRows
           query={sessions.sessionsQuery}
           loading="Loading sessions…"

@@ -249,7 +249,7 @@ export function ExternalMcpSettingsPanel(props: { active: boolean }) {
   return (
     <div className="space-y-6">
       {!setup ? (
-        <SettingsSection title="settings:connectACodingAgent">
+        <SettingsSection title="settings:connectACodingAgent" divided={false}>
           <SettingsRow
             id="setting-name"
             title="common:scripts_name"
@@ -320,7 +320,7 @@ export function ExternalMcpSettingsPanel(props: { active: boolean }) {
             description="settings:optionalAccessForExistingTasksSharedCheckoutsOrExecution"
             control={
               <Button
-                size="xs"
+                size="sm"
                 variant="ghost"
                 aria-expanded={advancedOpen}
                 onClick={() => setAdvancedOpen((current) => !current)}
@@ -330,10 +330,7 @@ export function ExternalMcpSettingsPanel(props: { active: boolean }) {
               </Button>
             }
           >
-            <DisclosureRegion
-              open={advancedOpen}
-              contentClassName="mt-3 space-y-4 border-t border-[color:var(--color-border)] pt-3"
-            >
+            <DisclosureRegion open={advancedOpen} contentClassName="mt-3 space-y-4 pt-3">
               <div className="flex items-start justify-between gap-4">
                 <div>
                   <div className="text-ui leading-snug font-medium">
@@ -381,8 +378,10 @@ export function ExternalMcpSettingsPanel(props: { active: boolean }) {
               </div>
               <div className="flex items-start justify-between gap-4">
                 <div>
-                  <div className="text-xs font-medium">{t("settings:computerControl")}</div>
-                  <div className="mt-0.5 text-[11px] leading-relaxed text-muted-foreground">
+                  <div className="text-ui leading-snug font-medium">
+                    {t("settings:computerControl")}
+                  </div>
+                  <div className="mt-0.5 text-ui-sm leading-relaxed text-muted-foreground">
                     {t("settings:highImpactTasksMayDriveThisMacSScreen")}
                   </div>
                 </div>
@@ -413,6 +412,7 @@ export function ExternalMcpSettingsPanel(props: { active: boolean }) {
         <SettingsSection
           translateTitle={false}
           title={t("settings:connectorConnectTitle", { name: setupIntegration.name })}
+          divided={false}
         >
           <SettingsRow
             title={
@@ -456,7 +456,7 @@ export function ExternalMcpSettingsPanel(props: { active: boolean }) {
             control={
               setupAction === "revoke" ? (
                 <Button
-                  size="xs"
+                  size="sm"
                   variant="destructive-outline"
                   disabled={revokeMutation.isPending}
                   onClick={() => revokeMutation.mutate(setupIntegration.integrationId)}
@@ -466,7 +466,7 @@ export function ExternalMcpSettingsPanel(props: { active: boolean }) {
               ) : setupAction === "resume-pairing" ? (
                 <div className="flex items-center gap-2">
                   <Button
-                    size="xs"
+                    size="sm"
                     variant="outline"
                     disabled={refreshPairingMutation.isPending}
                     onClick={() => refreshPairingMutation.mutate(setupIntegration.integrationId)}
@@ -475,12 +475,12 @@ export function ExternalMcpSettingsPanel(props: { active: boolean }) {
                       ? t("settings:resuming")
                       : t("settings:resumePairing")}
                   </Button>
-                  <Button size="xs" variant="ghost" onClick={closeSetup}>
+                  <Button size="sm" variant="ghost" onClick={closeSetup}>
                     {t("common:app_back")}
                   </Button>
                 </div>
               ) : setupAction === "done" ? (
-                <Button size="xs" variant="ghost" onClick={closeSetup}>
+                <Button size="sm" variant="ghost" onClick={closeSetup}>
                   {t("git:detail_done")}
                 </Button>
               ) : null
@@ -499,7 +499,7 @@ export function ExternalMcpSettingsPanel(props: { active: boolean }) {
             }
             control={
               <Button
-                size="xs"
+                size="sm"
                 variant="outline"
                 disabled={setupUnavailable}
                 onClick={() => copyWithToast(setupPrompt, t("settings:externalSetupPromptCopied"))}
@@ -518,7 +518,7 @@ export function ExternalMcpSettingsPanel(props: { active: boolean }) {
             description="settings:forAppsWithoutATerminalOrChatLikeClaude"
             control={
               <Button
-                size="xs"
+                size="sm"
                 variant="ghost"
                 aria-expanded={manualOpen}
                 onClick={() => setManualOpen((current) => !current)}
@@ -528,10 +528,7 @@ export function ExternalMcpSettingsPanel(props: { active: boolean }) {
               </Button>
             }
           >
-            <DisclosureRegion
-              open={manualOpen}
-              contentClassName="mt-3 space-y-3 border-t border-[color:var(--color-border)] pt-3"
-            >
+            <DisclosureRegion open={manualOpen} contentClassName="mt-3 space-y-3 pt-3">
               {!paired ? (
                 <div>
                   <div className="mb-2 flex items-center justify-between gap-3">
@@ -539,7 +536,7 @@ export function ExternalMcpSettingsPanel(props: { active: boolean }) {
                       {t("settings:pairingCommandRunInTerminal")}
                     </span>
                     <Button
-                      size="xs"
+                      size="sm"
                       variant="outline"
                       disabled={setupUnavailable}
                       onClick={() =>
@@ -563,7 +560,7 @@ export function ExternalMcpSettingsPanel(props: { active: boolean }) {
                     {t("settings:mCPConfigurationJSON")}
                   </span>
                   <Button
-                    size="xs"
+                    size="sm"
                     variant="outline"
                     disabled={revoked || integrationExpired}
                     onClick={() =>
@@ -593,7 +590,7 @@ export function ExternalMcpSettingsPanel(props: { active: boolean }) {
             }
             control={
               <Button
-                size="xs"
+                size="sm"
                 variant="outline"
                 disabled={!paired || revoked || integrationExpired}
                 onClick={() =>
@@ -613,7 +610,7 @@ export function ExternalMcpSettingsPanel(props: { active: boolean }) {
         </SettingsSection>
       ) : null}
 
-      <SettingsSection title="settings:connectedAgents">
+      <SettingsSection title="settings:connectedAgents" divided={false}>
         {integrationsQuery.isLoading ? (
           <SettingsListRow title={t("settings:loadingConnections")} />
         ) : integrationsQuery.data?.length ? (
@@ -655,7 +652,7 @@ export function ExternalMcpSettingsPanel(props: { active: boolean }) {
                   active ? (
                     <div className="flex items-center gap-2">
                       <Button
-                        size="xs"
+                        size="sm"
                         variant="outline"
                         disabled={refreshPairingMutation.isPending}
                         onClick={() => {
@@ -668,7 +665,7 @@ export function ExternalMcpSettingsPanel(props: { active: boolean }) {
                           : t("settings:resumePairing")}
                       </Button>
                       <Button
-                        size="xs"
+                        size="sm"
                         variant="destructive-outline"
                         disabled={revokeMutation.isPending}
                         onClick={() => revokeMutation.mutate(integration.integrationId)}

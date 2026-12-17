@@ -37,7 +37,7 @@ import {
   SETTINGS_CARD_ROW_DESCRIPTION_CLASS_NAME,
   SETTINGS_CARD_ROW_TITLE_CLASS_NAME,
 } from "~/settingsPanelStyles";
-import { SettingsCard, SettingsEmptyState } from "./SettingsPanelPrimitives";
+import { SettingsCard, SettingsEmptyState, SettingsListRow } from "./SettingsPanelPrimitives";
 import { ShortcutRecorderDialog, type ShortcutRecorderTarget } from "./ShortcutRecorderDialog";
 import { useTranslation } from "~/i18n";
 
@@ -122,8 +122,8 @@ function LocalKeyboardShortcutsResetButton() {
 
   return (
     <Button
-      size="xs"
-      variant="outline"
+      size="sm"
+      variant="secondary"
       className="shrink-0"
       disabled={isLoading || !customized || isResetting}
       onClick={() => void resetAll()}
@@ -140,12 +140,24 @@ export function KeyboardShortcutsSettingsPanel() {
     frame?.controller.navigate("/settings?section=shortcuts");
   }, [frame]);
   return frame ? (
-    <SettingsEmptyState>
-      <p className="mb-3">App shortcuts are managed on this computer.</p>
-      <Button onClick={() => frame.controller.navigate("/settings?section=shortcuts")}>
-        Edit keybindings on this computer
-      </Button>
-    </SettingsEmptyState>
+    <SettingsCard divided={false}>
+      <SettingsListRow
+        title={
+          <span className="font-normal text-muted-foreground">
+            App shortcuts are managed on this computer.
+          </span>
+        }
+        actions={
+          <Button
+            size="sm"
+            variant="secondary"
+            onClick={() => frame.controller.navigate("/settings?section=shortcuts")}
+          >
+            Edit keybindings on this computer
+          </Button>
+        }
+      />
+    </SettingsCard>
   ) : (
     <LocalKeyboardShortcutsSettingsPanel />
   );
@@ -204,9 +216,9 @@ function LocalKeyboardShortcutsSettingsPanel() {
       </div>
 
       {isLoading ? (
-        <SettingsEmptyState layout="status">{t("settings:loadingShortcuts")}</SettingsEmptyState>
+        <SettingsEmptyState layout="row">{t("settings:loadingShortcuts")}</SettingsEmptyState>
       ) : filteredRows.length > 0 ? (
-        <SettingsCard>
+        <SettingsCard divided={false}>
           {filteredRows.map((row) => (
             <ShortcutRow
               key={row.id}
@@ -218,7 +230,9 @@ function LocalKeyboardShortcutsSettingsPanel() {
           ))}
         </SettingsCard>
       ) : (
-        <SettingsEmptyState>{t("settings:noShortcutsMatchQuery", { query })}</SettingsEmptyState>
+        <SettingsEmptyState layout="row">
+          {t("settings:noShortcutsMatchQuery", { query })}
+        </SettingsEmptyState>
       )}
 
       <ShortcutRecorderDialog
@@ -248,15 +262,15 @@ function ShortcutRow({
   return (
     <div
       className={cn(
+        // A full settings row: with no lines between rows, the padding is what separates
+        // them. The Density setting makes the long list tighter.
         SETTINGS_CARD_ROW_CLASS_NAME,
-        // Tighter than a regular settings row: this list runs to dozens of commands. The
-        // density setting still scales it.
-        "group/shortcut flex flex-wrap items-center gap-x-3 gap-y-1.5 py-[calc(var(--app-density-settings-row-padding-y,0.625rem)*0.6)]",
+        "group/shortcut flex flex-wrap items-center gap-x-3 gap-y-1.5",
       )}
     >
       <div className="min-w-0 flex-1 basis-48">
         <div className={cn(SETTINGS_CARD_ROW_TITLE_CLASS_NAME, "leading-snug")}>{row.label}</div>
-        <div className={cn(SETTINGS_CARD_ROW_DESCRIPTION_CLASS_NAME, "text-ui-sm leading-snug")}>
+        <div className={cn(SETTINGS_CARD_ROW_DESCRIPTION_CLASS_NAME, "leading-snug")}>
           {row.description}
         </div>
       </div>

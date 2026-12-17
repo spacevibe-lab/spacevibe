@@ -3,6 +3,7 @@
 // Layer: Settings UI styling
 // Exports: border, surface, card, row, and inset list class names
 
+import type { ProviderAccountStatusTone } from "./lib/providerSetupStatus";
 import { SIDEBAR_SECTION_LABEL_CLASS_NAME } from "./sidebarRowStyles";
 import { SOFT_SURFACE_FILL_CLASS_NAME } from "./surfaceStyles";
 
@@ -80,3 +81,11 @@ export const SETTINGS_EMPTY_STATE_CLASS_NAME = [
   SETTINGS_RADIUS_CLASS_NAME,
   "border-dashed",
 ].join(" ");
+
+/** The status dot beside an account or agent: green ready, orange needs you, red failed. */
+export const ACCOUNT_STATUS_DOT_CLASS_NAME: Record<ProviderAccountStatusTone, string> = {
+  ready: "bg-emerald-500",
+  warning: "bg-amber-500",
+  error: "bg-red-500",
+  idle: "bg-muted-foreground/40",
+};

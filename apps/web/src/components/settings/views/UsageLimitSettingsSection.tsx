@@ -12,7 +12,7 @@ import { readWorkspaceFrame } from "~/lib/hosts/workspaceFrame";
 export function UsageLimitSettingsSection(binding: AppSettingsBinding) {
   const isController = !readWorkspaceFrame();
   return (
-    <SettingsSection title="settings:usage_whenYouHitALimit">
+    <SettingsSection title="settings:usage_whenYouHitALimit" divided={false}>
       {isController ? (
         <BooleanSettingRow
           {...binding}

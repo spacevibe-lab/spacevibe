@@ -10,7 +10,7 @@ import { SettingsSection } from "~/components/settings/SettingsPanelPrimitives";
 
 export function WorktreeDefaultsSection(binding: AppSettingsBinding) {
   return (
-    <SettingsSection title="settings:worktrees_defaults">
+    <SettingsSection title="settings:worktrees_defaults" divided={false}>
       <BooleanSettingRow
         {...binding}
         id="setting-delete-worktree-on-archive"

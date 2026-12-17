@@ -15,7 +15,6 @@ import { type ReactNode, useMemo, useState } from "react";
 
 import { serverUsageAnalyticsQueryOptions } from "~/lib/serverReactQuery";
 import { cn } from "~/lib/utils";
-import { SegmentedPicker } from "../SegmentedPicker";
 import { ProviderIcon } from "../ProviderIcon";
 import { Button } from "../ui/button";
 import { ChartLegend, DailyBarChart, ProviderLineChart, RhythmChart } from "./UsageAnalyticsCharts";
@@ -34,7 +33,9 @@ import {
   type UsageAnalyticsWindow,
   usageAnalyticsWindow,
 } from "./usageAnalytics.logic";
+import { SettingsSegmentedControl } from "./SettingControls";
 import { SettingsCard, SettingsListRow } from "./SettingsPanelPrimitives";
+import { SETTINGS_SECTION_LABEL_CLASS_NAME } from "~/settingsPanelStyles";
 
 const USD = new Intl.NumberFormat(undefined, {
   style: "currency",
@@ -72,9 +73,12 @@ function formatTokens(value: number): string {
 function SectionTitle(props: { title: string; detail?: ReactNode; action?: ReactNode }) {
   return (
     <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
-      <div className="min-w-0 space-y-0.5">
-        <h3 className="text-ui-lg font-semibold text-foreground">{props.title}</h3>
-        {props.detail ? <p className="text-ui text-muted-foreground">{props.detail}</p> : null}
+      {/* The settings group label and its hint, so Analytics reads like every other page. */}
+      <div className="min-w-0">
+        <h3 className={SETTINGS_SECTION_LABEL_CLASS_NAME}>{props.title}</h3>
+        {props.detail ? (
+          <p className="px-2 pb-1 text-ui-sm text-muted-foreground">{props.detail}</p>
+        ) : null}
       </div>
       {props.action}
     </div>
@@ -157,34 +161,30 @@ export function UsageAnalyticsPanel({
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-2">
-          <SegmentedPicker<UsageAnalyticsMetric>
-            ariaLabel="Metric"
-            className="w-44"
-            value={metric}
-            onValueChange={setMetricChoice}
-            options={[
-              { value: "cost", label: "Cost" },
-              { value: "tokens", label: "Tokens" },
-            ]}
-          />
-          <SegmentedPicker<UsageAnalyticsRange>
-            ariaLabel="Period"
-            className="w-60"
-            value={range}
-            onValueChange={setRange}
-            options={[
-              { value: "7d", label: "7d" },
-              { value: "30d", label: "30d" },
-              { value: "90d", label: "90d" },
-              { value: "1y", label: "1y" },
-            ]}
-          />
-        </div>
-        <SegmentedPicker<StatsUsageAnalyticsScope>
+      {/* The settings pages' own segmented control, as on Usage's Ring row: text only. */}
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <SettingsSegmentedControl<UsageAnalyticsMetric>
+          ariaLabel="Metric"
+          value={metric}
+          onValueChange={setMetricChoice}
+          options={[
+            { value: "cost", label: "Cost" },
+            { value: "tokens", label: "Tokens" },
+          ]}
+        />
+        <SettingsSegmentedControl<UsageAnalyticsRange>
+          ariaLabel="Period"
+          value={range}
+          onValueChange={setRange}
+          options={[
+            { value: "7d", label: "7d" },
+            { value: "30d", label: "30d" },
+            { value: "90d", label: "90d" },
+            { value: "1y", label: "1y" },
+          ]}
+        />
+        <SettingsSegmentedControl<StatsUsageAnalyticsScope>
           ariaLabel="Usage scope"
-          className="w-52"
           value={scope}
           onValueChange={setScope}
           options={[
@@ -194,7 +194,7 @@ export function UsageAnalyticsPanel({
         />
       </div>
       {query.isError && !view ? (
-        <SettingsCard>
+        <SettingsCard divided={false}>
           <SettingsListRow
             title="Couldn’t load usage"
             actions={
@@ -205,11 +205,11 @@ export function UsageAnalyticsPanel({
           />
         </SettingsCard>
       ) : !view ? (
-        <SettingsCard>
+        <SettingsCard divided={false}>
           <SettingsListRow title="Loading usage…" />
         </SettingsCard>
       ) : view.totals.tokens === 0 && view.totals.costUsd === 0 && view.totals.turns === 0 ? (
-        <SettingsCard>
+        <SettingsCard divided={false}>
           <SettingsListRow
             title="No usage in this period"
             description={
@@ -317,7 +317,7 @@ function UsageAnalyticsBody(props: {
             <span className="text-ui-sm text-muted-foreground">
               {metric === "cost" ? "API cost" : "Tokens processed"}
             </span>
-            <span className="text-3xl font-semibold tracking-tight text-foreground tabular-nums">
+            <span className="text-3xl font-medium tracking-tight text-foreground tabular-nums">
               {metric === "cost" ? formatUsd(total) : formatNumber(total)}
             </span>
             <ChangeLabel
@@ -350,7 +350,7 @@ function UsageAnalyticsBody(props: {
           </div>
           <div className="@container/daily flex min-w-0 flex-1 flex-col gap-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-ui font-semibold text-foreground">
+              <span className="text-ui font-medium text-foreground">
                 {metric === "cost" ? "Daily cost" : "Daily tokens"}
               </span>
               {legend}
@@ -363,7 +363,7 @@ function UsageAnalyticsBody(props: {
               width={540}
               height={200}
             />
-            <dl className="grid gap-x-6 gap-y-1.5 border-t pt-3 @md/daily:grid-cols-3">
+            <dl className="grid gap-x-6 gap-y-1.5 pt-3 @md/daily:grid-cols-3">
               <InsightRow
                 label="Peak day"
                 value={
@@ -437,7 +437,7 @@ function UsageAnalyticsBody(props: {
               : "No model activity yet."
           }
         />
-        <SettingsCard>
+        <SettingsCard divided={false}>
           <div className="grid grid-cols-[minmax(0,1fr)_4.5rem_5rem] items-center gap-3 px-3 py-2 text-ui-sm text-muted-foreground @md:grid-cols-[minmax(0,1fr)_3.5rem_4.5rem_5.5rem] @xl:grid-cols-[minmax(0,1fr)_4rem_5rem_6rem_6rem]">
             <span>Model</span>
             <span className="hidden text-right @md:block">Turns</span>
@@ -448,7 +448,7 @@ function UsageAnalyticsBody(props: {
           {models.slice(0, 12).map((model) => (
             <div
               key={`${model.provider}-${model.model}`}
-              className="grid grid-cols-[minmax(0,1fr)_4.5rem_5rem] items-center gap-3 border-t px-3 py-2.5 text-ui @md:grid-cols-[minmax(0,1fr)_3.5rem_4.5rem_5.5rem] @xl:grid-cols-[minmax(0,1fr)_4rem_5rem_6rem_6rem]"
+              className="grid grid-cols-[minmax(0,1fr)_4.5rem_5rem] items-center gap-3 px-3 py-2.5 text-ui @md:grid-cols-[minmax(0,1fr)_3.5rem_4.5rem_5.5rem] @xl:grid-cols-[minmax(0,1fr)_4rem_5rem_6rem_6rem]"
             >
               <span className="flex min-w-0 items-center gap-2 text-foreground">
                 <ProviderMark provider={model.provider} />

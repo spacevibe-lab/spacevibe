@@ -303,7 +303,7 @@ export function AppSnapPermissionSection({
   }
 
   return (
-    <SettingsSection title="settings:macOSPermissions">
+    <SettingsSection title="settings:macOSPermissions" divided={false}>
       {panes.map(({ pane, title, description }) => {
         const permission = appSnapPanePermission(state, pane);
         const guideOpen = guidePane === pane;
@@ -318,7 +318,7 @@ export function AppSnapPermissionSection({
                 {permission !== "granted" ? (
                   <Button
                     type="button"
-                    size="xs"
+                    size="sm"
                     variant="outline"
                     onClick={() => {
                       const nextPane = guideOpen ? null : pane;
@@ -364,7 +364,7 @@ export function AppSnapPermissionSection({
           control={
             <Button
               type="button"
-              size="xs"
+              size="sm"
               variant="outline"
               disabled={recheckPending}
               onClick={() => void recheckPermissions()}

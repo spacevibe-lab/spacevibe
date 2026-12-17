@@ -12,7 +12,6 @@ import { useCallback, useDeferredValue, useMemo, useState } from "react";
 import { Button } from "~/components/ui/button";
 import { SearchInput } from "~/components/ui/search-input";
 import { gitRemoveWorktreeMutationOptions } from "~/lib/gitReactQuery";
-import { ArchiveIcon } from "~/lib/icons";
 import { deleteArchivedThreadsFromClient } from "~/lib/archivedThreadDelete";
 import { formatRelativeTime } from "~/lib/relativeTime";
 import { serverQueryKeys, serverWorktreesQueryOptions } from "~/lib/serverReactQuery";
@@ -24,7 +23,13 @@ import { useStore } from "~/store";
 import { createThreadShellsSelector } from "~/storeSelectors";
 import { formatWorktreePathForDisplay, isThreadAssociatedWithWorktree } from "~/worktreeCleanup";
 import { toastManager } from "../ui/toast";
-import { SettingsEmptyState, SettingsListRow, SettingsSection } from "./SettingsPanelPrimitives";
+import {
+  SettingsCard,
+  SettingsEmptyState,
+  SettingsListRow,
+  SettingsSection,
+  SettingsSectionShell,
+} from "./SettingsPanelPrimitives";
 import { useTranslation } from "~/i18n";
 
 type ArchivedSortableThread = {
@@ -40,11 +45,14 @@ function compareArchivedThreads(left: ArchivedSortableThread, right: ArchivedSor
   return rightKey.localeCompare(leftKey) || right.id.localeCompare(left.id);
 }
 
+/** Loading, error and empty states sit under the Worktrees label, as a page group. */
 function WorktreesStatus(props: { children: string; error?: boolean }) {
   return (
-    <SettingsEmptyState layout="status" tone={props.error ? "destructive" : "muted"}>
-      {props.children}
-    </SettingsEmptyState>
+    <SettingsSectionShell title="settings:nav_worktrees">
+      <SettingsEmptyState layout="row" tone={props.error ? "destructive" : "muted"}>
+        {props.children}
+      </SettingsEmptyState>
+    </SettingsSectionShell>
   );
 }
 
@@ -189,7 +197,7 @@ export function WorktreesSettingsPanel({ active }: { readonly active: boolean })
   return (
     <div className="space-y-6">
       {worktreesByWorkspaceRoot.map((group) => (
-        <SettingsSection key={group.workspaceRoot} title={group.workspaceRoot}>
+        <SettingsSection key={group.workspaceRoot} title={group.workspaceRoot} divided={false}>
           {group.worktrees.map((worktree) => (
             <SettingsListRow
               key={worktree.path}
@@ -231,8 +239,8 @@ export function WorktreesSettingsPanel({ active }: { readonly active: boolean })
               actions={
                 <div className="flex flex-col items-end gap-2">
                   <Button
-                    size="xs"
-                    variant="destructive"
+                    size="sm"
+                    variant="destructive-outline"
                     disabled={removeWorktreeMutation.isPending}
                     onClick={() =>
                       void deleteManagedWorktree({
@@ -452,17 +460,14 @@ export function ArchivedSettingsPanel({ active }: { readonly active: boolean }) 
 
   if (archivedGroups.length === 0) {
     return (
-      <SettingsEmptyState>
-        <div className="mx-auto mb-3 flex size-11 items-center justify-center rounded-full border border-border bg-background/70 text-muted-foreground">
-          <ArchiveIcon className="size-5" />
-        </div>
-        <div className="text-ui-lg font-medium text-foreground">
-          {t("settings:archived_noArchivedThreads")}
-        </div>
-        <div className="mt-1 text-ui leading-snug text-muted-foreground">
-          {t("settings:archivedThreadsWillAppearHereAndCanBeRestored")}
-        </div>
-      </SettingsEmptyState>
+      <SettingsSectionShell title="settings:nav_archive">
+        <SettingsCard divided={false}>
+          <SettingsListRow
+            title={t("settings:archived_noArchivedThreads")}
+            description={t("settings:archivedThreadsWillAppearHereAndCanBeRestored")}
+          />
+        </SettingsCard>
+      </SettingsSectionShell>
     );
   }
 
@@ -484,8 +489,8 @@ export function ArchivedSettingsPanel({ active }: { readonly active: boolean }) 
             }
           }}
         />
-        {/* min-h matches the xs button, so the row keeps its height while Delete all is hidden. */}
-        <div className="flex min-h-7 items-center justify-between gap-2 sm:min-h-6">
+        {/* min-h matches the sm button, so the row keeps its height while Delete all is hidden. */}
+        <div className="flex min-h-8 items-center justify-between gap-2 sm:min-h-7">
           <span className="text-ui-sm text-muted-foreground">
             {isSearching ? (
               t("settings:archivedSearchMatches", {
@@ -503,8 +508,8 @@ export function ArchivedSettingsPanel({ active }: { readonly active: boolean }) 
           {/* Delete all covers every archived thread, so hide it while the list is filtered. */}
           {isSearching ? null : (
             <Button
-              size="xs"
-              variant="destructive"
+              size="sm"
+              variant="destructive-outline"
               disabled={isDeletingAll}
               onClick={() => void deleteAllArchivedThreads()}
             >
@@ -514,7 +519,7 @@ export function ArchivedSettingsPanel({ active }: { readonly active: boolean }) 
         </div>
       </div>
       {visibleArchivedGroups.length === 0 ? (
-        <SettingsEmptyState>
+        <SettingsEmptyState layout="row">
           {t("settings:noArchivedThreadsMatchQuery", { query: trimmedSearchQuery })}
         </SettingsEmptyState>
       ) : null}
@@ -523,6 +528,7 @@ export function ArchivedSettingsPanel({ active }: { readonly active: boolean }) 
           key={project?.id ?? "unknown-project"}
           translateTitle={false}
           title={project?.name ?? unknownProjectLabel}
+          divided={false}
         >
           {threads.map((thread) => (
             <SettingsListRow
@@ -545,15 +551,15 @@ export function ArchivedSettingsPanel({ active }: { readonly active: boolean }) 
               actions={
                 <>
                   <Button
-                    size="xs"
+                    size="sm"
                     variant="outline"
                     onClick={() => void unarchiveThread(thread.id)}
                   >
                     {t("common:app_restore")}
                   </Button>
                   <Button
-                    size="xs"
-                    variant="destructive"
+                    size="sm"
+                    variant="destructive-outline"
                     onClick={() => void deleteArchivedThread(thread.id, thread.title)}
                   >
                     {t("computer:detail_delete")}

@@ -4,6 +4,7 @@
 
 import type { ReactNode } from "react";
 import { Skeleton } from "~/components/ui/skeleton";
+import { SETTINGS_CARD_CLASS_NAME } from "~/settingsPanelStyles";
 
 export function StatTile({
   label,
@@ -33,8 +34,8 @@ export function StatTile({
   );
 }
 
-const STAT_TILE_GRID_BASE =
-  "grid grid-cols-2 divide-x divide-y divide-border/50 overflow-hidden rounded-2xl border border-border/60";
+/** One settings card holding the tiles; spacing, not lines, separates them. */
+const STAT_TILE_GRID_BASE = `grid grid-cols-2 ${SETTINGS_CARD_CLASS_NAME}`;
 
 export function StatTileGrid({
   tiles,
@@ -46,9 +47,7 @@ export function StatTileGrid({
   const grid = (
     <div
       className={`${STAT_TILE_GRID_BASE} ${
-        fitContainer
-          ? "@lg:grid-cols-3 @2xl:grid-cols-5 @2xl:divide-y-0"
-          : "sm:grid-cols-3 lg:grid-cols-5 lg:divide-y-0"
+        fitContainer ? "@lg:grid-cols-3 @xl:grid-cols-5" : "sm:grid-cols-3 lg:grid-cols-5"
       }`}
     >
       {tiles.map((tile) => (

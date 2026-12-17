@@ -182,10 +182,11 @@ export function SettingsToggleItem({
 }
 
 /**
- * Dashed placeholder block for "nothing here yet" / "nothing matched" / status copy.
- * `layout` picks the two shapes in use: a one-line left-aligned status strip, or a
- * taller centered empty block. `tone` switches to the destructive treatment for
- * failures (worktree load errors).
+ * "Nothing here yet" / "nothing matched" / status copy. `layout` picks the shape:
+ * `row` is the settings pages' own empty state, one muted line in a card that looks like
+ * every other card on the page; `status` (a one-line strip) and `block` (a taller centered
+ * block) are dashed placeholders for surfaces outside those pages. `tone` switches to the
+ * destructive treatment for failures (worktree load errors).
  */
 export function SettingsEmptyState({
   layout: layoutProp,
@@ -193,7 +194,7 @@ export function SettingsEmptyState({
   className,
   children,
 }: {
-  layout?: "block" | "status";
+  layout?: "block" | "status" | "row";
   tone?: "muted" | "destructive";
   className?: string;
   children: ReactNode;
@@ -203,9 +204,13 @@ export function SettingsEmptyState({
   return (
     <div
       className={cn(
-        SETTINGS_EMPTY_STATE_CLASS_NAME,
-        "px-4 text-ui leading-snug",
-        layout === "block" ? "py-10 text-center" : "py-6",
+        layout === "row"
+          ? cn(SETTINGS_CARD_CLASS_NAME, SETTINGS_CARD_ROW_CLASS_NAME, "text-ui")
+          : cn(
+              SETTINGS_EMPTY_STATE_CLASS_NAME,
+              "px-4 text-ui leading-snug",
+              layout === "block" ? "py-10 text-center" : "py-6",
+            ),
         tone === "destructive"
           ? "border-destructive/30 bg-destructive/5 text-destructive"
           : "text-muted-foreground",
