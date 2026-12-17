@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.1.3 — 2026-12-17
+
+macOS builds are signed and notarized. Windows builds are not signed yet. **Install this version by hand once:** the updater in 0.1.0 to 0.1.2 never started, so those builds cannot update to it. 0.1.3 is the first build whose updater starts.
 
 ### Changed
 
@@ -11,11 +13,17 @@
 - Chats are outcome first: each turn that changed files or ran checks opens with a card showing whether it worked, with the steps folded below. Settings › Chats › Work detail sets how much of the work shows.
 - The dark SpaceVibe theme has new greys and a rounder 8, 12 and 16px corner scale. The light theme and other theme packs keep their colours and corners.
 - Open thread tabs are off for new profiles. Profiles that turned them on keep them.
+- Switches that are on are drawn in a neutral grey instead of the accent colour.
 
 ### Removed
 
 - The Activity view, its bell, its tour step and its `sidebar.activity` shortcut. Recent, Done and Snoozed replace it, and a stored binding for it is dropped without a message.
 - The settings "Project actions", "Hand off", "Fold finished turns" and "Effort slider".
+
+### Fixed
+
+- The desktop updater starts. Since 0.1.0 it failed on every launch ("Cannot set properties of undefined"), so no installed app could find or download an update.
+- Pull no longer fails with "cannot lock ref" when a background Git status refresh runs at the same moment.
 
 ## 0.1.2 — 2026-12-16
 
