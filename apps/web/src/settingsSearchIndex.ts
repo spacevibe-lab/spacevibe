@@ -6,7 +6,6 @@
 
 import { GROUPS_ON } from "~/betaFeatures";
 import { isElectron } from "~/env";
-import { readWorkspaceTopBarEnabled } from "~/featureFlags";
 import { rankProviderDiscoveryItems } from "~/lib/providerDiscovery";
 import { providerAccountQualifiedLabel } from "~/lib/providerInstancePresentation";
 import { getNavigatorPlatform, isLinuxPlatform, isWindowsPlatform } from "~/lib/utils";
@@ -201,11 +200,6 @@ export const ROW_APPLIES: Readonly<Record<string, (context: SettingsSearchContex
     return isElectron && (isWindowsPlatform(platform) || isLinuxPlatform(platform));
   },
   "setting-keep-computer-awake": ({ keepAwakeAvailable }) => keepAwakeAvailable === true,
-  // On a page the header switches go while the new top bar, which has no such buttons, is on.
-  "setting-hand-off": ({ settingsPagesEnabled }) =>
-    settingsPagesEnabled !== true || !readWorkspaceTopBarEnabled(),
-  "setting-project-actions": ({ settingsPagesEnabled }) =>
-    settingsPagesEnabled !== true || !readWorkspaceTopBarEnabled(),
   // On a page Recovery tools shows only while local state needs a repair.
   "setting-recovery-tools": ({ settingsPagesEnabled, recoveryToolsOffered }) =>
     settingsPagesEnabled !== true || recoveryToolsOffered === true,
