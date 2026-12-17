@@ -296,6 +296,7 @@ import {
   type UpdateArtifactIdentity,
 } from "./updateArtifactIdentity";
 import { buildGitHubReleasesPageUrl, resolveGitHubUpdateSource } from "./githubUpdateFeed";
+import { type ElectronUpdaterModule, importElectronUpdater } from "./electronUpdaterModule";
 import { isArm64HostRunningIntelBuild, resolveDesktopRuntimeInfo } from "./runtimeArch";
 import { MacUpdateInstallHandoff } from "./macUpdateInstallHandoff";
 import { BROWSER_SESSION_PARTITION, DesktopBrowserManager } from "./browserManager";
@@ -831,7 +832,6 @@ function ensureDesktopHttpRuntime(): Promise<void> {
   return desktopHttpRuntimePromise;
 }
 
-type ElectronUpdaterModule = typeof import("electron-updater");
 let loadedElectronUpdater: ElectronUpdaterModule | null = null;
 let electronUpdaterModulePromise: Promise<ElectronUpdaterModule> | null = null;
 
@@ -840,7 +840,7 @@ function loadElectronUpdater(): Promise<ElectronUpdaterModule> {
   if (loadedElectronUpdater) {
     return Promise.resolve(loadedElectronUpdater);
   }
-  electronUpdaterModulePromise ??= import("electron-updater").then((module) => {
+  electronUpdaterModulePromise ??= importElectronUpdater().then((module) => {
     loadedElectronUpdater = module;
     return module;
   });
