@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it, vi } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 
 vi.mock("@pierre/diffs", () => ({
   getFiletypeFromFileName: (fileName: string) => (fileName.endsWith(".ts") ? "ts" : "text"),
@@ -17,7 +17,14 @@ vi.mock("../hooks/useTheme", () => ({
   useTheme: () => ({ resolvedTheme: "light" }),
 }));
 
-const HEAVY_MODULE_TEST_TIMEOUT_MS = 30_000;
+// The first import of ChatMarkdown evaluates its whole Markdown/KaTeX graph (about 1.5 s
+// locally, past 5 s on a loaded CI runner). Load it once here so that cost never lands on
+// whichever test the shuffled order happens to run first.
+const HEAVY_MODULE_LOAD_TIMEOUT_MS = 30_000;
+
+beforeAll(async () => {
+  await import("./ChatMarkdown");
+}, HEAVY_MODULE_LOAD_TIMEOUT_MS);
 
 function renderWithQueryClient(ui: ReactElement) {
   const client = new QueryClient({
@@ -57,18 +64,14 @@ async function renderMarkdownWithThreadOpener(text: string) {
 }
 
 describe("streamingCodeHighlightIntervalMs", () => {
-  it(
-    "keeps the base cadence for small blocks and stretches it with block size",
-    async () => {
-      const { streamingCodeHighlightIntervalMs } = await import("./ChatMarkdown");
-      expect(streamingCodeHighlightIntervalMs(0)).toBe(160);
-      expect(streamingCodeHighlightIntervalMs(8_000)).toBe(160);
-      expect(streamingCodeHighlightIntervalMs(44_000)).toBe(580);
-      expect(streamingCodeHighlightIntervalMs(80_000)).toBe(1_000);
-      expect(streamingCodeHighlightIntervalMs(500_000)).toBe(1_000);
-    },
-    HEAVY_MODULE_TEST_TIMEOUT_MS,
-  );
+  it("keeps the base cadence for small blocks and stretches it with block size", async () => {
+    const { streamingCodeHighlightIntervalMs } = await import("./ChatMarkdown");
+    expect(streamingCodeHighlightIntervalMs(0)).toBe(160);
+    expect(streamingCodeHighlightIntervalMs(8_000)).toBe(160);
+    expect(streamingCodeHighlightIntervalMs(44_000)).toBe(580);
+    expect(streamingCodeHighlightIntervalMs(80_000)).toBe(1_000);
+    expect(streamingCodeHighlightIntervalMs(500_000)).toBe(1_000);
+  });
 });
 
 describe("ChatMarkdown", () => {

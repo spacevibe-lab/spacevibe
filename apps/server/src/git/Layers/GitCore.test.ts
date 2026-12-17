@@ -4187,6 +4187,65 @@ it.layer(TestLayer)("git integration", (it) => {
       }),
     );
 
+    it.effect("never runs an upstream refresh fetch at the same time as a pull", () =>
+      Effect.gen(function* () {
+        const remote = yield* makeTmpDir();
+        const source = yield* makeTmpDir();
+        const clone = yield* makeTmpDir();
+        yield* git(remote, ["init", "--bare"]);
+
+        yield* initRepoWithCommit(source);
+        const initialBranch = yield* currentBranchName(source);
+        yield* git(source, ["remote", "add", "origin", remote]);
+        yield* git(source, ["push", "-u", "origin", initialBranch]);
+
+        yield* git(clone, ["clone", remote, "."]);
+        yield* git(clone, ["config", "user.email", "test@test.com"]);
+        yield* git(clone, ["config", "user.name", "Test"]);
+        yield* writeTextFile(path.join(clone, "CHANGELOG.md"), "remote change\n");
+        yield* git(clone, ["add", "CHANGELOG.md"]);
+        yield* git(clone, ["commit", "-m", "remote update"]);
+        yield* git(clone, ["push", "origin", initialBranch]);
+
+        // `git pull` fetches the tracking ref itself; a status refresh fetching the same ref
+        // at the same time fails the pull with "cannot lock ref". Slow every refresh fetch
+        // down so any overlap is certain to show.
+        const realGitCore = yield* GitCore;
+        const realDelay = (ms: number) =>
+          Effect.promise(() => new Promise<void>((resolve) => setTimeout(resolve, ms)));
+        let fetchesInFlight = 0;
+        let pullRunning = false;
+        let overlaps = 0;
+        const core = yield* makeIsolatedGitCore((input) => {
+          if (input.args[0] === "fetch") {
+            if (pullRunning) overlaps += 1;
+            fetchesInFlight += 1;
+            return realDelay(200).pipe(
+              Effect.andThen(realGitCore.execute(input)),
+              Effect.ensuring(Effect.sync(() => (fetchesInFlight -= 1))),
+            );
+          }
+          if (input.args[0] === "pull") {
+            if (fetchesInFlight > 0) overlaps += 1;
+            pullRunning = true;
+            return realGitCore
+              .execute(input)
+              .pipe(Effect.ensuring(Effect.sync(() => (pullRunning = false))));
+          }
+          return realGitCore.execute(input);
+        });
+
+        // A status read (the UI polls these) starts a background refresh right before Pull.
+        yield* core.statusDetails(source);
+        const pulled = yield* core.pullCurrentBranch(source);
+        expect(pulled.status).toBe("pulled");
+        const skipped = yield* core.pullCurrentBranch(source);
+        expect(skipped.status).toBe("skipped_up_to_date");
+        yield* realDelay(400);
+        expect(overlaps).toBe(0);
+      }),
+    );
+
     it.effect("top-level pullGitBranch rejects when no upstream exists", () =>
       Effect.gen(function* () {
         const tmp = yield* makeTmpDir();

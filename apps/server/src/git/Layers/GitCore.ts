@@ -3194,7 +3194,11 @@ export const makeGitCore = (options?: { executeOverride?: GitCoreShape["execute"
 
     const pullCurrentBranch: GitCoreShape["pullCurrentBranch"] = (cwd) =>
       Effect.gen(function* () {
-        const details = yield* statusDetails(cwd);
+        // `git pull` fetches the same tracking ref as the status upstream refresh, and two
+        // concurrent fetches fail with "cannot lock ref". Fork no background refresh here, and
+        // finish the refresh before pulling: the cache joins one a status read already started
+        // and returns a fresh entry at once.
+        const details = yield* readStatusDetails(cwd, false);
         const branch = details.branch;
         if (!branch) {
           return yield* createGitCommandError(
@@ -3218,6 +3222,7 @@ export const makeGitCore = (options?: { executeOverride?: GitCoreShape["execute"
           ["rev-parse", "HEAD"],
           true,
         ).pipe(Effect.map((stdout) => stdout.trim()));
+        yield* refreshStatusUpstreamIfStale(cwd).pipe(Effect.ignoreCause({ log: true }));
         yield* executeGit("GitCore.pullCurrentBranch.pull", cwd, ["pull", "--ff-only"], {
           timeoutMs: 30_000,
           fallbackErrorMessage: "git pull failed",
@@ -3241,7 +3246,7 @@ export const makeGitCore = (options?: { executeOverride?: GitCoreShape["execute"
           true,
         ).pipe(Effect.map((stdout) => stdout.trim()));
 
-        const refreshed = yield* statusDetails(cwd);
+        const refreshed = yield* readStatusDetails(cwd, false);
         return {
           status: beforeSha.length > 0 && beforeSha === afterSha ? "skipped_up_to_date" : "pulled",
           branch,
