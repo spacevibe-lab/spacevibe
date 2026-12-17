@@ -414,6 +414,7 @@ import {
 import { NewChatComputerPicker } from "./hosts/ComputerPicker";
 import { ProjectPicker } from "./chat/ProjectPicker";
 import { PendingProjectStrip } from "./chat/NewProjectPicker";
+import { PENDING_PICK_LOCKED_REASON } from "../lib/pendingDraftProject";
 import { ProjectSuggestionList } from "./chat/ProjectSuggestionList";
 import { useProjectSuggestions } from "../hooks/useProjectSuggestions";
 import { ProviderHealthBanner } from "./chat/ProviderHealthBanner";
@@ -6552,6 +6553,7 @@ export default function ChatView({
             suggestions={projectSuggestions}
             pickedRoot={draftPendingProject?.root ?? null}
             hidden={projectPickerOpen}
+            lockedReason={pendingCloneProgress !== null ? PENDING_PICK_LOCKED_REASON : null}
             onPick={(root) => {
               void handleCreateProjectFromPickerPath(root);
             }}

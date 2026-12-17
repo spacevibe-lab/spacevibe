@@ -41,6 +41,7 @@ import {
   updateWorkspaceSession,
 } from "../../lib/hosts/workspaceSessions";
 import { cancelRemoteClone, isRemoteCloneRunning } from "../../lib/remoteProjectClone";
+import { toastManager } from "../ui/toast";
 import { useRemoteProjectSpacesStore } from "../../remoteProjectSpacesStore";
 import { useStore } from "../../store";
 import { initialState } from "../../storeState";
@@ -508,6 +509,70 @@ describe("one project at a time on another computer", () => {
     await expect
       .poll(() => Object.values(useRemoteProjectSpacesStore.getState().spaceByCheckout))
       .toContain(SPACE_ID);
+    // The user already left: no jump into the workspace.
+    expect(appHistory.location.href).toBe("/");
+  });
+
+  it("a clone that committed before Cancel took effect is filed in its Space and reported, not called cancelled", async () => {
+    const notify = vi.spyOn(toastManager, "add");
+    const clone = vi.fn<NonNullable<WorkspaceNavigation["cloneGitHubProject"]>>(
+      (_input, options) =>
+        new Promise((resolve) => {
+          options.signal.addEventListener(
+            "abort",
+            () => resolve({ projectId: PROJECT_ID, path: "", created: true, afterCancel: true }),
+            { once: true },
+          );
+        }),
+    );
+    addComputer({ cloneGitHubProject: clone });
+    const screen = await render(<ProjectPicker newProjectFlow={flow()} />);
+    try {
+      await page.getByTestId("workspace-picker-trigger").click();
+      await page.getByTestId("new-project-search").fill("owner/repo");
+      await page.getByTestId("new-project-github-row").click();
+      await expect.poll(() => clone.mock.calls.length).toBe(1);
+      await page.getByTestId("new-project-cancel-clone").click();
+
+      await expect
+        .poll(() => Object.values(useRemoteProjectSpacesStore.getState().spaceByCheckout))
+        .toContain(SPACE_ID);
+      expect(notify).toHaveBeenCalledWith(expect.objectContaining({ title: "Project added" }));
+      // Nothing opened, and the picker does not claim the clone was cancelled.
+      expect(appHistory.location.href).toBe("/");
+      expect(page.getByRole("alert").elements()).toHaveLength(0);
+    } finally {
+      await screen.unmount();
+    }
+  });
+});
+
+describe("a project created after the picker was left", () => {
+  it("is still filed in its Space and reported", async () => {
+    const notify = vi.spyOn(toastManager, "add");
+    let answer!: (value: { projectId: ProjectId; path: string }) => void;
+    const createProject = vi.fn<WorkspaceNavigation["createProject"]>(
+      () =>
+        new Promise((resolve) => {
+          answer = resolve;
+        }),
+    );
+    addComputer({
+      createProject,
+      browseFolders: remoteBrowse([{ name: "ledger", fullPath: "/remote/ledger" }]),
+    });
+    const screen = await render(<ProjectPicker newProjectFlow={flow()} />);
+    await page.getByTestId("workspace-picker-trigger").click();
+    await page.getByRole("option", { name: /ledger/ }).click();
+    await expect.poll(() => createProject.mock.calls.length).toBe(1);
+
+    await screen.unmount();
+    answer({ projectId: PROJECT_ID, path: "/remote-chat" });
+
+    await expect
+      .poll(() => Object.values(useRemoteProjectSpacesStore.getState().spaceByCheckout))
+      .toContain(SPACE_ID);
+    expect(notify).toHaveBeenCalledWith(expect.objectContaining({ title: "Project added" }));
     // The user already left: no jump into the workspace.
     expect(appHistory.location.href).toBe("/");
   });

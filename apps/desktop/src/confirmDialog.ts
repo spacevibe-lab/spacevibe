@@ -2,7 +2,10 @@ import type { ConfirmRequest } from "@spacevibe/contracts";
 import { type BrowserWindow, dialog } from "electron";
 import { t } from "./i18n";
 import { DESKTOP_IPC_CHANNELS } from "./ipcChannels";
-import { confirmRequestFromLegacyMessage } from "@spacevibe/shared/confirmRequest";
+import {
+  clipConfirmRequest,
+  confirmRequestFromLegacyMessage,
+} from "@spacevibe/shared/confirmRequest";
 import { confirmRequestToNativeMessage, type RendererConfirmBroker } from "./rendererConfirm";
 
 const CONFIRM_BUTTON_INDEX = 1;
@@ -68,11 +71,16 @@ export async function confirmInDesktop(
   ownerWindow: BrowserWindow | null,
   broker: RendererConfirmBroker,
 ): Promise<boolean> {
-  const request = typeof input === "string" ? confirmRequestFromLegacyMessage(input) : input;
+  // Clipped to the contract caps: the renderer validates what it receives, and a long thread title
+  // must not turn a valid action into a silent "no".
+  const request = clipConfirmRequest(
+    typeof input === "string" ? confirmRequestFromLegacyMessage(input) : input,
+  );
   if (request.title.trim().length === 0) return false;
   if (ownerWindow && !ownerWindow.isDestroyed() && !ownerWindow.webContents.isDestroyed()) {
     const answer = await broker.ask({
       request,
+      targetId: ownerWindow.webContents.id,
       send: (message) => ownerWindow.webContents.send(DESKTOP_IPC_CHANNELS.confirmRequest, message),
       isRendererAvailable: () =>
         !ownerWindow.isDestroyed() && !ownerWindow.webContents.isDestroyed(),

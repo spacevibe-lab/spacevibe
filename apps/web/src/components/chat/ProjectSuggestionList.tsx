@@ -16,7 +16,7 @@ import { useWorkspacePathsStore } from "../../workspacePathsStore";
 export const PROJECT_SUGGESTION_LIST_ROWS = 3;
 
 const ROW_CLASS_NAME =
-  "group/suggestion flex h-7 w-full min-w-0 items-center gap-2 rounded-lg px-3 text-left text-ui transition-colors hover:bg-open-item focus-visible:bg-open-item focus-visible:outline-none dark:hover:bg-[var(--color-background-elevated-secondary)] dark:focus-visible:bg-[var(--color-background-elevated-secondary)]";
+  "group/suggestion flex h-7 w-full min-w-0 items-center gap-2 rounded-lg px-3 text-left text-ui transition-colors disabled:cursor-not-allowed disabled:opacity-64 hover:bg-open-item focus-visible:bg-open-item focus-visible:outline-none dark:hover:bg-[var(--color-background-elevated-secondary)] dark:focus-visible:bg-[var(--color-background-elevated-secondary)]";
 
 export const ProjectSuggestionList = memo(function ProjectSuggestionList(props: {
   suggestions: readonly ProjectSuggestion[];
@@ -24,6 +24,8 @@ export const ProjectSuggestionList = memo(function ProjectSuggestionList(props: 
   pickedRoot: string | null;
   /** The picker is open: the list hides but keeps its space. */
   hidden: boolean;
+  /** Why every row is held (a project is being added); null lets them be picked. */
+  lockedReason?: string | null;
   onPick: (root: string) => void;
   onOpenPicker: () => void;
 }) {
@@ -31,6 +33,7 @@ export const ProjectSuggestionList = memo(function ProjectSuggestionList(props: 
   const homeDir = useWorkspacePathsStore((state) => state.homeDir);
   const rows = props.suggestions.slice(0, PROJECT_SUGGESTION_LIST_ROWS);
   if (rows.length === 0) return null;
+  const locked = Boolean(props.lockedReason);
   return (
     <div
       role="list"
@@ -54,6 +57,8 @@ export const ProjectSuggestionList = memo(function ProjectSuggestionList(props: 
             data-testid="project-suggestion-row"
             data-picked={picked ? "true" : undefined}
             className={cn(ROW_CLASS_NAME, picked && "bg-open-item dark:bg-open-item")}
+            disabled={locked}
+            title={props.lockedReason ?? undefined}
             onClick={() => props.onPick(suggestion.root)}
           >
             <FolderIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden />
@@ -89,6 +94,8 @@ export const ProjectSuggestionList = memo(function ProjectSuggestionList(props: 
         role="listitem"
         data-testid="project-suggestion-another"
         className={cn(ROW_CLASS_NAME, "text-muted-foreground")}
+        disabled={locked}
+        title={props.lockedReason ?? undefined}
         onClick={props.onOpenPicker}
       >
         <FolderIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden />

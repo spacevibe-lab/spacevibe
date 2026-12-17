@@ -348,6 +348,8 @@ export function useChatWorkspaceSelection({
       if (!isLocalDraftThread) {
         return;
       }
+      // A clone is running for this draft: a newer pick waits for it or for Cancel.
+      if (readPendingCloneProgress(threadId) !== null) return;
       const project = useStore
         .getState()
         .projects.find((candidate) => candidate.id === projectId && candidate.kind === "project");
@@ -386,6 +388,8 @@ export function useChatWorkspaceSelection({
       if (!isLocalDraftThread) {
         return;
       }
+      // A clone is running for this draft: a newer pick waits for it or for Cancel.
+      if (readPendingCloneProgress(threadId) !== null) return;
       // Project registration trims paths, which would register a sibling folder instead.
       if (workspaceRoot !== workspaceRoot.trim()) {
         throw new Error(t("workspace:projectFolderPathWhitespaceUnsupported"));
@@ -431,6 +435,8 @@ export function useChatWorkspaceSelection({
       if (!isLocalDraftThread) {
         return;
       }
+      // A clone is running for this draft: a newer pick waits for it or for Cancel.
+      if (readPendingCloneProgress(threadId) !== null) return;
       setDraftPendingProject(
         threadId,
         pending.spaceId !== undefined ? pending : { ...pending, spaceId: resolvePickSpaceId() },

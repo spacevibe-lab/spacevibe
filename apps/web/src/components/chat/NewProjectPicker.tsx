@@ -35,7 +35,10 @@ import { ComputerPicker } from "../hosts/ComputerPicker";
 import { readExecutionContext } from "~/lib/hosts/executionContext";
 import { delegateAddProjectToHost, readWorkspaceFrame } from "~/lib/hosts/workspaceFrame";
 import { useGitHubProvisioningAvailable } from "~/lib/githubProvisioningCapability";
-import { PENDING_CLONE_CANCELLING_MESSAGE } from "~/lib/pendingDraftProject";
+import {
+  PENDING_CLONE_CANCELLING_MESSAGE,
+  PENDING_PICK_LOCKED_REASON,
+} from "~/lib/pendingDraftProject";
 import {
   buildPendingClone,
   defaultCloneDirectoryName,
@@ -147,6 +150,14 @@ type PickerRow =
   | { kind: "chooseFolder"; key: string; disabledReason: string | null }
   | { kind: "addWithoutChat"; key: string; disabled: boolean }
   | { kind: "reset"; key: string };
+
+/** Rows that cannot be picked while a project is being added (`createLocked`) or cloned here. */
+function isRowLocked(row: PickerRow, createLocked: boolean, localCloneRunning: boolean): boolean {
+  return (
+    (createLocked && isCreateRow(row)) ||
+    (localCloneRunning && (isCreateRow(row) || row.kind === "project"))
+  );
+}
 
 function isCreateRow(row: PickerRow): boolean {
   return (
@@ -516,17 +527,19 @@ export const NewProjectPicker = memo(function NewProjectPicker(props: NewProject
 
   // While a project is being created or cloned on another computer, nothing else may start there.
   const createLocked = remote && (busy || remoteCreation.cloneProgress !== null);
+  // A clone running for the draft (this computer) also holds every pick until it ends or is cancelled.
+  const localCloneRunning = !remote && (props.cloneProgress ?? null) !== null;
   const selectableIndexes = useMemo(
     () =>
       rows.flatMap((row, index) =>
         (row.kind === "addWithoutChat" && row.disabled) ||
         (row.kind === "chooseFolder" && row.disabledReason !== null) ||
         (row.kind === "github" && row.disabledReason !== null) ||
-        (createLocked && isCreateRow(row))
+        isRowLocked(row, createLocked, localCloneRunning)
           ? []
           : [index],
       ),
-    [createLocked, rows],
+    [createLocked, localCloneRunning, rows],
   );
   const litSuppressed = remote && trimmedQuery.length === 0 && !litTouched;
   const litRowIndex = litSuppressed
@@ -666,7 +679,7 @@ export const NewProjectPicker = memo(function NewProjectPicker(props: NewProject
   const typedPathHasEdgeWhitespace = pathQuery && !implicitRemoteBrowse && hasEdgeWhitespace(query);
   const activateRow = useCallback(
     (row: PickerRow) => {
-      if (createLocked && isCreateRow(row)) return;
+      if (isRowLocked(row, createLocked, localCloneRunning)) return;
       if (typedPathHasEdgeWhitespace && (row.kind === "useTyped" || row.kind === "create")) {
         setErrorMessage(t("workspace:projectFolderPathWhitespaceUnsupported"));
         return;
@@ -753,6 +766,7 @@ export const NewProjectPicker = memo(function NewProjectPicker(props: NewProject
       chooseFolderWithDialog,
       cloneOnRemote,
       createLocked,
+      localCloneRunning,
       createOnRemote,
       fail,
       finish,
@@ -868,12 +882,14 @@ export const NewProjectPicker = memo(function NewProjectPicker(props: NewProject
 
   const renderRow = (row: PickerRow, index: number): ReactNode => {
     const lit = index === litRowIndex;
+    const rowLocked = isRowLocked(row, createLocked, localCloneRunning);
     const common = {
       type: "button" as const,
       role: "option" as const,
       "aria-selected": lit,
       "data-lit": lit ? "true" : undefined,
-      disabled: createLocked && isCreateRow(row),
+      disabled: rowLocked,
+      title: rowLocked ? PENDING_PICK_LOCKED_REASON : undefined,
       onMouseEnter: () => {
         const position = selectableIndexes.indexOf(index);
         if (position >= 0) {

@@ -157,6 +157,34 @@ describe("ProjectSuggestionList", () => {
     }
   });
 
+  it("holds every row, with the reason, while a project is being added", async () => {
+    const onPick = vi.fn();
+    const onOpenPicker = vi.fn();
+    const screen = await render(
+      <ProjectSuggestionList
+        suggestions={[suggestion("billing-worker")]}
+        pickedRoot={null}
+        hidden={false}
+        lockedReason="Wait for the project to be added, or cancel it."
+        onPick={onPick}
+        onOpenPicker={onOpenPicker}
+      />,
+    );
+    try {
+      const row = page.getByTestId("project-suggestion-row").first();
+      await expect.element(row).toBeDisabled();
+      await expect.element(page.getByTestId("project-suggestion-another")).toBeDisabled();
+      await expect
+        .element(row)
+        .toHaveAttribute("title", "Wait for the project to be added, or cancel it.");
+      await row.click({ force: true });
+      expect(onPick).not.toHaveBeenCalled();
+      expect(onOpenPicker).not.toHaveBeenCalled();
+    } finally {
+      await screen.unmount();
+    }
+  });
+
   it("draws nothing without suggestions", async () => {
     const screen = await render(
       <ProjectSuggestionList
@@ -237,6 +265,25 @@ describe("ProjectPicker", () => {
       expect(onCreateProjectFromPath).toHaveBeenCalledExactlyOnceWith(
         `${HOME}/work/billing-worker`,
       );
+    } finally {
+      await screen.unmount();
+    }
+  });
+
+  it("holds every pick while a clone runs for the draft", async () => {
+    const onCreateProjectFromPath = vi.fn();
+    const screen = await render(
+      <ProjectPicker
+        newProjectFlow={flow({ cloneProgress: "Cloning" })}
+        onCreateProjectFromPath={onCreateProjectFromPath}
+      />,
+    );
+    try {
+      await page.getByTestId("workspace-picker-trigger").click();
+      const row = page.getByRole("option", { name: /billing-worker/ });
+      await expect.element(row).toBeDisabled();
+      await row.click({ force: true });
+      expect(onCreateProjectFromPath).not.toHaveBeenCalled();
     } finally {
       await screen.unmount();
     }

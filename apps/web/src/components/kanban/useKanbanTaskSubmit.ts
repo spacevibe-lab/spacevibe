@@ -24,6 +24,7 @@ import type { DraftThreadEnvMode } from "~/composerDraftStore";
 import { providerInstanceModelSelectionKey, useComposerDraftStore } from "~/composerDraftStore";
 import { useRefreshProviderStatusesNow } from "~/hooks/useProviderStatusRefresh";
 import { createAndSendKanbanTask, createKanbanDraftTask } from "~/lib/kanbanTaskCreate";
+import { reportPendingProjectAddedNotSent } from "~/lib/pendingDraftProject";
 import { resolveProviderSendAvailabilityWithRefresh } from "~/lib/providerAvailability";
 import { buildModelSelection } from "~/providerModelOptions";
 import { truncateKanbanTaskPreview } from "./KanbanNewTaskDialog.logic";
@@ -208,6 +209,12 @@ export function useKanbanTaskSubmit(input: UseKanbanTaskSubmitInput) {
           });
           onOpenChange(false);
           void navigate({ to: "/$threadId", params: { threadId } });
+          return;
+        }
+        if (result.kind === "cancelled") {
+          if (result.projectAdded) reportPendingProjectAddedNotSent();
+          isCreatingRef.current = false;
+          setIsCreating(false);
           return;
         }
         // Promotion/dispatch could not complete faithfully; the draft still

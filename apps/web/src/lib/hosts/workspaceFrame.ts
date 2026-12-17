@@ -70,7 +70,13 @@ export interface WorkspaceNavigation {
       signal: AbortSignal;
       onProgress: (event: GitHubProjectProvisionProgressEvent) => void;
     },
-  ): Promise<{ projectId: ProjectId; path: string; created: boolean }>;
+  ): Promise<{
+    projectId: ProjectId;
+    path: string;
+    created: boolean;
+    /** Cancel arrived after the project was committed: it exists, but nothing was opened. */
+    afterCancel?: true;
+  }>;
   openProject(
     projectId: string,
     options?: { signal: AbortSignal; deferNavigation?: boolean },

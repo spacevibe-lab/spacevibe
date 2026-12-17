@@ -15,7 +15,11 @@ import {
 import { deriveAssociatedWorktreeMetadata } from "@spacevibe/shared/threadWorkspace";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { NewChatDefault } from "../appSettings";
-import { tryResolvePendingDraftProject } from "../lib/pendingDraftProject";
+import { PENDING_PROJECT_THREAD_CREATE_ERROR } from "../lib/threadCreatePromotion";
+import {
+  reportPendingProjectAddedNotSent,
+  tryResolvePendingDraftProject,
+} from "../lib/pendingDraftProject";
 import { newCommandId, newMessageId, newThreadId } from "../lib/utils";
 import { readNativeApi } from "../nativeApi";
 import type { Project, Thread } from "../types";
@@ -662,6 +666,12 @@ export function useComposerSlashCommands(input: {
         });
         return false;
       }
+      if (pendingProjectResolution.kind === "resolvedAfterCancel") {
+        reportPendingProjectAddedNotSent();
+        return false;
+      }
+      // Cancelled: the folder was never made a project, so the review must not go to the old one.
+      if (pendingProjectResolution.kind === "cancelled") return false;
       const createdReviewProject =
         pendingProjectResolution.kind === "resolved"
           ? useStore
@@ -702,6 +712,19 @@ export function useComposerSlashCommands(input: {
         target === "base-branch"
           ? ({ type: "baseBranch", branch: activeRootBranch! } as const)
           : ({ type: "uncommittedChanges" } as const);
+
+      // Second guard: a draft that still waits on its folder must never seed a thread under the
+      // old project, whatever the resolution above reported.
+      if (
+        useComposerDraftStore.getState().draftThreadsByThreadId[activeThread.id]?.pendingProject
+      ) {
+        toastManager.add({
+          type: "error",
+          title: t("common:couldNotStartReview"),
+          description: PENDING_PROJECT_THREAD_CREATE_ERROR,
+        });
+        return false;
+      }
 
       try {
         await api.orchestration.dispatchCommand({

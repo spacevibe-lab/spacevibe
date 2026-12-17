@@ -26,6 +26,17 @@ import { useStore } from "../../store";
 import type { Project, Thread } from "../../types";
 import { useChatWorkspaceSelection } from "./useChatWorkspaceSelection";
 
+// A clone running for the draft is simulated by its progress line; null leaves the real reader.
+const cloneRun = vi.hoisted(() => ({ progress: null as string | null }));
+vi.mock("../../lib/pendingDraftProject", async (original) => {
+  const actual = await original<typeof import("../../lib/pendingDraftProject")>();
+  return {
+    ...actual,
+    readPendingCloneProgress: (threadId: ThreadId) =>
+      cloneRun.progress ?? actual.readPendingCloneProgress(threadId),
+  };
+});
+
 const OLD_PROJECT_ID = ProjectId.makeUnsafe("project-old");
 const OTHER_PROJECT_ID = ProjectId.makeUnsafe("project-other");
 const THREAD_ID = ThreadId.makeUnsafe("thread-new-project-picker");
@@ -143,6 +154,7 @@ describe("useChatWorkspaceSelection new project picker", () => {
   });
 
   afterEach(() => {
+    cloneRun.progress = null;
     useSpacesUiStore.setState({ activeSpaceId: null });
     Reflect.deleteProperty(window, "nativeApi");
     vi.restoreAllMocks();
@@ -247,6 +259,35 @@ describe("useChatWorkspaceSelection new project picker", () => {
     hook.result.current.handleClearPendingProject();
     await vi.waitFor(() => expect(draft()?.pendingProject).toBeUndefined());
     expect(draft()).toMatchObject({ projectId: OLD_PROJECT_ID, workingDirectory: null });
+  });
+
+  it("holds every pick while a clone runs, so a newer pick is never wiped by its end", async () => {
+    const { hook } = await mountSelection();
+    const clone = {
+      repository: "acme/billing-worker",
+      destinationParent: "/work",
+      directoryName: "billing-worker",
+    };
+    hook.result.current.handlePickPendingProject({
+      root: "/work/billing-worker",
+      createFolder: false,
+      clone,
+    });
+    await vi.waitFor(() => expect(draft()?.pendingProject?.clone).toEqual(clone));
+    cloneRun.progress = "Cloning";
+
+    hook.result.current.handlePickPendingProject({ root: "/work/missing", createFolder: true });
+    await hook.result.current.handleCreateProjectFromPickerPath(NEW_FOLDER);
+    hook.result.current.handleSelectProjectForEmptyDraft(OTHER_PROJECT_ID);
+
+    expect(draft()?.pendingProject).toMatchObject({ root: "/work/billing-worker", clone });
+    expect(draft()?.projectId).toBe(OLD_PROJECT_ID);
+
+    cloneRun.progress = null;
+    hook.result.current.handlePickPendingProject({ root: "/work/missing", createFolder: true });
+    await vi.waitFor(() =>
+      expect(draft()?.pendingProject).toMatchObject({ root: "/work/missing" }),
+    );
   });
 
   it("adding without a chat creates the project at once and moves the draft", async () => {

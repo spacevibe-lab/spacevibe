@@ -14,6 +14,7 @@ import { useStore } from "../store";
 import {
   addPendingProjectWithoutChat,
   cancelPendingDraftProject,
+  PendingProjectAddedNotSentError,
   readPendingCloneProgress,
   resolvePendingDraftProject,
   tryResolvePendingDraftProject,
@@ -353,6 +354,84 @@ describe("pendingDraftProject", () => {
       await expect(running).resolves.toEqual({ kind: "cancelled" });
     });
 
+    // A server that committed the clone although the request was cut short by Cancel.
+    async function runCancelledAfterCommit(
+      run: (input: Parameters<typeof tryResolvePendingDraftProject>[0]) => Promise<unknown>,
+    ) {
+      const actual = await vi.importActual<typeof import("./githubProjectProvisioning")>(
+        "./githubProjectProvisioning",
+      );
+      let requested = false;
+      const provisioningApi = {
+        ...api,
+        orchestration: {
+          getShellSnapshot: vi.fn(() => Promise.resolve({ ...snapshot, projects: [{ id: "p" }] })),
+        },
+        projects: {
+          ...api.projects,
+          provisionFromGitHub: vi.fn(
+            (_request: unknown, options: { signal: AbortSignal }) =>
+              new Promise((_resolve, reject) => {
+                requested = true;
+                options.signal.addEventListener("abort", () => reject(new Error("aborted")));
+              }),
+          ),
+        },
+      } as unknown as NativeApi;
+      provisionGitHubProjectLocally.mockImplementation(actual.provisionGitHubProjectLocally);
+      waitForRecoverableProjectInReadModel.mockResolvedValue({
+        project: { id: newProjectId },
+        snapshot,
+      });
+      pickClone();
+      const running = run({ threadId, newChatDefault, api: provisioningApi });
+      await vi.waitFor(() => expect(requested).toBe(true));
+      cancelPendingDraftProject(threadId);
+      return running;
+    }
+
+    it("moves the draft to a clone that committed before Cancel, but reports the send as stopped", async () => {
+      await expect(runCancelledAfterCommit(tryResolvePendingDraftProject)).resolves.toEqual({
+        kind: "resolvedAfterCancel",
+        projectId: newProjectId,
+      });
+      expect(draft()).toMatchObject({ projectId: newProjectId });
+      expect(draft()?.pendingProject).toBeUndefined();
+    });
+
+    it("keeps resolvePendingDraftProject from reporting a cancelled run as sent", async () => {
+      await expect(runCancelledAfterCommit(resolvePendingDraftProject)).rejects.toBeInstanceOf(
+        PendingProjectAddedNotSentError,
+      );
+    });
+
+    it("treats the project that landed after Cancel as the answer to add without a chat", async () => {
+      await expect(runCancelledAfterCommit(addPendingProjectWithoutChat)).resolves.toBe(
+        newProjectId,
+      );
+    });
+
+    it("keeps a newer pick made while the clone ran and sends nothing", async () => {
+      provisionGitHubProjectLocally.mockResolvedValue({
+        status: "provisioned",
+        projectId: newProjectId,
+      });
+      waitForRecoverableProjectInReadModel.mockImplementation(async () => {
+        // The person picked another folder while the clone was finishing.
+        useComposerDraftStore
+          .getState()
+          .setDraftPendingProject(threadId, { root: "/work/other", createFolder: false });
+        return { project: { id: newProjectId }, snapshot };
+      });
+      pickClone();
+
+      await expect(
+        tryResolvePendingDraftProject({ threadId, newChatDefault, api }),
+      ).resolves.toEqual({ kind: "resolvedAfterCancel", projectId: newProjectId });
+      expect(draft()?.pendingProject).toMatchObject({ root: "/work/other" });
+      expect(draft()).toMatchObject({ projectId: oldProjectId });
+    });
+
     it("recovers the project when the clone was cancelled after the server committed it", async () => {
       const actual = await vi.importActual<typeof import("./githubProjectProvisioning")>(
         "./githubProjectProvisioning",
@@ -391,7 +470,7 @@ describe("pendingDraftProject", () => {
       await vi.waitFor(() => expect(requestedProjectId).not.toBeNull());
       cancelPendingDraftProject(threadId);
 
-      await expect(running).resolves.toBe(newProjectId);
+      await expect(running).rejects.toBeInstanceOf(PendingProjectAddedNotSentError);
       expect(draft()).toMatchObject({ projectId: newProjectId });
       expect(draft()?.pendingProject).toBeUndefined();
     });

@@ -165,3 +165,42 @@ describe("remote clone ownership", () => {
     await first;
   });
 });
+
+describe("a clone that committed before Cancel took effect", () => {
+  it("files the project, reports it with a toast and never calls it cancelled", async () => {
+    const owner = {};
+    const unregister = registerRemoteCloneOwner(owner);
+    // The host answers the aborted request with the committed project instead of failing it.
+    const clone = vi.fn<Clone>(
+      (_input, options) =>
+        new Promise((resolve) => {
+          options.signal.addEventListener(
+            "abort",
+            () => resolve({ projectId: PROJECT_ID, path: "", created: true, afterCancel: true }),
+            { once: true },
+          );
+        }),
+    );
+    const complete = vi.fn();
+    const run = startRemoteClone({
+      owner,
+      navigation: navigationWith(clone),
+      request: REQUEST,
+      computerLabel: "Build computer",
+      fallbackError: "fallback",
+      complete,
+    });
+    try {
+      cancelRemoteClone();
+      await expect(run).resolves.toBe("addedAfterCancel");
+      // The owner is still present, but the person cancelled: the Space is filed, nothing opens.
+      expect(complete).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ projectId: PROJECT_ID }),
+        { ownerPresent: false },
+      );
+      expect(toastAdd).toHaveBeenCalledWith(expect.objectContaining({ title: "Project added" }));
+    } finally {
+      unregister();
+    }
+  });
+});

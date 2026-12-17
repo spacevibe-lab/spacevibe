@@ -26,6 +26,7 @@ import { showExecutionFolderPicker } from "../lib/hosts/ExecutionFolderPicker";
 import { workspaceRoute } from "../lib/hosts/workspaceFrame";
 import { readAvailableWorkspaceNavigation } from "../lib/hosts/workspaceSessions";
 import { useRemoteProjectSpacesStore } from "../remoteProjectSpacesStore";
+import { toastManager } from "../components/ui/toast";
 import { useWorkspaceComputers } from "../components/hosts/ComputerPicker";
 
 export interface RemoteCloneRequest {
@@ -149,8 +150,21 @@ export function useRemoteProjectCreation(requestedComputerId: string | null) {
       additionalFolders: [],
       createIfMissing: input.createIfMissing,
     });
-    // A newer computer choice or leaving the page owns the state: a late answer is dropped.
-    if (started !== generation.current) return;
+    // A newer computer choice or leaving the page owns the state, but the project exists on that
+    // computer: file it in its Space and say so, like a clone that finished after the owner left.
+    if (started !== generation.current) {
+      if (input.spaceId !== null) {
+        useRemoteProjectSpacesStore
+          .getState()
+          .assignSpace({ environmentId: computerId, projectId: result.projectId }, input.spaceId);
+      }
+      toastManager.add({
+        type: "success",
+        title: "Project added",
+        description: `${folderName(input.path)} was added on ${selectedComputer?.label ?? "the computer"}.`,
+      });
+      return;
+    }
     finish(navigation, result, input.spaceId, true, true);
   };
 

@@ -16,7 +16,8 @@ import { PENDING_CLONE_CANCELLING_MESSAGE } from "./pendingDraftProject";
 import { settleAttempt } from "./settle";
 import { randomUUID } from "./utils";
 
-export type RemoteCloneOutcome = "cloned" | "cancelled";
+/** `addedAfterCancel`: Cancel lost the race, so the project exists and is filed in its Space. */
+export type RemoteCloneOutcome = "cloned" | "cancelled" | "addedAfterCancel";
 
 export interface RemoteCloneResult {
   readonly projectId: ProjectId;
@@ -120,6 +121,11 @@ export function startRemoteClone(input: {
           },
         },
       );
+      if (done.afterCancel) {
+        // Filed in its Space like any added project, but never opened: the person cancelled.
+        input.complete(done, { ownerPresent: false });
+        return "addedAfterCancel" as const;
+      }
       input.complete(done, { ownerPresent: ownerPresent() });
       return "cloned" as const;
     },
@@ -136,6 +142,13 @@ export function startRemoteClone(input: {
           type: "success",
           title: "Project added",
           description: `${input.request.repository} was cloned on ${input.computerLabel}.`,
+        });
+      }
+      if (outcome === "addedAfterCancel") {
+        toastManager.add({
+          type: "info",
+          title: "Project added",
+          description: `${input.request.repository} was cloned on ${input.computerLabel} before Cancel took effect.`,
         });
       }
       return outcome;

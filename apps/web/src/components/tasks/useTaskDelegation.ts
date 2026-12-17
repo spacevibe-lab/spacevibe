@@ -23,6 +23,7 @@ import { useNewChatDefault } from "~/hooks/useNewChatDefault";
 import type { ScratchModelDraft } from "~/hooks/useScratchComposerDraft";
 import type { ScratchModelCatalog } from "~/hooks/useScratchModelCatalog";
 import { ensureHomeChatProject } from "~/lib/chatProjects";
+import { reportPendingProjectAddedNotSent } from "~/lib/pendingDraftProject";
 import { createAndDispatchDraftThread } from "~/lib/draftThreadCreate";
 import {
   dispatchDraftThread,
@@ -130,6 +131,10 @@ export function useTaskDelegation(options: {
       });
       void navigate({ to: "/$threadId", params: { threadId } });
       return true;
+    }
+    if (result.kind === "cancelled") {
+      if (result.projectAdded) reportPendingProjectAddedNotSent();
+      return false;
     }
     toastManager.add({
       type: "error",

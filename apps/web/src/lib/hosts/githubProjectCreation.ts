@@ -70,11 +70,15 @@ export async function provisionGitHubProjectOnHost({
     if (!result.project || !result.snapshot) throw new Error(t("git:cloneProjectStillSyncing"));
     // Recovery preserves the durable project, not the cancelled UI operation.
     syncSnapshot(result.snapshot);
-    signal.throwIfAborted();
+    const created = result.project.id === projectId;
+    // Cancel lost the race with the commit: the project exists, so report it instead of calling
+    // the clone cancelled. The caller files it in its Space; nothing opens.
+    if (signal.aborted)
+      return { projectId: result.project.id, path: "", created, afterCancel: true as const };
     const path = await openProject(result.project.id, signal);
     if (!available()) throw new Error(t("git:cloneConnectionChanged"));
     signal.throwIfAborted();
-    return { projectId: result.project.id, path, created: result.project.id === projectId };
+    return { projectId: result.project.id, path, created };
   } finally {
     unsubscribe();
   }

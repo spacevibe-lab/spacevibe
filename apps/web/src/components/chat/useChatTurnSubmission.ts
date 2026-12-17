@@ -31,7 +31,10 @@ import {
   stageUploadComposerAttachments,
 } from "../../lib/composerSend";
 import { appendFileCommentsToPrompt } from "../../lib/fileComments";
-import { tryResolvePendingDraftProject } from "../../lib/pendingDraftProject";
+import {
+  reportPendingProjectAddedNotSent,
+  tryResolvePendingDraftProject,
+} from "../../lib/pendingDraftProject";
 import { PROJECT_CREATE_SYNC_ERROR } from "../../lib/projectCreation";
 import { appendPullRequestContextsToPrompt } from "../../lib/pullRequestContext";
 import { prepareQueuedComposerResumeAfterSend } from "../../lib/queuedComposerDrain";
@@ -664,6 +667,11 @@ export function useChatTurnSubmission({
       });
       if (pendingProjectResolution.kind === "cancelled") {
         // The person cancelled the clone: nothing is created and the message stays as typed.
+        return false;
+      }
+      if (pendingProjectResolution.kind === "resolvedAfterCancel") {
+        // Cancel lost the race: the project exists, but the person asked to stop.
+        reportPendingProjectAddedNotSent();
         return false;
       }
       if (pendingProjectResolution.kind === "failed") {

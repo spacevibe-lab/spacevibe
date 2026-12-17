@@ -19,7 +19,11 @@ import * as composerImageBlobStore from "./composerImageBlobStore";
 import { createEmptyThreadDraft } from "../composerDraftDomain";
 import type { PersistedComposerImageAttachment } from "../composerDraftStore";
 import type { SidebarThreadSummary } from "../types";
-import { dispatchKanbanDraftThread, dispatchKanbanDraftThreadAsGoal } from "./kanbanDispatch";
+import {
+  dispatchKanbanDraftThread,
+  dispatchKanbanDraftThreadAsGoal,
+  kanbanDispatchFailureToast,
+} from "./kanbanDispatch";
 
 const nativeApiMocks = vi.hoisted(() => ({
   dispatchCommand: vi.fn(async (..._args: unknown[]) => undefined),
@@ -514,5 +518,20 @@ describe("kanbanDispatch oversized prompts and pasted text", () => {
     const turnStart = dispatchedCommand<{ message: { text: string } }>("thread.turn.start");
     expect(turnStart?.message.text).toBe("short prompt");
     expect(lastStagedFile()).toBeUndefined();
+  });
+});
+
+describe("kanbanDispatchFailureToast for a cancelled project creation", () => {
+  it("is an info toast, never an error", () => {
+    expect(
+      kanbanDispatchFailureToast({ kind: "cancelled", projectAdded: false }, "Failed"),
+    ).toEqual({ type: "info", title: "Cancelled", description: "Nothing was sent." });
+    expect(kanbanDispatchFailureToast({ kind: "cancelled", projectAdded: true }, "Failed")).toEqual(
+      {
+        type: "info",
+        title: "Project added",
+        description: "Nothing was sent. Your message is still in the composer.",
+      },
+    );
   });
 });

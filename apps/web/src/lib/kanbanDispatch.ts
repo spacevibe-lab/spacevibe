@@ -20,6 +20,10 @@ import {
 import type { NewChatDefault } from "../appSettings";
 import { useKanbanUiStore } from "../kanbanUiStore";
 import type { SidebarThreadSummary } from "../types";
+import {
+  PENDING_PROJECT_ADDED_NOT_SENT_MESSAGE,
+  PENDING_PROJECT_ADDED_NOT_SENT_TITLE,
+} from "./pendingDraftProject";
 import { dispatchDraftThread, type DraftDispatchProviderInstance } from "./draftThreadDispatch";
 
 export type KanbanDraftDispatchResult =
@@ -28,6 +32,7 @@ export type KanbanDraftDispatchResult =
   /** The board cannot dispatch this card faithfully — open the chat instead. */
   | { kind: "open-thread"; reason: KanbanDraftOpenThreadReason }
   | { kind: "unavailable" }
+  | { kind: "cancelled"; projectAdded: boolean }
   | { kind: "error"; message: string };
 
 export { resolveDraftThreadDispatchTarget as resolveKanbanDraftDispatchTarget } from "./draftThreadDispatch";
@@ -47,6 +52,15 @@ export function kanbanDispatchFailureToast(
           : result.reason === "worktree-pending"
             ? t("workspace:draftWorktreePending")
             : t("workspace:draftContinueChat"),
+    };
+  }
+  if (result.kind === "cancelled") {
+    return {
+      type: "info",
+      title: result.projectAdded ? PENDING_PROJECT_ADDED_NOT_SENT_TITLE : "Cancelled",
+      description: result.projectAdded
+        ? PENDING_PROJECT_ADDED_NOT_SENT_MESSAGE
+        : "Nothing was sent.",
     };
   }
   if (result.kind === "unavailable") {

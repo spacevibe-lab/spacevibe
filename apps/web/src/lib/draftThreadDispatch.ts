@@ -84,6 +84,11 @@ export type DraftThreadDispatchResult =
   | { kind: "open-thread"; reason: DraftThreadOpenReason }
   | { kind: "unavailable" }
   /**
+   * The person cancelled the folder's project creation, so nothing was sent. `projectAdded` is true
+   * when Cancel lost the race and the project exists anyway.
+   */
+  | { kind: "cancelled"; projectAdded: boolean }
+  /**
    * `outcomeUnknown`: the request died with the connection (timeout, reconnect), so the
    * server may still have started the turn; callers must not treat it as refused.
    */
@@ -280,6 +285,12 @@ async function dispatchDraftThreadOnce(
   });
   if (pendingProjectResolution.kind === "failed") {
     return { kind: "error", message: pendingProjectResolution.message };
+  }
+  if (pendingProjectResolution.kind === "cancelled") {
+    return { kind: "cancelled", projectAdded: false };
+  }
+  if (pendingProjectResolution.kind === "resolvedAfterCancel") {
+    return { kind: "cancelled", projectAdded: true };
   }
   if (pendingProjectResolution.kind === "resolved") {
     projectId = pendingProjectResolution.projectId;

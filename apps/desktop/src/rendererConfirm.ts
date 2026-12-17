@@ -42,8 +42,8 @@ export function parseDesktopConfirmResponse(payload: unknown): DesktopConfirmRes
     readonly confirmed?: unknown;
   };
   if (typeof record.requestId !== "string" || record.requestId.trim().length === 0) return null;
-  if (record.phase === "ready" || record.phase === "unsupported") {
-    return { requestId: record.requestId, phase: record.phase };
+  if (record.phase === "ready") {
+    return { requestId: record.requestId, phase: "ready" };
   }
   if (record.phase === "decision" && typeof record.confirmed === "boolean") {
     return { requestId: record.requestId, phase: "decision", confirmed: record.confirmed };
@@ -61,10 +61,14 @@ export function confirmRequestToNativeMessage(request: ConfirmRequest): string {
 }
 
 export interface RendererConfirmBroker {
-  readonly receiveResponse: (payload: unknown) => void;
+  /**
+   * `senderId` is the `webContents.id` that sent the response. A request asked of a window only
+   * accepts answers from that window; any other sender is ignored.
+   */
+  readonly receiveResponse: (payload: unknown, senderId?: number) => void;
   /**
    * Resolves with the user's answer, or `null` when the renderer cannot show it (no ack in time,
-   * "unsupported", unavailable, send failed, or gone before it acked): the caller then asks the
+   * unavailable, send failed, or gone before it acked): the caller then asks the
    * native box. After an ack a window that goes away answers `false`.
    */
   readonly ask: (input: {
@@ -74,11 +78,14 @@ export interface RendererConfirmBroker {
     /** Registers a callback for the window going away; returns how to stop watching. */
     readonly watchGone?: (onGone: () => void) => () => void;
     readonly readyTimeoutMs?: number;
+    /** The `webContents.id` of the window asked; only it may answer. */
+    readonly targetId?: number;
   }) => Promise<boolean | null>;
 }
 
 interface PendingConfirm {
   acked: boolean;
+  readonly targetId: number | undefined;
   readonly settle: (answer: boolean | null) => void;
 }
 
@@ -88,14 +95,14 @@ export function makeRendererConfirmBroker(
   const pending = new Map<string, PendingConfirm>();
 
   return {
-    receiveResponse(payload) {
+    receiveResponse(payload, senderId) {
       const response = parseDesktopConfirmResponse(payload);
       const current = response ? pending.get(response.requestId) : undefined;
       if (!response || !current) return;
+      // Another window (or a subframe's page) must not answer a question asked of this one.
+      if (current.targetId !== undefined && senderId !== current.targetId) return;
       if (response.phase === "ready") {
         current.acked = true;
-      } else if (response.phase === "unsupported") {
-        current.settle(null);
       } else {
         current.settle(response.confirmed);
       }
@@ -117,6 +124,7 @@ export function makeRendererConfirmBroker(
         }, input.readyTimeoutMs ?? DEFAULT_CONFIRM_READY_TIMEOUT_MS);
         const entry: PendingConfirm = {
           acked: false,
+          targetId: input.targetId,
           settle: (answer) => {
             if (!pending.delete(requestId)) return;
             clearTimeout(timer);
