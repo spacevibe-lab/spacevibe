@@ -31,8 +31,10 @@ import {
   stageUploadComposerAttachments,
 } from "../../lib/composerSend";
 import { appendFileCommentsToPrompt } from "../../lib/fileComments";
-import { isDevSwitchEnabled } from "../../featureFlags";
-import { tryResolvePendingDraftProject } from "../../lib/pendingDraftProject";
+import {
+  reportPendingProjectAddedNotSent,
+  tryResolvePendingDraftProject,
+} from "../../lib/pendingDraftProject";
 import { PROJECT_CREATE_SYNC_ERROR } from "../../lib/projectCreation";
 import { appendPullRequestContextsToPrompt } from "../../lib/pullRequestContext";
 import { prepareQueuedComposerResumeAfterSend } from "../../lib/queuedComposerDrain";
@@ -599,13 +601,6 @@ export function useChatTurnSubmission({
       const draftPendingProject =
         useComposerDraftStore.getState().draftThreadsByThreadId[activeThread.id]?.pendingProject ??
         null;
-      // A pick the user cannot see (the switch is off) must not create a project behind their
-      // back: it is dropped, the draft goes back to what it was, and the message stays for a
-      // second Send that reads the restored draft.
-      if (draftPendingProject && !isDevSwitchEnabled("new-project-picker")) {
-        useComposerDraftStore.getState().setDraftPendingProject(activeThread.id, null);
-        return false;
-      }
       const sendsPendingProject = draftPendingProject !== null;
       // Checks that do not depend on the project run first, so a blocked send creates nothing.
       let earlyChecksDone = false;
@@ -672,6 +667,11 @@ export function useChatTurnSubmission({
       });
       if (pendingProjectResolution.kind === "cancelled") {
         // The person cancelled the clone: nothing is created and the message stays as typed.
+        return false;
+      }
+      if (pendingProjectResolution.kind === "resolvedAfterCancel") {
+        // Cancel lost the race: the project exists, but the person asked to stop.
+        reportPendingProjectAddedNotSent();
         return false;
       }
       if (pendingProjectResolution.kind === "failed") {

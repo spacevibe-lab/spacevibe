@@ -3,7 +3,6 @@ import { describe, expect, it } from "vitest";
 import {
   confirmRequestFromLegacyMessage,
   confirmRequestFromMessage,
-  confirmRequestToMessage,
   splitPathAfterSlashes,
 } from "./confirmRequest";
 
@@ -43,19 +42,6 @@ describe("confirmRequestFromMessage", () => {
 
   it("gives a plain string the legacy label", () => {
     expect(confirmRequestFromLegacyMessage("Quit?").confirmLabel).toBe("Confirm");
-  });
-});
-
-describe("confirmRequestToMessage", () => {
-  it("flattens title, item and body for a surface without the item block", () => {
-    expect(
-      confirmRequestToMessage({
-        title: "Delete the worktree too?",
-        item: { kind: "path", path: "/a/b/c", branch: "feat/x" },
-        body: "No other thread uses it.",
-        confirmLabel: "Delete worktree",
-      }),
-    ).toBe("Delete the worktree too?\n/a/b/c (feat/x)\nNo other thread uses it.");
   });
 });
 

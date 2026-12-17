@@ -13,32 +13,40 @@ export function useWindowFolderDrop(options: {
   readonly enabled: boolean;
   readonly onFolder: (path: string) => void;
   readonly onError: (message: string) => void;
+  /**
+   * Narrows the drop to events whose target passes; others are left alone (not prevented), so a
+   * drop elsewhere, such as files onto the composer, keeps its own meaning. Default: the window.
+   */
+  readonly scope?: (target: EventTarget | null) => boolean;
 }): boolean {
   const [isDropTarget, setIsDropTarget] = useState(false);
   // Latest callbacks through effect events so the listeners bind once per `enabled` flip.
   const onFolder = useEffectEvent((path: string) => options.onFolder(path));
   const onError = useEffectEvent((message: string) => options.onError(message));
+  const inScope = useEffectEvent((target: EventTarget | null) =>
+    options.scope ? options.scope(target) : true,
+  );
 
   useEffect(() => {
     if (!options.enabled) return;
     let dragDepth = 0;
     const handleDragEnter = (event: globalThis.DragEvent) => {
-      if (!isFileDrag(event)) return;
+      if (!isFileDrag(event) || !inScope(event.target)) return;
       dragDepth += 1;
       setIsDropTarget(true);
     };
     const handleDragOver = (event: globalThis.DragEvent) => {
-      if (!isFileDrag(event)) return;
+      if (!isFileDrag(event) || !inScope(event.target)) return;
       event.preventDefault();
       if (event.dataTransfer) event.dataTransfer.dropEffect = "copy";
     };
     const handleDragLeave = (event: globalThis.DragEvent) => {
-      if (!isFileDrag(event)) return;
+      if (!isFileDrag(event) || !inScope(event.target)) return;
       dragDepth = Math.max(0, dragDepth - 1);
       if (dragDepth === 0) setIsDropTarget(false);
     };
     const handleDrop = (event: globalThis.DragEvent) => {
-      if (!isFileDrag(event)) return;
+      if (!isFileDrag(event) || !inScope(event.target)) return;
       event.preventDefault();
       event.stopPropagation();
       dragDepth = 0;

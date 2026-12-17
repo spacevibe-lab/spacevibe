@@ -181,22 +181,6 @@ export function useSpacesController(input: {
     workspacePaths,
   ]);
 
-  /**
-   * Switch spaces without restoring the target space's last context. Used when the
-   * caller is about to navigate itself (creating a project files it into the target
-   * space and then opens its first thread) — the restore navigation would race it.
-   */
-  const handleSelectSpaceForIncomingProject = useCallback(
-    (spaceId: SpaceId | null) => {
-      // Read the live value so an async create flow can roll back a provisional
-      // selection with the same callback instance it used to select it.
-      if (spaceId === useSpacesUiStore.getState().activeSpaceId) return;
-      rememberDepartingSpaceContext();
-      selectSpaceForNavigation(spaceId);
-    },
-    [rememberDepartingSpaceContext, selectSpaceForNavigation],
-  );
-
   const handleSelectSpace = useCallback(
     (spaceId: SpaceId | null) => {
       if (spaceId === activeSpaceId) return;
@@ -537,7 +521,6 @@ export function useSpacesController(input: {
     openSpaceProjectPicker,
     closeSpaceProjectPicker,
     handleSelectSpace,
-    handleSelectSpaceForIncomingProject,
     handleReorderSpaces,
     handleRenameSpace,
     handleRenameVoid,

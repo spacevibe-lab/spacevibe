@@ -7,9 +7,14 @@ import type {
   DesktopComputerPreviewFrame,
   DesktopWindowTranslucency,
 } from "@spacevibe/contracts";
+import { clipConfirmRequest } from "@spacevibe/shared/confirmRequest";
 import { normalizeDesktopWsUrl, resolveDesktopWsUrlFromEnv } from "./desktopWsBridge";
 import { DESKTOP_IPC_CHANNELS } from "./ipcChannels";
-import { parseDesktopConfirmRequest, parseDesktopConfirmResponse } from "./rendererConfirm";
+import {
+  parseDesktopConfirmCancel,
+  parseDesktopConfirmRequest,
+  parseDesktopConfirmResponse,
+} from "./rendererConfirm";
 import {
   parseQuitConfirmationRequest,
   parseQuitConfirmationResponse,
@@ -171,11 +176,12 @@ contextBridge.exposeInMainWorld("desktopBridge", {
   },
   pickFolder: () => ipcRenderer.invoke(IPC.pickFolder),
   saveFile: (input) => ipcRenderer.invoke(IPC.saveFile, input),
-  confirm: (input) => ipcRenderer.invoke(IPC.confirm, input),
+  confirm: (input) =>
+    ipcRenderer.invoke(IPC.confirm, typeof input === "string" ? input : clipConfirmRequest(input)),
   onConfirmRequest: (listener) => {
     const wrappedListener = (_event: Electron.IpcRendererEvent, payload: unknown) => {
-      const request = parseDesktopConfirmRequest(payload);
-      if (request) listener(request);
+      const message = parseDesktopConfirmRequest(payload) ?? parseDesktopConfirmCancel(payload);
+      if (message) listener(message);
     };
 
     ipcRenderer.on(IPC.confirmRequest, wrappedListener);

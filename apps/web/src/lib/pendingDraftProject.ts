@@ -4,13 +4,15 @@
 // Layer: Web orchestration helper
 // Exports: resolvePendingDraftProject, tryResolvePendingDraftProject, addPendingProjectWithoutChat,
 //          cancelPendingDraftProject, subscribePendingCloneProgress, readPendingCloneProgress,
-//          PendingProjectCancelledError
+//          PendingProjectCancelledError, PendingProjectAddedNotSentError,
+//          reportPendingProjectAddedNotSent
 
 import type { NativeApi, ProjectId, SpaceId, ThreadId } from "@spacevibe/contracts";
 
 import type { NewChatDefault } from "../appSettings";
 import { useComposerDraftStore } from "../composerDraftStore";
 import type { DraftPendingProject } from "../composerDraftDomain";
+import { toastManager } from "../components/ui/toast";
 import { randomUUID } from "./utils";
 import { readNativeApi } from "../nativeApi";
 import { readActiveSpaceId } from "../spacesUiStore";
@@ -45,6 +47,38 @@ export class PendingProjectCancelledError extends Error {
   }
 }
 
+/** Why picks are held while a project is being added for the draft. */
+export const PENDING_PICK_LOCKED_REASON = "Wait for the project to be added, or cancel it.";
+
+/** Shown when a project was added but the send that asked for it must not go on. */
+export const PENDING_PROJECT_ADDED_NOT_SENT_TITLE = "Project added";
+export const PENDING_PROJECT_ADDED_NOT_SENT_MESSAGE =
+  "Nothing was sent. Your message is still in the composer.";
+
+/** Tells the person the project was added and the message was kept, not sent. */
+export function reportPendingProjectAddedNotSent(): void {
+  toastManager.add({
+    type: "info",
+    title: PENDING_PROJECT_ADDED_NOT_SENT_TITLE,
+    description: PENDING_PROJECT_ADDED_NOT_SENT_MESSAGE,
+  });
+}
+
+/**
+ * The project exists, but the run was cancelled (the clone had already committed) or the draft's
+ * pick changed while it ran. Sending must stop: the person asked to cancel, or picked another
+ * folder. `moved` tells whether the draft now sits on the new project.
+ */
+export class PendingProjectAddedNotSentError extends Error {
+  constructor(
+    readonly projectId: ProjectId,
+    readonly moved: boolean,
+  ) {
+    super(`${PENDING_PROJECT_ADDED_NOT_SENT_TITLE}. ${PENDING_PROJECT_ADDED_NOT_SENT_MESSAGE}`);
+    this.name = "PendingProjectAddedNotSentError";
+  }
+}
+
 interface PendingRun {
   readonly promise: Promise<ProjectId>;
   readonly controller: AbortController;
@@ -53,7 +87,9 @@ interface PendingRun {
 // A double send must not create the project twice; the second caller shares the first one's run.
 const inFlightByThreadId = new Map<ThreadId, PendingRun>();
 
-// One project is added at a time, like the sidebar's add flows.
+// One project is added at a time from drafts on this computer. A connected computer guards its own
+// adds with the lock of its workspace frame (WorkspacePanels), so the two never share one: they
+// register folders on different servers.
 const projectAdditionLock = { current: false };
 
 const CLONE_SNAPSHOT_CATCH_UP_MAX_ATTEMPTS = 6;
@@ -98,14 +134,14 @@ export function cancelPendingDraftProject(threadId: ThreadId): boolean {
   return true;
 }
 
-/** Clones the pending repository through the Create project dialog's local clone path. */
+/** Clones the pending repository through the shared local clone path. */
 async function cloneProjectForPendingDraft(
   api: NativeApi,
   threadId: ThreadId,
   clone: NonNullable<DraftPendingProject["clone"]>,
   spaceId: SpaceId | null,
   signal: AbortSignal,
-): Promise<ProjectId> {
+): Promise<{ projectId: ProjectId; afterCancel: boolean }> {
   if (!readGitHubProvisioningAvailable()) {
     throw new Error(PENDING_CLONE_UNAVAILABLE_MESSAGE);
   }
@@ -142,7 +178,7 @@ async function cloneProjectForPendingDraft(
       });
       if (snapshot) syncSnapshot(snapshot);
       if (!project) throw new Error(PROJECT_CREATE_SYNC_ERROR);
-      return project.id;
+      return { projectId: project.id, afterCancel: signal.aborted };
     }
     const { project, snapshot } = await waitForRecoverableProjectInReadModel({
       projectId: provision.projectId,
@@ -152,7 +188,8 @@ async function cloneProjectForPendingDraft(
     });
     if (snapshot) syncSnapshot(snapshot);
     if (!project) throw new Error(PROJECT_CREATE_SYNC_ERROR);
-    return project.id;
+    useStore.getState().setProjectExpanded(project.id, true);
+    return { projectId: project.id, afterCancel: false };
   } finally {
     unsubscribe();
     setCloneProgress(threadId, null);
@@ -165,6 +202,15 @@ function pendingCloneRoot(clone: NonNullable<DraftPendingProject["clone"]>): str
   return `${parent}${separator}${clone.directoryName}`;
 }
 
+/** The recorded Space, unless it was deleted since the pick; null is Void and always exists. */
+export function resolvePendingSpaceId(recorded: SpaceId | null | undefined): SpaceId | null {
+  if (recorded === undefined) return readActiveSpaceId();
+  if (recorded === null) return null;
+  const state = useStore.getState();
+  const gone = state.threadsHydrated && !state.spaces.some((space) => space.id === recorded);
+  return gone ? readActiveSpaceId() : recorded;
+}
+
 async function createProjectForPendingDraft(
   input: PendingDraftProjectInput,
   pending: DraftPendingProject,
@@ -174,17 +220,21 @@ async function createProjectForPendingDraft(
   if (!api) {
     throw new Error("App is still connecting. Try again in a moment.");
   }
-  // The Space recorded when the folder was picked (null is Void); without one, the active Space now.
-  const spaceId = pending.spaceId !== undefined ? pending.spaceId : readActiveSpaceId();
+  // The Space recorded when the folder was picked (null is Void); without one, or when that Space
+  // was deleted since, the active Space now.
+  const spaceId = resolvePendingSpaceId(pending.spaceId);
   let projectId: ProjectId;
+  let afterCancel = false;
   if (pending.clone) {
-    projectId = await cloneProjectForPendingDraft(
+    const cloned = await cloneProjectForPendingDraft(
       api,
       input.threadId,
       pending.clone,
       spaceId,
       signal,
     );
+    projectId = cloned.projectId;
+    afterCancel = cloned.afterCancel;
   } else {
     const creationResult = await createOrRecoverProjectFromPath({
       api,
@@ -204,6 +254,13 @@ async function createProjectForPendingDraft(
       throw new Error(PROJECT_CREATE_SYNC_ERROR);
     }
     projectId = creationResult.project.id;
+    // A folder that was a project before and left collapsed there comes back open.
+    if (creationResult.created) useStore.getState().setProjectExpanded(projectId, true);
+  }
+  // A newer pick made while the server worked wins: the project stays, the draft keeps the pick.
+  const currentDraft = useComposerDraftStore.getState().draftThreadsByThreadId[input.threadId];
+  if (currentDraft && !samePendingProject(currentDraft.pendingProject, pending)) {
+    throw new PendingProjectAddedNotSentError(projectId, false);
   }
   // The draft may have been discarded while the server worked; the project stays either way.
   // Branch, worktree and the staged folder belong to the old project, so the move resets them.
@@ -217,7 +274,23 @@ async function createProjectForPendingDraft(
     // Landing on an existing project (duplicate recovery) must not discard another draft's text.
     keepReplacedDraftWithContent: true,
   });
+  // The clone committed before Cancel took effect: the draft moved, but the send must not go on.
+  if (afterCancel) throw new PendingProjectAddedNotSentError(projectId, true);
   return projectId;
+}
+
+function samePendingProject(
+  current: DraftPendingProject | null | undefined,
+  started: DraftPendingProject,
+): boolean {
+  if (!current) return false;
+  return (
+    current.root === started.root &&
+    current.createFolder === started.createFolder &&
+    current.clone?.repository === started.clone?.repository &&
+    current.clone?.destinationParent === started.clone?.destinationParent &&
+    current.clone?.directoryName === started.clone?.directoryName
+  );
 }
 
 /**
@@ -257,6 +330,8 @@ export type PendingDraftProjectOutcome =
   | { kind: "none" }
   | { kind: "resolved"; projectId: ProjectId }
   | { kind: "cancelled" }
+  /** Cancel lost the race: the project exists and the draft moved, but nothing may be sent. */
+  | { kind: "resolvedAfterCancel"; projectId: ProjectId }
   | { kind: "failed"; message: string };
 
 /**
@@ -271,6 +346,9 @@ export async function tryResolvePendingDraftProject(
     return projectId === null ? { kind: "none" } : { kind: "resolved", projectId };
   } catch (error) {
     if (error instanceof PendingProjectCancelledError) return { kind: "cancelled" };
+    if (error instanceof PendingProjectAddedNotSentError) {
+      return { kind: "resolvedAfterCancel", projectId: error.projectId };
+    }
     const message = error instanceof Error ? error.message : "Failed to create the project.";
     const meaning = describeAddProjectError(message);
     return { kind: "failed", message: meaning ? `${message} ${meaning}` : message };
@@ -284,7 +362,14 @@ export async function tryResolvePendingDraftProject(
 export async function addPendingProjectWithoutChat(
   input: PendingDraftProjectInput,
 ): Promise<ProjectId> {
-  const projectId = await resolvePendingDraftProject(input);
+  let projectId: ProjectId | null;
+  try {
+    projectId = await resolvePendingDraftProject(input);
+  } catch (error) {
+    // Adding without a chat sends nothing, so a project that landed anyway is what was asked for.
+    if (error instanceof PendingProjectAddedNotSentError) return error.projectId;
+    throw error;
+  }
   if (!projectId) {
     throw new Error("There is no picked folder to add.");
   }

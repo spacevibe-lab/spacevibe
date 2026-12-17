@@ -14,7 +14,6 @@ import {
   excludeHiddenProjectAgentCoordinatorThreads,
   filterSidebarThreadsBySpace,
   findDeepestWorkspaceRootMatch,
-  findWorkspaceRootMatch,
   getFallbackThreadIdAfterDelete,
   getSidebarThreadSortKey,
   getVisibleSidebarEntriesForPreview,
@@ -36,7 +35,6 @@ import {
   isHiddenProjectAgentCoordinatorThread,
   mayBelongToGroup,
   pruneProjectThreadListPagingForCollapsedProjects,
-  recoverExistingAddProjectTarget,
   resolveAutomationCountBadge,
   runExclusiveProjectAddition,
   runProjectProvisionWithCancellationRecovery,
@@ -624,19 +622,6 @@ describe("resolveSidebarThreadListPaging", () => {
 });
 
 describe("add-project error helpers", () => {
-  it("finds an existing project by workspace root", () => {
-    expect(
-      findWorkspaceRootMatch(
-        [
-          { id: "project-1", cwd: "/Users/tester/Code/one" },
-          { id: "project-2", cwd: "/Users/tester/Code/two" },
-        ],
-        "/Users/tester/Code/two/",
-        (project) => project.cwd,
-      )?.id,
-    ).toBe("project-2");
-  });
-
   it("attributes a nested server cwd to the deepest matching project", () => {
     const projects = [
       { id: "repo", cwd: "/Users/tester/Code/repo" },
@@ -665,39 +650,6 @@ describe("add-project error helpers", () => {
         (project) => project.cwd,
       ),
     ).toBeUndefined();
-  });
-
-  it("falls through to project.create when a local project shell is stale on the server", async () => {
-    const recoverByProjectIdCalls: ProjectId[] = [];
-    const recoverByWorkspaceRootCalls: string[] = [];
-
-    const decision = await recoverExistingAddProjectTarget({
-      existingProjectId: ProjectId.makeUnsafe("project-stale-local"),
-      workspaceRoot: "/Users/tester/Code/one",
-      recoverByProjectId: async (projectId) => {
-        recoverByProjectIdCalls.push(projectId);
-        return false;
-      },
-      recoverByWorkspaceRoot: async (workspaceRoot) => {
-        recoverByWorkspaceRootCalls.push(workspaceRoot);
-        return false;
-      },
-    });
-
-    expect(decision).toBe("create");
-    expect(recoverByProjectIdCalls).toEqual([ProjectId.makeUnsafe("project-stale-local")]);
-    expect(recoverByWorkspaceRootCalls).toEqual(["/Users/tester/Code/one"]);
-  });
-
-  it("reuses an active server project matched by workspace root even if the local id is stale", async () => {
-    const decision = await recoverExistingAddProjectTarget({
-      existingProjectId: ProjectId.makeUnsafe("project-stale-local"),
-      workspaceRoot: "/Users/tester/Code/one",
-      recoverByProjectId: async () => false,
-      recoverByWorkspaceRoot: async () => true,
-    });
-
-    expect(decision).toBe("recovered");
   });
 
   it("serializes project additions and releases the lock after completion", async () => {
@@ -891,21 +843,18 @@ describe("pin helpers", () => {
     expect(
       resolveProjectEmptyState({
         projectCount: 0,
-        shouldShowProjectPathEntry: false,
         threadsHydrated: false,
       }),
     ).toBe("loading");
     expect(
       resolveProjectEmptyState({
         projectCount: 0,
-        shouldShowProjectPathEntry: false,
         threadsHydrated: true,
       }),
     ).toBe("empty");
     expect(
       resolveProjectEmptyState({
         projectCount: 1,
-        shouldShowProjectPathEntry: false,
         threadsHydrated: false,
       }),
     ).toBeNull();

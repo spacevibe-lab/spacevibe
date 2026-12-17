@@ -143,14 +143,21 @@ it("does not recover an unrelated existing project by destination path after can
   expect(h.unsubscribe).toHaveBeenCalledOnce();
 });
 
-it("syncs a recovered registration but never opens or navigates it after cancellation", async () => {
+it("reports a recovered registration after cancellation without opening or navigating it", async () => {
   const h = harness();
+  let requested: ProjectId | undefined;
   h.provision.mockImplementationOnce(async (value) => {
+    requested = value.projectId;
     h.load.mockResolvedValue(snapshot(value.projectId));
     h.abort.abort(new Error("user cancelled"));
     throw new Error("cancelled");
   });
-  await expect(h.run()).rejects.toThrow("user cancelled");
+  await expect(h.run()).resolves.toEqual({
+    projectId: requested,
+    path: "",
+    created: true,
+    afterCancel: true,
+  });
   expect(h.syncSnapshot).toHaveBeenCalledOnce();
   expect(h.openProject).not.toHaveBeenCalled();
   expect(h.unsubscribe).toHaveBeenCalledOnce();

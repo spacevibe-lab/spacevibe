@@ -6,6 +6,7 @@
 
 import {
   ConfirmRequest,
+  type DesktopConfirmCancel,
   type DesktopConfirmRequest,
   type DesktopConfirmResponse,
 } from "@spacevibe/contracts";
@@ -16,6 +17,13 @@ export const DEFAULT_CONFIRM_READY_TIMEOUT_MS = 1500;
 
 export function parseConfirmRequest(value: unknown): ConfirmRequest | null {
   return Option.getOrNull(Schema.decodeUnknownOption(ConfirmRequest)(value));
+}
+
+export function parseDesktopConfirmCancel(payload: unknown): DesktopConfirmCancel | null {
+  if (payload == null || typeof payload !== "object") return null;
+  const record = payload as { readonly requestId?: unknown; readonly cancel?: unknown };
+  if (typeof record.requestId !== "string" || record.requestId.trim().length === 0) return null;
+  return record.cancel === true ? { requestId: record.requestId, cancel: true } : null;
 }
 
 export function parseDesktopConfirmRequest(payload: unknown): DesktopConfirmRequest | null {
@@ -34,8 +42,8 @@ export function parseDesktopConfirmResponse(payload: unknown): DesktopConfirmRes
     readonly confirmed?: unknown;
   };
   if (typeof record.requestId !== "string" || record.requestId.trim().length === 0) return null;
-  if (record.phase === "ready" || record.phase === "unsupported") {
-    return { requestId: record.requestId, phase: record.phase };
+  if (record.phase === "ready") {
+    return { requestId: record.requestId, phase: "ready" };
   }
   if (record.phase === "decision" && typeof record.confirmed === "boolean") {
     return { requestId: record.requestId, phase: "decision", confirmed: record.confirmed };
@@ -53,24 +61,31 @@ export function confirmRequestToNativeMessage(request: ConfirmRequest): string {
 }
 
 export interface RendererConfirmBroker {
-  readonly receiveResponse: (payload: unknown) => void;
+  /**
+   * `senderId` is the `webContents.id` that sent the response. A request asked of a window only
+   * accepts answers from that window; any other sender is ignored.
+   */
+  readonly receiveResponse: (payload: unknown, senderId?: number) => void;
   /**
    * Resolves with the user's answer, or `null` when the renderer cannot show it (no ack in time,
-   * "unsupported", unavailable, send failed, or gone before it acked): the caller then asks the
+   * unavailable, send failed, or gone before it acked): the caller then asks the
    * native box. After an ack a window that goes away answers `false`.
    */
   readonly ask: (input: {
     readonly request: ConfirmRequest;
-    readonly send: (message: DesktopConfirmRequest) => void;
+    readonly send: (message: DesktopConfirmRequest | DesktopConfirmCancel) => void;
     readonly isRendererAvailable: () => boolean;
     /** Registers a callback for the window going away; returns how to stop watching. */
     readonly watchGone?: (onGone: () => void) => () => void;
     readonly readyTimeoutMs?: number;
+    /** The `webContents.id` of the window asked; only it may answer. */
+    readonly targetId?: number;
   }) => Promise<boolean | null>;
 }
 
 interface PendingConfirm {
   acked: boolean;
+  readonly targetId: number | undefined;
   readonly settle: (answer: boolean | null) => void;
 }
 
@@ -80,14 +95,14 @@ export function makeRendererConfirmBroker(
   const pending = new Map<string, PendingConfirm>();
 
   return {
-    receiveResponse(payload) {
+    receiveResponse(payload, senderId) {
       const response = parseDesktopConfirmResponse(payload);
       const current = response ? pending.get(response.requestId) : undefined;
       if (!response || !current) return;
+      // Another window (or a subframe's page) must not answer a question asked of this one.
+      if (current.targetId !== undefined && senderId !== current.targetId) return;
       if (response.phase === "ready") {
         current.acked = true;
-      } else if (response.phase === "unsupported") {
-        current.settle(null);
       } else {
         current.settle(response.confirmed);
       }
@@ -98,10 +113,18 @@ export function makeRendererConfirmBroker(
         const requestId = createRequestId();
         let stopWatching: (() => void) | undefined;
         const timer = setTimeout(() => {
-          if (!entry.acked) entry.settle(null);
+          if (entry.acked || !pending.has(requestId)) return;
+          entry.settle(null);
+          // Main answers with the native box now: a late ack must not leave the in-app one up.
+          try {
+            input.send({ requestId, cancel: true });
+          } catch {
+            // The window is gone, so there is no confirm left to close.
+          }
         }, input.readyTimeoutMs ?? DEFAULT_CONFIRM_READY_TIMEOUT_MS);
         const entry: PendingConfirm = {
           acked: false,
+          targetId: input.targetId,
           settle: (answer) => {
             if (!pending.delete(requestId)) return;
             clearTimeout(timer);

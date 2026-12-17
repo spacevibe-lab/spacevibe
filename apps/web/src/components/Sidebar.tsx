@@ -3,10 +3,7 @@ import {
   dispatchSelectedWorkspaceChatCreation,
   openWorkspacePath,
 } from "../lib/hosts/workspaceCommands";
-import {
-  OPEN_CREATE_PROJECT_EVENT,
-  type WorkspaceSidebarKeyboardEvent,
-} from "../lib/hosts/workspaceFrame";
+import { type WorkspaceSidebarKeyboardEvent } from "../lib/hosts/workspaceFrame";
 import { WorkspaceProjectItem, WorkspaceThreadRow } from "./hosts/WorkspaceProjects";
 import { SidebarProjectRowContent } from "./SidebarProjectRowContent";
 import {
@@ -128,14 +125,12 @@ import {
   type AutomationDefinition,
   MAX_PINNED_PROJECTS,
   type DesktopUpdateState,
-  type OrchestrationShellSnapshot,
   type OrchestrationThreadPullRequest,
   PROVIDER_DISPLAY_NAMES,
   ProjectId,
   SpaceId,
   ThreadId,
   type ResolvedKeybindingsConfig,
-  WS_GITHUB_PROJECT_PROVISIONING_CAPABILITY,
 } from "@spacevibe/contracts";
 import { isGenericChatThreadTitle } from "@spacevibe/shared/chatThreads";
 import { parseGitHubRepositoryNameWithOwnerFromPullRequestUrl } from "@spacevibe/shared/githubRepository";
@@ -180,7 +175,6 @@ import {
   randomUUID,
 } from "../lib/utils";
 import { isOrdinarySpaceProject } from "../lib/spaces";
-import { provisionGitHubProjectLocally } from "../lib/githubProjectProvisioning";
 import { reconcileDeletedThreadsFromClient } from "../lib/deletedThreadClientReconciliation";
 import { deleteProjectFromClient } from "../lib/projectDelete";
 import { persistAppStateNow, useStore } from "../store";
@@ -233,11 +227,7 @@ import {
   hasReconciledServerProviderStatuses,
   serverConfigQueryOptions,
 } from "../lib/serverReactQuery";
-import {
-  onNativeApiServerCapabilitiesChange,
-  readNativeApi,
-  readNativeApiServerCapability,
-} from "../nativeApi";
+import { readNativeApi } from "../nativeApi";
 import { isHomeChatContainerProject, prewarmHomeChatProject } from "../lib/chatProjects";
 import { createGroupProject, isGroupContainerProject } from "../lib/groupProjects";
 import { useProjectEnvironmentStore } from "../projectEnvironmentStore";
@@ -385,7 +375,7 @@ import { useHandleNewThread } from "../hooks/useHandleNewThread";
 import { useProviderStatusesForLocalConfig } from "../hooks/useProviderStatusesForLocalConfig";
 import { summarizeProviderAccounts } from "../lib/providerAccountSummary";
 import { useThreadHandoff } from "../hooks/useThreadHandoff";
-import { useCreateProjectDialogStore } from "../createProjectDialogStore";
+import { useOpenNewProjectPicker } from "../hooks/useOpenNewProjectPicker";
 import { openExternalLink } from "~/lib/linkChips";
 import { selectThreadTerminalState, useTerminalStateStore } from "../terminalStateStore";
 import { toastManager } from "./ui/toast";
@@ -452,7 +442,6 @@ import {
   derivePinnedProjectIdsForSidebar,
   deriveSidebarProjectData,
   createSidebarThreadHoverAnchorId,
-  findWorkspaceRootMatch,
   canSnoozeSidebarThread,
   mayBelongToGroup,
   getPinnedThreadsForSidebar,
@@ -468,8 +457,6 @@ import {
   isLatestPinnedProjectMutation,
   isProjectsSidebarSurface,
   pruneProjectThreadListPagingForCollapsedProjects,
-  recoverExistingAddProjectTarget,
-  runExclusiveProjectAddition,
   resolveAutomationCountBadge,
   resolvePullRequestReviewBadge,
   resolveSidebarRootThreadId,
@@ -576,18 +563,8 @@ import {
   type SidebarSearchThread,
 } from "./SidebarSearchPalette.logic";
 import { useFocusedChatContext } from "../focusedChatContext";
-import { waitForRecoverableProjectInReadModel } from "../lib/projectCreateRecovery";
-import {
-  createOrRecoverProjectFromPath,
-  PROJECT_CREATE_EXISTING_SYNC_ERROR,
-} from "../lib/projectCreation";
 import { useSpacesUiStore } from "../spacesUiStore";
 import { useRemoteProjectSpacesStore } from "../remoteProjectSpacesStore";
-import {
-  CreateProjectDialog,
-  type CreateProjectSubmitOptions,
-  type CreateProjectSubmitValue,
-} from "./CreateProjectDialog";
 import { SpaceEditorDialog } from "./SpaceEditorDialog";
 import { useSpacesController } from "./useSpacesController";
 import { SpaceEmptyState } from "./SpaceEmptyState";
@@ -602,7 +579,6 @@ import {
   SidebarContextMenuIcon,
 } from "./sidebarContextMenuStyles";
 import { spaceDisplayIcon, spaceDisplayName, resolveActiveSpaceId } from "../lib/spaceGrouping";
-import { isSidechatThread } from "@spacevibe/shared/sidechatThread";
 import { t, useTranslation } from "~/i18n";
 
 // Named glyphs for the sidebar section-header buttons (expand/collapse, sort, add).
@@ -612,11 +588,6 @@ const SortFilterIcon = createNamedIconComponent("filter-2");
 const BackArrowIcon = createNamedIconComponent("arrow-left");
 
 const EMPTY_KEYBINDINGS: ResolvedKeybindingsConfig = [];
-const subscribeGitHubProvisioningCapability = (listener: () => void) =>
-  onNativeApiServerCapabilitiesChange(listener);
-const readGitHubProvisioningCapability = () =>
-  readNativeApiServerCapability(WS_GITHUB_PROJECT_PROVISIONING_CAPABILITY);
-const readGitHubProvisioningServerCapability = () => false;
 const THREAD_PREVIEW_LIMIT = 5;
 // Each "Show more" click reveals this many extra rows; "Show less" hides them again page by page.
 const THREAD_PREVIEW_PAGE_SIZE = 5;
@@ -639,8 +610,6 @@ const SIDEBAR_LIST_ANIMATION_OPTIONS = {
   easing: "ease-out",
 } as const;
 const EMPTY_THREAD_JUMP_LABELS = new Map<string, string>();
-const ADD_PROJECT_SNAPSHOT_CATCH_UP_MAX_ATTEMPTS = 6;
-const ADD_PROJECT_SNAPSHOT_CATCH_UP_DELAY_MS = 50;
 /** Snap the optimistic segment selection back if the navigation never lands. */
 const EMPTY_PROJECT_SIDEBAR_DATA: ReadonlyMap<ProjectId, SidebarDerivedProjectData> = new Map();
 const DebugFeatureFlagsMenu = DEV_SWITCHES_AVAILABLE
@@ -1345,11 +1314,6 @@ export default function Sidebar() {
     WorkspaceSidebarViewSchema,
   );
 
-  const githubProvisioningAvailable = useSyncExternalStore(
-    subscribeGitHubProvisioningCapability,
-    readGitHubProvisioningCapability,
-    readGitHubProvisioningServerCapability,
-  );
   const [showDebugFeatureFlagsMenu, setShowDebugFeatureFlagsMenu] = useState(
     readDebugFeatureFlagsMenuVisibility,
   );
@@ -1378,7 +1342,6 @@ export default function Sidebar() {
   const markThreadVisited = useStore((store) => store.markThreadVisited);
   const markThreadUnread = useStore((store) => store.markThreadUnread);
   const toggleProject = useStore((store) => store.toggleProject);
-  const setProjectExpanded = useStore((store) => store.setProjectExpanded);
   const setAllProjectsExpanded = useStore((store) => store.setAllProjectsExpanded);
   const collapseProjectsExcept = useStore((store) => store.collapseProjectsExcept);
   const reorderProjects = useStore((store) => store.reorderProjects);
@@ -1648,24 +1611,13 @@ export default function Sidebar() {
   const usageSettingsShortcutLabel = shortcutLabelForCommand(keybindings, "settings.usage");
   const { activeProjectId: focusedProjectId } = useFocusedChatContext();
   const latestProjectId = useLatestProjectStore((state) => state.latestProjectId);
-  // Shared with the composer project picker, which opens this same dialog.
-  const createProjectDialogOpen = useCreateProjectDialogStore((state) => state.isOpen);
-  const setCreateProjectDialogOpen = useCreateProjectDialogStore((state) => state.setOpen);
-  // The open flag lives in a module store now, so it outlives this sidebar: close the
-  // dialog with it, or a remounted sidebar would reopen a stale modal over everything.
-  useEffect(() => () => setCreateProjectDialogOpen(false), [setCreateProjectDialogOpen]);
-  useEffect(() => {
-    const open = () => setCreateProjectDialogOpen(true);
-    window.addEventListener(OPEN_CREATE_PROJECT_EVENT, open);
-    return () => window.removeEventListener(OPEN_CREATE_PROJECT_EVENT, open);
-  }, [setCreateProjectDialogOpen]);
-  const [createProjectSpaceId, setCreateProjectSpaceId] = useState<SpaceId | null | undefined>();
+  // Adding a project opens a new-thread page with the New project picker open.
+  const openNewProjectPicker = useOpenNewProjectPicker();
   const [searchPaletteOpen, setSearchPaletteOpen] = useState(false);
   const [automationCreateOpen, setAutomationCreateOpen] = useState(false);
   // Match the dialog's previous panel-local lifetime when leaving Automations.
   if (!isOnAutomations && automationCreateOpen) setAutomationCreateOpen(false);
   const [searchPaletteMode, setSearchPaletteMode] = useState<SidebarSearchPaletteMode>("search");
-  const projectAdditionLockRef = useRef(false);
   const [renameDialogThreadId, setRenameDialogThreadId] = useState<ThreadId | null>(null);
   const [snoozeDialogThreadId, setSnoozeDialogThreadId] = useState<ThreadId | null>(null);
   const [snoozeDialogMounted, setSnoozeDialogMounted] = useState(false);
@@ -2463,171 +2415,6 @@ export default function Sidebar() {
     ],
   );
 
-  const openOrCreateProjectThreadFromSnapshot = useCallback(
-    async (projectId: ProjectId, snapshot: OrchestrationShellSnapshot): Promise<boolean> => {
-      // The store may already contain events newer than this response. Rank
-      // each candidate from its coherent normalized summary, including visits.
-      const summaries = useStore.getState().sidebarThreadSummaryById;
-      const latestThread = sortThreadsForSidebar(
-        snapshot.threads
-          .flatMap((thread) => {
-            const summary = summaries[thread.id];
-            return summary ? [summary] : [];
-          })
-          .filter(
-            (thread) =>
-              thread.projectId === projectId &&
-              !thread.parentThreadId &&
-              (thread.archivedAt ?? null) === null &&
-              thread.snoozedUntil == null &&
-              !isSidechatThread(thread),
-          ),
-        appSettings.sidebarThreadSortOrder,
-        { attentionFirst: appSettings.sidebarThreadAttentionFirst },
-      )[0];
-      if (latestThread) {
-        await navigate({
-          to: "/$threadId",
-          params: { threadId: latestThread.id },
-        });
-        return true;
-      }
-
-      return (await handleNewThread(projectId).catch(() => null)) !== null;
-    },
-    [
-      appSettings.sidebarThreadAttentionFirst,
-      appSettings.sidebarThreadSortOrder,
-      handleNewThread,
-      navigate,
-    ],
-  );
-
-  const openExistingProjectFromSnapshot = useCallback(
-    async (projectId: ProjectId, snapshot: OrchestrationShellSnapshot): Promise<boolean> => {
-      const existingProject =
-        snapshot.projects.find((candidate) => candidate.id === projectId) ?? null;
-      if (!existingProject) {
-        return false;
-      }
-
-      // The store may already contain events newer than this response. Rank
-      // each candidate from its coherent normalized summary, including visits.
-      const summaries = useStore.getState().sidebarThreadSummaryById;
-      const latestThread = sortThreadsForSidebar(
-        snapshot.threads
-          .flatMap((thread) => {
-            const summary = summaries[thread.id];
-            return summary ? [summary] : [];
-          })
-          .filter(
-            (thread) =>
-              thread.projectId === projectId &&
-              !thread.parentThreadId &&
-              (thread.archivedAt ?? null) === null &&
-              thread.snoozedUntil == null,
-          ),
-        appSettings.sidebarThreadSortOrder,
-        { attentionFirst: appSettings.sidebarThreadAttentionFirst },
-      )[0];
-      if (latestThread) {
-        await navigate({
-          to: "/$threadId",
-          params: { threadId: latestThread.id },
-        });
-        return true;
-      }
-
-      setProjectExpanded(projectId, true);
-      return (await handleNewThread(projectId).catch(() => null)) !== null;
-    },
-    [
-      appSettings.sidebarThreadAttentionFirst,
-      appSettings.sidebarThreadSortOrder,
-      handleNewThread,
-      navigate,
-      setProjectExpanded,
-    ],
-  );
-
-  // Poll the server read model briefly after project.create so we only recover from fresh state.
-  const waitForProjectInSnapshot = useCallback(
-    async (
-      api: NonNullable<ReturnType<typeof readNativeApi>>,
-      projectId: ProjectId,
-      workspaceRoot?: string,
-    ): Promise<{
-      project: OrchestrationShellSnapshot["projects"][number] | null;
-      snapshot: OrchestrationShellSnapshot | null;
-    }> =>
-      waitForRecoverableProjectInReadModel({
-        projectId,
-        ...(workspaceRoot ? { workspaceRoot } : {}),
-        loadSnapshot: () => api.orchestration.getShellSnapshot().catch(() => null),
-        maxAttempts: ADD_PROJECT_SNAPSHOT_CATCH_UP_MAX_ATTEMPTS,
-        delayMs: ADD_PROJECT_SNAPSHOT_CATCH_UP_DELAY_MS,
-      }),
-    [],
-  );
-
-  const waitForProjectWorkspaceRootInSnapshot = useCallback(
-    async (
-      api: NonNullable<ReturnType<typeof readNativeApi>>,
-      workspaceRoot: string,
-    ): Promise<{
-      project: OrchestrationShellSnapshot["projects"][number] | null;
-      snapshot: OrchestrationShellSnapshot | null;
-    }> =>
-      waitForRecoverableProjectInReadModel({
-        workspaceRoot,
-        loadSnapshot: () => api.orchestration.getShellSnapshot().catch(() => null),
-        maxAttempts: ADD_PROJECT_SNAPSHOT_CATCH_UP_MAX_ATTEMPTS,
-        delayMs: ADD_PROJECT_SNAPSHOT_CATCH_UP_DELAY_MS,
-      }),
-    [],
-  );
-
-  // Keep add-project recovery on the same fresh-snapshot path for create, duplicate, and existing-project flows.
-  const recoverExistingProjectFromServer = useCallback(
-    async (
-      api: NonNullable<ReturnType<typeof readNativeApi>>,
-      projectId: ProjectId,
-    ): Promise<boolean> => {
-      const { project, snapshot } = await waitForProjectInSnapshot(api, projectId);
-      if (snapshot) {
-        syncServerShellSnapshot(snapshot);
-      }
-      if (!project || !snapshot) {
-        return false;
-      }
-
-      return openExistingProjectFromSnapshot(project.id, snapshot);
-    },
-    [openExistingProjectFromSnapshot, syncServerShellSnapshot, waitForProjectInSnapshot],
-  );
-
-  const recoverExistingProjectByWorkspaceRootFromServer = useCallback(
-    async (
-      api: NonNullable<ReturnType<typeof readNativeApi>>,
-      workspaceRoot: string,
-    ): Promise<boolean> => {
-      const { project, snapshot } = await waitForProjectWorkspaceRootInSnapshot(api, workspaceRoot);
-      if (snapshot) {
-        syncServerShellSnapshot(snapshot);
-      }
-      if (!project || !snapshot) {
-        return false;
-      }
-
-      return openExistingProjectFromSnapshot(project.id, snapshot);
-    },
-    [
-      openExistingProjectFromSnapshot,
-      syncServerShellSnapshot,
-      waitForProjectWorkspaceRootInSnapshot,
-    ],
-  );
-
   const handleOpenProjectFromSearch = useCallback(
     (projectId: string) => {
       const typedProjectId = ProjectId.makeUnsafe(projectId);
@@ -2841,124 +2628,9 @@ export default function Sidebar() {
     await handleNewChat();
   }, [handleNewChat]);
 
-  const addProjectFromPath = useCallback(
-    async (
-      rawCwd: string,
-      options: {
-        name?: string;
-        createIfMissing?: boolean;
-        spaceId?: SpaceId | null;
-        additionalFolders?: ReadonlyArray<string>;
-      } = {},
-    ) => {
-      const cwd = rawCwd.trim();
-      if (!cwd) {
-        throw new Error("Project folder path is empty.");
-      }
-      const api = readNativeApi();
-      if (!api) {
-        throw new Error("The app server is unavailable.");
-      }
-
-      // The flow lives in a nested function that the exclusive lock helper merely awaits: React
-      // Compiler's BuildHIR cannot lower a `throw` or a value block (`?.`, `??`, ternary,
-      // conditional spread) that sits directly inside a try block, and a single one of them
-      // makes the entire Sidebar bail out of compilation — silently, since `panicThreshold`
-      // is unset. Nested function bodies are lowered separately and are unaffected, and the
-      // catch below still sees every rejection. See Sidebar.compiler.test.ts.
-      const additionalFolders = options.additionalFolders ?? [];
-      const runAddProject = async () => {
-        const existing = findWorkspaceRootMatch(projects, cwd, (project) => project.cwd);
-        // A multi-folder project never reopens an existing one: that would drop its extra
-        // folders. The create below reports the conflict instead.
-        const existingRecovery = await recoverExistingAddProjectTarget({
-          existingProjectId: additionalFolders.length > 0 ? undefined : existing?.id,
-          workspaceRoot: cwd,
-          recoverByProjectId: (projectId) => recoverExistingProjectFromServer(api, projectId),
-          recoverByWorkspaceRoot: (workspaceRoot) =>
-            recoverExistingProjectByWorkspaceRootFromServer(api, workspaceRoot),
-        });
-        if (existingRecovery === "recovered") {
-          return;
-        }
-        if (existing) {
-          // Local project state can briefly outlive a server-side project.deleted event.
-          // Continue to project.create so re-adding the folder revives it instead of opening a dead shell.
-        }
-
-        const creationResult = await createOrRecoverProjectFromPath({
-          api,
-          workspaceRoot: cwd,
-          ...(options.name ? { name: options.name } : {}),
-          ...(additionalFolders.length > 0 ? { additionalFolders } : {}),
-          ...(options.createIfMissing === undefined
-            ? {}
-            : { createIfMissing: options.createIfMissing }),
-          ...(options.spaceId === undefined ? {} : { spaceId: options.spaceId }),
-          newChatDefault,
-          loadSnapshot: () => api.orchestration.getShellSnapshot().catch(() => null),
-          maxAttempts: ADD_PROJECT_SNAPSHOT_CATCH_UP_MAX_ATTEMPTS,
-          delayMs: ADD_PROJECT_SNAPSHOT_CATCH_UP_DELAY_MS,
-        });
-        if (creationResult.snapshot) {
-          syncServerShellSnapshot(creationResult.snapshot);
-        }
-        if (creationResult.project && creationResult.snapshot) {
-          const recovered = creationResult.created
-            ? await openOrCreateProjectThreadFromSnapshot(
-                creationResult.project.id,
-                creationResult.snapshot,
-              )
-            : await openExistingProjectFromSnapshot(
-                creationResult.project.id,
-                creationResult.snapshot,
-              );
-          if (recovered) {
-            return;
-          }
-          if (creationResult.created) {
-            // The opener's draft navigation was superseded; retrying here
-            // would override the user's newer route.
-            throw new Error("Project creation was superseded before its chat opened.");
-          }
-        }
-
-        if (!creationResult.created) {
-          const recovered = await recoverExistingProjectFromServer(api, creationResult.projectId);
-          if (recovered) {
-            return;
-          }
-          throw new Error(PROJECT_CREATE_EXISTING_SYNC_ERROR);
-        }
-
-        // The command already committed successfully at this point. If the projection
-        // snapshot is just slow to catch up, continue with the local new-thread flow
-        // instead of surfacing a false-negative sidebar sync error.
-        setProjectExpanded(creationResult.projectId, true);
-        const threadId = await handleNewThread(creationResult.projectId).catch(() => null);
-        if (!threadId) {
-          throw new Error("Project creation was superseded before its chat opened.");
-        }
-      };
-
-      await runExclusiveProjectAddition(projectAdditionLockRef, runAddProject);
-    },
-    [
-      handleNewThread,
-      newChatDefault,
-      projects,
-      recoverExistingProjectFromServer,
-      recoverExistingProjectByWorkspaceRootFromServer,
-      openOrCreateProjectThreadFromSnapshot,
-      openExistingProjectFromSnapshot,
-      setProjectExpanded,
-      syncServerShellSnapshot,
-    ],
-  );
-
   const handleStartAddProject = useCallback(() => {
-    setCreateProjectDialogOpen(true);
-  }, [setCreateProjectDialogOpen]);
+    void openNewProjectPicker();
+  }, [openNewProjectPicker]);
 
   const activeSpaceProjects = useMemo(
     () => ordinarySpaceProjects.filter((project) => (project.spaceId ?? null) === activeSpaceId),
@@ -4240,7 +3912,6 @@ export default function Sidebar() {
     openSpaceProjectPicker,
     closeSpaceProjectPicker,
     handleSelectSpace,
-    handleSelectSpaceForIncomingProject,
     handleReorderSpaces,
     handleRenameSpace,
     handleRenameVoid,
@@ -4263,97 +3934,6 @@ export default function Sidebar() {
     activateThreadFromSidebarIntent,
     onCloseProjectContextMenu: handleCloseProjectContextMenu,
   });
-  const handleCreateProjectSubmit = useCallback(
-    async (value: CreateProjectSubmitValue, options: CreateProjectSubmitOptions) => {
-      const previousSpaceId = activeSpaceId;
-      const existingProject =
-        value.source === "local"
-          ? findWorkspaceRootMatch(projects, value.workspaceRoot, (project) => project.cwd)
-          : null;
-      // Reopening an existing project must follow the Space where that project
-      // actually lives. New projects use the destination selected in the dialog.
-      const destinationSpaceId = existingProject
-        ? (existingProject.spaceId ?? null)
-        : value.spaceId;
-      const runCreateProject = async () => {
-        if (value.source === "github") {
-          const api = readNativeApi();
-          if (!api) throw new Error("The app server is unavailable.");
-          await runExclusiveProjectAddition(projectAdditionLockRef, async () => {
-            const openProvisionedProject = async (
-              projectId: ProjectId,
-              workspaceRoot: string | undefined,
-              waitForProject: typeof waitForProjectInSnapshot,
-            ) => {
-              const { project, snapshot } = await waitForProject(api, projectId, workspaceRoot);
-              if (snapshot) {
-                syncServerShellSnapshot(snapshot);
-              }
-              if (!project || !snapshot) return false;
-
-              if (options.signal.aborted) return true;
-              handleSelectSpaceForIncomingProject(project.spaceId ?? null);
-              return openExistingProjectFromSnapshot(project.id, snapshot);
-            };
-            const provision = await provisionGitHubProjectLocally({
-              api,
-              source: {
-                operationId: value.operationId,
-                repository: value.repository,
-                destinationParent: value.destinationParent,
-                directoryName: value.directoryName,
-              },
-              spaceId: value.spaceId,
-              signal: options.signal,
-              syncSnapshot: syncServerShellSnapshot,
-            });
-            if (provision.status === "recovered") return;
-            if (
-              !(await openProvisionedProject(
-                provision.projectId,
-                undefined,
-                waitForProjectInSnapshot,
-              ))
-            ) {
-              throw new Error(
-                "The GitHub project was added, but it has not synced into the sidebar yet. Try again in a moment.",
-              );
-            }
-          });
-        } else {
-          handleSelectSpaceForIncomingProject(destinationSpaceId);
-          await addProjectFromPath(value.workspaceRoot, {
-            name: value.name,
-            createIfMissing: value.createIfMissing,
-            spaceId: value.spaceId,
-            additionalFolders: value.additionalFolders,
-          });
-        }
-      };
-
-      // Keep the compiler-sensitive try block free of value/throw statements.
-      // Land on the destination space before creating so the sidebar follows the
-      // new project's thread instead of bouncing back to the previous space.
-      try {
-        await runCreateProject();
-      } catch (error) {
-        // Project creation is one UI transaction: a failed command must not
-        // strand the sidebar in a Space unrelated to the current route.
-        handleSelectSpaceForIncomingProject(previousSpaceId);
-        throw error;
-      }
-    },
-    [
-      activeSpaceId,
-      addProjectFromPath,
-      handleSelectSpaceForIncomingProject,
-      openExistingProjectFromSnapshot,
-      projects,
-      syncServerShellSnapshot,
-      waitForProjectInSnapshot,
-    ],
-  );
-
   // Tab index 0 is Void, then spaces in strip order — the same mapping the
   // space.jump.N dispatch below uses, surfaced in each tab's tooltip.
   const jumpShortcutLabelForSpaceTab = useCallback(
@@ -5270,7 +4850,6 @@ export default function Sidebar() {
     );
   const projectEmptyState = resolveProjectEmptyState({
     projectCount: workspaceProjects.length,
-    shouldShowProjectPathEntry: createProjectDialogOpen,
     threadsHydrated,
   });
   const standardProjectSidebarDataById = useMemo<ReadonlyMap<ProjectId, SidebarDerivedProjectData>>(
@@ -6789,10 +6368,7 @@ export default function Sidebar() {
                   <SidebarIconButton
                     icon={AddPlusIcon}
                     label={t("workspace:sections_addProject")}
-                    onClick={() => {
-                      setCreateProjectSpaceId(section.spaceId);
-                      setCreateProjectDialogOpen(true);
-                    }}
+                    onClick={() => void openNewProjectPicker({ spaceId: section.spaceId })}
                     tooltip={t("workspace:sections_addProject")}
                     tooltipSide="right"
                   />,
@@ -6949,7 +6525,7 @@ export default function Sidebar() {
       if (command === "sidebar.addProject") {
         event.preventDefault();
         event.stopPropagation();
-        setCreateProjectDialogOpen(true);
+        void openNewProjectPicker();
         return;
       }
       if (command === "sidebar.importThread") {
@@ -7084,7 +6660,7 @@ export default function Sidebar() {
     isOnGroups,
     navigate,
     searchPaletteMode,
-    setCreateProjectDialogOpen,
+    openNewProjectPicker,
     spaces,
     threadJumpCommandByThreadId,
     threadJumpThreadIds,
@@ -8486,19 +8062,6 @@ export default function Sidebar() {
         </div>
       </div>
 
-      <CreateProjectDialog
-        open={createProjectDialogOpen}
-        githubProvisioningAvailable={githubProvisioningAvailable}
-        spaces={spaces}
-        activeSpaceId={createProjectSpaceId === undefined ? activeSpaceId : createProjectSpaceId}
-        defaultCloneParent={homeDir ?? "~"}
-        onOpenChange={(open) => {
-          setCreateProjectDialogOpen(open);
-          if (!open) setCreateProjectSpaceId(undefined);
-        }}
-        onSubmit={handleCreateProjectSubmit}
-      />
-
       <SpaceEditorDialog
         open={spaceEditorOpen}
         mode={spaceEditorMode}
@@ -9010,7 +8573,6 @@ export default function Sidebar() {
           projectById={projectById}
           onCreateChat={() => void handleCreatePaletteChat()}
           onCreateThread={handlePrimaryNewThread}
-          onAddProjectPath={addProjectFromPath}
           homeDir={homeDir}
           onOpenSettings={(section, options) => {
             void navigate({
@@ -9102,7 +8664,6 @@ function SidebarSearchPaletteController(props: {
   projectById: ReadonlyMap<ProjectId, { name: string; remoteName: string }>;
   onCreateChat: () => void;
   onCreateThread: () => void;
-  onAddProjectPath: (path: string, options?: { createIfMissing?: boolean }) => Promise<void>;
   homeDir: string | null;
   onOpenSettings: (section?: SettingsSectionId, options?: { target?: string }) => void;
   onOpenUsageSettings: () => void;
@@ -9222,7 +8783,6 @@ function SidebarSearchPaletteController(props: {
       threads={searchPaletteThreadData.threads}
       onCreateChat={props.onCreateChat}
       onCreateThread={props.onCreateThread}
-      onAddProjectPath={props.onAddProjectPath}
       homeDir={props.homeDir}
       onOpenSettings={props.onOpenSettings}
       onOpenUsageSettings={props.onOpenUsageSettings}

@@ -15,7 +15,10 @@ import {
 import { deriveAssociatedWorktreeMetadata } from "@spacevibe/shared/threadWorkspace";
 import type { QueryClient } from "@tanstack/react-query";
 import { useCallback } from "react";
-import { tryResolvePendingDraftProject } from "~/lib/pendingDraftProject";
+import {
+  reportPendingProjectAddedNotSent,
+  tryResolvePendingDraftProject,
+} from "~/lib/pendingDraftProject";
 import { promoteThreadCreate } from "~/lib/threadCreatePromotion";
 import { newCommandId, randomUUID } from "~/lib/utils";
 import { readNativeApi } from "~/nativeApi";
@@ -273,6 +276,11 @@ export function useChatAutomationCreation({
           title: "Could not create chat",
           description: pendingProjectResolution.message,
         });
+        return null;
+      }
+      if (pendingProjectResolution.kind === "cancelled") return null;
+      if (pendingProjectResolution.kind === "resolvedAfterCancel") {
+        reportPendingProjectAddedNotSent();
         return null;
       }
       // Read the draft now: a send that resolved its folder moved it after this closure rendered.

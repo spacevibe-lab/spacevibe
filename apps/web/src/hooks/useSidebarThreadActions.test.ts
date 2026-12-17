@@ -127,6 +127,12 @@ vi.mock("react", () => ({
   useState: reactHarness.useState,
 }));
 
+// The in-app confirm renders React components this file's partial "react" mock lacks; the hook
+// only reaches it when no native API exists, which these tests never set up.
+vi.mock("../confirmDialogFallback", () => ({
+  showConfirmDialogFallback: vi.fn(async () => false),
+}));
+
 vi.mock("@tanstack/react-query", () => ({
   useMutation: () => ({ mutateAsync: vi.fn() }),
   useQueryClient: () => ({}),

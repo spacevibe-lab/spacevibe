@@ -137,9 +137,12 @@ thread's model picker cannot change its account in place.
 
 ## Projects
 
-A project is the folder SpaceVibe works with. When remote connections are available, **Create project**
-lets you name it, choose a computer, and browse a source folder on that computer. A new chat's
-**Run on** picker chooses its computer; the project picker then shows that computer's folders.
+A project is the folder SpaceVibe works with. **Add project** (the sidebar's `+`, ⇧⌘O or ⌘K) opens a
+new chat with the project picker open: pick a folder, type a path or a GitHub `owner/repo`, and the
+project is created when you send the first message (or at once with **Add without a chat**). When
+remote connections are available, the picker's computer menu adds the project on another computer
+instead, browsing that computer's folders and cloning there. A new chat's **Run on** picker chooses
+its computer; the project picker then shows that computer's folders.
 Existing chats and drafts keep their original computer when you open work elsewhere.
 
 Connected computers share the same Projects, Chats, Pinned, and Activity lists. A remote row names

@@ -8,11 +8,9 @@ import {
   ArrowLeftIcon,
   CheckIcon,
   ChevronRightIcon,
-  CornerLeftUpIcon,
   DeviceLaptopIcon,
   DownloadIcon,
   FolderAddIcon,
-  FolderIcon,
   ImportThreadIcon,
   MoonIcon,
   NewThreadIcon,
@@ -22,7 +20,6 @@ import {
   UsageGaugeIcon,
 } from "~/lib/icons";
 import {
-  type FilesystemBrowseResult,
   ORCHESTRATION_SEARCH_THREADS_MAX_LIMIT,
   ORCHESTRATION_SEARCH_THREADS_MIN_QUERY_LENGTH,
   type ProjectImportProvider,
@@ -32,26 +29,14 @@ import {
 } from "@spacevibe/contracts";
 import { isGenericChatThreadTitle } from "@spacevibe/shared/chatThreads";
 import { Autocomplete as AutocompletePrimitive } from "@base-ui/react/autocomplete";
-import { type ComponentType, useEffect, useMemo, useState, type KeyboardEvent } from "react";
+import { type ComponentType, useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useDebouncedValue } from "@tanstack/react-pacer";
 import { ProjectSidebarIcon } from "./ProjectSidebarIcon";
 import { ProviderIcon as SharedProviderIcon } from "./ProviderIcon";
 import { readNativeApi } from "~/nativeApi";
-import { cn, getNavigatorPlatform, isMacPlatform } from "~/lib/utils";
+import { cn } from "~/lib/utils";
 import { ShortcutKbd } from "./ui/kbd";
-import {
-  appendBrowsePathSegment,
-  canNavigateUp,
-  getBrowseDirectoryPath,
-  getBrowseLeafPathSegment,
-  getBrowseParentPath,
-  hasTrailingPathSeparator,
-  isExplicitRelativeProjectPath,
-  isFilesystemBrowseQuery,
-  isUnsupportedWindowsProjectPath,
-  normalizeProjectPathForDispatch,
-} from "~/lib/projectPaths";
 
 import {
   type SidebarSearchAction,
@@ -122,7 +107,6 @@ interface SidebarSearchPaletteProps {
   threads: readonly SidebarSearchThread[];
   onCreateChat: () => void;
   onCreateThread: () => void;
-  onAddProjectPath: (path: string, options?: { createIfMissing?: boolean }) => Promise<void>;
   homeDir: string | null;
   onOpenSettings: (section?: SettingsSectionId, options?: { target?: string }) => void;
   onOpenUsageSettings: () => void;
@@ -179,20 +163,8 @@ const ACTION_ICONS: Record<string, IconComponent> = {
   "usage-settings": UsageGaugeIcon,
 };
 
-const BROWSE_STALE_TIME_MS = 10_000;
 const THREAD_SEARCH_DEBOUNCE_MS = 150;
 const THREAD_SEARCH_STALE_TIME_MS = 10_000;
-
-const EMPTY_BROWSE_ENTRIES: FilesystemBrowseResult["entries"] = [];
-
-function expandHomeInPath(value: string, homeDir: string | null): string {
-  if (!homeDir) return value;
-  if (value === "~") return homeDir;
-  if (value.startsWith("~/") || value.startsWith("~\\")) {
-    return `${homeDir}${value.slice(1)}`;
-  }
-  return value;
-}
 
 type ThemeCommandItem = {
   description: string;
@@ -396,7 +368,6 @@ export function SidebarSearchPalette(props: SidebarSearchPaletteProps) {
 
   const { activeTheme, resolvedTheme, setCodeThemeId, setTheme, theme } = useTheme();
   const [query, setQuery] = useState("");
-  const [highlightedItemValue, setHighlightedItemValue] = useState<string | null>(null);
   // Codex and Claude Code chats are found by the project-import lookup; the account +
   // ID form stays for the other agents, behind one row.
   const legacyImportTargets = useMemo(
@@ -420,20 +391,6 @@ export function SidebarSearchPalette(props: SidebarSearchPaletteProps) {
     legacyImportTargets[0] ??
     null;
   const importProvider = importTarget?.provider ?? "cursor";
-  // Error keyed to the query it was produced for: editing the query derives
-  // straight back to null with no state-clearing effect.
-  const [addProjectErrorState, setAddProjectErrorState] = useState<{
-    query: string;
-    message: string;
-  } | null>(null);
-  const [isAddingProject, setIsAddingProject] = useState(false);
-  const addProjectError =
-    addProjectErrorState !== null && addProjectErrorState.query === query
-      ? addProjectErrorState.message
-      : null;
-  const setAddProjectError = (message: string | null) =>
-    setAddProjectErrorState(message === null ? null : { query, message });
-
   useEffect(() => {
     if (props.open) {
       return;
@@ -442,63 +399,17 @@ export function SidebarSearchPalette(props: SidebarSearchPaletteProps) {
     // hidden), which keeps this component eligible for React Compiler.
     const timeoutId = window.setTimeout(() => {
       setQuery("");
-      setHighlightedItemValue(null);
       setImportTargetId(legacyImportTargets[0]?.instanceId ?? null);
       setImportOtherAgents(false);
       setImportId("");
       setImportError(null);
       setIsImporting(false);
-      setAddProjectErrorState(null);
-      setIsAddingProject(false);
     }, 0);
     return () => window.clearTimeout(timeoutId);
   }, [legacyImportTargets, props.open]);
 
-  const platform = getNavigatorPlatform();
-  // Read before the query helpers below: the compiler treats `platform` as
-  // possibly mutated by each call, which would otherwise widen `trimmedQuery`'s
-  // mutable range past the thread-search memos.
-  const isMac = isMacPlatform(platform);
   const trimmedQuery = query.trim();
-  const unsupportedWindowsPath = isUnsupportedWindowsProjectPath(trimmedQuery, platform);
-  const isBrowsing = trimmedQuery.length > 0 && isFilesystemBrowseQuery(trimmedQuery, platform);
-  const canBrowse = isBrowsing && !unsupportedWindowsPath;
-  const browseDirectoryPath = canBrowse ? getBrowseDirectoryPath(query) : "";
-  const leafSegment =
-    canBrowse && !hasTrailingPathSeparator(query) ? getBrowseLeafPathSegment(query) : "";
-  const expandedBrowsePath = canBrowse ? expandHomeInPath(browseDirectoryPath, props.homeDir) : "";
-
-  const { data: browseResult, isFetching: isBrowseFetching } =
-    useQuery<FilesystemBrowseResult | null>({
-      queryKey: ["sidebar-palette-browse", expandedBrowsePath],
-      queryFn: async () => {
-        if (!canBrowse || expandedBrowsePath.length === 0) return null;
-        const api = readNativeApi();
-        if (!api) return null;
-        return await api.filesystem.browse({ partialPath: expandedBrowsePath });
-      },
-      enabled: canBrowse && expandedBrowsePath.length > 0,
-      staleTime: BROWSE_STALE_TIME_MS,
-    });
-
-  const browseEntries = browseResult?.entries ?? EMPTY_BROWSE_ENTRIES;
-  const lowerFilter = leafSegment.toLowerCase();
-  const showHidden = leafSegment.startsWith(".");
-  const filteredBrowseEntries = browseEntries.filter(
-    (entry) =>
-      entry.name.toLowerCase().startsWith(lowerFilter) &&
-      (showHidden || !entry.name.startsWith(".")),
-  );
-
-  const exactBrowseEntry =
-    leafSegment.length === 0
-      ? null
-      : (filteredBrowseEntries.find((entry) => entry.name === leafSegment) ?? null);
-
-  const browseParentPath = canBrowse ? getBrowseParentPath(query) : null;
-  const canBrowseUp = canBrowse && canNavigateUp(query);
-
-  const matchedActions = isBrowsing ? [] : matchSidebarSearchActions(props.actions, query);
+  const matchedActions = matchSidebarSearchActions(props.actions, query);
   // Idle: "Quick actions" then "Settings", like the ⌘P menu. Searching: one flat
   // "Actions" group so a query never has to guess which heading a hit sits under.
   const quickActions = query
@@ -525,14 +436,10 @@ export function SidebarSearchPalette(props: SidebarSearchPaletteProps) {
     }),
   );
   const matchedCurrentThemes =
-    isBrowsing || query.trim().length === 0
-      ? []
-      : matchSidebarSearchThemes(currentCodeThemeItems, query);
+    query.trim().length === 0 ? [] : matchSidebarSearchThemes(currentCodeThemeItems, query);
   const showThemeSection =
-    !isBrowsing &&
-    query.trim().length > 0 &&
-    (themeCommandItems.length > 0 || matchedCurrentThemes.length > 0);
-  const matchedProjects = isBrowsing ? [] : matchSidebarSearchProjects(props.projects, query);
+    query.trim().length > 0 && (themeCommandItems.length > 0 || matchedCurrentThemes.length > 0);
+  const matchedProjects = matchSidebarSearchProjects(props.projects, query);
   // Message bodies are only loaded for recently opened threads, so message
   // matches for the rest come from the server's persisted history.
   const [debouncedThreadQuery] = useDebouncedValue(trimmedQuery, {
@@ -550,9 +457,7 @@ export function SidebarSearchPalette(props: SidebarSearchPaletteProps) {
       return { query: debouncedThreadQuery, matches: result.matches };
     },
     enabled:
-      props.open &&
-      !isBrowsing &&
-      debouncedThreadQuery.length >= ORCHESTRATION_SEARCH_THREADS_MIN_QUERY_LENGTH,
+      props.open && debouncedThreadQuery.length >= ORCHESTRATION_SEARCH_THREADS_MIN_QUERY_LENGTH,
     staleTime: THREAD_SEARCH_STALE_TIME_MS,
     placeholderData: (previous) => previous,
   });
@@ -563,21 +468,16 @@ export function SidebarSearchPalette(props: SidebarSearchPaletteProps) {
         : undefined,
     [serverThreadSearch, trimmedQuery],
   );
-  const matchedSettings = isBrowsing
-    ? []
-    : rankSettingsSearchEntries(query, 12, {
-        keepAwakeAvailable,
-        recoveryToolsOffered,
-      });
+  const matchedSettings = rankSettingsSearchEntries(query, 12, {
+    keepAwakeAvailable,
+    recoveryToolsOffered,
+  });
   // Scoring normalizes and scans every message of every thread; keep it keyed
   // on the thread set and query so highlight/keyboard/state re-renders and
   // unrelated store flushes do not rescore the whole workspace.
   const matchedThreads = useMemo(
-    () =>
-      isBrowsing
-        ? []
-        : matchSidebarSearchThreads(props.threads, query, undefined, serverThreadMatches),
-    [isBrowsing, props.threads, query, serverThreadMatches],
+    () => matchSidebarSearchThreads(props.threads, query, undefined, serverThreadMatches),
+    [props.threads, query, serverThreadMatches],
   );
   const hasSearchResults =
     matchedActions.length > 0 ||
@@ -595,98 +495,6 @@ export function SidebarSearchPalette(props: SidebarSearchPaletteProps) {
         : importProvider === "opencode"
           ? t("workspace:pasteAnOpenCodeSessionId")
           : t("workspace:pasteACodexThreadId");
-
-  const hasHighlightedFolderItem =
-    highlightedItemValue !== null && highlightedItemValue.startsWith("folder:");
-  const hasHighlightedBrowseItem =
-    hasHighlightedFolderItem || highlightedItemValue === "__browse_up__";
-
-  const highlightedFolderPath = hasHighlightedFolderItem
-    ? (highlightedItemValue?.slice("folder:".length) ?? null)
-    : null;
-
-  const willCreateMissingFolder =
-    canBrowse &&
-    !hasHighlightedFolderItem &&
-    trimmedQuery.length > 0 &&
-    !hasTrailingPathSeparator(query) &&
-    exactBrowseEntry === null &&
-    !isBrowseFetching;
-
-  const browseSubmitLabel = willCreateMissingFolder
-    ? t("workspace:createAdd")
-    : t("workspace:models_add");
-
-  const resolveBrowseSubmitPath = (): string => {
-    if (highlightedFolderPath) {
-      return normalizeProjectPathForDispatch(highlightedFolderPath);
-    }
-    const raw = hasTrailingPathSeparator(query)
-      ? (browseResult?.parentPath ?? expandHomeInPath(trimmedQuery, props.homeDir))
-      : (exactBrowseEntry?.fullPath ?? expandHomeInPath(trimmedQuery, props.homeDir));
-    return normalizeProjectPathForDispatch(raw);
-  };
-
-  const submitBrowsePath = async () => {
-    if (isAddingProject) return;
-    if (trimmedQuery.length === 0 && !highlightedFolderPath) {
-      setAddProjectError(t("workspace:searchPalette_enterFolderPath"));
-      return;
-    }
-    if (unsupportedWindowsPath) {
-      setAddProjectError(t("workspace:windowsPathsAreNotSupportedOnThisPlatform"));
-      return;
-    }
-    if (!highlightedFolderPath && isExplicitRelativeProjectPath(trimmedQuery)) {
-      setAddProjectError(t("workspace:relativePathsAreNotSupportedUseAnAbsolutePath"));
-      return;
-    }
-    setIsAddingProject(true);
-    setAddProjectError(null);
-    // Promise chain instead of async/try-finally: React Compiler does not yet
-    // support try/finally, and it would skip optimizing this whole component.
-    void Promise.resolve(
-      props.onAddProjectPath(resolveBrowseSubmitPath(), {
-        createIfMissing: willCreateMissingFolder,
-      }),
-    )
-      .then(() => {
-        props.onOpenChange(false);
-      })
-      .catch((cause: unknown) => {
-        setAddProjectError(
-          cause instanceof Error ? cause.message : t("workspace:searchPalette_failedToAddProject"),
-        );
-      })
-      .finally(() => {
-        setIsAddingProject(false);
-      });
-  };
-
-  const submitModifierLabel = isMac ? "⌘" : "Ctrl";
-
-  const handleBrowseInputKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
-    if (!isBrowsing) return;
-    const isModifierPressed = isMac ? event.metaKey : event.ctrlKey;
-    if (
-      event.key === "Enter" &&
-      (!hasHighlightedBrowseItem || (isModifierPressed && hasHighlightedFolderItem))
-    ) {
-      event.preventDefault();
-      void submitBrowsePath();
-      return;
-    }
-    if (
-      event.key === "Backspace" &&
-      hasTrailingPathSeparator(query) &&
-      browseParentPath &&
-      event.currentTarget.selectionStart === query.length &&
-      event.currentTarget.selectionEnd === query.length
-    ) {
-      event.preventDefault();
-      setQuery(browseParentPath);
-    }
-  };
 
   const submitImport = () => {
     const normalizedImportId = importId.trim();
@@ -987,109 +795,23 @@ export function SidebarSearchPalette(props: SidebarSearchPaletteProps) {
           </Command>
         ) : (
           <>
-            <Command
-              autoHighlight={isBrowsing ? false : "always"}
-              loopFocus={false}
-              mode="none"
-              onItemHighlighted={(value) => {
-                setHighlightedItemValue(typeof value === "string" ? value : null);
-              }}
-            >
+            <Command autoHighlight="always" loopFocus={false} mode="none">
               {/* Bare input, no hairline: the header row IS the input, like ⌘P. */}
               <div className="relative">
                 <AutocompletePrimitive.Input
                   autoFocus
-                  className={cn(
-                    PALETTE_INPUT_CLASS,
-                    isBrowsing ? (willCreateMissingFolder ? "pe-36" : "pe-24") : undefined,
-                  )}
-                  placeholder={
-                    isBrowsing
-                      ? t("workspace:enterProjectPathEGProjectsMyApp")
-                      : t("workspace:searchChatsOrRunACommand")
-                  }
+                  className={PALETTE_INPUT_CLASS}
+                  placeholder={t("workspace:searchChatsOrRunACommand")}
                   value={query}
                   onChange={(event) => setQuery(event.currentTarget.value)}
-                  onKeyDown={(event) => {
-                    swapVerticalArrowsForBottomInput(event);
-                    handleBrowseInputKeyDown(event);
-                  }}
+                  onKeyDown={swapVerticalArrowsForBottomInput}
                 />
-                {isBrowsing ? (
-                  <Button
-                    variant="outline"
-                    size="xs"
-                    tabIndex={-1}
-                    className="-translate-y-1/2 absolute end-3 top-1/2 gap-1.5 pe-1 ps-2"
-                    disabled={
-                      isAddingProject ||
-                      unsupportedWindowsPath ||
-                      (trimmedQuery.length === 0 && !highlightedFolderPath) ||
-                      (!highlightedFolderPath && isExplicitRelativeProjectPath(trimmedQuery))
-                    }
-                    onMouseDown={(event) => {
-                      event.preventDefault();
-                    }}
-                    onClick={() => void submitBrowsePath()}
-                    title={
-                      hasHighlightedFolderItem
-                        ? t("workspace:highlightedFolderEnter", {
-                            value0: browseSubmitLabel,
-                            value1: submitModifierLabel,
-                          })
-                        : t("workspace:enter", { value0: browseSubmitLabel })
-                    }
-                  >
-                    <span>{browseSubmitLabel}</span>
-                    <ShortcutKbd
-                      shortcutLabel={
-                        hasHighlightedFolderItem ? `${submitModifierLabel} Enter` : "Enter"
-                      }
-                      groupClassName="-me-0.5"
-                    />
-                  </Button>
-                ) : null}
               </div>
               <div className={PALETTE_SCROLLER_CLASS}>
                 <AutocompletePrimitive.List className={PALETTE_LIST_CLASS}>
-                  {canBrowse && (canBrowseUp || filteredBrowseEntries.length > 0) ? (
-                    <CommandGroup className={PALETTE_GROUP_CLASS}>
-                      {canBrowseUp ? (
-                        <CommandItem
-                          key="browse-up"
-                          value="__browse_up__"
-                          className={PALETTE_ITEM_CLASS}
-                          onMouseDown={(event) => {
-                            event.preventDefault();
-                          }}
-                          onClick={() => {
-                            if (browseParentPath) setQuery(browseParentPath);
-                          }}
-                        >
-                          <CornerLeftUpIcon className={PALETTE_ICON_CLASS} />
-                          <span className={PALETTE_TEXT_CLASS}>..</span>
-                        </CommandItem>
-                      ) : null}
-                      {filteredBrowseEntries.map((entry) => (
-                        <CommandItem
-                          key={entry.fullPath}
-                          value={`folder:${entry.fullPath}`}
-                          className={PALETTE_ITEM_CLASS}
-                          onMouseDown={(event) => {
-                            event.preventDefault();
-                          }}
-                          onClick={() => setQuery(appendBrowsePathSegment(query, entry.name))}
-                        >
-                          <FolderIcon className={PALETTE_ICON_CLASS} />
-                          <span className={PALETTE_TEXT_CLASS}>{entry.name}</span>
-                        </CommandItem>
-                      ))}
-                    </CommandGroup>
-                  ) : null}
-
                   {/* Recent threads lead when idle (mirrors the Ctrl+Tab switcher order);
                     with a query the group turns into the thread matches. */}
-                  {!isBrowsing && matchedThreads.length > 0 ? (
+                  {matchedThreads.length > 0 ? (
                     <CommandGroup className={PALETTE_GROUP_CLASS}>
                       <CommandGroupLabel className={PALETTE_GROUP_LABEL_CLASS}>
                         <span>{query ? t("chat:views_threads") : t("workspace:recentChats")}</span>
@@ -1184,7 +906,7 @@ export function SidebarSearchPalette(props: SidebarSearchPaletteProps) {
                     </CommandGroup>
                   ) : null}
 
-                  {!isBrowsing && quickActions.length > 0 ? (
+                  {quickActions.length > 0 ? (
                     <CommandGroup className={PALETTE_GROUP_CLASS}>
                       <CommandGroupLabel className={PALETTE_GROUP_LABEL_CLASS}>
                         <span>{query ? t("workspace:actions") : t("workspace:quickActions")}</span>
@@ -1193,7 +915,7 @@ export function SidebarSearchPalette(props: SidebarSearchPaletteProps) {
                     </CommandGroup>
                   ) : null}
 
-                  {!isBrowsing && settingsActions.length > 0 ? (
+                  {settingsActions.length > 0 ? (
                     <CommandGroup className={PALETTE_GROUP_CLASS}>
                       <CommandGroupLabel className={PALETTE_GROUP_LABEL_CLASS}>
                         <span>{t("workspace:toast_settings")}</span>
@@ -1223,7 +945,7 @@ export function SidebarSearchPalette(props: SidebarSearchPaletteProps) {
                     </CommandGroup>
                   ) : null}
 
-                  {!isBrowsing && matchedProjects.length > 0 ? (
+                  {matchedProjects.length > 0 ? (
                     <CommandGroup className={PALETTE_GROUP_CLASS}>
                       <CommandGroupLabel className={PALETTE_GROUP_LABEL_CLASS}>
                         <span>{t("workspace:sections_projects")}</span>
@@ -1378,49 +1100,7 @@ export function SidebarSearchPalette(props: SidebarSearchPaletteProps) {
                   tech treats listbox children as options, so anything that is
                   not selectable goes in this polite live region instead. */}
               <CommandStatus className={cn("p-0", PALETTE_STATUS_ORDER_CLASS)}>
-                {isBrowsing ? (
-                  unsupportedWindowsPath ? (
-                    <div className={PALETTE_STATUS_CLASS}>
-                      {t("workspace:windowsPathsAreNotSupportedOnThisPlatform")}
-                    </div>
-                  ) : (
-                    <>
-                      {!canBrowseUp && filteredBrowseEntries.length === 0 && !isBrowseFetching ? (
-                        <div className={PALETTE_STATUS_CLASS}>
-                          {t("workspace:searchPalette_noMatchingFolders")}
-                        </div>
-                      ) : null}
-                      {willCreateMissingFolder ? (
-                        <div className="palette-row squircle mx-3 mb-2 rounded-lg border border-dashed border-[color:var(--color-border)] px-3 py-2 text-ui text-muted-foreground">
-                          {t("workspace:pressEnterToCreate")}{" "}
-                          <span className="text-foreground">{trimmedQuery}</span>{" "}
-                          {t("workspace:andAddItAsAProject")}
-                        </div>
-                      ) : null}
-                      {addProjectError ? (
-                        <div className="palette-row squircle mx-3 mb-2 rounded-lg border border-destructive/20 bg-destructive/5 px-3 py-2 text-ui text-destructive">
-                          {addProjectError}
-                        </div>
-                      ) : null}
-                      <div className={cn(PALETTE_STATUS_CLASS, "flex justify-between gap-3")}>
-                        <span>
-                          {isAddingProject
-                            ? t("workspace:projectPicker_addingProject")
-                            : t("workspace:typeAPathToNavigateFolders")}
-                        </span>
-                        <span>
-                          {hasHighlightedFolderItem
-                            ? t("workspace:enterToOpenEnterToAdd", {
-                                value0: submitModifierLabel,
-                              })
-                            : hasHighlightedBrowseItem
-                              ? t("workspace:searchPalette_enterToGoUp")
-                              : t("workspace:searchPalette_enterToAddProject")}
-                        </span>
-                      </div>
-                    </>
-                  )
-                ) : !hasSearchResults ? (
+                {!hasSearchResults ? (
                   <div className={PALETTE_STATUS_CLASS}>{t("workspace:noResults")}</div>
                 ) : null}
               </CommandStatus>

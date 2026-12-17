@@ -40,27 +40,20 @@ describe("feature flag storage recovery", () => {
     expect(useFeatureFlags()["show-debug-task-banner"]).toBe(false);
   });
 
-  it("keeps the in-app confirm off until it is turned on", () => {
-    vi.stubGlobal("window", { localStorage: createLocalStorage() });
-
-    expect(useFeatureFlags()["in-app-confirm"]).toBe(false);
-    setFeatureFlagEnabled("in-app-confirm", true);
-    expect(useFeatureFlags()["in-app-confirm"]).toBe(true);
-    setFeatureFlagEnabled("in-app-confirm", false);
-    expect(useFeatureFlags()["in-app-confirm"]).toBe(false);
-  });
-
   it("ignores switches that were cut over and keeps the rest", () => {
     const localStorage = createLocalStorage();
     vi.stubGlobal("window", { localStorage });
     localStorage.setItem(
       FEATURE_FLAG_STORAGE_KEY,
-      JSON.stringify({ "workspace-sidebar": false, "show-debug-task-banner": true }),
+      JSON.stringify({
+        "workspace-sidebar": false,
+        "in-app-confirm": true,
+        "new-project-picker": true,
+        "show-debug-task-banner": true,
+      }),
     );
 
     expect(useFeatureFlags()).toEqual({
-      "in-app-confirm": false,
-      "new-project-picker": false,
       "persist-action-failed-debug-toasts": false,
       "pin-git-progress-toast-preview": false,
       "show-debug-task-banner": true,

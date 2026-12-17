@@ -5601,8 +5601,8 @@ function registerIpcHandlers(waitForBrowserSessionReady?: () => Promise<void>): 
   });
 
   ipcMain.removeAllListeners(IPC.confirmResponse);
-  ipcMain.on(IPC.confirmResponse, (_event, payload: unknown) => {
-    rendererConfirmBroker.receiveResponse(payload);
+  ipcMain.on(IPC.confirmResponse, (event, payload: unknown) => {
+    rendererConfirmBroker.receiveResponse(payload, event.sender.id);
   });
 
   ipcMain.removeAllListeners(IPC.quitConfirmationResponse);

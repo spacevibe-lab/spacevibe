@@ -1,6 +1,6 @@
 // FILE: useChatWorkspaceSelection.browser.tsx
 // Purpose: Browser regressions for picking a folder on the new-thread page: with the
-//          "new-project-picker" switch on nothing is created until the first send.
+//          nothing is created until the first send.
 // Layer: Web browser tests
 // Depends on: useChatWorkspaceSelection, the draft store, the pending-project helper and
 //             thread promotion, against a recording native API.
@@ -18,7 +18,6 @@ import { renderHook } from "vitest-browser-react";
 
 import type { NewChatDefault } from "../../appSettings";
 import { useComposerDraftStore } from "../../composerDraftStore";
-import { setFeatureFlagEnabled } from "../../featureFlags";
 import { resolvePendingDraftProject } from "../../lib/pendingDraftProject";
 import { promoteThreadCreate } from "../../lib/threadCreatePromotion";
 import { useProjectEnvironmentStore } from "../../projectEnvironmentStore";
@@ -26,6 +25,17 @@ import { useSpacesUiStore } from "../../spacesUiStore";
 import { useStore } from "../../store";
 import type { Project, Thread } from "../../types";
 import { useChatWorkspaceSelection } from "./useChatWorkspaceSelection";
+
+// A clone running for the draft is simulated by its progress line; null leaves the real reader.
+const cloneRun = vi.hoisted(() => ({ progress: null as string | null }));
+vi.mock("../../lib/pendingDraftProject", async (original) => {
+  const actual = await original<typeof import("../../lib/pendingDraftProject")>();
+  return {
+    ...actual,
+    readPendingCloneProgress: (threadId: ThreadId) =>
+      cloneRun.progress ?? actual.readPendingCloneProgress(threadId),
+  };
+});
 
 const OLD_PROJECT_ID = ProjectId.makeUnsafe("project-old");
 const OTHER_PROJECT_ID = ProjectId.makeUnsafe("project-other");
@@ -144,8 +154,8 @@ describe("useChatWorkspaceSelection new project picker", () => {
   });
 
   afterEach(() => {
+    cloneRun.progress = null;
     useSpacesUiStore.setState({ activeSpaceId: null });
-    setFeatureFlagEnabled("new-project-picker", false);
     Reflect.deleteProperty(window, "nativeApi");
     vi.restoreAllMocks();
     useStore.setState(useStore.getInitialState(), true);
@@ -153,18 +163,7 @@ describe("useChatWorkspaceSelection new project picker", () => {
     useProjectEnvironmentStore.setState(useProjectEnvironmentStore.getInitialState(), true);
   });
 
-  it("switch off: creates the project at once and moves the draft to it", async () => {
-    const { hook } = await mountSelection();
-
-    await hook.result.current.handleCreateProjectFromPickerPath(NEW_FOLDER);
-
-    expect(recorder.types()).toEqual(["project.create"]);
-    expect(draft()?.projectId).not.toBe(OLD_PROJECT_ID);
-    expect(draft()?.pendingProject).toBeUndefined();
-  });
-
-  it("switch on: a new folder creates nothing and waits on the draft", async () => {
-    setFeatureFlagEnabled("new-project-picker", true);
+  it("a new folder creates nothing and waits on the draft", async () => {
     const { hook, scheduleComposerFocus } = await mountSelection();
 
     await hook.result.current.handleCreateProjectFromPickerPath(NEW_FOLDER);
@@ -181,8 +180,7 @@ describe("useChatWorkspaceSelection new project picker", () => {
     expect(scheduleComposerFocus).toHaveBeenCalled();
   });
 
-  it("switch on: a folder that already is a project keeps today's path", async () => {
-    setFeatureFlagEnabled("new-project-picker", true);
+  it("a folder that already is a project keeps today's path", async () => {
     const { hook } = await mountSelection();
 
     await hook.result.current.handleCreateProjectFromPickerPath("/work/other");
@@ -192,8 +190,7 @@ describe("useChatWorkspaceSelection new project picker", () => {
     expect(draft()?.pendingProject).toBeUndefined();
   });
 
-  it("switch on: choosing the draft's own project drops the waiting folder", async () => {
-    setFeatureFlagEnabled("new-project-picker", true);
+  it("choosing the draft's own project drops the waiting folder", async () => {
     const { hook } = await mountSelection();
     await hook.result.current.handleCreateProjectFromPickerPath(NEW_FOLDER);
     expect(draft()?.pendingProject).toBeDefined();
@@ -204,8 +201,7 @@ describe("useChatWorkspaceSelection new project picker", () => {
     expect(draft()).toMatchObject({ projectId: OLD_PROJECT_ID, workingDirectory: null });
   });
 
-  it("switch on: choosing another project clears the waiting folder", async () => {
-    setFeatureFlagEnabled("new-project-picker", true);
+  it("choosing another project clears the waiting folder", async () => {
     const { hook } = await mountSelection();
     await hook.result.current.handleCreateProjectFromPickerPath(NEW_FOLDER);
 
@@ -216,8 +212,7 @@ describe("useChatWorkspaceSelection new project picker", () => {
     expect(draft()?.workingDirectory).toBeNull();
   });
 
-  it("switch on: resetting to home clears the waiting folder", async () => {
-    setFeatureFlagEnabled("new-project-picker", true);
+  it("resetting to home clears the waiting folder", async () => {
     const { hook } = await mountSelection({ isHomeChatContainer: true });
     await hook.result.current.handleCreateProjectFromPickerPath(NEW_FOLDER);
     expect(draft()?.pendingProject).toBeDefined();
@@ -228,8 +223,7 @@ describe("useChatWorkspaceSelection new project picker", () => {
     expect(draft()?.workingDirectory).toBeNull();
   });
 
-  it("switch on: a worktree cannot be chosen while the folder waits", async () => {
-    setFeatureFlagEnabled("new-project-picker", true);
+  it("a worktree cannot be chosen while the folder waits", async () => {
     const { hook } = await mountSelection();
     await hook.result.current.handleCreateProjectFromPickerPath(NEW_FOLDER);
     const setProjectEnvMode = vi.spyOn(useProjectEnvironmentStore.getState(), "setProjectEnvMode");
@@ -240,8 +234,7 @@ describe("useChatWorkspaceSelection new project picker", () => {
     expect(setProjectEnvMode).not.toHaveBeenCalled();
   });
 
-  it("switch on: a created folder and a clone wait on the draft, and clearing drops them", async () => {
-    setFeatureFlagEnabled("new-project-picker", true);
+  it("a created folder and a clone wait on the draft, and clearing drops them", async () => {
     const { hook } = await mountSelection();
 
     hook.result.current.handlePickPendingProject({ root: "/work/missing", createFolder: true });
@@ -268,8 +261,36 @@ describe("useChatWorkspaceSelection new project picker", () => {
     expect(draft()).toMatchObject({ projectId: OLD_PROJECT_ID, workingDirectory: null });
   });
 
-  it("switch on: adding without a chat creates the project at once and moves the draft", async () => {
-    setFeatureFlagEnabled("new-project-picker", true);
+  it("holds every pick while a clone runs, so a newer pick is never wiped by its end", async () => {
+    const { hook } = await mountSelection();
+    const clone = {
+      repository: "acme/billing-worker",
+      destinationParent: "/work",
+      directoryName: "billing-worker",
+    };
+    hook.result.current.handlePickPendingProject({
+      root: "/work/billing-worker",
+      createFolder: false,
+      clone,
+    });
+    await vi.waitFor(() => expect(draft()?.pendingProject?.clone).toEqual(clone));
+    cloneRun.progress = "Cloning";
+
+    hook.result.current.handlePickPendingProject({ root: "/work/missing", createFolder: true });
+    await hook.result.current.handleCreateProjectFromPickerPath(NEW_FOLDER);
+    hook.result.current.handleSelectProjectForEmptyDraft(OTHER_PROJECT_ID);
+
+    expect(draft()?.pendingProject).toMatchObject({ root: "/work/billing-worker", clone });
+    expect(draft()?.projectId).toBe(OLD_PROJECT_ID);
+
+    cloneRun.progress = null;
+    hook.result.current.handlePickPendingProject({ root: "/work/missing", createFolder: true });
+    await vi.waitFor(() =>
+      expect(draft()?.pendingProject).toMatchObject({ root: "/work/missing" }),
+    );
+  });
+
+  it("adding without a chat creates the project at once and moves the draft", async () => {
     const { hook } = await mountSelection();
     await hook.result.current.handleCreateProjectFromPickerPath(NEW_FOLDER);
 
@@ -281,7 +302,6 @@ describe("useChatWorkspaceSelection new project picker", () => {
   });
 
   it("leaving the page and discarding the draft create and delete nothing", async () => {
-    setFeatureFlagEnabled("new-project-picker", true);
     const { hook } = await mountSelection();
     await hook.result.current.handleCreateProjectFromPickerPath(NEW_FOLDER);
 
@@ -292,7 +312,6 @@ describe("useChatWorkspaceSelection new project picker", () => {
   });
 
   it("first send creates the project, then the thread in it", async () => {
-    setFeatureFlagEnabled("new-project-picker", true);
     const { hook } = await mountSelection();
     await hook.result.current.handleCreateProjectFromPickerPath(NEW_FOLDER);
     expect(recorder.commands).toEqual([]);
@@ -327,7 +346,6 @@ describe("useChatWorkspaceSelection new project picker", () => {
   });
 
   it("a failed project creation sends no thread and keeps the composer text", async () => {
-    setFeatureFlagEnabled("new-project-picker", true);
     const { hook } = await mountSelection();
     await hook.result.current.handleCreateProjectFromPickerPath(NEW_FOLDER);
     recorder.failProjectCreate = true;
@@ -361,7 +379,6 @@ describe("useChatWorkspaceSelection new project picker", () => {
   });
 
   it("clearing the pick puts back the worktree, branch and workspace root the pick overwrote", async () => {
-    setFeatureFlagEnabled("new-project-picker", true);
     useComposerDraftStore.getState().setDraftThreadContext(THREAD_ID, {
       envMode: "worktree",
       worktreePath: "/work/old/.worktrees/a",
@@ -385,7 +402,6 @@ describe("useChatWorkspaceSelection new project picker", () => {
   });
 
   it("a worktree request while a folder is pending changes nothing", async () => {
-    setFeatureFlagEnabled("new-project-picker", true);
     const { hook, scheduleComposerFocus } = await mountSelection();
     hook.result.current.handlePickPendingProject({ root: NEW_FOLDER, createFolder: false });
     await vi.waitFor(() => expect(draft()?.pendingProject).toBeDefined());
@@ -397,7 +413,6 @@ describe("useChatWorkspaceSelection new project picker", () => {
   });
 
   it("records the active Space when the folder is picked, not when the message is sent", async () => {
-    setFeatureFlagEnabled("new-project-picker", true);
     useSpacesUiStore.setState({ activeSpaceId: SpaceId.makeUnsafe("space-at-pick") });
     const { hook } = await mountSelection();
 
@@ -408,7 +423,6 @@ describe("useChatWorkspaceSelection new project picker", () => {
   });
 
   it("takes the Space an entry passes in over the active one", async () => {
-    setFeatureFlagEnabled("new-project-picker", true);
     useSpacesUiStore.setState({ activeSpaceId: SpaceId.makeUnsafe("space-active") });
     const { hook } = await mountSelection({ spaceId: SpaceId.makeUnsafe("space-header") });
 

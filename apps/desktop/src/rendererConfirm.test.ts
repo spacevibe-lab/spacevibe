@@ -1,10 +1,16 @@
 import { describe, expect, it, vi } from "vitest";
-import type { ConfirmRequest, DesktopConfirmRequest } from "@spacevibe/contracts";
+import type {
+  ConfirmRequest,
+  DesktopConfirmCancel,
+  DesktopConfirmRequest,
+} from "@spacevibe/contracts";
 
+import { clipConfirmRequest } from "@spacevibe/shared/confirmRequest";
 import {
   confirmRequestToNativeMessage,
   makeRendererConfirmBroker,
   parseConfirmRequest,
+  parseDesktopConfirmCancel,
   parseDesktopConfirmRequest,
   parseDesktopConfirmResponse,
 } from "./rendererConfirm";
@@ -19,16 +25,24 @@ const request: ConfirmRequest = {
 
 function brokerWith(id = "r1") {
   const broker = makeRendererConfirmBroker(() => id);
-  const sent: DesktopConfirmRequest[] = [];
+  const sent: (DesktopConfirmRequest | DesktopConfirmCancel)[] = [];
   return {
     broker,
     sent,
-    ask: (options: { readyTimeoutMs?: number; available?: boolean; watchGone?: () => void } = {}) =>
+    ask: (
+      options: {
+        readyTimeoutMs?: number;
+        available?: boolean;
+        watchGone?: () => void;
+        targetId?: number;
+      } = {},
+    ) =>
       broker.ask({
         request,
         send: (message) => sent.push(message),
         isRendererAvailable: () => options.available ?? true,
         readyTimeoutMs: options.readyTimeoutMs ?? 50,
+        ...(options.targetId !== undefined ? { targetId: options.targetId } : {}),
         ...(options.watchGone ? { watchGone: options.watchGone as never } : {}),
       }),
   };
@@ -56,17 +70,31 @@ describe("renderer confirm payloads", () => {
     expect(parseConfirmRequest({ ...request, extra: 1 })).toEqual(request);
   });
 
-  it("accepts only the three response phases", () => {
+  it("accepts only the two response phases", () => {
     expect(parseDesktopConfirmResponse({ requestId: "a", phase: "ready" })).toEqual({
       requestId: "a",
       phase: "ready",
     });
-    expect(parseDesktopConfirmResponse({ requestId: "a", phase: "unsupported" })).not.toBeNull();
+    // Nothing sends "unsupported" any more; a stale renderer's message is refused, not honoured.
+    expect(parseDesktopConfirmResponse({ requestId: "a", phase: "unsupported" })).toBeNull();
     expect(
       parseDesktopConfirmResponse({ requestId: "a", phase: "decision", confirmed: true }),
     ).toEqual({ requestId: "a", phase: "decision", confirmed: true });
     expect(parseDesktopConfirmResponse({ requestId: "a", phase: "decision" })).toBeNull();
     expect(parseDesktopConfirmResponse({ requestId: "a", phase: "other" })).toBeNull();
+  });
+
+  it("clips a 5,000-character thread title so the request still validates", () => {
+    const long: ConfirmRequest = {
+      ...request,
+      title: "T".repeat(5_000),
+      item: { kind: "thread", title: "x".repeat(5_000), branch: "b".repeat(1_000) },
+      body: "y".repeat(20_000),
+    };
+    expect(parseConfirmRequest(long)).toBeNull();
+    const clipped = clipConfirmRequest(long);
+    expect(parseConfirmRequest(clipped)).toEqual(clipped);
+    expect(clipped.title.length).toBe(1_000);
   });
 
   it("flattens a request for the native box and splits a plain message", () => {
@@ -100,10 +128,58 @@ describe("renderer confirm broker", () => {
     }
   });
 
-  it("hands the question back to the native box when the switch is off", async () => {
+  it("tells the renderer to cancel a request it timed out on, and ignores its late answers", async () => {
+    const { broker, sent, ask } = brokerWith();
+    await expect(ask({ readyTimeoutMs: 10 })).resolves.toBeNull();
+    expect(sent).toEqual([
+      { requestId: "r1", request },
+      { requestId: "r1", cancel: true },
+    ]);
+    broker.receiveResponse({ requestId: "r1", phase: "ready" });
+    broker.receiveResponse({ requestId: "r1", phase: "decision", confirmed: true });
+  });
+
+  it("sends no cancel after an ack or an answer", async () => {
+    const { broker, sent, ask } = brokerWith();
+    const answer = ask({ readyTimeoutMs: 10 });
+    broker.receiveResponse({ requestId: "r1", phase: "ready" });
+    broker.receiveResponse({ requestId: "r1", phase: "decision", confirmed: true });
+    await expect(answer).resolves.toBe(true);
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    expect(sent).toEqual([{ requestId: "r1", request }]);
+  });
+
+  it("parses a cancel message", () => {
+    expect(parseDesktopConfirmCancel({ requestId: "a", cancel: true })).toEqual({
+      requestId: "a",
+      cancel: true,
+    });
+    expect(parseDesktopConfirmCancel({ requestId: "a", cancel: false })).toBeNull();
+    expect(parseDesktopConfirmCancel({ requestId: " ", cancel: true })).toBeNull();
+  });
+
+  it("falls back to the native box when the renderer sends a phase main does not know", async () => {
     const { broker, ask } = brokerWith();
-    const answer = ask();
+    const answer = ask({ readyTimeoutMs: 10 });
     broker.receiveResponse({ requestId: "r1", phase: "unsupported" });
+    await expect(answer).resolves.toBeNull();
+  });
+
+  it("ignores a response from a window other than the one asked", async () => {
+    const { broker, ask } = brokerWith();
+    const answer = ask({ targetId: 7 });
+    broker.receiveResponse({ requestId: "r1", phase: "ready" }, 8);
+    broker.receiveResponse({ requestId: "r1", phase: "decision", confirmed: true }, 8);
+    broker.receiveResponse({ requestId: "r1", phase: "decision", confirmed: true });
+    broker.receiveResponse({ requestId: "r1", phase: "ready" }, 7);
+    broker.receiveResponse({ requestId: "r1", phase: "decision", confirmed: false }, 7);
+    await expect(answer).resolves.toBe(false);
+  });
+
+  it("does not let another window's ack hold off the native fallback", async () => {
+    const { broker, ask } = brokerWith();
+    const answer = ask({ targetId: 7, readyTimeoutMs: 10 });
+    broker.receiveResponse({ requestId: "r1", phase: "ready" }, 8);
     await expect(answer).resolves.toBeNull();
   });
 

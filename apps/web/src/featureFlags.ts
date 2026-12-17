@@ -41,8 +41,6 @@ export type FeatureFlag =
     };
 
 export type ToggleFeatureFlagId =
-  | "in-app-confirm"
-  | "new-project-picker"
   | "persist-action-failed-debug-toasts"
   | "pin-git-progress-toast-preview"
   | "show-debug-task-banner";
@@ -52,8 +50,6 @@ type FeatureFlagState = Record<ToggleFeatureFlagId, boolean>;
 const FEATURE_FLAG_STORAGE_KEY = "spacevibe:feature-flags";
 
 const DEFAULT_FEATURE_FLAG_STATE: FeatureFlagState = {
-  "in-app-confirm": false,
-  "new-project-picker": false,
   "persist-action-failed-debug-toasts": false,
   "pin-git-progress-toast-preview": false,
   "show-debug-task-banner": false,
@@ -65,21 +61,6 @@ export const FEATURE_FLAGS: readonly FeatureFlag[] = [
     kind: "action",
     label: "Trigger action failed toasts",
     description: "Show stacked Git action failure toasts for local UI testing.",
-  },
-  {
-    id: "in-app-confirm",
-    kind: "toggle",
-    label: "In-app confirm",
-    description:
-      "Confirms open in the app with a verb button and Cancel focus on destructive ones.",
-    defaultEnabled: DEFAULT_FEATURE_FLAG_STATE["in-app-confirm"],
-  },
-  {
-    id: "new-project-picker",
-    kind: "toggle",
-    label: "New project picker",
-    description: "Pick a folder under the composer; the project is created on the first send.",
-    defaultEnabled: DEFAULT_FEATURE_FLAG_STATE["new-project-picker"],
   },
   {
     id: "persist-action-failed-debug-toasts",
@@ -120,14 +101,6 @@ function normalizeFeatureFlagState(value: unknown): FeatureFlagState {
 
   const record = value as Partial<Record<ToggleFeatureFlagId, unknown>>;
   return {
-    "in-app-confirm":
-      typeof record["in-app-confirm"] === "boolean"
-        ? record["in-app-confirm"]
-        : DEFAULT_FEATURE_FLAG_STATE["in-app-confirm"],
-    "new-project-picker":
-      typeof record["new-project-picker"] === "boolean"
-        ? record["new-project-picker"]
-        : DEFAULT_FEATURE_FLAG_STATE["new-project-picker"],
     "persist-action-failed-debug-toasts":
       typeof record["persist-action-failed-debug-toasts"] === "boolean"
         ? record["persist-action-failed-debug-toasts"]
@@ -213,11 +186,6 @@ export function setFeatureFlagEnabled(id: ToggleFeatureFlagId, enabled: boolean)
     ...readFeatureFlagState(),
     [id]: enabled,
   });
-}
-
-/** Reads a switch outside React; always false where the dev switches cannot turn on. */
-export function isDevSwitchEnabled(id: ToggleFeatureFlagId): boolean {
-  return DEV_SWITCHES_AVAILABLE && readFeatureFlagState()[id];
 }
 
 export function useFeatureFlags(): FeatureFlagState {

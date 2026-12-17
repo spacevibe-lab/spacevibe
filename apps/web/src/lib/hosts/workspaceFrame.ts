@@ -70,7 +70,13 @@ export interface WorkspaceNavigation {
       signal: AbortSignal;
       onProgress: (event: GitHubProjectProvisionProgressEvent) => void;
     },
-  ): Promise<{ projectId: ProjectId; path: string; created: boolean }>;
+  ): Promise<{
+    projectId: ProjectId;
+    path: string;
+    created: boolean;
+    /** Cancel arrived after the project was committed: it exists, but nothing was opened. */
+    afterCancel?: true;
+  }>;
   openProject(
     projectId: string,
     options?: { signal: AbortSignal; deferNavigation?: boolean },
@@ -179,9 +185,14 @@ export function workspaceRoute(environmentId: string, path = "/"): string {
   return `/remote?${new URLSearchParams({ environment: environmentId, path })}`;
 }
 
-export const OPEN_CREATE_PROJECT_EVENT = "spacevibe:open-create-project";
-export function requestCreateProjectDialog(): void {
+/**
+ * Inside a remote workspace frame, adding a project is the host's job: the host opens its New
+ * project picker on this computer, filing the Space in its own store. Returns whether the request
+ * was handed to the host (false outside a frame).
+ */
+export function delegateAddProjectToHost(): boolean {
   const frame = readWorkspaceFrame();
-  if (frame) frame.controller.createProject();
-  else window.dispatchEvent(new Event(OPEN_CREATE_PROJECT_EVENT));
+  if (!frame) return false;
+  frame.controller.createProject();
+  return true;
 }

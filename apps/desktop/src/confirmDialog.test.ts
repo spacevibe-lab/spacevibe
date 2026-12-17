@@ -260,16 +260,40 @@ describe("confirmInDesktop after the renderer acked", () => {
     showMessageBoxMock.mockReset();
   });
 
-  it.each(["did-start-loading", "render-process-gone", "destroyed"])(
-    "answers no when the page raises %s",
-    async (eventName) => {
-      const { window, answer } = askAndAck();
-      window.webContents.emit(eventName);
-      await expect(answer).resolves.toBe(false);
-      expect(showMessageBoxMock).not.toHaveBeenCalled();
-      expect(window.webContents.listenerCount(eventName)).toBe(0);
-    },
-  );
+  it.each([
+    ["render-process-gone", []],
+    ["destroyed", []],
+    ["did-start-navigation", [{ isMainFrame: true, isSameDocument: false }]],
+  ] as const)("answers no when the page raises %s", async (eventName, args) => {
+    const { window, answer } = askAndAck();
+    window.webContents.emit(eventName, ...args);
+    await expect(answer).resolves.toBe(false);
+    expect(showMessageBoxMock).not.toHaveBeenCalled();
+    expect(window.webContents.listenerCount(eventName)).toBe(0);
+  });
+
+  it.each([
+    ["a subframe load", "did-start-loading", []],
+    [
+      "a subframe navigation",
+      "did-start-navigation",
+      [{ isMainFrame: false, isSameDocument: false }],
+    ],
+    [
+      "a same-document navigation",
+      "did-start-navigation",
+      [{ isMainFrame: true, isSameDocument: true }],
+    ],
+  ] as const)("keeps the acked confirm open on %s", async (_label, eventName, args) => {
+    const { window, answer } = askAndAck();
+    let settled = false;
+    void answer.then(() => (settled = true));
+    window.webContents.emit(eventName, ...args);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(settled).toBe(false);
+    window.emit("closed");
+    await expect(answer).resolves.toBe(false);
+  });
 
   it("lets the next window close through after a reload ended the pending confirm", async () => {
     const window = createWindow();
@@ -288,7 +312,7 @@ describe("confirmInDesktop after the renderer acked", () => {
 
     expect(close().preventDefault).toHaveBeenCalledOnce();
     broker.receiveResponse({ requestId: "r1", phase: "ready" });
-    window.webContents.emit("did-start-loading");
+    window.webContents.emit("did-start-navigation", { isMainFrame: true, isSameDocument: false });
     await new Promise((resolve) => setTimeout(resolve, 0));
 
     // Pending is cleared: this close asks again instead of being swallowed for good.

@@ -8,12 +8,12 @@ import {
 import { workspaceRootsEqual } from "@spacevibe/shared/threadWorkspace";
 import type { RefObject } from "react";
 import { useCallback, useSyncExternalStore } from "react";
+import { useTranslation } from "~/i18n";
 import { newCommandId } from "~/lib/utils";
 import { readNativeApi } from "~/nativeApi";
 import type { NewChatDefault } from "../../appSettings";
 import { type DraftThreadEnvMode, useComposerDraftStore } from "../../composerDraftStore";
 import type { DraftPendingProject } from "../../composerDraftDomain";
-import { DEV_SWITCHES_AVAILABLE, useFeatureFlags } from "../../featureFlags";
 import {
   addPendingProjectWithoutChat,
   cancelPendingDraftProject,
@@ -21,11 +21,7 @@ import {
   subscribePendingCloneProgress,
 } from "../../lib/pendingDraftProject";
 import { ensureHomeChatProject } from "../../lib/chatProjects";
-import {
-  PROJECT_CREATE_EXISTING_SYNC_ERROR,
-  PROJECT_CREATE_SYNC_ERROR,
-  createOrRecoverProjectFromPath,
-} from "../../lib/projectCreation";
+import { PROJECT_CREATE_SYNC_ERROR } from "../../lib/projectCreation";
 import { useProjectEnvironmentStore } from "../../projectEnvironmentStore";
 import { readActiveSpaceId } from "../../spacesUiStore";
 import { useStore } from "../../store";
@@ -105,15 +101,12 @@ export function useChatWorkspaceSelection({
   newChatDefault,
   spaceId: pickSpaceId,
 }: ChatWorkspaceSelectionInput) {
+  const { t } = useTranslation();
   const syncServerShellSnapshot = useStore((store) => store.syncServerShellSnapshot);
   const setStoreThreadWorkspace = useStore((store) => store.setThreadWorkspace);
   const setDraftThreadContext = useComposerDraftStore((store) => store.setDraftThreadContext);
   const moveDraftThreadToProject = useComposerDraftStore((store) => store.moveDraftThreadToProject);
   const setDraftPendingProject = useComposerDraftStore((store) => store.setDraftPendingProject);
-  // Work-in-progress switch: with it on, a picked folder that is not a project yet waits on the
-  // draft and becomes a project when the first message is sent.
-  const featureFlags = useFeatureFlags();
-  const newProjectPickerEnabled = DEV_SWITCHES_AVAILABLE && featureFlags["new-project-picker"];
   const draftThread = useComposerDraftStore(
     (store) => store.draftThreadsByThreadId[threadId] ?? null,
   );
@@ -355,6 +348,8 @@ export function useChatWorkspaceSelection({
       if (!isLocalDraftThread) {
         return;
       }
+      // A clone is running for this draft: a newer pick waits for it or for Cancel.
+      if (readPendingCloneProgress(threadId) !== null) return;
       const project = useStore
         .getState()
         .projects.find((candidate) => candidate.id === projectId && candidate.kind === "project");
@@ -393,6 +388,12 @@ export function useChatWorkspaceSelection({
       if (!isLocalDraftThread) {
         return;
       }
+      // A clone is running for this draft: a newer pick waits for it or for Cancel.
+      if (readPendingCloneProgress(threadId) !== null) return;
+      // Project registration trims paths, which would register a sibling folder instead.
+      if (workspaceRoot !== workspaceRoot.trim()) {
+        throw new Error(t("workspace:projectFolderPathWhitespaceUnsupported"));
+      }
       const api = readNativeApi();
       if (!api) {
         throw new Error("App is still connecting. Try again in a moment.");
@@ -409,45 +410,21 @@ export function useChatWorkspaceSelection({
         return;
       }
 
-      if (newProjectPickerEnabled) {
-        // Nothing is created for the folder yet: the first send (or "Add without a chat") does it.
-        setDraftPendingProject(threadId, {
-          root: workspaceRoot,
-          createFolder: false,
-          spaceId: resolvePickSpaceId(),
-        });
-        scheduleComposerFocus();
-        return;
-      }
-
-      const creationResult = await createOrRecoverProjectFromPath({
-        api,
-        workspaceRoot,
-        createIfMissing: false,
-        newChatDefault,
-        loadSnapshot: () => api.orchestration.getShellSnapshot().catch(() => null),
+      // Nothing is created for the folder yet: the first send (or "Add without a chat") does it.
+      setDraftPendingProject(threadId, {
+        root: workspaceRoot,
+        createFolder: false,
+        spaceId: resolvePickSpaceId(),
       });
-      if (creationResult.snapshot) {
-        syncServerShellSnapshot(creationResult.snapshot);
-      }
-      if (!creationResult.created && !creationResult.project) {
-        throw new Error(PROJECT_CREATE_EXISTING_SYNC_ERROR);
-      }
-      if (!creationResult.project) {
-        throw new Error(PROJECT_CREATE_SYNC_ERROR);
-      }
-      moveEmptyDraftToLocalProject(creationResult.project.id);
+      scheduleComposerFocus();
     },
     [
       handleSelectProjectForEmptyDraft,
       isLocalDraftThread,
-      moveEmptyDraftToLocalProject,
-      newChatDefault,
-      newProjectPickerEnabled,
       resolvePickSpaceId,
       scheduleComposerFocus,
       setDraftPendingProject,
-      syncServerShellSnapshot,
+      t,
       threadId,
     ],
   );
@@ -458,6 +435,8 @@ export function useChatWorkspaceSelection({
       if (!isLocalDraftThread) {
         return;
       }
+      // A clone is running for this draft: a newer pick waits for it or for Cancel.
+      if (readPendingCloneProgress(threadId) !== null) return;
       setDraftPendingProject(
         threadId,
         pending.spaceId !== undefined ? pending : { ...pending, spaceId: resolvePickSpaceId() },
@@ -496,6 +475,7 @@ export function useChatWorkspaceSelection({
     handleSelectWorkspaceRoot,
     handleSelectProjectForEmptyDraft,
     handleCreateProjectFromPickerPath,
+    resolvePickSpaceId,
     handlePickPendingProject,
     handleClearPendingProject,
     handleAddPendingProjectWithoutChat,
