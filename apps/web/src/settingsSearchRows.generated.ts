@@ -397,12 +397,6 @@ export const GENERATED_SETTINGS_SEARCH_ROWS: readonly GeneratedSettingsSearchRow
     description: "settings:openThePersistedKeybindingsJsonFileToEditAdvanced",
   },
   {
-    target: "setting-app-tour",
-    section: "general",
-    title: "settings:appTour",
-    description: "",
-  },
-  {
     target: "setting-version",
     section: "about",
     title: "settings:advanced_version",

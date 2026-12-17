@@ -1,10 +1,10 @@
 // FILE: threadCreatePromotion.ts
 // Purpose: Makes draft-to-server thread promotion idempotent across racing UI callers.
 // Layer: Web orchestration helper
-// Exports: promoteThreadCreate, isDuplicateThreadCreateError
+// Exports: promoteThreadCreate, isDuplicateThreadCreateError, PENDING_PROJECT_THREAD_CREATE_ERROR
 
 import type { ClientOrchestrationCommand, NativeApi, ThreadId } from "@spacevibe/contracts";
-import { markPromotedDraftThreads } from "../composerDraftStore";
+import { markPromotedDraftThreads, useComposerDraftStore } from "../composerDraftStore";
 import { readNativeApi } from "../nativeApi";
 import { useStore } from "../store";
 import { getThreadFromState } from "../threadDerivation";
@@ -16,6 +16,9 @@ interface PromoteThreadCreateOptions {
   // Draft-aware callers use this when React knows the route is still local.
   readonly force?: boolean;
 }
+
+export const PENDING_PROJECT_THREAD_CREATE_ERROR =
+  "This chat is waiting for its folder to become a project. Send the message again to create it.";
 
 const inFlightThreadCreateById = new Map<ThreadId, Promise<PromoteThreadCreateResult>>();
 
@@ -79,6 +82,11 @@ export async function promoteThreadCreate(
   api: NativeApi | undefined = readNativeApi(),
   options: PromoteThreadCreateOptions = {},
 ): Promise<PromoteThreadCreateResult> {
+  // A draft whose picked folder is not a project yet still points at its old project. Creating
+  // the thread now would file it there, so every caller must resolve the folder first.
+  if (useComposerDraftStore.getState().draftThreadsByThreadId[command.threadId]?.pendingProject) {
+    throw new Error(PENDING_PROJECT_THREAD_CREATE_ERROR);
+  }
   if (!api) {
     return "unavailable";
   }

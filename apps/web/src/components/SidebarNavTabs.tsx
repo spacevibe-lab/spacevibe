@@ -9,7 +9,6 @@
 
 import type { ReactNode } from "react";
 
-import { TasksCoachmark } from "./OneTimeCoachmark";
 import { APP_RAIL_LABEL_KEYS, type AppRailItem } from "./AppRail";
 import { SidebarIconButton } from "./SidebarIconButton";
 import { useTranslation } from "~/i18n";
@@ -63,9 +62,8 @@ function SidebarNavTab({
     />
   );
   return (
-    // The app tour finds destinations by their item id.
-    <div className="relative min-w-0" data-app-tour={item.id}>
-      {item.id === "tasks" ? <TasksCoachmark tooltip={label}>{button}</TasksCoachmark> : button}
+    <div className="relative min-w-0">
+      {button}
       {item.badge ? (
         <span
           aria-hidden

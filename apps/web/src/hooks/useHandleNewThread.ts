@@ -352,6 +352,12 @@ export function useHandleNewThread() {
         const preservedComposerDraft =
           useComposerDraftStore.getState().draftsByThreadId[bootstrapPlan.threadId] ?? null;
         let resolvedStoredDraftThread: DraftThreadState | null = bootstrapPlan.draftThread;
+        // Reusing a draft starts a new chat: a folder it was waiting to turn into a project is
+        // dropped (nothing was created for it), so a send here goes to the project shown.
+        if (bootstrapPlan.draftThread.pendingProject) {
+          useComposerDraftStore.getState().setDraftPendingProject(bootstrapPlan.threadId, null);
+          resolvedStoredDraftThread = getDraftThread(bootstrapPlan.threadId);
+        }
         const shouldPreserveStoredTerminalContext =
           entryPoint === "terminal" && bootstrapPlan.draftThread.entryPoint === "terminal";
         const draftContextPatch = shouldPreserveStoredTerminalContext
@@ -409,6 +415,10 @@ export function useHandleNewThread() {
         const preservedComposerDraft =
           useComposerDraftStore.getState().draftsByThreadId[bootstrapPlan.threadId] ?? null;
         let resolvedActiveDraftThread: DraftThreadState | null = bootstrapPlan.draftThread;
+        if (bootstrapPlan.draftThread.pendingProject) {
+          useComposerDraftStore.getState().setDraftPendingProject(bootstrapPlan.threadId, null);
+          resolvedActiveDraftThread = getDraftThread(bootstrapPlan.threadId);
+        }
         const draftContextPatch = buildDraftThreadContextPatch(entryPoint, options);
         if (draftContextPatch) {
           setDraftThreadContext(bootstrapPlan.threadId, draftContextPatch);

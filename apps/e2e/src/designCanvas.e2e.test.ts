@@ -148,7 +148,7 @@ async function launchCanvasBrowser(home: string) {
     reducedMotion: "reduce",
   });
   await context.addInitScript(
-    `localStorage.setItem('spacevibe:project-import-announcement:v1', ${JSON.stringify(JSON.stringify([path.join(home, "worktrees")]))}); localStorage.setItem('spacevibe:feature-tour:since-0.9.2:v1', ${JSON.stringify(JSON.stringify([path.join(home, "worktrees")]))});`,
+    `localStorage.setItem('spacevibe:project-import-announcement:v1', ${JSON.stringify(JSON.stringify([path.join(home, "worktrees")]))});`,
   );
   const page = await context.newPage();
   const errors: string[] = [];

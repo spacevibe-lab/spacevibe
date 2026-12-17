@@ -374,6 +374,10 @@ const PersistedDraftThreadState = Schema.Struct({
   branch: Schema.NullOr(Schema.String),
   worktreePath: Schema.NullOr(Schema.String),
   workingDirectory: Schema.optionalKey(Schema.NullOr(Schema.String)),
+  // Additive: builds that predate it ignore the key.
+  pendingProject: Schema.optionalKey(
+    Schema.NullOr(Schema.Struct({ root: Schema.String, createFolder: Schema.Boolean })),
+  ),
   lastKnownPr: Schema.optionalKey(Schema.NullOr(OrchestrationThreadPullRequest)),
   envMode: DraftThreadEnvModeSchema,
   goal: Schema.optionalKey(Schema.String),
@@ -896,6 +900,17 @@ function normalizePersistedDraftThreads(
           ? candidateDraftThread.goal
           : undefined;
       const isTemporary = candidateDraftThread.isTemporary === true ? true : undefined;
+      const rawPendingProject = candidateDraftThread.pendingProject;
+      const pendingProject =
+        rawPendingProject &&
+        typeof rawPendingProject === "object" &&
+        typeof (rawPendingProject as Record<string, unknown>).root === "string" &&
+        ((rawPendingProject as Record<string, unknown>).root as string).length > 0
+          ? {
+              root: (rawPendingProject as Record<string, unknown>).root as string,
+              createFolder: (rawPendingProject as Record<string, unknown>).createFolder === true,
+            }
+          : undefined;
       const promotedTo =
         typeof candidateDraftThread.promotedTo === "string" &&
         candidateDraftThread.promotedTo.length > 0
@@ -920,6 +935,7 @@ function normalizePersistedDraftThreads(
         branch: typeof branch === "string" ? branch : null,
         worktreePath: normalizedWorktreePath,
         workingDirectory: typeof workingDirectory === "string" ? workingDirectory : null,
+        ...(pendingProject ? { pendingProject } : {}),
         ...(lastKnownPr ? { lastKnownPr } : {}),
         envMode: normalizeDraftThreadEnvMode(candidateDraftThread.envMode, normalizedWorktreePath),
         ...(goal ? { goal } : {}),

@@ -40,6 +40,7 @@ import {
   type ComposerFileAttachment,
   type ComposerImageAttachment,
   type ComposerThreadDraftState,
+  type DraftThreadMutationOptions,
   type DraftThreadState,
   type PersistedComposerImageAttachment,
   assistantSelectionDedupKey,
@@ -282,6 +283,46 @@ export const createComposerDraftStoreState =
         };
       });
     },
+    setDraftPendingProject: (threadId, pendingProject) => {
+      if (threadId.length === 0) {
+        return;
+      }
+      set((state) => {
+        const existing = state.draftThreadsByThreadId[threadId];
+        if (!existing) {
+          return state;
+        }
+        const nextDraftThread = buildDraftThreadState({
+          projectId: existing.projectId,
+          existingThread: existing,
+          options: pendingProject
+            ? {
+                pendingProject,
+                workingDirectory: pendingProject.root,
+                // A worktree needs a real project, and the old project's branch says nothing
+                // about the picked folder.
+                envMode: "local",
+                worktreePath: null,
+                branch: null,
+                lastKnownPr: null,
+              }
+            : {
+                pendingProject: null,
+                ...(existing.pendingProject ? { workingDirectory: null } : {}),
+              },
+          createdAtMode: "preserve-existing-on-empty",
+        });
+        if (draftThreadStatesEqual(existing, nextDraftThread)) {
+          return state;
+        }
+        return {
+          draftThreadsByThreadId: {
+            ...state.draftThreadsByThreadId,
+            [threadId]: nextDraftThread,
+          },
+        };
+      });
+    },
     moveDraftThreadToProject: (threadId, projectId, options) => {
       if (threadId.length === 0 || projectId.length === 0) {
         return;
@@ -291,10 +332,19 @@ export const createComposerDraftStoreState =
         if (!existing) {
           return state;
         }
+        // A draft that moves to a real project no longer waits on a picked folder; its staged
+        // working directory goes with it.
+        const moveOptions: DraftThreadMutationOptions | undefined = existing.pendingProject
+          ? {
+              ...options,
+              pendingProject: null,
+              ...(options?.workingDirectory === undefined ? { workingDirectory: null } : {}),
+            }
+          : options;
         const nextDraftThread = buildDraftThreadState({
           projectId,
           existingThread: existing,
-          options,
+          options: moveOptions,
           createdAtMode: "preserve-existing-on-empty",
         });
         const targetMappingKey = projectDraftThreadMappingKey(

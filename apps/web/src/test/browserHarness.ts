@@ -4,8 +4,6 @@ import {
   type ServerSettingsView,
 } from "@spacevibe/contracts";
 
-import { TASKS_COACHMARK } from "../components/OneTimeCoachmark";
-import { FEATURE_TOUR_STORAGE_KEY } from "../featureTour/store";
 import { PROJECT_IMPORT_ANNOUNCEMENT_STORAGE_KEY } from "../projectImport/useProjectImportAnnouncement";
 
 export function createBrowserTestServerConfig(checkedAt: string): ServerConfig {
@@ -41,17 +39,15 @@ export function createBrowserTestServerSettings(completedAt: string): ServerSett
 }
 
 /**
- * Marks startup announcements and coachmarks as seen for this established fixture's
+ * Marks startup announcements as seen for this established fixture's
  * installation, so they do not cover the surface under test; each has its own coverage.
  * Call after any `localStorage.clear()`.
  */
 export function acknowledgeStartupAnnouncementsForTest(config: ServerConfig): void {
-  localStorage.setItem(FEATURE_TOUR_STORAGE_KEY, JSON.stringify([config.worktreesDir]));
   localStorage.setItem(
     PROJECT_IMPORT_ANNOUNCEMENT_STORAGE_KEY,
     JSON.stringify([config.worktreesDir]),
   );
-  localStorage.setItem(TASKS_COACHMARK.storageKey, "seen");
 }
 
 export function createFullscreenTestHost(): HTMLDivElement {

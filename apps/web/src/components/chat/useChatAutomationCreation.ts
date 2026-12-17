@@ -15,6 +15,7 @@ import {
 import { deriveAssociatedWorktreeMetadata } from "@spacevibe/shared/threadWorkspace";
 import type { QueryClient } from "@tanstack/react-query";
 import { useCallback } from "react";
+import { tryResolvePendingDraftProject } from "~/lib/pendingDraftProject";
 import { promoteThreadCreate } from "~/lib/threadCreatePromotion";
 import { newCommandId, randomUUID } from "~/lib/utils";
 import { readNativeApi } from "~/nativeApi";
@@ -36,6 +37,8 @@ import {
   isFormSubmittable,
   type AutomationFormState,
 } from "../../routes/-automations.shared";
+import type { NewChatDefault } from "../../appSettings";
+import { useComposerDraftStore } from "../../composerDraftStore";
 import type { Project } from "../../types";
 import { type Thread } from "../../types";
 import { useChatAutomationSetup } from "./useChatAutomationSetup";
@@ -82,6 +85,7 @@ function automationScheduleActivityPayload(schedule: AutomationSchedule) {
 interface ChatAutomationCreationInput {
   threadId: ThreadId;
   activeProject: Project | undefined;
+  newChatDefault: NewChatDefault;
   automationDraftSubmittingRef: ReturnType<
     typeof useChatAutomationSetup
   >["automationDraftSubmittingRef"];
@@ -109,6 +113,7 @@ interface ChatAutomationCreationInput {
 export function useChatAutomationCreation({
   threadId,
   activeProject,
+  newChatDefault,
   automationDraftSubmittingRef,
   isServerThread,
   activeThread,
@@ -257,6 +262,28 @@ export function useChatAutomationCreation({
         return activeThread.id;
       }
 
+      // A folder the draft picked becomes a project first, so the chat is filed there.
+      const pendingProjectResolution = await tryResolvePendingDraftProject({
+        threadId: activeThread.id,
+        newChatDefault,
+      });
+      if (pendingProjectResolution.kind === "failed") {
+        toastManager.add({
+          type: "error",
+          title: "Could not create chat",
+          description: pendingProjectResolution.message,
+        });
+        return null;
+      }
+      // Read the draft now: a send that resolved its folder moved it after this closure rendered.
+      const currentDraftThread =
+        useComposerDraftStore.getState().draftThreadsByThreadId[activeThread.id];
+      const promotedProjectId = currentDraftThread?.projectId ?? activeProject.id;
+      // A staged folder is the new project's own root once the project exists.
+      const promotedWorkingDirectory = currentDraftThread
+        ? (currentDraftThread.workingDirectory ?? null)
+        : (activeThread.workingDirectory ?? null);
+
       const title = buildPromptThreadTitleFallback(input.titleSeed || GENERIC_CHAT_THREAD_TITLE);
       // Nested function so the `try` body holds no value blocks — see the comment on
       // `deleteEmptyTerminalThread` above for why React Compiler requires this shape.
@@ -266,7 +293,7 @@ export function useChatAutomationCreation({
             type: "thread.create",
             commandId: newCommandId(),
             threadId: activeThread.id,
-            projectId: activeProject.id,
+            projectId: promotedProjectId,
             title,
             modelSelection: input.threadModelSelection,
             runtimeMode: input.threadRuntimeMode,
@@ -274,7 +301,7 @@ export function useChatAutomationCreation({
             envMode: activeThread.envMode ?? (activeThread.worktreePath ? "worktree" : "local"),
             branch: activeThread.branch ?? null,
             worktreePath: activeThread.worktreePath ?? null,
-            workingDirectory: activeThread.workingDirectory ?? null,
+            workingDirectory: promotedWorkingDirectory,
             associatedWorktreePath: activeThreadAssociatedWorktree.associatedWorktreePath,
             associatedWorktreeBranch: activeThreadAssociatedWorktree.associatedWorktreeBranch,
             associatedWorktreeRef: activeThreadAssociatedWorktree.associatedWorktreeRef,
@@ -296,7 +323,7 @@ export function useChatAutomationCreation({
         }
 
         const inheritedProjectInstructions =
-          useProjectInstructionsStore.getState().instructionsByProjectId[activeProject.id] ?? "";
+          useProjectInstructionsStore.getState().instructionsByProjectId[promotedProjectId] ?? "";
         const inheritedThreadNotes = mergeProjectInstructionsIntoThreadNotes({
           threadNotes,
           projectInstructions: inheritedProjectInstructions,
@@ -322,7 +349,14 @@ export function useChatAutomationCreation({
         return null;
       }
     },
-    [activeProject, activeThread, activeThreadAssociatedWorktree, isServerThread, threadNotes],
+    [
+      activeProject,
+      activeThread,
+      activeThreadAssociatedWorktree,
+      isServerThread,
+      newChatDefault,
+      threadNotes,
+    ],
   );
 
   const prepareAutomationFormForCreate = useCallback(

@@ -18,7 +18,7 @@ import {
 import { resolveProviderSendAvailabilityWithRefresh } from "~/lib/providerAvailability";
 import { newMessageId, randomUUID } from "~/lib/utils";
 import { readNativeApi } from "~/nativeApi";
-import { resolveFollowUpDispatchMode } from "../../appSettings";
+import { resolveFollowUpDispatchMode, resolveNewChatDefault } from "../../appSettings";
 import { useComposerDraftStore, type QueuedComposerChatTurn } from "../../composerDraftStore";
 import { appendAssistantSelectionsToPrompt } from "../../lib/assistantSelections";
 import { appendBrowserAnnotationsToPrompt } from "../../lib/browserAnnotations";
@@ -31,6 +31,8 @@ import {
   stageUploadComposerAttachments,
 } from "../../lib/composerSend";
 import { appendFileCommentsToPrompt } from "../../lib/fileComments";
+import { tryResolvePendingDraftProject } from "../../lib/pendingDraftProject";
+import { PROJECT_CREATE_SYNC_ERROR } from "../../lib/projectCreation";
 import { appendPullRequestContextsToPrompt } from "../../lib/pullRequestContext";
 import { prepareQueuedComposerResumeAfterSend } from "../../lib/queuedComposerDrain";
 import {
@@ -65,6 +67,7 @@ import { resolveChatPromptCaptures } from "./resolveChatPromptCaptures";
 import { useChatTurnExecution } from "./useChatTurnExecution";
 import { useStore } from "../../store";
 import { getThreadFromState } from "../../threadDerivation";
+import type { Project } from "../../types";
 
 // One toast per chat: pressing Send again refreshes it instead of stacking copies.
 function notifyBlockedComposerSend(threadId: ThreadId, reason: BlockedComposerSendReason): void {
@@ -589,13 +592,60 @@ export function useChatTurnSubmission({
         if (queuedChatTurn === null) notifyBlockedComposerSend(activeThread.id, "no-project");
         return false;
       }
+      // A folder picked on the new-thread page becomes a project now, before anything below reads
+      // the project, so the thread, its defaults and its instructions all use the new one. A
+      // failure leaves the composer and the picked folder untouched for another try.
+      sendPreflightInFlightRef.current = true;
+      const pendingProjectResolution = await tryResolvePendingDraftProject({
+        threadId: activeThread.id,
+        newChatDefault: resolveNewChatDefault(settings),
+      }).finally(() => {
+        sendPreflightInFlightRef.current = false;
+      });
+      if (pendingProjectResolution.kind === "failed") {
+        setThreadError(activeThread.id, pendingProjectResolution.message);
+        return false;
+      }
+      const createdProject =
+        pendingProjectResolution.kind === "resolved"
+          ? (useStore
+              .getState()
+              .projects.find((project) => project.id === pendingProjectResolution.projectId) ??
+            null)
+          : null;
+      if (pendingProjectResolution.kind === "resolved" && !createdProject) {
+        setThreadError(activeThread.id, PROJECT_CREATE_SYNC_ERROR);
+        return false;
+      }
+      const sendProject = createdProject ?? activeProject;
+      // The draft's old-project fields describe a folder that no longer applies.
+      const sendThread = createdProject
+        ? {
+            ...activeThread,
+            projectId: createdProject.id,
+            envMode: "local" as const,
+            branch: null,
+            worktreePath: null,
+            workingDirectory: null,
+          }
+        : activeThread;
+      const sendThreadWorkspaceCwd = createdProject ? createdProject.cwd : threadWorkspaceCwd;
+      const sendIsHomeChatContainer = createdProject ? false : isHomeChatContainer;
+      const sendIsGroupContainer = createdProject ? false : isGroupContainer;
+      const sendIsContainerLandingProject = createdProject ? false : isContainerLandingProject;
+      const sendResolvedThreadWorktreePath = createdProject ? null : resolvedThreadWorktreePath;
+      const sendResolvedThreadWorkingDirectory = createdProject
+        ? null
+        : resolvedThreadWorkingDirectory;
+      const sendEnvMode = createdProject ? ("local" as const) : envModeForSend;
+      const sendGitBranchSourceCwd = createdProject ? createdProject.cwd : gitBranchSourceCwd;
       if (queuedChatTurn === null && !isLivePlanFollowUpSubmission) {
         const handled = await handleChatAutomationSend({
           threadId,
           pendingAutomationConversation,
           trimmedPromptForSend,
-          threadWorkspaceCwd,
-          activeProject,
+          threadWorkspaceCwd: sendThreadWorkspaceCwd,
+          activeProject: sendProject,
           api,
           activeThreadIdRef,
           pendingAutomationConversationRef,
@@ -604,7 +654,7 @@ export function useChatTurnSubmission({
           hasPromptOnlySendableContent,
           promptRef,
           setComposerDraftPrompt,
-          activeThread,
+          activeThread: sendThread,
           setComposerTrigger,
           armTranscriptAutoFollow,
           setPendingAutomationConversation,
@@ -671,7 +721,7 @@ export function useChatTurnSubmission({
       // The server refuses these chats too; stopping here explains why and avoids
       // creating a worktree the turn would never use.
       const projectFolderIssue =
-        (activeProject.additionalFolders?.length ?? 0) > 0
+        (sendProject.additionalFolders?.length ?? 0) > 0
           ? projectFoldersSessionIssue({ provider: selectedModelSelectionForSend.provider })
           : null;
       if (projectFolderIssue !== null) {
@@ -743,7 +793,7 @@ export function useChatTurnSubmission({
       // The branch read can still be pending before the worktree setup claims the send.
       sendPreflightInFlightRef.current = true;
       const workspace = await prepareChatSendWorkspace({
-        activeThread,
+        activeThread: sendThread,
         isServerThread,
         hasNativeUserMessages,
         composerImagesForSend,
@@ -756,21 +806,21 @@ export function useChatTurnSubmission({
         sendableComposerPastedTexts,
         selectedModelSelectionForSend,
         selectedModelForSend,
-        activeProject,
+        activeProject: sendProject,
         chatWorkspaceRoot,
-        isHomeChatContainer,
-        isGroupContainer,
-        resolvedThreadWorktreePath,
+        isHomeChatContainer: sendIsHomeChatContainer,
+        isGroupContainer: sendIsGroupContainer,
+        resolvedThreadWorktreePath: sendResolvedThreadWorktreePath,
         runtimeModeForSend,
-        envModeForSend,
-        resolvedThreadWorkingDirectory,
+        envModeForSend: sendEnvMode,
+        resolvedThreadWorkingDirectory: sendResolvedThreadWorkingDirectory,
         currentActiveGitBranch,
-        isContainerLandingProject,
+        isContainerLandingProject: sendIsContainerLandingProject,
         api,
         syncServerShellSnapshot,
         clearProjectDraftThreadId,
         setDraftThreadContext,
-        gitBranchSourceCwd,
+        gitBranchSourceCwd: sendGitBranchSourceCwd,
         setStoreThreadError,
         queryClient,
       }).finally(() => {
@@ -998,7 +1048,7 @@ export function useChatTurnSubmission({
         nextRuntimeModeForSend,
         interactionModeForSend,
         nextThreadWorkingDirectory,
-        activeThread,
+        activeThread: sendThread,
         targetProjectKindForSend,
         setupScriptForWorktree,
         messageCreatedAt,

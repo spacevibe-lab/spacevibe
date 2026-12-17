@@ -143,8 +143,8 @@ creates the chat in the active project and resumes the provider session.
 
 Onboarding has three steps: **Agents**, **Import** and **Start in a project**. The agents step only shows
 what is found and the one action each agent needs (sign in, Settings, check again, set up); agents
-are turned on or off in **Settings › Agents**, not in the tour. The project scan
-starts as soon as the tour opens, so the import step is offered while agent detection is still
+are turned on or off in **Settings › Agents**, not in onboarding. The project scan
+starts as soon as onboarding opens, so the import step is offered while agent detection is still
 running and stays when Codex or Claude Code is connected. Before the user reaches it, the step drops
 out when the scan finds nothing or fails. Once the user is on it, it stays and says so ("No projects
 to bring in", or a failed scan with **Retry**).

@@ -1351,6 +1351,10 @@ export default function ChatView({
   const resolvedThreadWorkingDirectory = isServerThread
     ? (activeThread?.workingDirectory ?? null)
     : (draftThread?.workingDirectory ?? null);
+  // A folder picked on the new-thread page that is not a project yet. Anything that discovers
+  // files, branches or skills before the first send reads this folder instead of the draft's
+  // old project.
+  const pendingProjectRoot = isServerThread ? null : (draftThread?.pendingProject?.root ?? null);
   const diffEnvironmentState = resolveDiffEnvironmentState({
     projectCwd: activeProject?.cwd ?? null,
     envMode: resolvedThreadEnvMode,
@@ -1568,7 +1572,8 @@ export default function ChatView({
     composerDraft,
     settings,
     newChatDefault,
-    resolvedThreadWorktreePath,
+    // The slot is the thread's own checkout; a pending folder has none yet and stands in for it.
+    resolvedThreadWorktreePath: resolvedThreadWorktreePath ?? pendingProjectRoot,
     // Same gate as the Hand off menu: a coordinator is one per-group identity.
     allowProviderHandoff: isServerThread && !isCoordinatorConversation,
   });
@@ -2457,7 +2462,7 @@ export default function ChatView({
     ? threadWorkspaceCwd
     : activeProject
       ? resolveThreadBranchSourceCwd({
-          projectCwd: activeProject.cwd,
+          projectCwd: pendingProjectRoot ?? activeProject.cwd,
           worktreePath: resolvedThreadWorktreePath,
         })
       : null;
@@ -2846,7 +2851,9 @@ export default function ChatView({
   // not be preserved (the compiler cannot prove `threadWorkspaceCwd` is never mutated), which
   // bailed the whole component out of compilation. The empty case returns a module-level
   // constant so its identity is stable no matter how the value is memoized.
-  const terminalRuntimeProjectCwd = isGroupContainer ? threadWorkspaceCwd : activeProjectCwd;
+  const terminalRuntimeProjectCwd = isGroupContainer
+    ? threadWorkspaceCwd
+    : (pendingProjectRoot ?? activeProjectCwd);
   const threadTerminalRuntimeEnv = terminalRuntimeProjectCwd
     ? projectScriptRuntimeEnv({
         project: {
@@ -4730,6 +4737,7 @@ export default function ChatView({
     useChatAutomationCreation({
       threadId,
       activeProject,
+      newChatDefault,
       automationDraftSubmittingRef,
       isServerThread,
       activeThread,
@@ -5446,6 +5454,7 @@ export default function ChatView({
     activeProject,
     activeThread,
     activeRootBranch,
+    newChatDefault,
     isServerThread,
     isLocalDraftThread,
     supportsFastSlashCommand,

@@ -6,7 +6,6 @@
 
 import { type AppSettingsBinding } from "~/appSettings";
 import { KeepAwakeRow } from "~/components/KeepAwakeControls";
-import { AppTourSettingsRow } from "~/components/settings/AdvancedSettingsPanel";
 import { SettingResetButton, SettingsSelectControl } from "~/components/settings/SettingControls";
 import { SettingsPageBlock } from "~/components/settings/SettingsPageBlock";
 import { SettingsRow, SettingsSection } from "~/components/settings/SettingsPanelPrimitives";
@@ -151,7 +150,6 @@ export function GeneralSettingsView(binding: AppSettingsBinding) {
       <SettingsPageBlock page="system" block="gettingStarted">
         <SettingsSection title="settings:general_gettingStarted" divided={false}>
           {welcomeTourRow}
-          <AppTourSettingsRow />
         </SettingsSection>
       </SettingsPageBlock>
     </>

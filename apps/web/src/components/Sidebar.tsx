@@ -8069,7 +8069,6 @@ export default function Sidebar() {
                     : sidebarNavDescriptors.newThread.label
                 }
                 tooltipSide="bottom"
-                data-app-tour="newThread"
                 onClick={handlePrimaryNewThread}
                 onMouseEnter={prefetchModelsForPrimaryNewThread}
                 onFocus={prefetchModelsForPrimaryNewThread}
