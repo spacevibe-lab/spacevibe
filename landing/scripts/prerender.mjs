@@ -14,7 +14,7 @@ const server = await createServer({
   root,
   appType: "custom",
   logLevel: "warn",
-  server: { middlewareMode: true },
+  server: { middlewareMode: true, hmr: false },
 });
 
 try {
