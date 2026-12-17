@@ -763,12 +763,13 @@ snapshot was retained; older replies may therefore still need the original file.
 
 ### Terminal panels
 
-Each chat has one main-view terminal panel and can have multiple independent
-terminal tabs in its right dock. Every **+ → Terminal** creates a new dock tab
-with its own shell session. Switching tabs preserves their sessions; closing or
-exiting one terminal leaves the others running. Dock tabs and session identities
-are restored after reload. Terminals have no nested tabs, groups, splits, or bottom
-drawer. Opening the main-view terminal again focuses its existing session.
+Each chat has a terminal strip under it, with one or more shells as tabs, and can
+have multiple independent terminal tabs in its right dock. A terminal-first chat
+opens with the strip maximized. Every **+ → Terminal** in the dock creates a new dock
+tab with its own shell session. Switching tabs preserves their sessions; closing or
+exiting one terminal leaves the others running. Tabs and session identities are
+restored after reload. Terminals have no groups or splits. Hiding the strip keeps its
+shells running, and opening it again shows the same sessions.
 The right dock remembers its resized width per chat across thread switches,
 panel tab changes, closing and reopening the dock, and reloads. When a smaller
 window cannot fit that width beside the composer, the dock temporarily uses its

@@ -6920,7 +6920,10 @@ export default function ChatView({
         CHAT_BACKGROUND_CLASS_NAME,
         // The landing's dot band starts at the pane's top edge, behind the transparent header,
         // so the header band is not a bare strip above the dots.
-        shouldRenderChatPaneContent && isCenteredEmptyLanding && "welcome-dot-band",
+        shouldRenderChatPaneContent &&
+          isCenteredEmptyLanding &&
+          !terminalMaximized &&
+          "welcome-dot-band",
       )}
       onDragEnter={onComposerDragEnter}
       onDragOver={onComposerDragOver}
