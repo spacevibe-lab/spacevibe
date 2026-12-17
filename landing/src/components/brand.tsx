@@ -8,10 +8,17 @@ export const LOGO_PATH =
 export const STAR_PATH =
   "M256 50C261.9 102.5 279.8 124.6 322 132C279.8 139.4 261.9 161.5 256 214C250.1 161.5 232.2 139.4 190 132C232.2 124.6 250.1 102.5 256 50Z";
 
-/** The SpaceVibe mark. The header draws it white beside the wordmark; elsewhere it keeps the brand pink. */
-export function BrandMark({ fill = "#e34998" }: { fill?: string }) {
+/** The SpaceVibe mark. The header draws it white at the wordmark's 28px line height; elsewhere it keeps the brand pink at 20px. */
+export function BrandMark({
+  fill = "#e34998",
+  size = "w-5 h-5",
+}: {
+  fill?: string;
+  /** Tailwind width and height classes. */
+  size?: string;
+}) {
   return (
-    <svg className="w-5 h-5 shrink-0" fill={fill} viewBox="0 0 512 512">
+    <svg className={`${size} shrink-0`} fill={fill} viewBox="0 0 512 512">
       <path d={LOGO_PATH} />
       <path d={STAR_PATH} />
     </svg>

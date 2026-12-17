@@ -15,7 +15,7 @@ export function Header() {
         {/* This is a plain static site; the Next.js page-link rule does not apply. */}
         {/* oxlint-disable-next-line nextjs/no-html-link-for-pages */}
         <a className="inline-flex items-center gap-2.5" href="/">
-          <BrandMark fill="#fcfcfc" />
+          <BrandMark fill="#fcfcfc" size="w-7 h-7" />
           <span className="font-heading text-[20px] leading-[28px] text-[#fcfcfc]">SpaceVibe</span>
         </a>
         <nav className="flex items-center gap-2">
