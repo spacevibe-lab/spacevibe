@@ -11,7 +11,9 @@ import { newCommandId } from "~/lib/utils";
 import { readNativeApi } from "~/nativeApi";
 import type { NewChatDefault } from "../../appSettings";
 import { type DraftThreadEnvMode, useComposerDraftStore } from "../../composerDraftStore";
+import type { DraftPendingProject } from "../../composerDraftDomain";
 import { DEV_SWITCHES_AVAILABLE, useFeatureFlags } from "../../featureFlags";
+import { addPendingProjectWithoutChat } from "../../lib/pendingDraftProject";
 import { ensureHomeChatProject } from "../../lib/chatProjects";
 import {
   PROJECT_CREATE_EXISTING_SYNC_ERROR,
@@ -425,11 +427,35 @@ export function useChatWorkspaceSelection({
       threadId,
     ],
   );
+
+  // The new-project picker's own picks (a created folder, a clone) and its two buttons.
+  const handlePickPendingProject = useCallback(
+    (pending: DraftPendingProject) => {
+      if (!isLocalDraftThread) {
+        return;
+      }
+      setDraftPendingProject(threadId, pending);
+      scheduleComposerFocus();
+    },
+    [isLocalDraftThread, scheduleComposerFocus, setDraftPendingProject, threadId],
+  );
+  const handleClearPendingProject = useCallback(() => {
+    setDraftPendingProject(threadId, null);
+    scheduleComposerFocus();
+  }, [scheduleComposerFocus, setDraftPendingProject, threadId]);
+  const handleAddPendingProjectWithoutChat = useCallback(async () => {
+    await addPendingProjectWithoutChat({ threadId, newChatDefault });
+  }, [newChatDefault, threadId]);
+
   return {
     onEnvModeChange,
     handleResetWorkspaceToHome,
     handleSelectWorkspaceRoot,
     handleSelectProjectForEmptyDraft,
     handleCreateProjectFromPickerPath,
+    handlePickPendingProject,
+    handleClearPendingProject,
+    handleAddPendingProjectWithoutChat,
+    pendingProject: isLocalDraftThread ? (draftThread?.pendingProject ?? null) : null,
   };
 }

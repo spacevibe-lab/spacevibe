@@ -53,6 +53,8 @@ import { useWorkspacePathsStore } from "../../workspacePathsStore";
 import { useSpacesUiStore } from "../../spacesUiStore";
 import { useCreateProjectDialogStore } from "../../createProjectDialogStore";
 import { useTranslation } from "~/i18n";
+import { DEV_SWITCHES_AVAILABLE, useFeatureFlags } from "../../featureFlags";
+import { NewProjectPicker, type NewProjectPickerProps } from "./NewProjectPicker";
 
 interface ProjectPickerProps {
   align?: "start" | "center" | "end";
@@ -75,7 +77,23 @@ interface ProjectPickerProps {
   addActionLabel?: string;
   resetActionLabel?: string;
   searchPlaceholder?: string;
+  /**
+   * The new-project flow behind the "new-project-picker" switch. Passing the pending-project
+   * handlers opts a mount into it; mounts without them (Groups) keep the classic picker.
+   */
+  newProjectFlow?: NewProjectFlowProps | undefined;
 }
+
+type NewProjectFlowProps = Pick<
+  NewProjectPickerProps,
+  | "pendingProject"
+  | "onPickPendingProject"
+  | "onClearPendingProject"
+  | "onAddPendingWithoutChat"
+  | "suggestions"
+  | "open"
+  | "onOpenChange"
+>;
 
 interface ActiveFolderOption {
   projectId: ProjectId | null;
@@ -144,7 +162,7 @@ function getNavigatorPlatform(): string {
     .join(" ");
 }
 
-export const ProjectPicker = memo(function ProjectPicker({
+const LegacyProjectPicker = memo(function LegacyProjectPicker({
   align: alignProp,
   side: sideProp,
   selectionMode: selectionModeProp,
@@ -794,4 +812,36 @@ export const ProjectPicker = memo(function ProjectPicker({
       </ComboboxPopup>
     </Combobox>
   );
+});
+
+/**
+ * With the "new-project-picker" switch off (and for mounts that do not pass the new-project
+ * handlers) this is the classic picker, unchanged.
+ */
+export const ProjectPicker = memo(function ProjectPicker(props: ProjectPickerProps) {
+  const featureFlags = useFeatureFlags();
+  const { newProjectFlow, ...classicProps } = props;
+  if (
+    DEV_SWITCHES_AVAILABLE &&
+    featureFlags["new-project-picker"] &&
+    newProjectFlow &&
+    !props.renderTrigger
+  ) {
+    return (
+      <NewProjectPicker
+        {...newProjectFlow}
+        {...(props.align ? { align: props.align } : {})}
+        {...(props.side ? { side: props.side } : {})}
+        {...(props.selectionMode ? { selectionMode: props.selectionMode } : {})}
+        {...(props.showResetToHome !== undefined ? { showResetToHome: props.showResetToHome } : {})}
+        selectedProjectId={props.selectedProjectId ?? null}
+        selectedWorkspaceRoot={props.selectedWorkspaceRoot ?? null}
+        onSelectProject={props.onSelectProject}
+        onSelectWorkspaceRoot={props.onSelectWorkspaceRoot}
+        onCreateProjectFromPath={props.onCreateProjectFromPath}
+        onResetToHome={props.onResetToHome}
+      />
+    );
+  }
+  return <LegacyProjectPicker {...classicProps} />;
 });

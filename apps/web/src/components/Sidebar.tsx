@@ -180,11 +180,7 @@ import {
   randomUUID,
 } from "../lib/utils";
 import { isOrdinarySpaceProject } from "../lib/spaces";
-import {
-  buildGitHubProjectProvisionRequest,
-  recoverGitHubProjectRegistration,
-  runProjectProvisionWithCancellationRecovery,
-} from "../lib/githubProjectProvisioning";
+import { provisionGitHubProjectLocally } from "../lib/githubProjectProvisioning";
 import { reconcileDeletedThreadsFromClient } from "../lib/deletedThreadClientReconciliation";
 import { deleteProjectFromClient } from "../lib/projectDelete";
 import { persistAppStateNow, useStore } from "../store";
@@ -4299,35 +4295,22 @@ export default function Sidebar() {
               handleSelectSpaceForIncomingProject(project.spaceId ?? null);
               return openExistingProjectFromSnapshot(project.id, snapshot);
             };
-            const request = buildGitHubProjectProvisionRequest(
-              {
+            const provision = await provisionGitHubProjectLocally({
+              api,
+              source: {
                 operationId: value.operationId,
                 repository: value.repository,
                 destinationParent: value.destinationParent,
                 directoryName: value.directoryName,
               },
-              value.spaceId,
-            );
-            const provision = await runProjectProvisionWithCancellationRecovery({
+              spaceId: value.spaceId,
               signal: options.signal,
-              provision: () =>
-                api.projects.provisionFromGitHub(request, { signal: options.signal }),
-              // Cancellation can race the server's project.create commit. If that
-              // commit won, recover the durable project and report success instead
-              // of telling the user a registered project was cancelled.
-              recoverCommittedProject: async () => {
-                const { project, snapshot } = await recoverGitHubProjectRegistration(
-                  request.projectId,
-                  () => api.orchestration.getShellSnapshot().catch(() => null),
-                );
-                if (snapshot) syncServerShellSnapshot(snapshot);
-                return Boolean(project);
-              },
+              syncSnapshot: syncServerShellSnapshot,
             });
             if (provision.status === "recovered") return;
             if (
               !(await openProvisionedProject(
-                provision.result.projectId,
+                provision.projectId,
                 undefined,
                 waitForProjectInSnapshot,
               ))

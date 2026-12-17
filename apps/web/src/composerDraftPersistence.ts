@@ -376,7 +376,19 @@ const PersistedDraftThreadState = Schema.Struct({
   workingDirectory: Schema.optionalKey(Schema.NullOr(Schema.String)),
   // Additive: builds that predate it ignore the key.
   pendingProject: Schema.optionalKey(
-    Schema.NullOr(Schema.Struct({ root: Schema.String, createFolder: Schema.Boolean })),
+    Schema.NullOr(
+      Schema.Struct({
+        root: Schema.String,
+        createFolder: Schema.Boolean,
+        clone: Schema.optionalKey(
+          Schema.Struct({
+            repository: Schema.String,
+            destinationParent: Schema.String,
+            directoryName: Schema.String,
+          }),
+        ),
+      }),
+    ),
   ),
   lastKnownPr: Schema.optionalKey(Schema.NullOr(OrchestrationThreadPullRequest)),
   envMode: DraftThreadEnvModeSchema,
@@ -901,6 +913,23 @@ function normalizePersistedDraftThreads(
           : undefined;
       const isTemporary = candidateDraftThread.isTemporary === true ? true : undefined;
       const rawPendingProject = candidateDraftThread.pendingProject;
+      const rawPendingClone =
+        rawPendingProject && typeof rawPendingProject === "object"
+          ? (rawPendingProject as Record<string, unknown>).clone
+          : undefined;
+      const pendingClone =
+        rawPendingClone &&
+        typeof rawPendingClone === "object" &&
+        ["repository", "destinationParent", "directoryName"].every((key) => {
+          const value = (rawPendingClone as Record<string, unknown>)[key];
+          return typeof value === "string" && value.length > 0;
+        })
+          ? {
+              repository: (rawPendingClone as Record<string, string>).repository!,
+              destinationParent: (rawPendingClone as Record<string, string>).destinationParent!,
+              directoryName: (rawPendingClone as Record<string, string>).directoryName!,
+            }
+          : undefined;
       const pendingProject =
         rawPendingProject &&
         typeof rawPendingProject === "object" &&
@@ -909,6 +938,7 @@ function normalizePersistedDraftThreads(
           ? {
               root: (rawPendingProject as Record<string, unknown>).root as string,
               createFolder: (rawPendingProject as Record<string, unknown>).createFolder === true,
+              ...(pendingClone ? { clone: pendingClone } : {}),
             }
           : undefined;
       const promotedTo =

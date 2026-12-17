@@ -8,8 +8,13 @@ import type { NativeApi, ProjectId, ThreadId } from "@spacevibe/contracts";
 
 import type { NewChatDefault } from "../appSettings";
 import { useComposerDraftStore } from "../composerDraftStore";
+import type { DraftPendingProject } from "../composerDraftDomain";
+import { randomUUID } from "./utils";
 import { readNativeApi } from "../nativeApi";
+import { readActiveSpaceId } from "../spacesUiStore";
 import { useStore } from "../store";
+import { provisionGitHubProjectLocally } from "./githubProjectProvisioning";
+import { waitForRecoverableProjectInReadModel } from "./projectCreateRecovery";
 import {
   PROJECT_CREATE_EXISTING_SYNC_ERROR,
   PROJECT_CREATE_SYNC_ERROR,
@@ -26,31 +31,86 @@ interface PendingDraftProjectInput {
 // A double send must not create the project twice; the second caller shares the first one's run.
 const inFlightByThreadId = new Map<ThreadId, Promise<ProjectId>>();
 
+const CLONE_SNAPSHOT_CATCH_UP_MAX_ATTEMPTS = 6;
+const CLONE_SNAPSHOT_CATCH_UP_DELAY_MS = 50;
+
+/** Clones the pending repository through the Create project dialog's local clone path. */
+async function cloneProjectForPendingDraft(
+  api: NativeApi,
+  clone: NonNullable<DraftPendingProject["clone"]>,
+): Promise<ProjectId> {
+  const syncSnapshot = useStore.getState().syncServerShellSnapshot;
+  const provision = await provisionGitHubProjectLocally({
+    api,
+    source: {
+      operationId: randomUUID(),
+      repository: clone.repository,
+      destinationParent: clone.destinationParent,
+      directoryName: clone.directoryName,
+    },
+    spaceId: readActiveSpaceId(),
+    signal: new AbortController().signal,
+    syncSnapshot,
+  });
+  if (provision.status === "recovered") {
+    // The clone committed although the request was cut short; find the project by its folder.
+    const { project, snapshot } = await waitForRecoverableProjectInReadModel({
+      workspaceRoot: pendingCloneRoot(clone),
+      loadSnapshot: () => api.orchestration.getShellSnapshot().catch(() => null),
+      maxAttempts: CLONE_SNAPSHOT_CATCH_UP_MAX_ATTEMPTS,
+      delayMs: CLONE_SNAPSHOT_CATCH_UP_DELAY_MS,
+    });
+    if (snapshot) syncSnapshot(snapshot);
+    if (!project) throw new Error(PROJECT_CREATE_SYNC_ERROR);
+    return project.id;
+  }
+  const { project, snapshot } = await waitForRecoverableProjectInReadModel({
+    projectId: provision.projectId,
+    loadSnapshot: () => api.orchestration.getShellSnapshot().catch(() => null),
+    maxAttempts: CLONE_SNAPSHOT_CATCH_UP_MAX_ATTEMPTS,
+    delayMs: CLONE_SNAPSHOT_CATCH_UP_DELAY_MS,
+  });
+  if (snapshot) syncSnapshot(snapshot);
+  if (!project) throw new Error(PROJECT_CREATE_SYNC_ERROR);
+  return project.id;
+}
+
+function pendingCloneRoot(clone: NonNullable<DraftPendingProject["clone"]>): string {
+  const separator = clone.destinationParent.includes("\\") ? "\\" : "/";
+  const parent = clone.destinationParent.replace(/[\\/]+$/, "");
+  return `${parent}${separator}${clone.directoryName}`;
+}
+
 async function createProjectForPendingDraft(
   input: PendingDraftProjectInput,
-  pending: { root: string; createFolder: boolean },
+  pending: DraftPendingProject,
 ): Promise<ProjectId> {
   const api = input.api ?? readNativeApi();
   if (!api) {
     throw new Error("App is still connecting. Try again in a moment.");
   }
-  const creationResult = await createOrRecoverProjectFromPath({
-    api,
-    workspaceRoot: pending.root,
-    createIfMissing: pending.createFolder,
-    newChatDefault: input.newChatDefault,
-    loadSnapshot: () => api.orchestration.getShellSnapshot().catch(() => null),
-  });
-  if (creationResult.snapshot) {
-    useStore.getState().syncServerShellSnapshot(creationResult.snapshot);
+  let projectId: ProjectId;
+  if (pending.clone) {
+    projectId = await cloneProjectForPendingDraft(api, pending.clone);
+  } else {
+    const creationResult = await createOrRecoverProjectFromPath({
+      api,
+      workspaceRoot: pending.root,
+      createIfMissing: pending.createFolder,
+      newChatDefault: input.newChatDefault,
+      loadSnapshot: () => api.orchestration.getShellSnapshot().catch(() => null),
+    });
+    if (creationResult.snapshot) {
+      useStore.getState().syncServerShellSnapshot(creationResult.snapshot);
+    }
+    if (!creationResult.created && !creationResult.project) {
+      throw new Error(PROJECT_CREATE_EXISTING_SYNC_ERROR);
+    }
+    if (!creationResult.project) {
+      throw new Error(PROJECT_CREATE_SYNC_ERROR);
+    }
+    projectId = creationResult.project.id;
   }
-  if (!creationResult.created && !creationResult.project) {
-    throw new Error(PROJECT_CREATE_EXISTING_SYNC_ERROR);
-  }
-  if (!creationResult.project) {
-    throw new Error(PROJECT_CREATE_SYNC_ERROR);
-  }
-  const projectId = creationResult.project.id;
   // The draft may have been discarded while the server worked; the project stays either way.
   // Branch, worktree and the staged folder belong to the old project, so the move resets them.
   useComposerDraftStore.getState().moveDraftThreadToProject(input.threadId, projectId, {

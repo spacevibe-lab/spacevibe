@@ -233,6 +233,46 @@ describe("useChatWorkspaceSelection new project picker", () => {
     expect(setProjectEnvMode).not.toHaveBeenCalled();
   });
 
+  it("switch on: a created folder and a clone wait on the draft, and clearing drops them", async () => {
+    setFeatureFlagEnabled("new-project-picker", true);
+    const { hook } = await mountSelection();
+
+    hook.result.current.handlePickPendingProject({ root: "/work/missing", createFolder: true });
+    await vi.waitFor(() =>
+      expect(draft()?.pendingProject).toEqual({ root: "/work/missing", createFolder: true }),
+    );
+    expect(draft()).toMatchObject({ workingDirectory: "/work/missing", envMode: "local" });
+
+    const clone = {
+      repository: "acme/billing-worker",
+      destinationParent: "/work",
+      directoryName: "billing-worker",
+    };
+    hook.result.current.handlePickPendingProject({
+      root: "/work/billing-worker",
+      createFolder: false,
+      clone,
+    });
+    await vi.waitFor(() => expect(draft()?.pendingProject?.clone).toEqual(clone));
+    expect(recorder.commands).toEqual([]);
+
+    hook.result.current.handleClearPendingProject();
+    await vi.waitFor(() => expect(draft()?.pendingProject).toBeUndefined());
+    expect(draft()).toMatchObject({ projectId: OLD_PROJECT_ID, workingDirectory: null });
+  });
+
+  it("switch on: adding without a chat creates the project at once and moves the draft", async () => {
+    setFeatureFlagEnabled("new-project-picker", true);
+    const { hook } = await mountSelection();
+    await hook.result.current.handleCreateProjectFromPickerPath(NEW_FOLDER);
+
+    await hook.result.current.handleAddPendingProjectWithoutChat();
+
+    expect(recorder.types()).toEqual(["project.create"]);
+    expect(draft()?.projectId).not.toBe(OLD_PROJECT_ID);
+    expect(draft()?.pendingProject).toBeUndefined();
+  });
+
   it("leaving the page and discarding the draft create and delete nothing", async () => {
     setFeatureFlagEnabled("new-project-picker", true);
     const { hook } = await mountSelection();

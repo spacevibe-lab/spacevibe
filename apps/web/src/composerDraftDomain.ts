@@ -236,6 +236,17 @@ export interface ComposerThreadDraftState {
 export interface DraftPendingProject {
   root: string;
   createFolder: boolean;
+  /**
+   * A GitHub repository to clone into `root` (the destination parent plus the directory name)
+   * before the project is created. Additive: older builds ignore the key.
+   */
+  clone?: DraftPendingProjectClone;
+}
+
+export interface DraftPendingProjectClone {
+  repository: string;
+  destinationParent: string;
+  directoryName: string;
 }
 
 export interface DraftThreadState {
@@ -601,6 +612,12 @@ export function draftThreadStatesEqual(
     (left.pendingProject?.root ?? null) === (right.pendingProject?.root ?? null) &&
     (left.pendingProject?.createFolder ?? false) ===
       (right.pendingProject?.createFolder ?? false) &&
+    (left.pendingProject?.clone?.repository ?? null) ===
+      (right.pendingProject?.clone?.repository ?? null) &&
+    (left.pendingProject?.clone?.destinationParent ?? null) ===
+      (right.pendingProject?.clone?.destinationParent ?? null) &&
+    (left.pendingProject?.clone?.directoryName ?? null) ===
+      (right.pendingProject?.clone?.directoryName ?? null) &&
     Equal.equals(left.lastKnownPr ?? null, right.lastKnownPr ?? null) &&
     left.envMode === right.envMode &&
     (left.goal ?? "") === (right.goal ?? "") &&

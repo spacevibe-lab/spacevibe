@@ -404,6 +404,8 @@ import {
 } from "./chat/MessagesTimeline.logic";
 import { NewChatComputerPicker } from "./hosts/ComputerPicker";
 import { ProjectPicker } from "./chat/ProjectPicker";
+import { ProjectSuggestionList } from "./chat/ProjectSuggestionList";
+import { useProjectSuggestions } from "../hooks/useProjectSuggestions";
 import { ProviderHealthBanner } from "./chat/ProviderHealthBanner";
 import { resolveProviderModelLabel } from "./chat/ProviderModelPicker";
 import { isMissingCheckpointBaselineActivity } from "../workLog";
@@ -5353,6 +5355,10 @@ export default function ChatView({
     handleSelectWorkspaceRoot,
     handleSelectProjectForEmptyDraft,
     handleCreateProjectFromPickerPath,
+    handlePickPendingProject,
+    handleClearPendingProject,
+    handleAddPendingProjectWithoutChat,
+    pendingProject: draftPendingProject,
   } = useChatWorkspaceSelection({
     threadId,
     activeThread,
@@ -5367,6 +5373,27 @@ export default function ChatView({
     scheduleComposerFocus,
     newChatDefault,
   });
+  // New-project flow (behind the "new-project-picker" switch): suggestions above the composer,
+  // and the picker's open state, which hides them.
+  const newProjectFlowEnabled =
+    DEV_SWITCHES_AVAILABLE &&
+    featureFlags["new-project-picker"] &&
+    isCenteredEmptyLanding &&
+    isLocalDraftThread &&
+    !isGroupContainer;
+  const projectSuggestions = useProjectSuggestions(newProjectFlowEnabled);
+  const [projectPickerOpen, setProjectPickerOpen] = useState(false);
+  const newProjectFlow = newProjectFlowEnabled
+    ? {
+        pendingProject: draftPendingProject,
+        onPickPendingProject: handlePickPendingProject,
+        onClearPendingProject: handleClearPendingProject,
+        onAddPendingWithoutChat: handleAddPendingProjectWithoutChat,
+        suggestions: projectSuggestions,
+        open: projectPickerOpen,
+        onOpenChange: setProjectPickerOpen,
+      }
+    : undefined;
 
   const {
     applyPromptReplacement,
@@ -6208,6 +6235,7 @@ export default function ChatView({
                 onCreateProjectFromPath: handleCreateProjectFromPickerPath,
               }
             : {})}
+          newProjectFlow={newProjectFlow}
         />
       ) : showEmptyLandingProjectPicker ? (
         <ProjectPicker
@@ -6220,6 +6248,7 @@ export default function ChatView({
           onSelectProject={handleSelectProjectForEmptyDraft}
           onCreateProjectFromPath={handleCreateProjectFromPickerPath}
           onResetToHome={handleResetWorkspaceToHome}
+          newProjectFlow={newProjectFlow}
         />
       ) : (
         emptyLandingProjectChip
@@ -6429,6 +6458,19 @@ export default function ChatView({
       data-chat-composer-slot=""
       data-empty-landing-composer-block={isCenteredEmptyLanding ? "true" : undefined}
     >
+      {newProjectFlowEnabled ? (
+        <ComposerColumnFrame>
+          <ProjectSuggestionList
+            suggestions={projectSuggestions}
+            pickedRoot={draftPendingProject?.root ?? null}
+            hidden={projectPickerOpen}
+            onPick={(root) => {
+              void handleCreateProjectFromPickerPath(root);
+            }}
+            onOpenPicker={() => setProjectPickerOpen(true)}
+          />
+        </ComposerColumnFrame>
+      ) : null}
       <form
         ref={composerFormRef}
         onSubmit={onSend}

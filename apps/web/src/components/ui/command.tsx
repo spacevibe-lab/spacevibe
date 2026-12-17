@@ -59,14 +59,52 @@ function CommandDialogViewport({ className, ...props }: CommandDialogPrimitive.V
 const commandDialogPopupClassName =
   "palette-surface squircle -translate-y-[calc(1.25rem*var(--nested-dialogs))] relative row-start-2 flex max-h-105 min-h-0 w-full min-w-0 max-w-xl scale-[calc(1-0.1*var(--nested-dialogs))] flex-col rounded-[var(--radius-menu)] border border-[color:var(--color-border-light)] bg-[var(--color-background-surface-under)] text-[var(--color-text-foreground)] opacity-[calc(1-0.1*var(--nested-dialogs))] shadow-[shadow:var(--shadow-elevated)] outline-none transition-[scale,opacity,translate] duration-200 ease-in-out will-change-transform before:pointer-events-none before:absolute before:inset-0 before:rounded-[calc(var(--radius-menu)-1px)] before:bg-[var(--color-background-elevated-secondary)]/72 before:shadow-[0_1px_--theme(--color-black/4%)] data-nested:data-ending-style:translate-y-8 data-nested:data-starting-style:translate-y-8 data-nested-dialog-open:origin-top data-ending-style:scale-98 data-starting-style:scale-98 data-ending-style:opacity-0 data-starting-style:opacity-0 **:data-[slot=scroll-area-viewport]:data-has-overflow-y:pe-1 dark:before:shadow-[0_-1px_--theme(--color-white/6%)]";
 
-function CommandDialogPopup({ className, children, ...props }: CommandDialogPrimitive.Popup.Props) {
+// Palette that rises from the composer (⌘K). Where the composer is not on screen it rises from 16px
+// above the bottom of the main column, centred at the composer's usual max width. Both read the
+// variables `lib/mainColumnStage.ts` publishes; without them the frame falls back to the window.
+const PALETTE_WINDOW_GAP = "1rem";
+const PALETTE_BOTTOM_Y = `var(--composer-bottom, calc(var(--main-column-bottom, 100%) - ${PALETTE_WINDOW_GAP}))`;
+const PALETTE_FALLBACK_WIDTH = `min(var(--app-chat-max-width, 46rem), calc(var(--main-column-width, 100%) - 2rem))`;
+
+/** At most this tall; the list inside scrolls. */
+export const COMPOSER_PALETTE_MAX_HEIGHT_PX = 504;
+
+const composerPaletteStyle = {
+  left: `var(--composer-left, calc(var(--main-column-left, 0px) + (var(--main-column-width, 100%) - ${PALETTE_FALLBACK_WIDTH}) / 2))`,
+  width: `var(--composer-width, ${PALETTE_FALLBACK_WIDTH})`,
+  bottom: `calc(100% - ${PALETTE_BOTTOM_Y})`,
+  maxHeight: `min(${COMPOSER_PALETTE_MAX_HEIGHT_PX}px, calc(${PALETTE_BOTTOM_Y} - ${PALETTE_WINDOW_GAP}))`,
+} satisfies React.CSSProperties;
+
+// The popover fill at full opacity with a 1px ring, --shadow-dialog and --radius-dialog. The
+// input is the first child and sits at the bottom (column-reverse), so DOM order is reading order
+// from the input outward.
+const composerPopupClassName =
+  "absolute flex min-h-0 min-w-0 origin-bottom flex-col-reverse overflow-hidden rounded-[var(--radius-dialog)] border border-[color:var(--color-border)] bg-popover text-[var(--color-text-foreground)] shadow-[shadow:var(--shadow-dialog)] outline-none transition-[scale,opacity] duration-200 ease-in-out will-change-transform data-ending-style:scale-98 data-starting-style:scale-98 data-ending-style:opacity-0 data-starting-style:opacity-0";
+
+function CommandDialogPopup({
+  className,
+  children,
+  placement = "center",
+  style,
+  ...props
+}: CommandDialogPrimitive.Popup.Props & {
+  /** "center" is the classic centred palette; "composer" rises from the composer. */
+  placement?: "center" | "composer";
+}) {
+  const fromComposer = placement === "composer";
   return (
     <CommandDialogPortal>
       <CommandDialogBackdrop />
-      <CommandDialogViewport>
+      <CommandDialogViewport className={fromComposer ? "block p-0 sm:pb-0" : undefined}>
         <CommandDialogPrimitive.Popup
-          className={cn(commandDialogPopupClassName, className)}
+          className={cn(
+            fromComposer ? composerPopupClassName : commandDialogPopupClassName,
+            className,
+          )}
+          data-placement={placement}
           data-slot="command-dialog-popup"
+          style={fromComposer ? { ...composerPaletteStyle, ...style } : style}
           {...props}
         >
           {children}
