@@ -21,12 +21,9 @@ import { ShortcutKbd } from "./ui/kbd";
 
 export function ComposerPredictionGhost({
   suggestion,
-  layoutKey,
   className,
 }: {
   suggestion: string;
-  /** Changes when the composer switches layout, so the fit is redone before paint. */
-  layoutKey?: string | undefined;
   className?: string | undefined;
 }) {
   const boxRef = useRef<HTMLDivElement>(null);
@@ -65,7 +62,7 @@ export function ComposerPredictionGhost({
     const observer = new ResizeObserver(fit);
     observer.observe(box);
     return () => observer.disconnect();
-  }, [suggestion, layoutKey]);
+  }, [suggestion]);
 
   return (
     <div

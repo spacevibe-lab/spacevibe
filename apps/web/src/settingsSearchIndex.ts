@@ -6,7 +6,6 @@
 
 import { GROUPS_ON } from "~/betaFeatures";
 import { isElectron } from "~/env";
-import { readChatOutcomeFirstEnabled, readWorkspaceTopBarEnabled } from "~/featureFlags";
 import { rankProviderDiscoveryItems } from "~/lib/providerDiscovery";
 import { providerAccountQualifiedLabel } from "~/lib/providerInstancePresentation";
 import { getNavigatorPlatform, isLinuxPlatform, isWindowsPlatform } from "~/lib/utils";
@@ -162,8 +161,6 @@ export const ROW_EXTRA_KEYWORDS: Readonly<Record<string, readonly string[]>> = {
   "setting-follow-up-behavior": ["settings:chooseWhetherMessagesSentDuringAnActiveTurnWait"],
   "setting-enter-while-dictating": ["settings:chooseWhatEnterDoesWhileAVoiceNoteIs2"],
   "setting-assistant-output": ["settings:showTokenByTokenOutputWhileAResponseIs2"],
-  "setting-fold-finished-turns": ["settings:hideAFinishedTurnSToolCallsAndIntermediate"],
-  "setting-effort-slider": ["settings:showReasoningEffortAsASliderInTheComposer"],
   "setting-composer-suggestions": ["settings:showAPredictedNextMessageInTheEmptyComposerAfter"],
   "setting-automatically-open-simulator": [
     "settings:disableAutomaticIOSSimulatorDevicePaneOpeningUseSimulator",
@@ -203,18 +200,11 @@ export const ROW_APPLIES: Readonly<Record<string, (context: SettingsSearchContex
     return isElectron && (isWindowsPlatform(platform) || isLinuxPlatform(platform));
   },
   "setting-keep-computer-awake": ({ keepAwakeAvailable }) => keepAwakeAvailable === true,
-  // On a page the header switches go while the new top bar, which has no such buttons, is on.
-  "setting-hand-off": ({ settingsPagesEnabled }) =>
-    settingsPagesEnabled !== true || !readWorkspaceTopBarEnabled(),
-  "setting-project-actions": ({ settingsPagesEnabled }) =>
-    settingsPagesEnabled !== true || !readWorkspaceTopBarEnabled(),
   // On a page Recovery tools shows only while local state needs a repair.
   "setting-recovery-tools": ({ settingsPagesEnabled, recoveryToolsOffered }) =>
     settingsPagesEnabled !== true || recoveryToolsOffered === true,
   // The Hubs section toggle exists only while Hubs are on (hidden on every host, D48).
   "setting-hubs": () => GROUPS_ON,
-  // Only shown while the dev-only outcome-first transcript switch is on.
-  "setting-chat-work-density": () => readChatOutcomeFirstEnabled(),
   // Only the desktop app can keep the machine awake for remote access.
   "setting-stay-awake-for-remote-access": () =>
     typeof window !== "undefined" && Boolean(window.desktopBridge?.keepAwake),

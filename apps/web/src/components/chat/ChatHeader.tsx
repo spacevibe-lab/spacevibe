@@ -50,7 +50,6 @@ import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { SidebarHeaderNavigationControls } from "../SidebarHeaderNavigationControls";
 import ProjectScriptsControl, { type NewProjectScriptInput } from "../ProjectScriptsControl";
 import { Toggle } from "../ui/toggle";
-import { useChatOutcomeFirstEnabled, useWorkspaceTopBarEnabled } from "../../featureFlags";
 import { ShortcutKbd } from "../ui/kbd";
 import { useAppSettings } from "../../appSettings";
 import { useStore } from "../../store";
@@ -135,13 +134,10 @@ interface ChatHeaderProps {
   // Coordinator threads pass false — a hand-off copy would read as a second
   // coordinator, so the action itself is hidden rather than disabled.
   showHandoffAction?: boolean;
-  // Whether the selected project's actions render in the top bar. Off keeps them reachable
-  // from keybindings and the Environment panel's Actions section.
-  showHeaderActions?: boolean;
   gitCwd: string | null;
   diffTotals: RepoDiffTotals;
   showGitActions?: boolean;
-  /** A turn is running: Commit and Push wait for it (outcome-first dev switch). */
+  /** A turn is running: Commit and Push wait for it. */
   agentWorking?: boolean;
   /** Stops the running turn; offered by the "still working" toast. */
   onStopAgent?: () => void;
@@ -150,7 +146,7 @@ interface ChatHeaderProps {
   diffDisabledReason?: string | null;
   rightDockOpen?: boolean;
   onToggleRightDock?: () => void;
-  /** Top-bar terminal toggle (workspace redesign top bar, dev switch); mirrors ⌘J. */
+  /** Top-bar terminal toggle (workspace redesign top bar); mirrors ⌘J. */
   terminalToggle?: {
     open: boolean;
     onToggle: () => void;
@@ -165,7 +161,7 @@ interface ChatHeaderProps {
   projectPanel?: SurfacePanelToggleState | null;
   libraryPanel?: SurfacePanelToggleState | null;
   /**
-   * Environment opens as a right-panel tab (dev-only workspace right-panel switch): its header
+   * Environment opens as a right-panel tab (workspace right panel): its header
    * toggle leaves and its rate-limit dot moves to the right-panel toggle (D34). Hub and Library
    * keep their toggles while the Hubs question is open.
    */
@@ -504,7 +500,6 @@ export function ChatHeader({
   handoffDisabled,
   handoffActionTargets,
   showHandoffAction: showHandoffActionProp,
-  showHeaderActions: showHeaderActionsProp,
   gitCwd,
   diffTotals,
   showGitActions: showGitActionsProp,
@@ -540,19 +535,14 @@ export function ChatHeader({
   const hideSidebarControls = hideSidebarControlsProp ?? false;
   const hideHandoffControls = hideHandoffControlsProp ?? false;
   const showHandoffAction = showHandoffActionProp ?? true;
-  const showHeaderActions = showHeaderActionsProp ?? true;
   const minimalChrome = minimalChromeProp ?? false;
   const showGitActions = showGitActionsProp ?? true;
-  // Outcome-first (dev switch): fixed-width diff badge and git button, and Commit/Push
-  // wait for a running turn.
-  const outcomeFirst = useChatOutcomeFirstEnabled();
-  const gitAgentGate = outcomeFirst
-    ? {
-        fixedQuickActionWidth: true,
-        agentWorking: agentWorkingProp ?? false,
-        ...(onStopAgent ? { onStopAgent } : {}),
-      }
-    : {};
+  // Fixed-width diff badge and git button, and Commit/Push wait for a running turn.
+  const gitAgentGate = {
+    fixedQuickActionWidth: true,
+    agentWorking: agentWorkingProp ?? false,
+    ...(onStopAgent ? { onStopAgent } : {}),
+  };
   const showDiffToggle = showDiffToggleProp ?? true;
   const diffDisabledReason = diffDisabledReasonProp ?? null;
   const rightDockOpen = rightDockOpenProp ?? false;
@@ -560,11 +550,11 @@ export function ChatHeader({
   const isSidechat = isSidechatProp ?? false;
   const environment = environmentProp ?? null;
   const editorChatControls = editorChatControlsProp ?? null;
-  // Workspace redesign top bar (DESIGN.md section 9, dev switch): one row holding the title or
+  // Workspace redesign top bar (DESIGN.md section 9): one row holding the title or
   // the lineage row, the Git split button, the terminal toggle and the right-panel toggle.
   // Applies where the Environment panel exists, which holds the editor, usage and project
   // actions that leave the bar; the editor rail keeps its own header.
-  const workspaceTopBar = useWorkspaceTopBarEnabled() && environment !== null;
+  const workspaceTopBar = environment !== null;
   const terminalToggle = terminalToggleProp ?? null;
   const projectCrumb = workspaceTopBar ? null : (projectCrumbProp ?? null);
   const headerRef = useRef<HTMLDivElement>(null);
@@ -635,11 +625,11 @@ export function ChatHeader({
               <DiffStat
                 className={cn(
                   "font-system-ui text-ui-sm sm:text-ui-xs font-normal tracking-normal",
-                  outcomeFirst ? "w-28 justify-center" : null,
+                  "w-28 justify-center",
                 )}
                 insertions={diffAdditions}
                 deletions={diffDeletions}
-                short={outcomeFirst}
+                short
               />
             ) : null}
             <SurfaceChipIcon
@@ -872,7 +862,7 @@ export function ChatHeader({
       <div className="flex shrink-0 items-center gap-2 [-webkit-app-region:no-drag]">
         {workspaceTopBar ? (
           <>
-            {/* Under the right-panel switch Design and Environment open from the right panel's
+            {/* With the right panel, Design and Environment open from the right panel's
                 `+` menu instead (DESIGN.md section 9, Right panel): ChatView passes no canvas
                 handler then. */}
             {!minimalChrome && onOpenDesignCanvas ? (
@@ -991,7 +981,6 @@ export function ChatHeader({
         ) : null}
         {!workspaceTopBar &&
         !minimalChrome &&
-        showHeaderActions &&
         activeProjectScripts &&
         activeProjectScripts.length > 0 ? (
           <ProjectScriptsControl

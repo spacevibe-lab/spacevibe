@@ -1,5 +1,5 @@
 // FILE: TurnOutcomeCard.tsx
-// Purpose: The outcome-first transcript's per-turn blocks (dev switch): the outcome card a
+// Purpose: The outcome-first transcript's per-turn blocks: the outcome card a
 //          settled turn leads with, the one fixed-height row a running turn shows, and the
 //          "How it got there" / "Steps so far" fold that holds the turn's steps.
 // Layer: Web chat presentation component

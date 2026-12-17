@@ -164,8 +164,6 @@ export interface BranchToolbarProps {
   variant?: BranchSelectorVariant;
   // Keeps the Local/Worktree control visible while hiding Git-only branch UI for non-repo cwd.
   showBranchSelector?: boolean;
-  // The new-chat landing tray swaps the Local/Worktree picker for its own Worktree checkbox.
-  showEnvironmentPicker?: boolean;
   // Group-like containers bind the toolbar to one concrete local folder and
   // must not persist project/worktree metadata from branch selector actions.
   fixedLocalWorkspaceCwd?: string | null;
@@ -362,20 +360,14 @@ export default function BranchToolbar({
   onComposerFocusRequest,
   variant: variantProp,
   showBranchSelector: showBranchSelectorProp,
-  showEnvironmentPicker: showEnvironmentPickerProp,
   fixedLocalWorkspaceCwd,
 }: BranchToolbarProps) {
   const { t } = useTranslation();
-  const composerTiles = useComposerTiles();
 
   const handoffBusy = handoffBusyProp ?? false;
   const variant = variantProp ?? "toolbar";
   const showBranchSelector = showBranchSelectorProp ?? true;
-  const showEnvironmentPicker = showEnvironmentPickerProp ?? true;
   const isPanel = variant === "panel";
-  // The workspace composer reads branch first, then where the chat runs, and lays both
-  // tiles out in its own wrapping row.
-  const tiles = composerTiles && !isPanel;
   const setThreadWorkspaceAction = useStore((store) => store.setThreadWorkspace);
   const draftThread = useComposerDraftStore((store) => store.getDraftThread(threadId));
   const setDraftThreadContext = useComposerDraftStore((store) => store.setDraftThreadContext);
@@ -575,7 +567,7 @@ export default function BranchToolbar({
 
   if (!activeThreadId || !activeProject) return null;
 
-  const environmentControl = !showEnvironmentPicker ? null : showEnvPicker ? (
+  const environmentControl = showEnvPicker ? (
     <ComposerEnvironmentPicker
       environmentPresentation={environmentPresentation}
       onEnvModeChange={onEnvModeChange}
@@ -624,39 +616,19 @@ export default function BranchToolbar({
         label={environmentPresentation.shortLabel}
       />
     </div>
-  ) : tiles ? (
+  ) : (
     <span data-composer-run-in="" className={cn(COMPOSER_TILE_STATIC_CLASS_NAME, "shrink-0")}>
       <WorktreeGlyph className="size-3.5 text-muted-foreground" />
-      {environmentPresentation.shortLabel}
-    </span>
-  ) : (
-    <span className="inline-flex items-center gap-2 px-1.5 text-ui-sm font-normal text-muted-foreground">
-      <WorktreeGlyph className="size-3.5" />
       {environmentPresentation.shortLabel}
     </span>
   );
 
   return (
     <div
-      className={cn(
-        isPanel
-          ? "flex w-full flex-col gap-0.5"
-          : tiles
-            ? "contents"
-            : "mx-auto flex w-full items-center justify-between px-3 pb-1.5 pt-1",
-        !tiles && className,
-      )}
+      className={cn(isPanel ? "flex w-full flex-col gap-0.5" : "contents", isPanel && className)}
     >
-      <div
-        className={
-          isPanel
-            ? "flex flex-col gap-0.5"
-            : tiles
-              ? "contents"
-              : "flex w-full min-w-0 items-center gap-2"
-        }
-      >
-        {tiles ? null : environmentControl}
+      <div className={isPanel ? "flex flex-col gap-0.5" : "contents"}>
+        {isPanel ? environmentControl : null}
 
         {showBranchSelector ? (
           /* ChatView stays mounted while the route switches threads. Reset the selector's
@@ -678,7 +650,7 @@ export default function BranchToolbar({
             {...(onComposerFocusRequest ? { onComposerFocusRequest } : {})}
           />
         ) : null}
-        {tiles ? environmentControl : null}
+        {isPanel ? null : environmentControl}
       </div>
     </div>
   );

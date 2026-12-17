@@ -325,11 +325,7 @@ async function mountLiveTurn(earlier: TimelineEntry[] = []) {
   const list = document.querySelector<HTMLElement>("[data-chat-scroll-container]")!;
   const settle = async () => {
     await screen.rerender(view({ timelineEntries: [...earlier, ...turnEntries(true)] }));
-    await vi.waitUntil(() =>
-      [...document.querySelectorAll("button, span")].some((element) =>
-        element.textContent?.trim().startsWith("Worked for"),
-      ),
-    );
+    await vi.waitUntil(() => document.querySelector('[data-turn-steps-fold="settled"]') !== null);
     await new Promise((resolve) =>
       requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(resolve, 50))),
     );
@@ -337,8 +333,8 @@ async function mountLiveTurn(earlier: TimelineEntry[] = []) {
   return { frame, list, probes, settle };
 }
 
-// One reading block: Worked for, then the answer with the visual where it
-// placed it, inside the answer's own row.
+// One reading block: the answer with the visual where it placed it, inside the
+// answer's own row, then the settled steps fold at the turn's end.
 const paragraph = (text: string) =>
   [...document.querySelectorAll("p")].find((element) => element.textContent === text)!;
 
@@ -348,23 +344,21 @@ it("keeps a placed visual's page inside the answer when the turn settles", async
   frame.contentWindow!.postMessage({ set: 7 }, "*");
 
   await settle();
-  const header = [...document.querySelectorAll("button, span")].find((element) =>
-    element.textContent?.trim().startsWith("Worked for"),
-  )!;
+  const stepsFold = document.querySelector('[data-turn-steps-fold="settled"]')!;
 
   // Same frame and page, never reloaded: the value the reader set survives.
   expect(document.querySelector("iframe[data-inline-visual-frame]")).toBe(frame);
   frame.contentWindow!.postMessage({ ask: true }, "*");
   await expect.poll(() => probes.find((entry) => entry.probe === "value")?.value).toBe(7);
   expect(probes.filter((entry) => entry.probe === "visual-ready")).toHaveLength(1);
-  expect(header.getBoundingClientRect().bottom).toBeLessThanOrEqual(
-    paragraph(ANSWER_LEAD).getBoundingClientRect().top,
-  );
   expect(paragraph(ANSWER_LEAD).getBoundingClientRect().bottom).toBeLessThanOrEqual(
     frame.getBoundingClientRect().top,
   );
   expect(frame.getBoundingClientRect().bottom).toBeLessThanOrEqual(
     paragraph(ANSWER_TAIL).getBoundingClientRect().top,
+  );
+  expect(stepsFold.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+    paragraph(ANSWER_TAIL).getBoundingClientRect().bottom,
   );
   expect(frame.closest("[data-timeline-row-kind]")?.getAttribute("data-timeline-row-kind")).toBe(
     "message",

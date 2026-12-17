@@ -23,7 +23,6 @@ import {
 } from "../appNavigation";
 import { AppRailSlotProvider } from "../components/AppRail";
 import { AppShellTopStrip } from "../components/AppShellTopStrip";
-import { useWorkspaceSidebarEnabled } from "../featureFlags";
 import { SidebarLeadingControlsDock } from "../components/SidebarHeaderNavigationControls";
 import { resolveSelectableProviderInstanceId, useAppSettings } from "../appSettings";
 import { RecentViewSwitcher } from "../components/RecentViewSwitcher";
@@ -640,9 +639,6 @@ function ChatRouteLayout() {
     },
     [railHidesPanel, railPanelView, selectRailPanelItem],
   );
-  // Workspace redesign sidebar: the card runs to the window's top edge and holds its own
-  // header (window controls and toggle), so the strip over it goes away.
-  const workspaceSidebar = useWorkspaceSidebarEnabled();
   // ThreadSidebar portals its AppRail into this element, left of the panel.
   const [railSlot, setRailSlot] = useState<HTMLDivElement | null>(null);
   // The route column slides with the panel; the leading controls dock needs it to stay put.
@@ -712,25 +708,18 @@ function ChatRouteLayout() {
             // so the shell keeps no left column.
             sidebarElement
           ) : (
-            <div
-              className="relative flex min-h-0 shrink-0 flex-col"
-              data-workspace-sidebar={workspaceSidebar ? "on" : undefined}
-            >
-              {workspaceSidebar ? (
-                // The band above the card stays a window drag target, as the strip was.
-                <div aria-hidden className="drag-region absolute inset-x-0 top-0 h-2" />
-              ) : null}
-              {workspaceSidebar ? null : <AppShellTopStrip />}
+            <div className="relative flex min-h-0 shrink-0 flex-col" data-workspace-sidebar="on">
+              {/* The card runs to the window's top edge and holds its own header (window
+                  controls and toggle); the band above it stays a window drag target. */}
+              <div aria-hidden className="drag-region absolute inset-x-0 top-0 h-2" />
               <div className="flex min-h-0 flex-1">
                 <div ref={setRailSlot} className="flex shrink-0" />
                 <div className="app-rail-panel relative flex shrink-0 overflow-hidden [contain:paint]">
-                  {/* Redesign (D30): the strip becomes the card's own header, over the panel
-                      and outside its slide, so the docked toggle measures a box that holds still. */}
-                  {workspaceSidebar ? (
-                    <div className="workspace-sidebar-header absolute inset-x-0 top-0 z-10">
-                      <AppShellTopStrip />
-                    </div>
-                  ) : null}
+                  {/* D30: the strip is the card's own header, over the panel and outside its
+                      slide, so the docked toggle measures a box that holds still. */}
+                  <div className="workspace-sidebar-header absolute inset-x-0 top-0 z-10">
+                    <AppShellTopStrip />
+                  </div>
                   {sidebarElement}
                 </div>
               </div>

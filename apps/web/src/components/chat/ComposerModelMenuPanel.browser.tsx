@@ -5,7 +5,6 @@ import { page, userEvent } from "vitest/browser";
 import { describe, expect, it, vi } from "vitest";
 
 import { useComposerDraftStore } from "../../composerDraftStore";
-import { setFeatureFlagEnabled } from "../../featureFlags";
 import { STARRED_MODELS_STORAGE_KEY } from "../../lib/starredModels";
 import { isMacNavigatorPlatform } from "../../lib/utils";
 import {
@@ -26,35 +25,6 @@ import {
 import { type ProviderModelPickerInstance } from "./ProviderModelPicker";
 
 installModelMenuTestLifecycle();
-
-describe("model menu switch", () => {
-  it("renders the shipped list picker while the switch is off", async () => {
-    setFeatureFlagEnabled("workspace-model-menu", false);
-    const screen = await mountMenu();
-    try {
-      await expect.element(page.getByRole("searchbox", { name: "Search models" })).toBeVisible();
-      await expect.element(page.getByRole("button", { name: "Add providers" })).toBeVisible();
-      await expect.element(page.getByRole("slider", { name: "Reasoning effort" })).toBeVisible();
-      expect(menuRoot()).toBeNull();
-      expect(document.querySelector("[data-model-tile]")).toBeNull();
-      expect(document.querySelector("[data-effort-bar]")).toBeNull();
-      expect(page.getByRole("button", { name: "Add agent" }).elements()).toHaveLength(0);
-    } finally {
-      await screen.unmount();
-    }
-  });
-
-  it("swaps an open picker live when the switch flips", async () => {
-    const screen = await mountMenu();
-    try {
-      await vi.waitFor(() => expect(menuRoot()).not.toBeNull());
-      setFeatureFlagEnabled("workspace-model-menu", false);
-      await vi.waitFor(() => expect(menuRoot()).toBeNull());
-    } finally {
-      await screen.unmount();
-    }
-  });
-});
 
 describe("model menu rail", () => {
   it("lists Starred, one icon per agent and Add agent last", async () => {

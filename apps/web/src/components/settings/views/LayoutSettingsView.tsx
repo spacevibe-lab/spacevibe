@@ -14,7 +14,6 @@ import {
 } from "~/components/settings/SettingsPanelPrimitives";
 import { SelectItem } from "~/components/ui/select";
 import { SettingsPageBlock } from "~/components/settings/SettingsPageBlock";
-import { useWorkspaceTopBarEnabled } from "~/featureFlags";
 import { useTranslation } from "~/i18n";
 import { SETTINGS_TARGETS } from "~/settingsNavigation";
 import { settingsSectionBlockId } from "~/settingsPages";
@@ -43,9 +42,6 @@ export function LayoutSettingsView(
   const page = layout === "page";
   const { settings, defaults, updateSettings } = binding;
   const { t } = useTranslation();
-  // The new top bar has no Hand off or Project actions button, so on a page their switches
-  // go while it is on (workspace redesign D53); the old page keeps them.
-  const workspaceTopBar = useWorkspaceTopBarEnabled();
   const projectOrderRow = (
     <SettingsRow
       id="setting-project-order"
@@ -314,28 +310,6 @@ export function LayoutSettingsView(
       ariaLabel="settings:showOpenThreadsAsTabsInTheChatHeader"
     />
   );
-  const handOffRow = (
-    <BooleanSettingRow
-      {...binding}
-      id="setting-hand-off"
-      settingKey="showHeaderHandoff"
-      title="common:header_handOff"
-      description={page ? undefined : "settings:headerHandoffDescription"}
-      resetLabel="settings:headerHandoffReset"
-      ariaLabel="settings:headerHandoffLabel"
-    />
-  );
-  const projectActionsRow = (
-    <BooleanSettingRow
-      {...binding}
-      id="setting-project-actions"
-      settingKey="showHeaderActions"
-      title="workspace:projectActions"
-      description={page ? undefined : "settings:headerActionsDescription"}
-      resetLabel="settings:headerActionsReset"
-      ariaLabel="settings:headerActionsLabel"
-    />
-  );
   const openSimulatorRow = (
     <BooleanSettingRow
       {...binding}
@@ -369,8 +343,6 @@ export function LayoutSettingsView(
         <SettingsPageBlock page="appearance" block="chatHeader">
           <SettingsSection title="settings:appearance_chatHeader" divided={false}>
             {threadTabsRow}
-            {workspaceTopBar ? null : handOffRow}
-            {workspaceTopBar ? null : projectActionsRow}
           </SettingsSection>
         </SettingsPageBlock>
         <SettingsPageBlock
@@ -422,11 +394,7 @@ export function LayoutSettingsView(
         </SettingsSection>
       </div>
 
-      <SettingsSection title="settings:chatTopBar">
-        {threadTabsRow}
-        {handOffRow}
-        {projectActionsRow}
-      </SettingsSection>
+      <SettingsSection title="settings:chatTopBar">{threadTabsRow}</SettingsSection>
 
       <SettingsSection title="settings:layout_opensOnItsOwn">{openSimulatorRow}</SettingsSection>
     </div>

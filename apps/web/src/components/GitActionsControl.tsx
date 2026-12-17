@@ -125,7 +125,7 @@ interface GitActionsControlProps {
   // keyboard shortcut can trigger it without duplicating the action logic. Called with
   // `null` on unmount/dependency change so a stale trigger never lingers.
   onRegisterCommitAndPushTrigger?: ((trigger: (() => void) | null) => void) | undefined;
-  // Outcome-first header (dev switch): the labelled quick action keeps one 112px width
+  // Outcome-first header: the labelled quick action keeps one 112px width
   // whatever its label, so the controls beside it never move.
   fixedQuickActionWidth?: boolean;
   // A turn is running: Commit and Push wait for it. The button stays in place, disabled,

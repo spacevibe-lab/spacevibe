@@ -3,9 +3,9 @@ import type { SpaceVibeDesktopFlavor } from "@spacevibe/shared/desktopIdentity";
 import { useSyncExternalStore } from "react";
 
 /**
- * Whether the switches for work in progress (the workspace redesign, the outcome-first chat) can
- * turn on: in dev builds and in the local Canary app, which the owner uses to try `main`. Stable and
- * Beta keep them off whatever the stored flag says.
+ * Whether the switches for work in progress and the local debug switches can turn on: in dev
+ * builds and in the local Canary app, which the owner uses to try `main`. Stable and Beta keep them
+ * off whatever the stored flag says. A work-in-progress switch goes away at its cut-over.
  */
 export function areDevSwitchesAvailable(
   isDev: boolean,
@@ -44,13 +44,6 @@ export type ToggleFeatureFlagId =
   | "persist-action-failed-debug-toasts"
   | "pin-git-progress-toast-preview"
   | "show-debug-task-banner"
-  | "chat-outcome-first"
-  | "workspace-tokens"
-  | "workspace-top-bar"
-  | "workspace-right-panel"
-  | "workspace-sidebar"
-  | "workspace-model-menu"
-  | "workspace-composer"
   | "settings-pages";
 
 type FeatureFlagState = Record<ToggleFeatureFlagId, boolean>;
@@ -61,13 +54,6 @@ const DEFAULT_FEATURE_FLAG_STATE: FeatureFlagState = {
   "persist-action-failed-debug-toasts": false,
   "pin-git-progress-toast-preview": false,
   "show-debug-task-banner": false,
-  "chat-outcome-first": false,
-  "workspace-tokens": false,
-  "workspace-top-bar": false,
-  "workspace-right-panel": false,
-  "workspace-sidebar": false,
-  "workspace-model-menu": false,
-  "workspace-composer": false,
   "settings-pages": false,
 };
 
@@ -98,62 +84,6 @@ export const FEATURE_FLAGS: readonly FeatureFlag[] = [
     label: "Show debug task banner",
     description: "Render a local sample active task banner for UI testing.",
     defaultEnabled: DEFAULT_FEATURE_FLAG_STATE["show-debug-task-banner"],
-  },
-  {
-    id: "chat-outcome-first",
-    kind: "toggle",
-    label: "Outcome-first chat",
-    description:
-      "Lead each turn with what changed and whether checks passed. Dev and Canary builds only.",
-    defaultEnabled: DEFAULT_FEATURE_FLAG_STATE["chat-outcome-first"],
-  },
-  {
-    id: "workspace-tokens",
-    kind: "toggle",
-    label: "Workspace redesign tokens",
-    description:
-      "Dark colours and the 8, 12, 16 radius scale from the workspace redesign. Dev and Canary builds only.",
-    defaultEnabled: DEFAULT_FEATURE_FLAG_STATE["workspace-tokens"],
-  },
-  {
-    id: "workspace-top-bar",
-    kind: "toggle",
-    label: "Workspace redesign top bar",
-    description:
-      "Title or lineage row, Git split button, terminal and right panel toggles. Dev and Canary builds only.",
-    defaultEnabled: DEFAULT_FEATURE_FLAG_STATE["workspace-top-bar"],
-  },
-  {
-    id: "workspace-right-panel",
-    kind: "toggle",
-    label: "Workspace redesign right panel",
-    description:
-      "Environment, Design, Hub and Library as right panel tabs instead of header toggles. Dev and Canary builds only.",
-    defaultEnabled: DEFAULT_FEATURE_FLAG_STATE["workspace-right-panel"],
-  },
-  {
-    id: "workspace-sidebar",
-    kind: "toggle",
-    label: "Workspace redesign sidebar",
-    description:
-      "Search field, view row, two-line thread rows with status glyphs and footer navigation. Dev and Canary builds only.",
-    defaultEnabled: DEFAULT_FEATURE_FLAG_STATE["workspace-sidebar"],
-  },
-  {
-    id: "workspace-model-menu",
-    kind: "toggle",
-    label: "Workspace redesign model menu",
-    description:
-      "Agent rail, two-column model tiles and a segmented effort bar in the composer model menu. Dev and Canary builds only.",
-    defaultEnabled: DEFAULT_FEATURE_FLAG_STATE["workspace-model-menu"],
-  },
-  {
-    id: "workspace-composer",
-    kind: "toggle",
-    label: "Workspace redesign composer",
-    description:
-      "Tile controls, square send, context tiles under the card and the redesigned + menu. Dev and Canary builds only.",
-    defaultEnabled: DEFAULT_FEATURE_FLAG_STATE["workspace-composer"],
   },
   {
     id: "settings-pages",
@@ -193,34 +123,6 @@ function normalizeFeatureFlagState(value: unknown): FeatureFlagState {
       typeof record["show-debug-task-banner"] === "boolean"
         ? record["show-debug-task-banner"]
         : DEFAULT_FEATURE_FLAG_STATE["show-debug-task-banner"],
-    "chat-outcome-first":
-      typeof record["chat-outcome-first"] === "boolean"
-        ? record["chat-outcome-first"]
-        : DEFAULT_FEATURE_FLAG_STATE["chat-outcome-first"],
-    "workspace-tokens":
-      typeof record["workspace-tokens"] === "boolean"
-        ? record["workspace-tokens"]
-        : DEFAULT_FEATURE_FLAG_STATE["workspace-tokens"],
-    "workspace-top-bar":
-      typeof record["workspace-top-bar"] === "boolean"
-        ? record["workspace-top-bar"]
-        : DEFAULT_FEATURE_FLAG_STATE["workspace-top-bar"],
-    "workspace-right-panel":
-      typeof record["workspace-right-panel"] === "boolean"
-        ? record["workspace-right-panel"]
-        : DEFAULT_FEATURE_FLAG_STATE["workspace-right-panel"],
-    "workspace-sidebar":
-      typeof record["workspace-sidebar"] === "boolean"
-        ? record["workspace-sidebar"]
-        : DEFAULT_FEATURE_FLAG_STATE["workspace-sidebar"],
-    "workspace-model-menu":
-      typeof record["workspace-model-menu"] === "boolean"
-        ? record["workspace-model-menu"]
-        : DEFAULT_FEATURE_FLAG_STATE["workspace-model-menu"],
-    "workspace-composer":
-      typeof record["workspace-composer"] === "boolean"
-        ? record["workspace-composer"]
-        : DEFAULT_FEATURE_FLAG_STATE["workspace-composer"],
     "settings-pages":
       typeof record["settings-pages"] === "boolean"
         ? record["settings-pages"]
@@ -306,133 +208,6 @@ export function useFeatureFlags(): FeatureFlagState {
     readFeatureFlagState,
     () => DEFAULT_FEATURE_FLAG_STATE,
   );
-}
-
-/**
- * The outcome-first chat transcript is built behind this switch. It is off
- * outside dev and Canary builds whatever the stored flag says, so Stable and Beta keep
- * the current transcript until the cut-over removes the switch.
- */
-export function isChatOutcomeFirstEnabled(
-  values: Pick<FeatureFlagState, "chat-outcome-first">,
-  isDev: boolean = DEV_SWITCHES_AVAILABLE,
-): boolean {
-  return isDev && values["chat-outcome-first"];
-}
-
-export function useChatOutcomeFirstEnabled(): boolean {
-  return isChatOutcomeFirstEnabled(useFeatureFlags());
-}
-
-/** Non-hook read for places outside React render (settings search filters). */
-export function readChatOutcomeFirstEnabled(): boolean {
-  return isChatOutcomeFirstEnabled(readFeatureFlagState());
-}
-
-/**
- * The workspace redesign's dark tokens and radius scale (DESIGN.md section 9) are built behind
- * this switch. Like `chat-outcome-first`, it is off outside dev and Canary builds whatever the stored flag
- * says, so Stable and Beta keep the shipped tokens until the cut-over removes the switch.
- */
-export function isWorkspaceTokensEnabled(
-  values: Pick<FeatureFlagState, "workspace-tokens">,
-  isDev: boolean = DEV_SWITCHES_AVAILABLE,
-): boolean {
-  return isDev && values["workspace-tokens"];
-}
-
-export function useWorkspaceTokensEnabled(): boolean {
-  return isWorkspaceTokensEnabled(useFeatureFlags());
-}
-
-/** Non-hook read for the theme applier, which runs outside React render. */
-export function readWorkspaceTokensEnabled(): boolean {
-  return isWorkspaceTokensEnabled(readFeatureFlagState());
-}
-
-/**
- * The workspace redesign's top bar (DESIGN.md section 9) is built behind this switch, off
- * outside dev and Canary builds whatever the stored flag says.
- */
-export function isWorkspaceTopBarEnabled(
-  values: Pick<FeatureFlagState, "workspace-top-bar">,
-  isDev: boolean = DEV_SWITCHES_AVAILABLE,
-): boolean {
-  return isDev && values["workspace-top-bar"];
-}
-
-export function useWorkspaceTopBarEnabled(): boolean {
-  return isWorkspaceTopBarEnabled(useFeatureFlags());
-}
-
-/** Non-hook read for settings defaults, which resolve outside React render. */
-export function readWorkspaceTopBarEnabled(): boolean {
-  return isWorkspaceTopBarEnabled(readFeatureFlagState());
-}
-
-/**
- * The workspace redesign's right panel tabs (DESIGN.md section 9) are built behind this switch,
- * off outside dev and Canary builds whatever the stored flag says.
- */
-export function isWorkspaceRightPanelEnabled(
-  values: Pick<FeatureFlagState, "workspace-right-panel">,
-  isDev: boolean = DEV_SWITCHES_AVAILABLE,
-): boolean {
-  return isDev && values["workspace-right-panel"];
-}
-
-export function useWorkspaceRightPanelEnabled(): boolean {
-  return isWorkspaceRightPanelEnabled(useFeatureFlags());
-}
-
-/** Non-hook read for the dock store's rehydrate, which runs outside React render. */
-export function readWorkspaceRightPanelEnabled(): boolean {
-  return isWorkspaceRightPanelEnabled(readFeatureFlagState());
-}
-
-/**
- * The workspace redesign's sidebar (DESIGN.md section 9) is built behind this switch, off
- * outside dev and Canary builds whatever the stored flag says.
- */
-export function isWorkspaceSidebarEnabled(
-  values: Pick<FeatureFlagState, "workspace-sidebar">,
-  isDev: boolean = DEV_SWITCHES_AVAILABLE,
-): boolean {
-  return isDev && values["workspace-sidebar"];
-}
-
-export function useWorkspaceSidebarEnabled(): boolean {
-  return isWorkspaceSidebarEnabled(useFeatureFlags());
-}
-
-/**
- * The workspace redesign's composer model menu is built behind this switch, off outside dev
- * and Canary builds whatever the stored flag says.
- */
-export function isWorkspaceModelMenuEnabled(
-  values: Pick<FeatureFlagState, "workspace-model-menu">,
-  isDev: boolean = DEV_SWITCHES_AVAILABLE,
-): boolean {
-  return isDev && values["workspace-model-menu"];
-}
-
-export function useWorkspaceModelMenuEnabled(): boolean {
-  return isWorkspaceModelMenuEnabled(useFeatureFlags());
-}
-
-/**
- * The workspace redesign's composer (DESIGN.md section 9) is built behind this switch, off
- * outside dev and Canary builds whatever the stored flag says.
- */
-export function isWorkspaceComposerEnabled(
-  values: Pick<FeatureFlagState, "workspace-composer">,
-  isDev: boolean = DEV_SWITCHES_AVAILABLE,
-): boolean {
-  return isDev && values["workspace-composer"];
-}
-
-export function useWorkspaceComposerEnabled(): boolean {
-  return isWorkspaceComposerEnabled(useFeatureFlags());
 }
 
 export function isSettingsPagesEnabled(

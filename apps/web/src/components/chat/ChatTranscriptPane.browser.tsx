@@ -289,9 +289,10 @@ describe("ChatTranscriptPane", () => {
         .poll(() => screen.container.querySelector('[data-user-message-clamp="true"]') !== null)
         .toBe(true);
 
-      // Below the first-paint character hint, but enough words to overflow a
-      // narrow pane. Clear a stale fade on widening and remeasure font changes.
-      const wrappingText = "word ".repeat(90);
+      // Below the first-paint character hint (300 characters at the prompt's six-line
+      // clamp), but enough words to overflow a narrow pane. Clear a stale fade on
+      // widening and remeasure font changes.
+      const wrappingText = "word ".repeat(58);
       await screen.rerender(transcript(wrappingText));
       const overflowToggle = () =>
         screen.container.querySelector(`button[aria-controls="${clamp.id}"]`);

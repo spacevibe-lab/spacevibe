@@ -1259,8 +1259,6 @@ export function deriveMessagesTimelineRows(input: {
   worktreeSetup: WorktreeSetupSnapshot | null;
   worktreeSetupOpen: boolean;
   activeTurnInProgress?: boolean;
-  // User setting: false keeps every finished turn expanded.
-  collapseFinishedTurns?: boolean;
   activeTurnId?: TurnId | null | undefined;
   activeTurnStartedAt: string | null;
   turnDiffSummaryByAssistantMessageId: ReadonlyMap<MessageId, TurnDiffSummary>;
@@ -1559,7 +1557,6 @@ export function deriveMessagesTimelineRows(input: {
   if (input.conversationOnly !== true) {
     collapseSettledTurns(nextRows, {
       terminalAssistantMessageIds,
-      collapseWork: input.collapseFinishedTurns !== false,
       // A turn folds when the agent's own turn ends. Background subagents that
       // outlive it fold too; live ones stay at the end of the answer.
       activeTurnInProgress: input.activeTurnInProgress ?? false,
@@ -1801,7 +1798,6 @@ function collapseSettledTurns(
   rows: MessagesTimelineRow[],
   options: {
     terminalAssistantMessageIds: ReadonlySet<string>;
-    collapseWork: boolean;
     activeTurnInProgress: boolean;
     activeTurnId: TurnId | null;
     activeResponseStartedAt: string | null;
@@ -2046,41 +2042,29 @@ function collapseSettledTurns(
       });
       // Keep the wake's details available in Worked without duplicating a
       // completed notification between the two genuine final answers.
-      if (options.collapseWork) {
-        collapsedItems.unshift(
-          ...consumedWakeEntries.map((entry) => ({ kind: "work" as const, id: entry.id, entry })),
-        );
-      }
+      collapsedItems.unshift(
+        ...consumedWakeEntries.map((entry) => ({ kind: "work" as const, id: entry.id, entry })),
+      );
     }
 
     if (connectorProposalIds.length > 0) {
       row.connectorProposalIds = [...new Set(connectorProposalIds.toReversed())];
     }
 
-    if (!options.collapseWork) {
-      const firstAssistant = foldIndices
-        .map((index) => rows[index]!)
-        .find(
-          (candidate) => candidate.kind === "message" && candidate.message.role === "assistant",
-        );
-      if (firstAssistant?.kind === "message") firstAssistant.turnHeader = header;
-      else row.turnHeader = header;
-    } else {
-      row.turnHeader = header;
-      if (firstKeptVisual) {
-        // The header opens the whole response; kept visuals belong to the answer
-        // below it. Their row renders it, so a live frame never changes parent.
-        row.turnHeaderRowId = firstKeptVisual.id;
-        firstKeptVisual.turnHeaderSource = row;
-      }
-      if (collapsedItems.length > 0) {
-        row.collapsedTurnItems = collapsedItems;
-        delete row.leadingWorkEntries;
-        delete row.leadingWorkGroupId;
-        delete row.inlineWorkEntries;
-        delete row.inlineWorkGroupId;
-        recapIndices.push(...foldIndices);
-      }
+    row.turnHeader = header;
+    if (firstKeptVisual) {
+      // The header opens the whole response; kept visuals belong to the answer
+      // below it. Their row renders it, so a live frame never changes parent.
+      row.turnHeaderRowId = firstKeptVisual.id;
+      firstKeptVisual.turnHeaderSource = row;
+    }
+    if (collapsedItems.length > 0) {
+      row.collapsedTurnItems = collapsedItems;
+      delete row.leadingWorkEntries;
+      delete row.leadingWorkGroupId;
+      delete row.inlineWorkEntries;
+      delete row.inlineWorkGroupId;
+      recapIndices.push(...foldIndices);
     }
 
     for (const index of recapIndices.toSorted((a, b) => b - a)) {

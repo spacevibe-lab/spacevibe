@@ -535,8 +535,6 @@ interface ComposerPromptEditorProps {
   prediction?: string | null | undefined;
   ariaLabel?: string | undefined;
   className?: string;
-  /** One-line field for the single-row composer: one line tall, placeholder truncated. */
-  singleLine?: boolean;
   onRemoveTerminalContext: (contextId: string) => void;
   /**
    * Invoked when a sufficiently large text paste should collapse into an attachment
@@ -958,7 +956,6 @@ function ComposerPromptEditorInner({
   prediction,
   ariaLabel,
   className,
-  singleLine,
   onRemoveTerminalContext,
   onCollapsePastedText,
   onChange,
@@ -1247,7 +1244,6 @@ function ComposerPromptEditorInner({
                 COMPOSER_EDITOR_TYPOGRAPHY_CLASS_NAME,
                 COMPOSER_EDITOR_MIN_HEIGHT_CLASS_NAME,
                 COMPOSER_EDITOR_CONTENT_RESET_CLASS_NAME,
-                singleLine && "min-h-[1lh]",
                 prediction && "col-start-1 row-start-1",
                 className,
               )}
@@ -1262,7 +1258,6 @@ function ComposerPromptEditorInner({
             terminalContexts.length > 0 ? null : prediction ? (
               <ComposerPredictionGhost
                 suggestion={prediction}
-                layoutKey={singleLine ? "row" : "block"}
                 className="col-start-1 row-start-1 self-start"
               />
             ) : (
@@ -1271,7 +1266,6 @@ function ComposerPromptEditorInner({
                   "pointer-events-none absolute inset-0",
                   COMPOSER_PLACEHOLDER_TEXT_CLASS_NAME,
                   COMPOSER_EDITOR_TYPOGRAPHY_CLASS_NAME,
-                  singleLine && "truncate",
                 )}
                 dir="auto"
                 data-testid="composer-placeholder"
@@ -1314,7 +1308,6 @@ export const ComposerPromptEditor = forwardRef<
     prediction,
     ariaLabel,
     className,
-    singleLine,
     onRemoveTerminalContext,
     onCollapsePastedText,
     onChange,
@@ -1362,7 +1355,6 @@ export const ComposerPromptEditor = forwardRef<
         {...(onCollapsePastedText ? { onCollapsePastedText } : {})}
         {...(onCommandKeyDown ? { onCommandKeyDown } : {})}
         {...(className ? { className } : {})}
-        {...(singleLine ? { singleLine } : {})}
       />
     </LexicalComposer>
   );

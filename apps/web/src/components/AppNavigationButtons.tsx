@@ -1,13 +1,11 @@
 // FILE: AppNavigationButtons.tsx
-// Purpose: Renders Electron-only browser-style route back/forward controls. Dev web builds
-//          show them too while the workspace top bar switch is on, so the redesign can be
-//          reviewed on localhost; Stable and Beta web builds never do.
+// Purpose: Renders Electron-only browser-style route back/forward controls. Plain web builds
+//          leave them to the browser's own back and forward.
 // Layer: Shared web shell chrome
 // Depends on: appNavigation history helpers, header Button/Tooltip primitives
 
 import { ArrowLeftIcon, ArrowRightIcon } from "~/lib/icons";
 import { goBackInAppHistory, goForwardInAppHistory, useAppNavigationState } from "~/appNavigation";
-import { useWorkspaceTopBarEnabled } from "~/featureFlags";
 import { isDesktopPresentation } from "~/lib/hosts/workspacePresentation";
 import { cn, isMacNavigatorPlatform } from "~/lib/utils";
 import { Button } from "./ui/button";
@@ -18,13 +16,11 @@ export function AppNavigationButtons({ className }: { className?: string }) {
   const { t } = useTranslation();
 
   const { canGoBack, canGoForward } = useAppNavigationState();
-  // Off outside dev builds whatever the stored flag says (isWorkspaceTopBarEnabled).
-  const workspaceTopBar = useWorkspaceTopBarEnabled();
   const isMac = isMacNavigatorPlatform();
   const backShortcutLabel = isMac ? "⌘[" : t("common:altLeft");
   const forwardShortcutLabel = isMac ? "⌘]" : t("common:altRight");
 
-  if (!isDesktopPresentation && !workspaceTopBar) {
+  if (!isDesktopPresentation) {
     return null;
   }
 

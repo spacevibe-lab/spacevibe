@@ -305,7 +305,7 @@ export function modelPickerShortcutRowIndex(event: {
   return Number(event.key) - 1;
 }
 
-// ── Model menu (dev-only `workspace-model-menu` switch) ──────────────────────────────
+// ── Model menu ───────────────────────────────────────────────────────────────────────
 
 /** Who trains a model, as far as its id and name tell. Drives the logo before its name. */
 export type ModelMakerId =

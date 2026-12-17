@@ -19,7 +19,7 @@ import { cn } from "~/lib/utils";
 import { type ProviderOptions } from "../../providerModelOptions";
 import { MenuRadioGroup, MenuRadioItem, MenuSub, MenuSubTrigger } from "../ui/menu";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
-import { ComposerEffortSliderCard, ComposerEffortStepBar } from "./ComposerEffortSliderCard";
+import { ComposerEffortStepBar } from "./ComposerEffortStepBar";
 import { resolveModelMenuEffortBar } from "./ComposerModelPicker.logic";
 import { ComposerPickerMenuSubPopup } from "./ComposerPickerMenuPopup";
 import { ComposerUltrafastMenu } from "./ComposerUltrafastMenu";
@@ -35,10 +35,8 @@ import { defaultAgentForProvider, getAgentOptions, getSelectedAgentValue } from 
 import { useComposerTraitCommit } from "./useComposerTraitCommit";
 import { useTranslation } from "~/i18n";
 
-// Footer row "<Trait> ……… <value> ›" opening a radio submenu. Picking a value closes
-// only the submenu, so the user can compose model + traits and then star the result.
-// "bar" is the redesigned model menu: Fast, a segmented effort bar and reset on one row.
-export type ComposerEffortControl = "menu" | "slider" | "bar";
+// The model menu footer: Fast, a segmented effort bar and reset on one row, then one
+// "<Trait> ……… <value> ›" radio submenu per remaining control.
 
 const BAR_BUTTON_CLASS_NAME =
   "relative flex h-7 shrink-0 cursor-pointer items-center justify-center gap-1 rounded-md px-2 text-ui text-[var(--color-text-foreground-secondary)] outline-none transition-colors hover:bg-row-hover hover:text-foreground focus-visible:ring-2 focus-visible:ring-[color:var(--color-border-focus)] focus-visible:ring-inset data-popup-open:bg-row-hover disabled:pointer-events-none disabled:opacity-40 @max-[26rem]/model-menu:px-1 pointer-coarse:h-11 pointer-coarse:min-w-11";
@@ -109,8 +107,6 @@ export function ComposerModelPickerTraitRows(props: {
   modelOptions: ProviderOptions | undefined;
   prompt: string;
   onPromptChange: (prompt: string) => void;
-  // "slider" uses the stepped effort card and its binary Fast toggle.
-  effortControl: ComposerEffortControl;
   fastModeNotice?: FastModeNotice | null | undefined;
 }) {
   const { t } = useTranslation();
@@ -137,10 +133,7 @@ export function ComposerModelPickerTraitRows(props: {
   const contextWindowTraitId = selection.contextWindowDescriptor?.id ?? "contextWindow";
   const contextWindowValue = selection.contextWindow ?? selection.defaultContextWindow ?? "";
 
-  const usesBar = props.effortControl === "bar";
-  const compact = usesBar;
-  const effortBar = usesBar ? resolveModelMenuEffortBar(provider, selection) : null;
-  const usesEffortSlider = props.effortControl === "slider" && selection.effortLevels.length > 0;
+  const effortBar = resolveModelMenuEffortBar(provider, selection);
   // Only a requested fast mode can be refused; otherwise there is nothing to explain.
   const fastModeNotice = showsComposerFastModeBadge(selection) ? props.fastModeNotice : null;
 
@@ -149,7 +142,7 @@ export function ComposerModelPickerTraitRows(props: {
     rows.push(
       <TraitRow
         key="thinking"
-        compact={compact}
+        compact
         label={t("chat:timeline_thinking")}
         value={selection.thinkingEnabled ? "on" : "off"}
         valueLabel={
@@ -169,7 +162,7 @@ export function ComposerModelPickerTraitRows(props: {
     rows.push(
       <TraitRow
         key="context"
-        compact={compact}
+        compact
         label={selection.contextWindowDescriptor?.label ?? t("chat:traitsPicker_context")}
         value={contextWindowValue}
         valueLabel={
@@ -185,11 +178,11 @@ export function ComposerModelPickerTraitRows(props: {
       />,
     );
   }
-  if (selection.effortLevels.length > 0 && !usesEffortSlider && effortBar === null) {
+  if (selection.effortLevels.length > 0 && effortBar === null) {
     rows.push(
       <TraitRow
         key="effort"
-        compact={compact}
+        compact
         label={
           provider === "opencode" ? t("chat:traitsPicker_variant") : t("chat:traitsPicker_effort")
         }
@@ -214,41 +207,11 @@ export function ComposerModelPickerTraitRows(props: {
       />,
     );
   }
-  if (usesBar) {
-    // Speed is the labelled control beside the effort bar.
-  } else if (selection.supportsUltrafastMode && !usesEffortSlider) {
-    rows.push(
-      <ComposerUltrafastMenu
-        key="speed"
-        selection={selection}
-        runtimeModel={props.runtimeModel}
-        onChange={commitTrait}
-      />,
-    );
-  } else if (supportsComposerFastModeControl(selection) && !usesEffortSlider) {
-    rows.push(
-      <TraitRow
-        key="speed"
-        label={t("chat:traitsPicker_speed")}
-        value={selection.fastModeEnabled ? "on" : "off"}
-        valueLabel={
-          selection.fastModeEnabled
-            ? (fastModeNotice?.label ?? t("chat:traitsPicker_fast"))
-            : t("chat:standard")
-        }
-        options={[
-          { value: "off", label: t("chat:standard"), isDefault: true },
-          { value: "on", label: t("chat:traitsPicker_fast") },
-        ]}
-        onValueChange={(value) => commitTrait({ fastMode: value === "on" })}
-      />,
-    );
-  }
   if (agentOptions.length > 0 && defaultAgent !== null) {
     rows.push(
       <TraitRow
         key="agent"
-        compact={compact}
+        compact
         label={t("chat:traitsPicker_agent")}
         value={selectedAgent}
         valueLabel={
@@ -267,122 +230,95 @@ export function ComposerModelPickerTraitRows(props: {
     );
   }
 
-  if (usesBar) {
-    const supportsFastMode = supportsComposerFastModeControl(selection);
-    const speedControl = selection.supportsUltrafastMode ? (
-      <ComposerUltrafastMenu
-        labelled={{
-          className: BAR_BUTTON_CLASS_NAME,
-          activeClassName: BAR_BUTTON_ACTIVE_CLASS_NAME,
-        }}
-        selection={selection}
-        runtimeModel={props.runtimeModel}
-        onChange={commitTrait}
-      />
-    ) : supportsFastMode ? (
-      <FastToggle
-        enabled={selection.fastModeEnabled}
-        notice={fastModeNotice}
-        onToggle={() => commitTrait({ fastMode: !selection.fastModeEnabled })}
-      />
-    ) : null;
-    if (rows.length === 0 && speedControl === null && effortBar === null) return null;
+  const supportsFastMode = supportsComposerFastModeControl(selection);
+  const speedControl = selection.supportsUltrafastMode ? (
+    <ComposerUltrafastMenu
+      labelled={{
+        className: BAR_BUTTON_CLASS_NAME,
+        activeClassName: BAR_BUTTON_ACTIVE_CLASS_NAME,
+      }}
+      selection={selection}
+      runtimeModel={props.runtimeModel}
+      onChange={commitTrait}
+    />
+  ) : supportsFastMode ? (
+    <FastToggle
+      enabled={selection.fastModeEnabled}
+      notice={fastModeNotice}
+      onToggle={() => commitTrait({ fastMode: !selection.fastModeEnabled })}
+    />
+  ) : null;
+  if (rows.length === 0 && speedControl === null && effortBar === null) return null;
 
-    const { effort, defaultEffort, ultrathinkPromptControlled } = selection;
-    const effortIsDefault = ultrathinkPromptControlled || effort === defaultEffort;
-    const speedIsDefault = !selection.fastModeEnabled && !selection.ultrafastModeEnabled;
-    const reset = () => {
-      const effortPlan =
-        defaultEffort && !effortIsDefault
-          ? planComposerEffortChange({ provider, selection, prompt, value: defaultEffort })
-          : null;
-      commitTrait({
-        ...(effortPlan?.kind === "options" ? effortPlan.patch : {}),
-        ...(!speedIsDefault ? { fastMode: false } : {}),
-      });
-    };
-    return (
-      <div data-model-menu-region="footer" className="flex flex-col gap-1">
-        {effortBar ? (
-          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 @max-[26rem]/model-menu:gap-x-1">
-            {/* Without a speed control the bar stays centred against reset. */}
-            {speedControl ?? <span aria-hidden="true" className="size-7 shrink-0" />}
-            <div className="flex flex-1 justify-center">
-              <ComposerEffortStepBar
-                bar={effortBar}
-                promptInjectedValues={selection.promptInjectedValues}
-                onSelect={(value) => {
-                  const plan = planComposerEffortChange({ provider, selection, prompt, value });
-                  if (!plan) return;
-                  if (plan.kind === "prompt") {
-                    props.onPromptChange(plan.prompt);
-                    return;
-                  }
-                  commitTrait(plan.patch);
-                }}
-              />
-            </div>
-            <Tooltip>
-              <TooltipTrigger
-                render={
-                  <button
-                    type="button"
-                    aria-label={t("chat:resetEffortAndSpeed")}
-                    disabled={effortIsDefault && speedIsDefault}
-                    className={cn(
-                      BAR_BUTTON_CLASS_NAME,
-                      "ml-auto w-7 px-0 @max-[26rem]/model-menu:px-0",
-                    )}
-                    onClick={reset}
-                  />
-                }
-              >
-                <ResetIcon aria-hidden="true" className="size-3.5" />
-              </TooltipTrigger>
-              <TooltipPopup side="top" variant="picker">
-                {t("chat:resetToDefaults")}
-              </TooltipPopup>
-            </Tooltip>
-          </div>
-        ) : speedControl ? (
-          <div className="flex">{speedControl}</div>
-        ) : null}
-        {ultrathinkPromptControlled && selection.effortLevels.length > 0 ? (
-          <p className="px-2 text-ui-sm leading-snug text-[var(--color-text-foreground-secondary)]">
-            {t("chat:traitsPicker_removeUltrathink")}
-          </p>
-        ) : null}
-        {rows.length > 0 ? <div className="flex flex-col gap-px">{rows}</div> : null}
-        {fastModeNotice ? (
-          <p className="px-2 text-ui-sm leading-snug text-[var(--color-text-foreground-secondary)]">
-            {fastModeNotice.detail}
-          </p>
-        ) : null}
-      </div>
-    );
-  }
-
-  if (rows.length === 0 && !usesEffortSlider) return null;
+  const { effort, defaultEffort, ultrathinkPromptControlled } = selection;
+  const effortIsDefault = ultrathinkPromptControlled || effort === defaultEffort;
+  const speedIsDefault = !selection.fastModeEnabled && !selection.ultrafastModeEnabled;
+  const reset = () => {
+    const effortPlan =
+      defaultEffort && !effortIsDefault
+        ? planComposerEffortChange({ provider, selection, prompt, value: defaultEffort })
+        : null;
+    commitTrait({
+      ...(effortPlan?.kind === "options" ? effortPlan.patch : {}),
+      ...(!speedIsDefault ? { fastMode: false } : {}),
+    });
+  };
   return (
-    <div className="flex flex-col gap-px border-t border-border p-1">
-      {usesEffortSlider ? (
-        <ComposerEffortSliderCard
-          provider={provider}
-          providerInstanceId={props.providerInstanceId}
-          threadId={threadId}
-          model={model}
-          runtimeModel={props.runtimeModel}
-          modelOptions={modelOptions}
-          prompt={prompt}
-          onPromptChange={props.onPromptChange}
-          fastModeNotice={fastModeNotice}
-        />
-      ) : null}
-      {rows}
-      {fastModeNotice ? (
-        <div className="px-2 pt-1 pb-1.5 text-[var(--color-text-foreground-tertiary)] text-ui-sm leading-snug">
-          {fastModeNotice.detail}
+    <div data-model-menu-region="footer" className="flex flex-col gap-1">
+      {effortBar ? (
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 @max-[26rem]/model-menu:gap-x-1">
+          {/* Without a speed control the bar stays centred against reset. */}
+          {speedControl ?? <span aria-hidden="true" className="size-7 shrink-0" />}
+          <div className="flex flex-1 justify-center">
+            <ComposerEffortStepBar
+              bar={effortBar}
+              promptInjectedValues={selection.promptInjectedValues}
+              onSelect={(value) => {
+                const plan = planComposerEffortChange({ provider, selection, prompt, value });
+                if (!plan) return;
+                if (plan.kind === "prompt") {
+                  props.onPromptChange(plan.prompt);
+                  return;
+                }
+                commitTrait(plan.patch);
+              }}
+            />
+          </div>
+          <Tooltip>
+            <TooltipTrigger
+              render={
+                <button
+                  type="button"
+                  aria-label={t("chat:resetEffortAndSpeed")}
+                  disabled={effortIsDefault && speedIsDefault}
+                  className={cn(
+                    BAR_BUTTON_CLASS_NAME,
+                    "ml-auto w-7 px-0 @max-[26rem]/model-menu:px-0",
+                  )}
+                  onClick={reset}
+                />
+              }
+            >
+              <ResetIcon aria-hidden="true" className="size-3.5" />
+            </TooltipTrigger>
+            <TooltipPopup side="top" variant="picker">
+              {t("chat:resetToDefaults")}
+            </TooltipPopup>
+          </Tooltip>
         </div>
+      ) : speedControl ? (
+        <div className="flex">{speedControl}</div>
+      ) : null}
+      {ultrathinkPromptControlled && selection.effortLevels.length > 0 ? (
+        <p className="px-2 text-ui-sm leading-snug text-[var(--color-text-foreground-secondary)]">
+          {t("chat:traitsPicker_removeUltrathink")}
+        </p>
+      ) : null}
+      {rows.length > 0 ? <div className="flex flex-col gap-px">{rows}</div> : null}
+      {fastModeNotice ? (
+        <p className="px-2 text-ui-sm leading-snug text-[var(--color-text-foreground-secondary)]">
+          {fastModeNotice.detail}
+        </p>
       ) : null}
     </div>
   );

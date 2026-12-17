@@ -188,7 +188,7 @@ const NEEDS_YOU_TONE_CLASS_NAME = "text-thread-status-needs-you";
 const WORKING_TONE_CLASS_NAME = "text-thread-status-working";
 
 /**
- * The workspace redesign's status glyph (D21, `workspace-sidebar` switch): one 12px glyph per
+ * The workspace redesign's status glyph (D21): one 12px glyph per
  * row whose shape names the state, so no state relies on colour alone. Needs you: shield,
  * speech bubble with a question mark, clipboard list, clock. Working: the shipped spinner and
  * dashed ring. Done and unread: the circle-check outline. The state name is the tooltip and

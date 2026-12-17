@@ -486,7 +486,11 @@ describe("SpaceVibe preset", () => {
     expect(measureContrastRatio(c.primaryHover, c.primaryForeground)).toBeGreaterThanOrEqual(
       c.minContrast,
     );
-    expect(variables["--border"]).toMatch(/, 0\.1\)$/);
+    if (c.variant === "dark") {
+      expect(variables["--border"]).toBe("#262626");
+    } else {
+      expect(variables["--border"]).toMatch(/, 0\.1\)$/);
+    }
   });
 
   it.each([
@@ -832,14 +836,11 @@ function redChannel(hex: string | undefined): number {
 describe("workspace redesign tokens", () => {
   const build = (
     variant: "dark" | "light",
-    workspaceTokens: boolean,
     state: typeof DEFAULT_THEME_STATE = DEFAULT_THEME_STATE,
-  ) =>
-    buildThemeCssVariables(resolveThemePack(state, variant), variant, { workspaceTokens })
-      .variables;
+  ) => buildThemeCssVariables(resolveThemePack(state, variant), variant).variables;
 
-  it("sets the section 9 dark values on the SpaceVibe preset when the switch is on", () => {
-    const variables = build("dark", true);
+  it("sets the section 9 dark values on the SpaceVibe preset", () => {
+    const variables = build("dark");
     expect(variables["--border"]).toBe("#262626");
     expect(variables["--color-border"]).toBe("#262626");
     expect(variables["--sidebar-border"]).toBe("#262626");
@@ -853,39 +854,16 @@ describe("workspace redesign tokens", () => {
     expect(variables["--terminal-surface"]).toBe("#171717");
   });
 
-  it("changes nothing with the switch off", () => {
-    const off = build("dark", false);
-    expect(off).toEqual(
-      buildThemeCssVariables(resolveThemePack(DEFAULT_THEME_STATE, "dark"), "dark").variables,
-    );
-    expect(off["--row-hover"]).toBe("");
-    expect(off["--open-item"]).toBe("");
-    expect(off["--terminal-surface"]).toBe("");
-  });
-
   it("reports whether the redesign values applied, which scopes the radius scale", () => {
-    const flag = (variant: "dark" | "light", on: boolean, state = DEFAULT_THEME_STATE) =>
-      buildThemeCssVariables(resolveThemePack(state, variant), variant, { workspaceTokens: on })
-        .workspaceTokens;
-    expect(flag("dark", true)).toBe(true);
-    expect(flag("dark", false)).toBe(false);
-    expect(flag("light", true)).toBe(false);
-    expect(flag("dark", true, setThemeCodeThemeId(DEFAULT_THEME_STATE, "dark", "linear"))).toBe(
-      false,
-    );
-  });
-
-  it("leaves the light theme unchanged", () => {
-    expect(build("light", true)).toEqual(build("light", false));
-  });
-
-  it("leaves other dark packs unchanged", () => {
-    const linear = setThemeCodeThemeId(DEFAULT_THEME_STATE, "dark", "linear");
-    expect(build("dark", true, linear)).toEqual(build("dark", false, linear));
+    const flag = (variant: "dark" | "light", state = DEFAULT_THEME_STATE) =>
+      buildThemeCssVariables(resolveThemePack(state, variant), variant).workspaceTokens;
+    expect(flag("dark")).toBe(true);
+    expect(flag("light")).toBe(false);
+    expect(flag("dark", setThemeCodeThemeId(DEFAULT_THEME_STATE, "dark", "linear"))).toBe(false);
   });
 
   it("keeps a hovered row fainter than the open one", () => {
-    const variables = build("dark", true);
+    const variables = build("dark");
     expect(redChannel(variables["--row-hover"])).toBeLessThan(redChannel(variables["--open-item"]));
   });
 });

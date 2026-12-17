@@ -1,6 +1,6 @@
 // FILE: SidebarThreadRowContent.tsx
-// Purpose: Owns the shared identity and status content rendered by every Sidebar thread row.
-// Exports: SidebarThreadRowContent, its two-line redesign variant and the terminal-status type.
+// Purpose: Owns the identity and status content rendered by every Sidebar thread row.
+// Exports: SidebarThreadRowTwoLineContent and the terminal-status type.
 
 import type { ReactNode } from "react";
 
@@ -17,7 +17,7 @@ import { ProviderIcon } from "./ProviderIcon";
 import { SidebarGlyph } from "./sidebarGlyphs";
 import { SidebarDraftGlyph } from "./SidebarStatusTrailingGlyph";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "./ui/tooltip";
-import { t, useTranslation } from "~/i18n";
+import { useTranslation } from "~/i18n";
 
 export interface SidebarThreadTerminalStatus {
   label: "Terminal input needed" | "Terminal task completed" | "Terminal process running";
@@ -121,84 +121,8 @@ function ProviderAvatarWithTerminal({
   );
 }
 
-export function SidebarThreadRowContent({
-  thread,
-  terminalEntryPoint,
-  terminalStatus,
-  terminalCount,
-  isActive,
-  variant,
-  pendingStatusColorClass,
-  suffix,
-  hideLeadingGlyph = false,
-}: {
-  thread: SidebarThreadSummary;
-  terminalEntryPoint: boolean;
-  terminalStatus: SidebarThreadTerminalStatus | null;
-  terminalCount: number;
-  isActive: boolean;
-  variant: "pinned" | "standard";
-  pendingStatusColorClass?: string | null | undefined;
-  suffix?: ReactNode;
-  /**
-   * Keeps the glyph's space but hides it, for a pinned parent whose child-count chip sits on
-   * top of it. Rows without a glyph still reserve one, so the chip never covers the title.
-   */
-  hideLeadingGlyph?: boolean;
-}) {
-  const showThreadProviderAvatar = !isGenericChatThreadTitle(thread.title);
-  const hasPendingDraft = useThreadHasPendingDraft(thread.id);
-
-  const leadingGlyph = terminalEntryPoint ? (
-    <SidebarGlyph icon={TerminalIcon} variant="chrome" />
-  ) : showThreadProviderAvatar ? (
-    <ProviderAvatarWithTerminal
-      thread={thread}
-      terminalStatus={terminalStatus}
-      terminalCount={terminalCount}
-    />
-  ) : null;
-
-  return (
-    <>
-      {hideLeadingGlyph ? (
-        <span aria-hidden="true" className="invisible flex shrink-0 items-center">
-          {leadingGlyph ?? <span className="size-3" />}
-        </span>
-      ) : (
-        leadingGlyph
-      )}
-      <div className="flex min-w-0 flex-1 items-center gap-1.5 text-left">
-        <span
-          className={cn(
-            // Pinned rows size the title from its text so the suffix yields width first.
-            "min-w-0 truncate-fade text-ui leading-5",
-            variant === "pinned" ? "flex-auto" : "flex-1",
-            isActive ? "text-foreground" : SIDEBAR_ROW_LABEL_TEXT_CLASS_NAME,
-          )}
-          data-testid={variant === "pinned" ? `thread-title-${thread.id}` : undefined}
-        >
-          {thread.title}
-        </span>
-        {hasPendingDraft ? <SidebarDraftGlyph /> : null}
-        {pendingStatusColorClass ? (
-          <span
-            aria-label={t("workspace:pendingApproval")}
-            className={cn("shrink-0 text-ui-xs font-medium", pendingStatusColorClass)}
-          >
-            {t("workspace:pending")}
-          </span>
-        ) : null}
-        {variant === "pinned" ? suffix : null}
-      </div>
-      {variant === "pinned" ? null : suffix}
-    </>
-  );
-}
-
 /**
- * The workspace redesign's two-line thread row (DESIGN.md section 9, `workspace-sidebar`
- * switch). Line 1: the child-count chip, the title, the draft pencil and the trailing status
+ * The workspace redesign's two-line thread row (DESIGN.md section 9). Line 1: the child-count chip, the title, the draft pencil and the trailing status
  * slot at the right edge. Line 2: the agent logo in its own colours, the branch (or another context
  * label) and the row chips at the right end; the label truncates first, the chips never do.
  */

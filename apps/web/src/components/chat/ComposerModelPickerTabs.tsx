@@ -1,6 +1,6 @@
 // FILE: ComposerModelPickerTabs.tsx
-// Purpose: Icon tab strip of the composer model picker — starred presets, one tab per
-//   account of every offered provider, and a shortcut to provider settings.
+// Purpose: Agent rail of the composer model menu — starred presets, one icon per account
+//   of every offered provider, and a shortcut to provider settings.
 // Layer: Chat composer presentation
 // Depends on: provider icons/availability helpers and tooltip primitives.
 
@@ -10,19 +10,17 @@ import {
   type ProviderKind,
   type ServerProviderStatus,
 } from "@spacevibe/contracts";
-import { type CSSProperties, type ReactNode, useEffect, useRef } from "react";
+import { type ReactNode, useEffect, useRef } from "react";
 
-import { PlusIcon, StarFilledIcon, StarIcon } from "~/lib/icons";
+import { PlusIcon, StarIcon } from "~/lib/icons";
 import { cn } from "~/lib/utils";
 import { PROVIDER_ICON_COMPONENT_BY_PROVIDER } from "../ProviderIcon";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import {
-  normalizeProviderAccentColor,
   providerAccountIdentityLabel,
   providerAccountQualifiedLabel,
 } from "~/lib/providerInstancePresentation";
 import { ProviderAccountDot } from "../ProviderAccountMark";
-import { SurfaceTabStrip } from "./chatHeaderControls";
 import { type ComposerModelPickerTab, STARRED_TAB } from "./ComposerModelPicker.logic";
 import {
   findProviderStatusForInstance,
@@ -30,58 +28,6 @@ import {
   resolveLiveProviderAvailability,
 } from "./ProviderModelPicker";
 import { useTranslation } from "~/i18n";
-
-function PickerTabButton(props: {
-  label: string;
-  /** False for the settings shortcut outside the tab list. */
-  tab?: boolean;
-  /** Defaults to the label; an unavailable account explains itself here instead. */
-  tooltip?: string;
-  active: boolean;
-  disabled?: boolean;
-  /** Colors the active marker: the account's accent, so the open tab points at it. */
-  accentColor?: string | undefined;
-  onSelect: () => void;
-  children: ReactNode;
-}) {
-  return (
-    <Tooltip>
-      <TooltipTrigger
-        render={
-          <button
-            type="button"
-            role={props.tab === false ? undefined : "tab"}
-            aria-label={props.label}
-            aria-selected={props.tab === false ? undefined : props.active}
-            {...(props.active ? { "data-surface-tab-active": "" } : {})}
-            // Not the native attribute: a disabled button swallows the hover that shows
-            // why the tab is closed.
-            aria-disabled={props.disabled ?? false}
-            className={cn(
-              "relative flex h-7 min-w-7 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-lg px-1.5 text-[var(--color-text-foreground-tertiary)] outline-none transition-colors hover:bg-[var(--color-background-button-secondary-hover)] hover:text-foreground focus-visible:ring-1 focus-visible:ring-ring/60 aria-disabled:cursor-default aria-disabled:hover:bg-transparent aria-disabled:hover:text-[var(--color-text-foreground-tertiary)]",
-              props.active &&
-                // The accent token is theme-injected; fall back to the icon color without it.
-                "text-foreground after:absolute after:inset-x-1.5 after:-bottom-1 after:h-0.5 after:rounded-full after:bg-[var(--tab-accent,var(--color-text-accent,currentColor))]",
-            )}
-            style={
-              props.accentColor
-                ? ({ "--tab-accent": props.accentColor } as CSSProperties)
-                : undefined
-            }
-            onClick={() => {
-              if (!props.disabled) props.onSelect();
-            }}
-          />
-        }
-      >
-        {props.children}
-      </TooltipTrigger>
-      <TooltipPopup side="top" variant="picker">
-        {props.tooltip ?? props.label}
-      </TooltipPopup>
-    </Tooltip>
-  );
-}
 
 export type ComposerModelPickerProviderTab = {
   provider: ProviderKind;
@@ -223,89 +169,6 @@ export function resolveComposerModelPickerProviderTabs(input: {
     });
   });
 }
-
-export function ComposerModelPickerTabs(props: {
-  tab: ComposerModelPickerTab;
-  providerTabs: ReadonlyArray<ComposerModelPickerProviderTab>;
-  onTabChange: (tab: ComposerModelPickerTab) => void;
-  /** Omitted while the thread is locked to its provider. */
-  onAddProviders?: (() => void) | undefined;
-}) {
-  const { t } = useTranslation();
-
-  return (
-    <div className="flex shrink-0 items-center gap-0.5 border-b border-border p-1.5">
-      {/* Many providers and accounts overflow the popup: the strip scrolls sideways, fades
-          its hidden edge, and keeps the open tab in view. The vertical padding leaves room
-          for the open tab's marker, which hangs below the button. */}
-      <SurfaceTabStrip
-        role="tablist"
-        aria-label={t("chat:modelSources")}
-        activeKey={props.tab}
-        className="-my-1 flex-1 gap-0.5 py-1"
-      >
-        <PickerTabButton
-          label={t("chat:starred")}
-          active={props.tab === STARRED_TAB}
-          onSelect={() => props.onTabChange(STARRED_TAB)}
-        >
-          <StarFilledIcon aria-hidden="true" className="size-3.5" />
-        </PickerTabButton>
-        {props.providerTabs.map((providerTab) => {
-          const TabIcon = PROVIDER_ICON_COMPONENT_BY_PROVIDER[providerTab.provider];
-          return (
-            <PickerTabButton
-              key={providerTab.instanceId}
-              label={providerTab.label}
-              tooltip={
-                providerTab.unavailableLabel ??
-                (providerTab.identity
-                  ? `${providerTab.label} · ${providerTab.identity}`
-                  : providerTab.label)
-              }
-              active={props.tab === providerTab.instanceId}
-              disabled={providerTab.blocked}
-              accentColor={normalizeProviderAccentColor(providerTab.accentColor)}
-              onSelect={() => props.onTabChange(providerTab.instanceId)}
-            >
-              <TabIcon
-                aria-hidden="true"
-                className={cn(
-                  // Provider marks are always full-strength, whichever tab is open: the
-                  // marker under the tab shows the selection, so none of them reads as off.
-                  "size-4 text-foreground",
-                  providerTab.unavailableLabel !== null && "opacity-40",
-                )}
-              />
-              <ProviderAccountDot
-                accentColor={providerTab.accentColor}
-                always={providerTab.dotted}
-                className="absolute top-0.5 left-4.5"
-              />
-              {/* Only the open tab spells its account out; the others stay icon-sized. */}
-              {providerTab.name && props.tab === providerTab.instanceId ? (
-                <span className="max-w-20 truncate text-ui-sm">{providerTab.name}</span>
-              ) : null}
-            </PickerTabButton>
-          );
-        })}
-      </SurfaceTabStrip>
-      {/* Outside the strip, so it stays reachable however far the tabs scroll. */}
-      {props.onAddProviders ? (
-        <PickerTabButton
-          label={t("chat:addProviders2")}
-          tab={false}
-          active={false}
-          onSelect={props.onAddProviders}
-        >
-          <PlusIcon aria-hidden="true" className="size-3.5" />
-        </PickerTabButton>
-      ) : null}
-    </div>
-  );
-}
-
-// ── Model menu rail (dev-only `workspace-model-menu` switch) ─────────────────────────
 
 const RAIL_BUTTON_CLASS_NAME =
   "relative flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-md text-[var(--color-text-foreground-secondary)] outline-none transition-colors hover:bg-row-hover hover:text-foreground focus-visible:ring-2 focus-visible:ring-[color:var(--color-border-focus)] focus-visible:ring-inset aria-disabled:cursor-default aria-disabled:hover:bg-transparent pointer-coarse:size-11";

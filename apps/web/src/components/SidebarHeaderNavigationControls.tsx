@@ -20,7 +20,6 @@ import {
   DESKTOP_TOP_BAR_TRAFFIC_LIGHT_GUTTER_CLASS,
   RAIL_LAYOUT_TOP_BAR_CLASS,
 } from "~/hooks/useDesktopTopBarGutter";
-import { useWorkspaceTopBarEnabled } from "~/featureFlags";
 import { isDesktopPresentation } from "~/lib/hosts/workspacePresentation";
 import { AppNavigationButtons } from "./AppNavigationButtons";
 import { SIDEBAR_OFFCANVAS_MOTION_CLASS, SidebarTrigger, useSidebar } from "./ui/sidebar";
@@ -30,8 +29,7 @@ import { useTranslation } from "~/i18n";
 const LEADING_CONTROLS_CLASS = "flex shrink-0 items-center gap-0.5";
 
 /**
- * The leading chrome cluster: the sidebar toggle followed by the route nav arrows, or under the
- * workspace top bar switch the arrows followed by the toggle (spec D22).
+ * The leading chrome cluster: the route nav arrows followed by the sidebar toggle (spec D22).
  *
  * Keeping it in ONE component is what keeps every place it shows visually identical:
  * same trigger tone, icon size, and gap. The wrapper layout (hidden/md:flex, ml-auto, …)
@@ -39,20 +37,18 @@ const LEADING_CONTROLS_CLASS = "flex shrink-0 items-center gap-0.5";
  */
 export function SidebarLeadingControls({ className }: { className?: string }) {
   const { t } = useTranslation();
-  // Workspace redesign: back and forward come first, then the toggle (owner, 2026-12-14).
-  const arrowsFirst = useWorkspaceTopBarEnabled();
   const toggle = (
     <SidebarTrigger
       className="size-7 shrink-0 text-[var(--color-text-foreground-tertiary)] hover:text-foreground"
       aria-label={t("workspace:sidebar_toggleThreadSidebar")}
     />
   );
-  const arrows = <AppNavigationButtons className="ms-0" />;
 
+  // Back and forward come first, then the toggle (owner, 2026-12-14).
   return (
     <div className={cn(LEADING_CONTROLS_CLASS, className)}>
-      {arrowsFirst ? arrows : toggle}
-      {arrowsFirst ? toggle : arrows}
+      <AppNavigationButtons className="ms-0" />
+      {toggle}
     </div>
   );
 }
@@ -235,7 +231,6 @@ function SidebarLeadingControlsAnchor({
   active?: boolean;
 }) {
   const ref = useRef<HTMLDivElement>(null);
-  const workspaceTopBar = useWorkspaceTopBarEnabled();
   useLayoutEffect(
     () => (active && ref.current ? register(ref.current) : undefined),
     [active, register],
@@ -248,13 +243,12 @@ function SidebarLeadingControlsAnchor({
       className={cn(LEADING_CONTROLS_CLASS, active && "[-webkit-app-region:no-drag]")}
     >
       <div className="size-7 shrink-0 sm:size-6" />
-      {/* Same condition as AppNavigationButtons: dev web builds show the arrows under the switch. */}
-      {isDesktopPresentation || workspaceTopBar ? (
+      {/* Same condition as AppNavigationButtons. The real buttons are always 32px and the toggle
+          follows them, so the box must match or the toggle overhangs it. */}
+      {isDesktopPresentation ? (
         <div className="flex shrink-0 items-center gap-0.5">
-          {/* The real buttons are always 32px. Under the switch the toggle follows them, so the
-              box must match or the toggle overhangs it; the switch-off size stays as shipped. */}
-          <div className={workspaceTopBar ? "size-8" : "size-8 sm:size-7"} />
-          <div className={workspaceTopBar ? "size-8" : "size-8 sm:size-7"} />
+          <div className="size-8" />
+          <div className="size-8" />
         </div>
       ) : null}
     </div>

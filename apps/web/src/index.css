@@ -94,8 +94,8 @@
   --color-chart-5: var(--chart-5);
   --radius-sm: calc(var(--radius) * 0.6);
   --radius-md: calc(var(--radius) * 0.8);
-  /* `--radius-step-*` is set only by the workspace redesign switch (see
-     `[data-workspace-tokens="on"]` below); unset, each step keeps its `--radius` multiple. */
+  /* `--radius-step-*` is set only under `[data-workspace-tokens="on"]` below (dark SpaceVibe
+     preset); unset, each step keeps its `--radius` multiple. */
   --radius-lg: var(--radius-step-lg, var(--radius));
   --radius-xl: var(--radius-step-xl, calc(var(--radius) * 1.4));
   --radius-2xl: var(--radius-step-2xl, calc(var(--radius) * 1.8));
@@ -911,8 +911,7 @@
   --scroll-edge-fade-size: 1.5rem;
   --radius-user-message: 1rem;
   /* Workspace redesign role colours (DESIGN.md section 9). Each defaults to the fill that plays
-     the role today; the runtime theme sets the redesign values for the dark SpaceVibe preset
-     only while the `workspace-tokens` switch is on (dev builds and Canary). */
+     the role today; the runtime theme sets the redesign values for the dark SpaceVibe preset only. */
   --row-hover: var(--sidebar-accent);
   --open-item: var(--sidebar-selected);
   --terminal-surface: var(--background);
@@ -1131,8 +1130,8 @@
 
 /* Workspace redesign radius scale (DESIGN.md section 9): 8px for buttons, fields, rows, chips,
    tabs and icon buttons; 12px for menus, popovers and toasts; 16px for cards, the composer and
-   dialogs; the pill stays. Dark SpaceVibe preset only (light values are not decided), and only
-   while the `workspace-tokens` switch is on (dev builds and Canary); `useTheme` sets the attribute. */
+   dialogs; the pill stays. Dark SpaceVibe preset only (light values are not decided); `useTheme`
+   sets the attribute. */
 :root.dark[data-workspace-tokens="on"] {
   --radius-step-lg: 0.5rem;
   --radius-step-xl: 0.75rem;
@@ -3522,58 +3521,6 @@ diffs-container {
   border-radius: var(--composer-radius);
 }
 
-/* Single-row composer (started threads, one-line draft): a true pill. Squircle smoothing at a
-   full radius pulls the ends toward a box, so this layout keeps round corners. Inside the
-   composer tray only the input surface is the pill; the tray keeps its squircle corners. */
-.chat-composer-shell[data-composer-layout="row"]:not([data-composer-tray]),
-.chat-composer-shell[data-composer-layout="row"] .chat-composer-surface {
-  --composer-radius: 9999px;
-  corner-shape: round;
-}
-
-/* Composer tray: a soft, opaque grey background behind the unchanged composer and the chips
-   around it: the project / branch strip above it on the new chat, the permission / branch /
-   model row below it in started threads. The composer inside keeps its own surface, border,
-   shadow and radius; the tray only follows its corners. */
-:root {
-  --composer-tray-tone: color-mix(in oklab, var(--foreground) 2%, var(--background));
-  --composer-tray-border: color-mix(in srgb, var(--foreground) 3.5%, transparent);
-  /* Resolved here, from the block composer's radius, so the tray keeps rounded corners when
-     a started thread's one-line composer turns into a pill inside it. */
-  --composer-tray-radius: calc(var(--composer-radius) + 0.25rem + 1px);
-}
-
-.dark {
-  --composer-tray-tone: color-mix(in oklab, var(--foreground) 4%, var(--background));
-  --composer-tray-border: color-mix(in srgb, var(--foreground) 7%, transparent);
-}
-
-/* The queued follow-up rail above the tray reads as a tab of it: the tray's grey and hairline
-   instead of the composer glass, so the stack does not draw a third outline. Whole-window
-   glass keeps the rail's raised tint, which the tray takes there too (see below). */
-:root:not([data-window-translucency="window"])
-  [data-composer-tray-host]
-  .chat-composer-stacked-top {
-  background: var(--composer-tray-tone);
-  border-color: var(--composer-tray-border);
-}
-
-:root:not([data-window-translucency="window"])
-  [data-composer-tray-host]
-  .chat-composer-stacked-top::before {
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
-}
-
-/* Corners come from the shell's `squircle` utility, the same continuous shape as the composer
-   inside; only the radius is the tray's own. */
-.chat-composer-shell[data-composer-tray] {
-  border-radius: var(--composer-tray-radius);
-  padding: 0.25rem;
-  border: 1px solid var(--composer-tray-border);
-  background: var(--composer-tray-tone);
-}
-
 /* Electron: leading inset for sidebar toggle + route nav past the window controls at the
    top-left: macOS traffic lights, or Linux caption buttons a GNOME button layout puts there.
    Value is driven by --desktop-top-bar-traffic-light-gutter (inverse-scaled on View zoom
@@ -3814,7 +3761,7 @@ diffs-container {
   translate: calc(100% + var(--app-rail-inset-gap)) 0;
 }
 
-/* Workspace redesign sidebar (`workspace-sidebar` dev switch): the panel card starts one gap
+/* Workspace sidebar: the panel card starts one gap
    below the window's top edge, like the right dock, and carries the window-chrome strip as its
    own header. The native traffic lights sit centred on the window's 44px top band, so the
    header is that band minus the card's inset and ring on both sides: its centre (and the
@@ -4054,12 +4001,6 @@ diffs-container {
   background: color-mix(in srgb, var(--app-glass-raised-surface) 50%, transparent);
 }
 
-/* The composer tray on whole-window glass: an opaque grey would sit on the window's coat as a
-   solid slab, so it takes the stacked rail's lighter continuation of the raised tint. */
-:root[data-window-translucency="window"] .chat-composer-shell[data-composer-tray] {
-  background: color-mix(in srgb, var(--app-glass-raised-surface) 50%, transparent);
-}
-
 /* Interactive raised surfaces (cards, selects) lift one more step on hover. */
 :root[data-window-translucency="window"] .app-glass-raised:is(button, [role="button"]):hover {
   background:
@@ -4295,15 +4236,6 @@ diffs-container {
   --picker-option-min-h: 2.75rem;
   --picker-option-px: 0.625rem;
   --picker-option-py: 0.3125rem;
-}
-
-/* Sidebar SpaceVibe/Studio surface switcher: tight shell inset, airy option rows.
-   Composer picker tokens otherwise pin option py to ~1px and win over Tailwind. */
-.sidebar-surface-picker-menu {
-  --picker-menu-body-p: 0.25rem;
-  --picker-option-min-h: 0;
-  --picker-option-px: 0.75rem;
-  --picker-option-py: 0.5625rem;
 }
 
 .runtime-mode-menu-item {

@@ -433,8 +433,7 @@ Tasks is available, including Stable and Beta.
 In Stable and Beta, composer predictions show one predicted next message after a turn
 settles in the main chat view. The suggestion contains at most 320 characters of
 dimmed ghost text in the empty composer, followed by a `Tab` key chip. The ghost text wraps
-up to three rows and the composer grows to fit them, switching the single-row composer to
-its block layout like a draft that no longer fits one line; a longer suggestion ends with an
+up to three rows and the composer grows to fit them; a longer suggestion ends with an
 ellipsis on the third row. Tab or an unmodified Right Arrow in the focused, empty composer
 inserts the full suggestion as an ordinary editable draft with the cursor at the end; Enter
 never accepts it, and nothing is ever sent automatically. Typing only hides the suggestion: it

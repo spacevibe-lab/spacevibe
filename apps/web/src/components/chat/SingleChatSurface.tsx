@@ -92,7 +92,6 @@ import { PanelStateMessage } from "./PanelStateMessage";
 import { RightDock } from "./RightDock";
 import { WorkspacePaneSlot } from "./WorkspacePaneSlot";
 import { selectWorkspacePaneAvailability, useWorkspacePaneSlotStore } from "./workspacePaneSlots";
-import { useWorkspaceRightPanelEnabled } from "~/featureFlags";
 import { SidechatDockPane, useSidechatDockPanePruning } from "./SidechatDockPane";
 import { SubagentsDockPane } from "./SubagentsDockPane";
 import { BackgroundTasksDockPane } from "./BackgroundTasksDockPane";
@@ -252,7 +251,6 @@ export function SingleChatSurface(props: {
   });
   const hasDeviceSupport = useDeviceSupport();
   const canvasAccess = useDesignCanvasAccess();
-  const workspaceRightPanelEnabled = useWorkspaceRightPanelEnabled();
   const workspacePaneAvailability = useWorkspacePaneSlotStore(
     selectWorkspacePaneAvailability(props.threadId),
   );
@@ -262,12 +260,8 @@ export function SingleChatSurface(props: {
       hasGitRepository,
       hasReview: dockDiffTotals.fileCount > 0,
       hasDeviceSupport,
-      workspaceRightPanel: workspaceRightPanelEnabled
-        ? {
-            hasEnvironment: workspacePaneAvailability.environment,
-            hasDesign: canvasAccess !== "pending",
-          }
-        : null,
+      hasEnvironment: workspacePaneAvailability.environment,
+      hasDesign: canvasAccess !== "pending",
     },
     t,
   );
@@ -1311,7 +1305,7 @@ export function SingleChatSurface(props: {
           widthStorageKey={`chat_right_dock_width:${props.threadId}`}
           shouldAcceptWidth={shouldAcceptDockWidth}
           addMenuKinds={availableDockPaneKinds}
-          addMenuItems={workspaceRightPanelEnabled ? dockLauncherItems : undefined}
+          addMenuItems={dockLauncherItems}
           launcherItems={dockLauncherItems}
           motionKey={props.threadId}
           activePaneRuntimeMode={

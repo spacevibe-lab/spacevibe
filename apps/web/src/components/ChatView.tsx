@@ -82,13 +82,7 @@ import {
   gitGithubRepositoryQueryOptions,
   gitStatusQueryOptions,
 } from "~/lib/gitReactQuery";
-import {
-  LoaderCircleIcon,
-  RefreshCwIcon,
-  TemporaryThreadIcon,
-  FolderIcon,
-  WorktreeIcon,
-} from "~/lib/icons";
+import { LoaderCircleIcon, RefreshCwIcon, FolderIcon } from "~/lib/icons";
 import { getLocalFolderBrowseRootPath } from "~/lib/localFolderMentions";
 import { findProviderStatus, resolveVoiceTranscriptionTarget } from "~/lib/providerAvailability";
 import { resolveProviderInstanceLabel } from "~/lib/providerInstancePresentation";
@@ -139,13 +133,7 @@ import {
 } from "../composerSlashCommands";
 import { stripDiffSearchParams } from "../diffRouteSearch";
 import { isDesktopPresentation } from "~/lib/hosts/workspacePresentation";
-import {
-  DEV_SWITCHES_AVAILABLE,
-  useFeatureFlags,
-  useWorkspaceComposerEnabled,
-  useWorkspaceRightPanelEnabled,
-  useWorkspaceTopBarEnabled,
-} from "../featureFlags";
+import { DEV_SWITCHES_AVAILABLE, useFeatureFlags } from "../featureFlags";
 import { createPortal } from "react-dom";
 import { selectWorkspacePaneSlot, useWorkspacePaneSlotStore } from "./chat/workspacePaneSlots";
 import {
@@ -467,19 +455,12 @@ import type { LateComposerSendHandlers } from "./chat/chatSendTypes";
 import { composerTranscriptBottomInsetPx, useComposerOverlayHeight } from "./chat/composerOverlay";
 import {
   CHAT_BACKGROUND_CLASS_NAME,
-  CHAT_COLUMN_FRAME_CLASS_NAME,
   CHAT_COLUMN_GUTTER_CLASS_NAME,
-  COMPOSER_COLUMN_FRAME_CLASS_NAME,
   COMPOSER_COMMAND_MENU_FLOATING_WRAPPER_CLASS_NAME,
   COMPOSER_LANDING_COLUMN_CLASS_NAME,
   COMPOSER_EDITOR_PADDING_CLASS_NAME,
-  COMPOSER_TOOLBAR_CHIP_TRIGGER_CLASS_NAME,
   COMPOSER_INPUT_SHELL_CLASS_NAME,
   COMPOSER_INPUT_SURFACE_CLASS_NAME,
-  COMPOSER_SINGLE_ROW_EDITOR_CLASS_NAME,
-  COMPOSER_SINGLE_ROW_SURFACE_CLASS_NAME,
-  COMPOSER_TOOLBAR_CAPSULE_HOVER_CLASS_NAME,
-  COMPOSER_TOOLBAR_TRIGGER_TEXT_CLASS_NAME,
   ENVIRONMENT_CONTENT_INSET_MOTION_CLASS,
   ENVIRONMENT_PANEL_OVERLAY_WRAPPER_CLASS_NAME,
   FILE_DROP_HIGHLIGHT_CLASS_NAME,
@@ -519,7 +500,6 @@ import { useChatWorkLog } from "./chat/useChatWorkLog";
 import { useChatWorkspaceSelection } from "./chat/useChatWorkspaceSelection";
 import { useComposerDiscovery } from "./chat/useComposerDiscovery";
 import { useComposerReferences } from "./chat/useComposerReferences";
-import { useComposerSingleRow } from "./chat/useComposerSingleRow";
 import { useComposerVoiceController } from "./chat/useComposerVoiceController";
 import { useStopBackgroundTask } from "./chat/useThreadBackgroundTasks";
 import { useThreadErrorToast } from "./chat/useThreadErrorToast";
@@ -531,7 +511,6 @@ import {
   resolveNextComposerFooterTier,
   shouldUseCompactComposerFooter,
 } from "./composerFooterLayout";
-import { Button } from "./ui/button";
 import { SidebarHeaderTrigger } from "./ui/sidebar";
 import { Skeleton } from "./ui/skeleton";
 import { toastManager } from "./ui/toast";
@@ -753,13 +732,9 @@ export default function ChatView({
   );
   const isEditorRail = presentationMode === "editor";
   const environmentEnabled = !isEditorRail && !hideHeader;
-  const workspaceRightPanelEnabled = useWorkspaceRightPanelEnabled();
-  const workspaceTopBarEnabled = useWorkspaceTopBarEnabled();
-  const workspaceComposer = useWorkspaceComposerEnabled();
   // Environment opens as a right-panel tab (D34) only where a right panel exists: the single
   // chat surface. Split panes and the editor rail keep the overlay.
-  const workspacePanes =
-    workspaceRightPanelEnabled && environmentEnabled && surfaceMode === "single";
+  const workspacePanes = environmentEnabled && surfaceMode === "single";
   const isInactiveSplitPane = surfaceMode === "split" && !isFocusedPane;
   const {
     composerDraft,
@@ -1009,7 +984,6 @@ export default function ChatView({
   ]);
 
   const composerFormRef = useRef<HTMLFormElement>(null);
-  const composerStatusRowRef = useRef<HTMLDivElement>(null);
   // Set by whichever mounted GitActionsControl instance (header quick-action or the
   // Environment panel row) last registered — either performs the identical commit &
   // push mutation for this thread's repo, so it doesn't matter which one is "current".
@@ -3756,11 +3730,7 @@ export default function ChatView({
       // Tier the footer controls by MEASURED overflow: demote one step while
       // the footer row's content is wider than the row, promote back (with
       // hysteresis) when the recorded overflow width is comfortably exceeded.
-      // Started threads move the pickers to the row under the composer, so that row is
-      // the one that can overflow.
-      const footerRow =
-        composerStatusRowRef.current ??
-        composerForm.querySelector<HTMLElement>("[data-chat-composer-footer]");
+      const footerRow = composerForm.querySelector<HTMLElement>("[data-chat-composer-footer]");
       if (footerRow) {
         const rowOverflows = footerRow.scrollWidth > footerRow.clientWidth + 1;
         // The leading cluster clips (overflow-hidden) instead of growing the
@@ -3803,7 +3773,6 @@ export default function ChatView({
     });
 
     observer.observe(composerForm);
-    if (composerStatusRowRef.current) observer.observe(composerStatusRowRef.current);
     return () => {
       observer.disconnect();
     };
@@ -3821,8 +3790,7 @@ export default function ChatView({
     // between them replaces the node the observer watches.
     isCenteredEmptyLanding,
   ]);
-  // A canvas selection is a composer attachment: it hides the prediction and gets the block
-  // layout like the others.
+  // A canvas selection is a composer attachment: it hides the prediction like the others.
   const canvasSelectionCard = useCanvasSelectionCard(threadId);
   // Predict for the chat in the main view, on its own account, once
   // the latest turn settled; the ghost text shows only in an empty, idle, writable composer.
@@ -3864,33 +3832,6 @@ export default function ChatView({
         isSubagentThreadView || isNativeSubagentMessagingUnavailable || isComposerEditorDisabled,
     }),
     prompt,
-  });
-
-  // Started threads get the single-row composer while the draft is one plain line. Anything
-  // that needs the block's room (approvals, plan follow-up, banners, attachment chips) keeps
-  // the block layout. A pending question keeps the row: its card above holds the choices, and
-  // the row only takes an optional typed answer, measured instead of the parked draft.
-  const composerSingleRow = useComposerSingleRow({
-    formRef: composerFormRef,
-    prompt: activePendingProgress ? activePendingProgress.customAnswer : prompt,
-    // A suggestion that would wrap gets the block's room, like a long draft.
-    prediction: composerPrediction.ghost,
-    eligible:
-      !workspaceComposer &&
-      !isCenteredEmptyLanding &&
-      !isComposerApprovalState &&
-      !showPlanFollowUpPrompt &&
-      !(pendingAutomationConversation && pendingAutomationConversation.threadId === threadId) &&
-      !(serverThread?.snoozedUntil != null && serverThread.archivedAt == null) &&
-      !isPreparingComposerImages &&
-      composerAssistantSelections.length === 0 &&
-      composerBrowserAnnotations.length === 0 &&
-      composerFileComments.length === 0 &&
-      composerPastedTexts.length === 0 &&
-      composerPullRequestContexts.length === 0 &&
-      composerFiles.length === 0 &&
-      composerImages.length === 0 &&
-      canvasSelectionCard === null,
   });
 
   useEffect(() => {
@@ -5284,7 +5225,6 @@ export default function ChatView({
       hideContextWindowLabel={!composerFooterControlsPlan.showContextWindowLabel}
       contextWindowLabel={composerContextWindowLabel}
       fastModeNotice={composerFastModeNotice}
-      effortControl={settings.composerEffortSlider ? "slider" : "menu"}
       provider={selectedProvider}
       model={selectedModelForPickerWithCustomFallback}
       lockedProvider={lockedProvider}
@@ -6089,17 +6029,6 @@ export default function ChatView({
     activeContextWindowLabel: contextWindowSelectionStatus.activeLabel,
     pendingContextWindowLabel: contextWindowSelectionStatus.pendingSelectedLabel,
   };
-  // The composer's leading controls (extras "+" menu, access-rules/runtime
-  // indicator). At the narrowest footer tier they relocate from the footer to
-  // the branch-toolbar row below the input instead of getting clipped; the
-  // relocated variant is icon-only since relocation means space is minimal.
-  // The workspace composer's tiles fit its narrowest card, so nothing moves below it.
-  const relocateComposerLeadingControls =
-    composerFooterControlsPlan.relocateLeadingControls && !workspaceComposer;
-  // Started threads keep the composer to + / text / mic / send: permission, model/effort and
-  // the context ring sit in the row under it, beside the branch controls.
-  // The workspace composer keeps model and permission in its action row everywhere.
-  const composerStatusBelow = !isCenteredEmptyLanding && !workspaceComposer;
   const composerExtrasTrigger = (
     <ComposerExtrasTrigger
       open={isComposerExtrasPanelOpen}
@@ -6113,7 +6042,8 @@ export default function ChatView({
     />
   );
   const composerContextMeter =
-    (composerStatusBelow || (!isVoiceRecording && !isVoiceTranscribing)) &&
+    !isVoiceRecording &&
+    !isVoiceTranscribing &&
     runtimeUsageContextWindow &&
     composerFooterControlsPlan.showContextMeter ? (
       <ContextWindowMeter
@@ -6144,18 +6074,6 @@ export default function ChatView({
           : {})}
       />
     ) : null;
-  const renderComposerLeadingControls = (options: { iconOnly: boolean }) => (
-    <>
-      {composerExtrasTrigger}
-      {!isVoiceRecording && !isVoiceTranscribing ? (
-        <RuntimeUsageControls
-          {...runtimeUsageControlsProps}
-          className="shrink-0"
-          hideLabel={options.iconOnly}
-        />
-      ) : null}
-    </>
-  );
   const branchToolbarProps = {
     threadId: activeThread.id,
     onEnvModeChange: handleEnvModeChange,
@@ -6174,7 +6092,6 @@ export default function ChatView({
       ? { onCheckoutPullRequestRequest: openPullRequestDialog }
       : {}),
   };
-  const showTrailingBranchToolbar = !activeThreadIsSidechat && isGitRepo && !environmentEnabled;
   const showEmptyLandingBranchToolbar =
     isCenteredEmptyLanding && activeProject?.kind === "project" && !isHomeChatContainer;
   // Temporary is chosen while starting a chat. Draft metadata covers local reloads;
@@ -6182,22 +6099,19 @@ export default function ChatView({
   const isThreadTemporary = draftThread?.isTemporary === true || hasTemporaryThreadMarker;
   const toggleDraftTemporary = () => setDraftThreadTemporary(threadId, !isThreadTemporary);
   const keepTemporaryChat = () => keepTemporaryThread(threadId);
-  const workspaceTemporaryChatSwitch =
-    workspaceComposer &&
-    shouldOfferTemporaryChatSwitch({
-      isLocalDraftThread,
-      isSidechat: activeThreadIsSidechat,
-      messageCount: activeThread.messages.length,
-    })
-      ? {
-          enabled: isThreadTemporary,
-          onToggle: isThreadTemporary ? keepTemporaryChat : toggleDraftTemporary,
-        }
-      : null;
-  const workspaceTemporaryTile =
-    workspaceComposer && isThreadTemporary ? (
-      <ComposerTemporaryTile onKeep={keepTemporaryChat} />
-    ) : null;
+  const workspaceTemporaryChatSwitch = shouldOfferTemporaryChatSwitch({
+    isLocalDraftThread,
+    isSidechat: activeThreadIsSidechat,
+    messageCount: activeThread.messages.length,
+  })
+    ? {
+        enabled: isThreadTemporary,
+        onToggle: isThreadTemporary ? keepTemporaryChat : toggleDraftTemporary,
+      }
+    : null;
+  const workspaceTemporaryTile = isThreadTemporary ? (
+    <ComposerTemporaryTile onKeep={keepTemporaryChat} />
+  ) : null;
   const showEmptyLandingProjectPicker =
     isCenteredEmptyLanding && isLocalDraftThread && activeProject?.kind === "project";
   const showContainerChatWorkspacePicker =
@@ -6206,16 +6120,7 @@ export default function ChatView({
     !showContainerChatWorkspacePicker &&
     !showEmptyLandingProjectPicker &&
     activeProjectDisplayName ? (
-      <span
-        className={
-          workspaceComposer
-            ? cn(COMPOSER_TILE_STATIC_CLASS_NAME, COMPOSER_TILE_NAME_CLASS_NAME)
-            : cn(
-                "inline-flex min-w-0 max-w-56 shrink items-center gap-2 overflow-hidden rounded-full px-2 py-1 sm:max-w-64",
-                COMPOSER_TOOLBAR_TRIGGER_TEXT_CLASS_NAME,
-              )
-        }
-      >
+      <span className={cn(COMPOSER_TILE_STATIC_CLASS_NAME, COMPOSER_TILE_NAME_CLASS_NAME)}>
         <FolderIcon className="size-3.5 shrink-0" />
         <span className="min-w-0 truncate">{activeProjectDisplayName}</span>
       </span>
@@ -6231,22 +6136,15 @@ export default function ChatView({
   const emptyLandingControls = showEmptyLandingControls ? (
     <div
       data-empty-landing-controls="true"
-      // Context row under the empty landing's card: project, branch, New worktree, Don't save,
-      // centred. The project and branch chips truncate first; the two toggles never shrink.
-      // The workspace composer's row is tiles instead, and wraps.
-      className={
-        workspaceComposer
-          ? WORKSPACE_CONTEXT_ROW_CLASS_NAME
-          : "@container flex min-h-8 w-full min-w-0 flex-nowrap items-center justify-center gap-2 overflow-hidden px-1 pt-3 sm:min-h-7"
-      }
+      // Context row under the empty landing's card: project, branch, where it runs, Don't save,
+      // as tiles, centred and wrapping.
+      className={WORKSPACE_CONTEXT_ROW_CLASS_NAME}
     >
       {isLocalDraftThread ? <NewChatComputerPicker /> : null}
       {showContainerChatWorkspacePicker ? (
         <ProjectPicker
           align="start"
           side="top"
-          triggerVariant="ghost"
-          triggerClassName={COMPOSER_TOOLBAR_CHIP_TRIGGER_CLASS_NAME}
           showResetToHome={Boolean(
             isGroupContainer ? resolvedThreadWorkingDirectory : resolvedThreadWorktreePath,
           )}
@@ -6266,8 +6164,6 @@ export default function ChatView({
         <ProjectPicker
           align="start"
           side="top"
-          triggerVariant="ghost"
-          triggerClassName={COMPOSER_TOOLBAR_CHIP_TRIGGER_CLASS_NAME}
           selectionMode="project"
           selectedProjectId={activeProject.id}
           selectedWorkspaceRoot={activeProject.cwd}
@@ -6279,65 +6175,8 @@ export default function ChatView({
       ) : (
         emptyLandingProjectChip
       )}
-      {workspaceComposer &&
-      showEmptyLandingBranchToolbar &&
-      (isGitRepo || envMode === "worktree") ? (
+      {showEmptyLandingBranchToolbar && (isGitRepo || envMode === "worktree") ? (
         <BranchToolbar {...branchToolbarProps} showBranchSelector={isGitRepo} />
-      ) : null}
-      {!workspaceComposer && showEmptyLandingBranchToolbar ? (
-        <BranchToolbar
-          {...branchToolbarProps}
-          className="mx-0 w-auto min-w-0 shrink !px-0 !pb-0 !pt-0"
-          showBranchSelector={isGitRepo}
-          showEnvironmentPicker={false}
-        />
-      ) : null}
-      {!workspaceComposer &&
-      showEmptyLandingBranchToolbar &&
-      (isGitRepo || envMode === "worktree") ? (
-        // Local is the default; turning this on is the same as picking "New worktree".
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          role="checkbox"
-          aria-checked={envMode === "worktree"}
-          data-slot="checkbox"
-          onClick={() => onEnvModeChange(envMode === "worktree" ? "local" : "worktree")}
-          className={cn(
-            "shrink-0 gap-1.5 whitespace-nowrap px-2 sm:px-2.5",
-            COMPOSER_TOOLBAR_CAPSULE_HOVER_CLASS_NAME,
-            COMPOSER_TOOLBAR_TRIGGER_TEXT_CLASS_NAME,
-            envMode === "worktree" && "!text-[var(--primary)]",
-          )}
-        >
-          <WorktreeIcon className="size-3.5" />
-          {t("chat:general_newWorktree")}
-        </Button>
-      ) : null}
-      {!workspaceComposer && showEmptyLandingBranchToolbar ? (
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          aria-pressed={isThreadTemporary}
-          onClick={toggleDraftTemporary}
-          title={
-            isThreadTemporary
-              ? t("chat:temporaryChat_tooltipKeep")
-              : t("chat:temporaryChat_tooltipMake")
-          }
-          aria-label={t("chat:temporaryChat_chipAriaLabel")}
-          className={cn(
-            "shrink-0 gap-1.5 whitespace-nowrap px-2 sm:px-2.5",
-            COMPOSER_TOOLBAR_CAPSULE_HOVER_CLASS_NAME,
-            COMPOSER_TOOLBAR_TRIGGER_TEXT_CLASS_NAME,
-            isThreadTemporary && "!text-[var(--color-text-accent)]",
-          )}
-        >
-          <TemporaryThreadIcon className="size-3.5" />
-          {t("chat:temporaryChat_label")}
-        </Button>
       ) : null}
       {workspaceTemporaryTile}
     </div>
@@ -6346,7 +6185,6 @@ export default function ChatView({
   // the temporary mark.
   const showWorkspaceThreadBranchTiles = !activeThreadIsSidechat && isGitRepo;
   const workspaceContextStrip =
-    workspaceComposer &&
     !isCenteredEmptyLanding &&
     (showWorkspaceThreadBranchTiles || workspaceTemporaryTile !== null) ? (
       <div data-composer-context-strip="" className={WORKSPACE_CONTEXT_ROW_CLASS_NAME}>
@@ -6406,7 +6244,7 @@ export default function ChatView({
     isGroupChat: isGroupContainer,
     groupFolderPath: isGroupContainer ? resolvedThreadWorkingDirectory : null,
     // Commit and Push leave the Environment tab once the top bar's split button owns them (D34).
-    showGitActions: showGitActions && !(workspacePanes && workspaceTopBarEnabled),
+    showGitActions: showGitActions && !workspacePanes,
     diffOpen: resolvedDiffOpen,
     threadAutomations: threadAutomationItems,
     sidechats: environmentSidechats,
@@ -6534,28 +6372,6 @@ export default function ChatView({
     ? countTaskIdsOutside(activeBackgroundTasks?.taskIds, workflowRunState.taskIds)
     : (activeBackgroundTasks?.activeCount ?? 0);
 
-  // Started threads: the row under the composer card, inside the grey tray. Permission, branch
-  // controls (git threads), then model/effort and the context ring. The footer tiers measure
-  // this row.
-  const composerStatusRow = composerStatusBelow ? (
-    <div
-      ref={composerStatusRowRef}
-      data-chat-composer-status-row=""
-      className="@container flex min-h-8 w-full min-w-0 flex-wrap items-center gap-1 px-0.5 pb-0.5 pt-1"
-    >
-      <RuntimeUsageControls {...runtimeUsageControlsProps} className="shrink-0" />
-      {showTrailingBranchToolbar ? (
-        <BranchToolbar {...branchToolbarProps} className="min-w-0 flex-[1_0_9rem] px-1 py-0" />
-      ) : (
-        <div className="min-w-0 flex-1" />
-      )}
-      <div className="ml-auto flex min-w-0 shrink items-center gap-2 pr-0.5">
-        {composerPickerControls}
-        {composerContextMeter}
-      </div>
-    </div>
-  ) : null;
-
   const composerSectionContent = shouldRenderChatPaneContent ? (
     <div
       className={cn(isCenteredEmptyLanding ? "w-full overflow-visible" : "contents")}
@@ -6569,10 +6385,6 @@ export default function ChatView({
         onSubmit={onSend}
         className="relative z-10 w-full overflow-visible"
         data-chat-composer-form="true"
-        // The input sits in a grey tray; the stacked rail above it takes the tray's tone.
-        // The empty landing and the workspace composer have no tray: one card, with its
-        // context row under it.
-        data-composer-tray-host={isCenteredEmptyLanding || workspaceComposer ? undefined : ""}
         data-chat-pane-scope={paneScopeId}
       >
         <ComposerColumnFrame>
@@ -6794,9 +6606,6 @@ export default function ChatView({
               isThreadDragOverComposer && "ring-1 ring-info/65",
             )}
             aria-disabled={isSidechatExpired}
-            // Soft grey tray behind the composer in started threads; the empty landing has none.
-            data-composer-tray={isCenteredEmptyLanding || workspaceComposer ? undefined : ""}
-            data-composer-layout={composerSingleRow ? "row" : undefined}
             {...threadMentionDropzoneProps}
           >
             <div
@@ -6804,7 +6613,6 @@ export default function ChatView({
               className={cn(
                 COMPOSER_INPUT_SURFACE_CLASS_NAME,
                 composerProviderState.composerSurfaceClassName,
-                composerSingleRow && COMPOSER_SINGLE_ROW_SURFACE_CLASS_NAME,
                 composerOverlayOpen && !isComposerApprovalState && "overflow-visible",
               )}
             >
@@ -6845,11 +6653,7 @@ export default function ChatView({
               />
               <div
                 className={cn(
-                  composerSingleRow
-                    ? COMPOSER_SINGLE_ROW_EDITOR_CLASS_NAME
-                    : COMPOSER_EDITOR_PADDING_CLASS_NAME,
-                  // While dictating, the recorder bar takes the editor's cell.
-                  composerSingleRow && (isVoiceRecording || isVoiceTranscribing) && "hidden",
+                  COMPOSER_EDITOR_PADDING_CLASS_NAME,
                   composerOverlayOpen && !isComposerApprovalState && "overflow-visible",
                 )}
               >
@@ -6998,7 +6802,6 @@ export default function ChatView({
                     isComposerEditorDisabled ||
                     activePendingProgress?.activeQuestion?.allowCustomAnswer === false
                   }
-                  singleLine={composerSingleRow}
                 />
               </div>
               {/* Bottom toolbar — hidden while an approval takes over the composer,
@@ -7006,20 +6809,12 @@ export default function ChatView({
                     floating above (see ComposerPendingApprovalPanel). */}
               {activePendingApproval ? null : (
                 <ChatComposerFooter
-                  layout={composerSingleRow ? "row" : "block"}
-                  isComposerFooterCompact={isComposerFooterCompact}
-                  leadingControls={
-                    composerStatusBelow || !relocateComposerLeadingControls
-                      ? composerExtrasTrigger
-                      : null
-                  }
-                  composerPickerControls={composerStatusBelow ? null : composerPickerControls}
+                  leadingControls={composerExtrasTrigger}
+                  composerPickerControls={composerPickerControls}
                   permissionControls={
-                    composerStatusBelow || relocateComposerLeadingControls ? null : (
-                      <RuntimeUsageControls {...runtimeUsageControlsProps} className="shrink-0" />
-                    )
+                    <RuntimeUsageControls {...runtimeUsageControlsProps} className="shrink-0" />
                   }
-                  contextMeter={composerStatusBelow ? null : composerContextMeter}
+                  contextMeter={composerContextMeter}
                   interactionMode={interactionMode}
                   resetInteractionMode={handleResetInteractionMode}
                   sidebarAction={
@@ -7074,7 +6869,6 @@ export default function ChatView({
                 />
               )}
             </div>
-            {composerStatusRow}
           </div>
           {workspaceContextStrip}
           {emptyLandingControls}
@@ -7083,9 +6877,7 @@ export default function ChatView({
     </div>
   ) : null;
   const composerSection = composerSectionContent ? (
-    <ComposerTilesProvider value={workspaceComposer}>
-      {composerSectionContent}
-    </ComposerTilesProvider>
+    <ComposerTilesProvider value>{composerSectionContent}</ComposerTilesProvider>
   ) : null;
 
   const chatView = (
@@ -7193,8 +6985,7 @@ export default function ChatView({
           handoffActionLabel={handoffActionLabel}
           handoffDisabled={handoffDisabled}
           handoffActionTargets={handoffTargets}
-          showHandoffAction={handoffAvailability.providerHandoff && settings.showHeaderHandoff}
-          showHeaderActions={settings.showHeaderActions}
+          showHandoffAction={handoffAvailability.providerHandoff}
           gitCwd={threadWorkspaceCwd}
           diffTotals={repoDiffTotals}
           agentWorking={isWorking}
@@ -7339,15 +7130,6 @@ export default function ChatView({
                       </div>
                     ) : null}
                     {composerSection}
-                    {relocateComposerLeadingControls ? (
-                      <div className={COMPOSER_COLUMN_FRAME_CLASS_NAME}>
-                        <div className="flex w-full items-center gap-1">
-                          <div className="flex shrink-0 items-center gap-1 pl-1">
-                            {renderComposerLeadingControls({ iconOnly: true })}
-                          </div>
-                        </div>
-                      </div>
-                    ) : null}
                   </div>
                 </div>
               </div>
@@ -7381,7 +7163,6 @@ export default function ChatView({
                     // scrolls to these agents; one indicator is enough.
                     runningSubagentRun={runningAgents.count > 0 ? null : runningSubagentRun}
                     subagentThread={subagentThread}
-                    collapseFinishedTurns={settings.collapseFinishedTurns}
                     workDensity={settings.chatWorkDensity}
                     activeTurnStartedAt={activeWorkStartedAt}
                     listRef={legendListRef}

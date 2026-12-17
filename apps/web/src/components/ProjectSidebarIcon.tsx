@@ -2,7 +2,7 @@
 // Purpose: Render a project's glyph: its chosen emoji or icon, its local favicon (logo), or the
 //          standard folder, which opens and closes with the project row.
 // Layer: Sidebar UI component
-// Exports: ProjectSidebarIcon, ProjectEmojiGlyph, ProjectDisclosureChevron
+// Exports: ProjectSidebarIcon, ProjectEmojiGlyph
 
 import { useEffect, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 
@@ -16,7 +16,6 @@ import {
 import { cn } from "~/lib/utils";
 import { resolveExecutionResource } from "~/lib/wsHttpUrl";
 import { FolderIcon, FolderOpenIcon } from "~/lib/icons";
-import { DisclosureChevron } from "./ui/DisclosureChevron";
 
 // Whether each favicon URL loads, shared so every glyph of a project (row, rail, hover card, …)
 // switches together, and a logo that fails to display falls back everywhere at once.
@@ -139,38 +138,4 @@ function ProjectLogo({
       onError={() => recordFaviconLoad(favicon, false)}
     />
   );
-}
-
-/**
- * The open/closed chevron for a project row whose glyph cannot show that state: an emoji, an
- * icon, or a logo. The folder already opens and closes with the row.
- */
-export function ProjectDisclosureChevron({
-  cwd,
-  expanded,
-  appearance,
-  className,
-}: ProjectGlyphProps & { className?: string }) {
-  if (
-    appearance?.kind === "emoji" ||
-    (appearance?.kind === "icon" && appearance.icon !== DEFAULT_PROJECT_ICON)
-  ) {
-    return <DisclosureChevron open={expanded} className={className} />;
-  }
-  if (appearance?.color) return null;
-  return <LogoDisclosureChevron cwd={cwd} expanded={expanded} className={className} />;
-}
-
-function LogoDisclosureChevron({
-  cwd,
-  expanded,
-  className,
-}: {
-  cwd: string;
-  expanded: boolean;
-  className: string | undefined;
-}) {
-  return useProjectFavicon(cwd) ? (
-    <DisclosureChevron open={expanded} className={className} />
-  ) : null;
 }

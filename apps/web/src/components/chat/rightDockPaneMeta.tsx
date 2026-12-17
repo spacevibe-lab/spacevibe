@@ -103,12 +103,8 @@ const RIGHT_DOCK_LAUNCHER_ORDER: readonly RightDockPaneKind[] = [
   "sidechat",
   "device",
   "git",
-];
-
-// Under the workspace right-panel switch the `+` menu also offers Environment and Design
-// (D34, D37). Hub and Library stay header toggles while the Hubs question is open.
-const WORKSPACE_RIGHT_PANEL_LAUNCHER_ORDER: readonly RightDockPaneKind[] = [
-  ...RIGHT_DOCK_LAUNCHER_ORDER,
+  // Environment and Design (D34, D37). Hub and Library stay header toggles while the Hubs
+  // question is open.
   "environment",
   "canvas",
 ];
@@ -121,13 +117,6 @@ const RIGHT_DOCK_LAUNCHER_LABEL_KEYS: Partial<Record<RightDockPaneKind, string>>
   canvas: "chat:rightPanel_design",
 };
 
-export interface WorkspaceRightPanelLauncherInput {
-  /** The chat shows Environment (it does outside the editor rail). */
-  readonly hasEnvironment: boolean;
-  /** Design canvas access is known; while it is still pending the item is left out. */
-  readonly hasDesign: boolean;
-}
-
 export function resolveRightDockLauncherItems(
   input: {
     hasWorkspace: boolean;
@@ -139,14 +128,14 @@ export function resolveRightDockLauncherItems(
      * from this machine to make it work.
      */
     hasDeviceSupport?: boolean;
-    /** Set only while the dev-only workspace right-panel switch is on. */
-    workspaceRightPanel?: WorkspaceRightPanelLauncherInput | null;
+    /** The chat shows Environment (it does outside the editor rail). */
+    hasEnvironment: boolean;
+    /** Design canvas access is known; while it is still pending the item is left out. */
+    hasDesign: boolean;
   },
   translate: typeof t = t,
 ): readonly RightDockLauncherItem[] {
-  const workspace = input.workspaceRightPanel ?? null;
-  const order = workspace ? WORKSPACE_RIGHT_PANEL_LAUNCHER_ORDER : RIGHT_DOCK_LAUNCHER_ORDER;
-  return order.flatMap((kind) => {
+  return RIGHT_DOCK_LAUNCHER_ORDER.flatMap((kind) => {
     if (kind === "diff" && !input.hasReview) {
       return [];
     }
@@ -159,10 +148,10 @@ export function resolveRightDockLauncherItems(
     if (kind === "device" && input.hasDeviceSupport !== true) {
       return [];
     }
-    if (kind === "environment" && workspace?.hasEnvironment !== true) {
+    if (kind === "environment" && !input.hasEnvironment) {
       return [];
     }
-    if (kind === "canvas" && workspace?.hasDesign !== true) {
+    if (kind === "canvas" && !input.hasDesign) {
       return [];
     }
     const meta = getRightDockPaneMeta(kind, translate);

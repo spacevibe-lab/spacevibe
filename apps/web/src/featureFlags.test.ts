@@ -9,13 +9,7 @@ vi.mock("react", () => ({
 
 import {
   areDevSwitchesAvailable,
-  isWorkspaceModelMenuEnabled,
-  isWorkspaceRightPanelEnabled,
   isSettingsPagesEnabled,
-  isWorkspaceComposerEnabled,
-  isWorkspaceSidebarEnabled,
-  isWorkspaceTokensEnabled,
-  isWorkspaceTopBarEnabled,
   setFeatureFlagEnabled,
   useFeatureFlags,
 } from "./featureFlags";
@@ -50,6 +44,22 @@ describe("feature flag storage recovery", () => {
     expect(useFeatureFlags()["show-debug-task-banner"]).toBe(false);
     expect(useFeatureFlags()["show-debug-task-banner"]).toBe(false);
   });
+
+  it("ignores switches that were cut over and keeps the rest", () => {
+    const localStorage = createLocalStorage();
+    vi.stubGlobal("window", { localStorage });
+    localStorage.setItem(
+      FEATURE_FLAG_STORAGE_KEY,
+      JSON.stringify({ "workspace-sidebar": false, "show-debug-task-banner": true }),
+    );
+
+    expect(useFeatureFlags()).toEqual({
+      "persist-action-failed-debug-toasts": false,
+      "pin-git-progress-toast-preview": false,
+      "show-debug-task-banner": true,
+      "settings-pages": false,
+    });
+  });
 });
 
 describe("where the dev switches can turn on", () => {
@@ -60,52 +70,6 @@ describe("where the dev switches can turn on", () => {
     expect(areDevSwitchesAvailable(false, "beta")).toBe(false);
     expect(areDevSwitchesAvailable(false, "remote")).toBe(false);
     expect(areDevSwitchesAvailable(false, "unknown")).toBe(false);
-  });
-});
-
-describe("workspace tokens dev switch", () => {
-  it("is off outside dev builds whatever the stored flag says", () => {
-    expect(isWorkspaceTokensEnabled({ "workspace-tokens": true }, false)).toBe(false);
-    expect(isWorkspaceTokensEnabled({ "workspace-tokens": false }, true)).toBe(false);
-    expect(isWorkspaceTokensEnabled({ "workspace-tokens": true }, true)).toBe(true);
-  });
-});
-
-describe("workspace top bar dev switch", () => {
-  it("is off outside dev builds whatever the stored flag says", () => {
-    expect(isWorkspaceTopBarEnabled({ "workspace-top-bar": true }, false)).toBe(false);
-    expect(isWorkspaceTopBarEnabled({ "workspace-top-bar": false }, true)).toBe(false);
-    expect(isWorkspaceTopBarEnabled({ "workspace-top-bar": true }, true)).toBe(true);
-  });
-});
-
-describe("workspace right panel dev switch", () => {
-  it("is off outside dev builds whatever the stored flag says", () => {
-    expect(isWorkspaceRightPanelEnabled({ "workspace-right-panel": true }, false)).toBe(false);
-    expect(isWorkspaceRightPanelEnabled({ "workspace-right-panel": false }, true)).toBe(false);
-    expect(isWorkspaceRightPanelEnabled({ "workspace-right-panel": true }, true)).toBe(true);
-  });
-});
-
-describe("workspace sidebar dev switch", () => {
-  it("is off outside dev builds whatever the stored flag says", () => {
-    expect(isWorkspaceSidebarEnabled({ "workspace-sidebar": true }, false)).toBe(false);
-    expect(isWorkspaceSidebarEnabled({ "workspace-sidebar": false }, true)).toBe(false);
-    expect(isWorkspaceSidebarEnabled({ "workspace-sidebar": true }, true)).toBe(true);
-  });
-
-  it("keeps the workspace composer off outside dev builds", () => {
-    expect(isWorkspaceComposerEnabled({ "workspace-composer": true }, false)).toBe(false);
-    expect(isWorkspaceComposerEnabled({ "workspace-composer": false }, true)).toBe(false);
-    expect(isWorkspaceComposerEnabled({ "workspace-composer": true }, true)).toBe(true);
-  });
-});
-
-describe("workspace model menu dev switch", () => {
-  it("is off outside dev builds whatever the stored flag says", () => {
-    expect(isWorkspaceModelMenuEnabled({ "workspace-model-menu": true }, false)).toBe(false);
-    expect(isWorkspaceModelMenuEnabled({ "workspace-model-menu": false }, true)).toBe(false);
-    expect(isWorkspaceModelMenuEnabled({ "workspace-model-menu": true }, true)).toBe(true);
   });
 });
 

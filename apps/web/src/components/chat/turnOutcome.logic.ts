@@ -1,5 +1,5 @@
 // FILE: turnOutcome.logic.ts
-// Purpose: Pure helpers for the outcome-first transcript (dev switch): which commands are
+// Purpose: Pure helpers for the outcome-first transcript: which commands are
 //          checks, how a settled turn's outcome card reads, how many steps a turn took,
 //          and the rows the outcome-first transcript lists.
 // Layer: Web chat presentation helpers

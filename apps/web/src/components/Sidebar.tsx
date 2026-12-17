@@ -33,7 +33,6 @@ import { readExecutionContext } from "~/lib/hosts/executionContext";
 import { checkoutKey, type CheckoutRef } from "~/lib/projectCatalog/model";
 import { APP_RAIL_LABEL_KEYS } from "./AppRail";
 import { PR_STATE_LABEL_KEYS } from "./pullRequest/pullRequestStatePresentation";
-import { THREAD_STATUS_LABEL_KEYS } from "./Sidebar.logic";
 import { useProjectImportDialogStore } from "~/projectImport/projectImportDialogStore";
 // FILE: Sidebar.tsx
 // Purpose: Renders the project/thread sidebar, including row status, sorting, and thread actions.
@@ -53,13 +52,11 @@ import {
   CustomizeIcon,
   GitBranchIcon,
   ExternalLinkIcon,
-  FolderAddIcon,
   FolderOpenIcon,
   InboxIcon,
   KanbanIcon,
   TasksIcon,
   KeyboardIcon,
-  BellIcon,
   type LucideIcon,
   NewThreadIcon,
   PencilIcon,
@@ -191,7 +188,6 @@ import { reconcileDeletedThreadsFromClient } from "../lib/deletedThreadClientRec
 import { deleteProjectFromClient } from "../lib/projectDelete";
 import { persistAppStateNow, useStore } from "../store";
 import { deepEqualJson } from "../storeNormalization";
-import { useThreadIdsWithPendingDraft } from "../composerDraftStore";
 import { getThreadFromState } from "../threadDerivation";
 import {
   resolveShortcutCommand,
@@ -213,11 +209,7 @@ import { derivePendingApprovals, derivePendingUserInputs } from "../session-logi
 import { useActivityThreads, useHiddenHubThreadIds } from "../hooks/useActivityThreads";
 import { useCommittedPathname } from "../hooks/useCommittedPathname";
 import { countNeedsYouActions } from "./inbox/inbox.logic";
-import {
-  resolveThreadPullRequestFallback,
-  type ThreadPullRequest,
-  useThreadPullRequests,
-} from "../hooks/useThreadPullRequests";
+import { type ThreadPullRequest, useThreadPullRequests } from "../hooks/useThreadPullRequests";
 import {
   providerComposerCapabilitiesQueryOptions,
   providerModelsQueryOptions,
@@ -293,7 +285,7 @@ import {
 } from "./SidebarCustomizeList";
 import { AppRailMoreMenu } from "./AppRailMoreMenu";
 import { AppRailUsage } from "./AppRailUsage";
-import { ProjectDisclosureChevron, ProjectSidebarIcon } from "./ProjectSidebarIcon";
+import { ProjectSidebarIcon } from "./ProjectSidebarIcon";
 import { ThreadHoverCardContent } from "./ThreadHoverCardContent";
 import { ProjectHoverCardContent } from "./ProjectHoverCardContent";
 import {
@@ -308,12 +300,8 @@ import {
 } from "./sidebarHoverCardAnchors";
 import { PreviewCard, PreviewCardPopup, PreviewCardTrigger } from "./ui/preview-card";
 import {
-  type ActivityGroupMode,
-  type ActivityScopeSelection,
-  buildActivityViewModel,
   collectUnreadActivityThreads,
   findNextThreadNeedingAttention,
-  hasActivityNeedingAttention,
   isThreadSettledForActivity,
   resolveActivityPriorityTier,
   resolveActivityThreadReadAt,
@@ -326,35 +314,25 @@ import {
   type WorkspaceSidebarView,
   WorkspaceSidebarViewSchema,
 } from "./workspaceSidebarViews.logic";
-import {
-  ActivityThreadRow,
-  SidebarActivityView,
-  SidebarSnoozedThreadsSection,
-} from "./SidebarActivityView";
+import { SidebarActivityView } from "./SidebarActivityView";
 import { DesktopUpdateRailButton } from "./DesktopUpdateRailButton";
 import { SidebarNavTabs } from "./SidebarNavTabs";
-import { SidebarIconButton, sidebarIconButtonSlotClass } from "./SidebarIconButton";
-import { ACTIVITY_COACHMARK_STORAGE_KEY, OneTimeCoachmark } from "./OneTimeCoachmark";
+import { SidebarIconButton } from "./SidebarIconButton";
 import { SidebarLeadingIcon } from "./SidebarLeadingIcon";
-import { SIDEBAR_PANEL_TITLE_CLASS_NAME, SidebarPanelTitle } from "./SidebarPanelTitle";
-import { SpaceVibeLogo } from "./SpaceVibeLogo";
+import { SidebarPanelTitle } from "./SidebarPanelTitle";
 import { SidebarMetaChipStack } from "./SidebarMetaChip";
 import { SidebarRowHoverActions } from "./SidebarRowHoverActions";
 import { ThreadRowQuickActions } from "./ThreadRowQuickActions";
 import { SidebarSectionToolbar } from "./SidebarSectionToolbar";
 import { SidebarGlyph, sidebarGlyphClass } from "./sidebarGlyphs";
-import { SidebarStatusShapeGlyph, SidebarStatusTrailingGlyph } from "./SidebarStatusTrailingGlyph";
+import { SidebarStatusShapeGlyph } from "./SidebarStatusTrailingGlyph";
 import {
   DEV_SWITCHES_AVAILABLE,
   IS_CANARY_DESKTOP,
   useSettingsPagesEnabled,
-  useWorkspaceSidebarEnabled,
 } from "../featureFlags";
 import { resolveSettingsPage, settingsPageNavSearch } from "../settingsPages";
-import { ThreadArchiveActionButton } from "./ThreadArchiveActionButton";
-import { ThreadPinToggleButton } from "./ThreadPinToggleButton";
 import {
-  SidebarThreadRowContent,
   SidebarThreadRowTwoLineContent,
   type SidebarThreadTerminalStatus,
 } from "./SidebarThreadRowContent";
@@ -513,7 +491,6 @@ import {
   resolveSidebarProjectRowLabel,
   resolveThreadHoverCardMetadata,
   resolveThreadContextProjectLabel,
-  resolveThreadProjectLabel,
   resolveThreadRowAriaLabel,
   resolveThreadRowClassName,
   resolveThreadStatusPill,
@@ -569,16 +546,12 @@ import {
   SIDEBAR_TWO_LINE_THREAD_ROW_CLASS_NAME,
   SIDEBAR_TWO_LINE_THREAD_ROW_FIRST_LINE_CENTER_CLASS_NAME,
   SIDEBAR_THREAD_GLYPH_CENTER_PX,
-  SIDEBAR_THREAD_ROW_PADDING_PX,
   SIDEBAR_HEADER_ROW_CLASS_NAME,
   SIDEBAR_NESTED_LIST_GAP_CLASS_NAME,
   SIDEBAR_NESTED_LIST_OFFSET_CLASS_NAME,
-  SIDEBAR_ROW_ACTIVE_CLASS_NAME,
-  SIDEBAR_ROW_FOCUS_CLASS_NAME,
   SIDEBAR_ROW_HOVER_CLASS_NAME,
   SIDEBAR_PROJECT_NAME_CLASS_NAME,
   SIDEBAR_ROW_IDLE_TEXT_CLASS_NAME,
-  SIDEBAR_ROW_SNOOZE_REMINDER_CLASS_NAME,
   SIDEBAR_ROW_LABEL_TEXT_CLASS_NAME,
   SIDEBAR_SECTION_LABEL_CLASS_NAME,
   SIDEBAR_EMPTY_STATE_CLASS_NAME,
@@ -717,9 +690,6 @@ const PROJECT_CONTEXT_MENU_PANEL_CLASS_NAME = SIDEBAR_CONTEXT_MENU_PANEL_CLASS_N
 const PROJECT_CONTEXT_MENU_ITEM_CLASS_NAME = SIDEBAR_CONTEXT_MENU_ITEM_CLASS_NAME;
 const PROJECT_CONTEXT_MENU_ICON_CLASS_NAME = SIDEBAR_CONTEXT_MENU_ICON_CLASS_NAME;
 
-// Same gap and tone as the Chats header chevron.
-const PROJECT_ROW_CHEVRON_CLASS_NAME = "-ml-1 text-[var(--color-text-foreground-tertiary)]";
-
 function ProjectContextMenuIcon({ icon }: { icon: LucideIcon }) {
   return <SidebarContextMenuIcon icon={icon} />;
 }
@@ -816,18 +786,6 @@ const THREAD_ROW_META_CHIP_HOVER_FADE_CLASS_NAME = cn(
   "flex shrink-0 items-center",
   sidebarHoverRevealHideClassName("thread-row"),
 );
-
-/** Status glyph slot; matches the 15px meta-chip column so trailing icons stay compact. */
-function threadRowStatusSlotClassName(toneClassName?: string): string {
-  return cn(
-    "flex w-[15px] shrink-0 items-center justify-center leading-none tabular-nums",
-    sidebarHoverRevealHideClassName("thread-row"),
-    // Nudge the timestamp a hair above the meta scale while still tracking the user's
-    // typography setting (the CSS var is always set; the 11px is just an SSR fallback).
-    "text-[length:calc(var(--app-font-size-ui-meta,11px)+0.5px)]",
-    toneClassName ?? "text-[var(--color-text-foreground-tertiary)]",
-  );
-}
 
 function resolveWorktreeBadgeLabel(
   thread: Pick<Thread, "envMode" | "worktreePath">,
@@ -996,25 +954,6 @@ type ProjectSortMenuProps = ThreadSortMenuProps & {
   onProjectSortOrderChange: (sortOrder: SidebarProjectSortOrder) => void;
 };
 
-function ProjectSortMenu(props: ProjectSortMenuProps) {
-  const { t } = useTranslation();
-
-  return (
-    <Menu>
-      <SidebarIconButton
-        render={<MenuTrigger />}
-        icon={SortFilterIcon}
-        label={t("workspace:sort_sortProjects")}
-        tooltip={t("workspace:sort_sortProjects")}
-        tooltipSide="right"
-      />
-      <ComposerPickerMenuPopup align="end" side="bottom" className="min-w-44">
-        <ProjectSortMenuGroups {...props} />
-      </ComposerPickerMenuPopup>
-    </Menu>
-  );
-}
-
 const WORKSPACE_SIDEBAR_VIEW_LABEL_KEYS = {
   projects: "workspace:sidebar_viewProjects",
   recent: "workspace:sidebar_viewRecent",
@@ -1023,7 +962,7 @@ const WORKSPACE_SIDEBAR_VIEW_LABEL_KEYS = {
 } as const satisfies Record<WorkspaceSidebarView, string>;
 
 /**
- * The workspace redesign's view row (D46): the current view's name with a chevron, whose menu
+ * The view row (D46): the current view's name with a chevron, whose menu
  * lists the four views (D45), the sort options while Projects is shown (the other views order
  * by time) and Mark all as read.
  */
@@ -1321,155 +1260,6 @@ function SortableProjectItem({
   );
 }
 
-/**
- * Header Activity toggle: a bell that lights up in the accent tone while the
- * Activity view is on, with an unread dot when completions are waiting.
- */
-export function SidebarActivityBellButton({
-  active,
-  showUnreadDot,
-  shortcutLabel,
-  onClick,
-}: {
-  active: boolean;
-  showUnreadDot: boolean;
-  shortcutLabel: string | null;
-  onClick: () => void;
-}) {
-  const { t } = useTranslation();
-
-  return (
-    <OneTimeCoachmark
-      storageKey={ACTIVITY_COACHMARK_STORAGE_KEY}
-      title={t("workspace:profile_activity")}
-      description={t("workspace:seeRunningTasksCompletedWorkAndAnythingThatNeeds")}
-      tooltip={t("workspace:activityView", { value0: shortcutLabel ? ` (${shortcutLabel})` : "" })}
-      tooltipSide="bottom"
-    >
-      <button
-        type="button"
-        data-app-tour="activity"
-        aria-label={
-          active ? t("workspace:switchToClassicView") : t("workspace:switchToActivityView")
-        }
-        aria-pressed={active}
-        onClick={onClick}
-        className={cn(
-          "relative inline-flex shrink-0 cursor-pointer items-center justify-center transition-colors",
-          sidebarIconButtonSlotClass("header"),
-          SIDEBAR_ROW_FOCUS_CLASS_NAME,
-          active
-            ? "bg-[color-mix(in_srgb,var(--color-text-accent)_15%,transparent)] text-[var(--color-text-accent)]"
-            : "sidebar-icon-button text-[var(--color-text-foreground-tertiary)] hover:text-foreground",
-        )}
-      >
-        <BellIcon className={sidebarGlyphClass("leading")} />
-        {showUnreadDot ? (
-          <span
-            aria-hidden
-            className="absolute top-0.5 right-0.5 size-1.5 rounded-full bg-[var(--color-text-accent)] ring-2 ring-[var(--sidebar-background,var(--background))]"
-          />
-        ) : null}
-      </button>
-    </OneTimeCoachmark>
-  );
-}
-
-const SIDEBAR_SURFACE_PICKER_COPY: Record<SidebarView, { title: string; description: string }> = {
-  threads: { title: "SpaceVibe", description: "workspace:buildDebugShip" },
-  groups: { title: "common:hubs", description: "workspace:coordinatedAcrossRepos" },
-};
-
-/**
- * App-switcher style surface picker: the SpaceVibe logo that opens a menu of surfaces, each with
- * a one-line description and a check on the active entry. The default surface shows the logo
- * alone (no "SpaceVibe" wordmark); any other surface keeps its name beside the logo, so the
- * reader can tell which surface is open.
- */
-export function SidebarSurfacePicker({
-  views,
-  activeView,
-  onSelectView,
-  onPrewarmView,
-}: {
-  views: ReadonlyArray<SidebarView>;
-  activeView: SidebarView;
-  onSelectView: (view: SidebarView) => void;
-  onPrewarmView?: (view: SidebarView) => void;
-}) {
-  const { t } = useTranslation();
-  const activeTitle =
-    activeView === "threads" ? null : t(SIDEBAR_SURFACE_PICKER_COPY[activeView].title);
-
-  return (
-    <Menu>
-      <Tooltip>
-        <TooltipTrigger
-          render={
-            <MenuTrigger
-              render={
-                <button
-                  type="button"
-                  aria-label={t("workspace:switchSidebarSurface")}
-                  className={cn(
-                    "flex h-8 min-w-0 cursor-pointer items-center gap-2 rounded-lg px-2.5",
-                    SIDEBAR_ROW_FOCUS_CLASS_NAME,
-                    SIDEBAR_ROW_HOVER_CLASS_NAME,
-                  )}
-                />
-              }
-            />
-          }
-        >
-          <SpaceVibeLogo className="size-(--icon-size-logo)" />
-          {activeTitle ? (
-            <span className={SIDEBAR_PANEL_TITLE_CLASS_NAME}>{activeTitle}</span>
-          ) : null}
-        </TooltipTrigger>
-        <TooltipPopup side="bottom">{t("workspace:switchSidebarSurface")}</TooltipPopup>
-      </Tooltip>
-      <ComposerPickerMenuPopup
-        align="start"
-        side="bottom"
-        className="sidebar-surface-picker-menu min-w-64"
-      >
-        <MenuRadioGroup
-          className="flex flex-col gap-0.5"
-          value={activeView}
-          onValueChange={(value) => {
-            const view = value as SidebarView;
-            onPrewarmView?.(view);
-            onSelectView(view);
-          }}
-        >
-          {views.map((view) => {
-            const copy = SIDEBAR_SURFACE_PICKER_COPY[view];
-            return (
-              <MenuRadioItem
-                key={view}
-                value={view}
-                // Base UI radio items keep the menu open by default; this picker is a
-                // one-shot surface switch, so selecting an entry should dismiss it.
-                closeOnClick
-                className="items-center rounded-[10px] data-checked:bg-[var(--color-background-button-secondary-hover)]"
-              >
-                <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                  <span className="text-ui-lg font-medium leading-none text-foreground">
-                    {t(copy.title)}
-                  </span>
-                  <span className="text-ui-sm leading-snug text-muted-foreground">
-                    {t(copy.description)}
-                  </span>
-                </span>
-              </MenuRadioItem>
-            );
-          })}
-        </MenuRadioGroup>
-      </ComposerPickerMenuPopup>
-    </Menu>
-  );
-}
-
 /** Pinned rows sit flush (`px-2`), with no gutter before the glyph. */
 const PINNED_ROW_PADDING_PX = 8;
 
@@ -1557,17 +1347,12 @@ function renderChildThreadStems(
 
 export default function Sidebar() {
   const { t, formatLocale } = useTranslation();
-  // Workspace redesign sidebar (DESIGN.md section 9), dev builds only.
-  const workspaceSidebar = useWorkspaceSidebarEnabled();
-  // The redesign's thread-list view (D45). Its own key: with the switch off nothing reads it.
-  const [storedWorkspaceSidebarView, setWorkspaceSidebarView] = useLocalStorage(
+  // The thread-list view (D45).
+  const [workspaceSidebarView, setWorkspaceSidebarView] = useLocalStorage(
     WORKSPACE_SIDEBAR_VIEW_STORAGE_KEY,
     "projects",
     WorkspaceSidebarViewSchema,
   );
-  const workspaceSidebarView: WorkspaceSidebarView = workspaceSidebar
-    ? storedWorkspaceSidebarView
-    : "projects";
 
   const githubProvisioningAvailable = useSyncExternalStore(
     subscribeGitHubProvisioningCapability,
@@ -1865,7 +1650,6 @@ export default function Sidebar() {
   const searchShortcutLabel =
     shortcutLabelForCommand(keybindings, "sidebar.search") ??
     (isMacNavigatorPlatform() ? t("workspace:k") : t("workspace:ctrlK"));
-  const activityShortcutLabel = shortcutLabelForCommand(keybindings, "sidebar.activity");
   const importThreadShortcutLabel =
     shortcutLabelForCommand(keybindings, "sidebar.importThread") ??
     (isMacNavigatorPlatform() ? t("workspace:i") : t("workspace:ctrlI"));
@@ -1954,21 +1738,7 @@ export default function Sidebar() {
   const [lastThreadRoute, setLastThreadRoute] = useState(
     () => readSidebarUiState().lastThreadRoute,
   );
-  const [activityViewEnabled, setActivityViewEnabled] = useState(
-    () => readSidebarUiState().activityViewEnabled,
-  );
-  // Lives here, not in SidebarActivityView, so it survives the view unmounting
-  // (opening Settings swaps the sidebar surface) and reloads.
-  const [activityScope, setActivityScope] = useState<ActivityScopeSelection>(
-    () => readSidebarUiState().activityScope,
-  );
-  const [activityGroupMode, setActivityGroupMode] = useState<ActivityGroupMode>(
-    () => readSidebarUiState().activityGroupMode,
-  );
   const [activityVisibleThreadIds, setActivityVisibleThreadIds] = useState<readonly ThreadId[]>([]);
-  const [classicSnoozedVisibleThreadIds, setClassicSnoozedVisibleThreadIds] = useState<
-    readonly ThreadId[]
-  >([]);
   const handleActivityVisibleThreadIdsChange = useCallback((threadIds: readonly ThreadId[]) => {
     setActivityVisibleThreadIds((current) => {
       if (
@@ -1993,24 +1763,14 @@ export default function Sidebar() {
         );
         setDismissedThreadStatusKeyByThreadId(state.dismissedThreadStatusKeyByThreadId);
         setLastThreadRoute(state.lastThreadRoute);
-        setActivityViewEnabled(state.activityViewEnabled);
-        setActivityScope(state.activityScope);
-        setActivityGroupMode(state.activityGroupMode);
       }),
     [],
   );
   // The swap unmounts one full surface and mounts the other; a transition keeps
   // the click responsive instead of blocking the main thread on large sidebars.
-  // Under the redesign switch the Activity feed is gone (D45); its saved toggle stays for Stable.
-  const activityFeedShown = activityViewEnabled && !workspaceSidebar;
-  // Recent, Done and Snoozed reuse the Activity surface with the redesign's rows.
+  // Recent, Done and Snoozed reuse the Activity surface with two-line rows.
   const workspaceFlatView = workspaceSidebarView === "projects" ? null : workspaceSidebarView;
-  const activitySurfaceShown = activityFeedShown || workspaceFlatView !== null;
-  const setActivityViewEnabledSmoothly = useCallback((enabled: boolean) => {
-    startTransition(() => {
-      setActivityViewEnabled(enabled);
-    });
-  }, []);
+  const activitySurfaceShown = workspaceFlatView !== null;
   const [optimisticActiveThreadId, setOptimisticActiveThreadId] = useState<ThreadId | null>(null);
   const lastThreadRenameTapRef = useRef<{
     threadId: ThreadId;
@@ -2222,18 +1982,6 @@ export default function Sidebar() {
       resolveActivityPriorityTier(resolveThreadStatusForSidebar(thread)),
     [resolveThreadStatusForSidebar],
   );
-  // Drives the dot on the header Activity bell: another chat waiting on an answer or
-  // with unseen work, by Priority's tiers.
-  const hasUnreadActivity = useMemo(
-    () =>
-      hasActivityNeedingAttention(
-        visibleNonGroupSidebarThreads,
-        activeSidebarThreadId,
-        resolveActivityPriorityTierForSidebar,
-      ),
-    [activeSidebarThreadId, resolveActivityPriorityTierForSidebar, visibleNonGroupSidebarThreads],
-  );
-
   useEffect(() => {
     if (!optimisticActiveThreadId) {
       return;
@@ -2359,29 +2107,6 @@ export default function Sidebar() {
     onSnooze: setSnoozeDialogThreadId,
     onMarkUnread: handleMarkThreadUnread,
   });
-  const snoozedSidebarThreads = useMemo(
-    () =>
-      buildActivityViewModel({
-        threads: filterSidebarThreadsBySpace({
-          threads: activityNonGroupSidebarThreads,
-          projectById,
-          spaceId: activeSpaceId,
-          paths: { homeDir, chatWorkspaceRoot, studioWorkspaceRoot, groupsWorkspaceRoot },
-        }),
-        pinnedThreadIdSet,
-      }).snoozed,
-    [
-      activeSpaceId,
-      activityNonGroupSidebarThreads,
-      chatWorkspaceRoot,
-      groupsWorkspaceRoot,
-      homeDir,
-      pinnedThreadIdSet,
-      projectById,
-      studioWorkspaceRoot,
-    ],
-  );
-  const draftThreadIdSet = useThreadIdsWithPendingDraft();
   // Keep background project-script scans and local-server polls off the
   // initial hydration frame so thread detail rendering finishes uncontested.
   const [projectRunDiscoveryReady, setProjectRunDiscoveryReady] = useState(false);
@@ -3604,23 +3329,6 @@ export default function Sidebar() {
     [prewarmThreadDetailForActivation, setOptimisticActiveThreadId],
   );
 
-  // Segment-switch counterpart of primeThreadActivation: hovering/clicking a
-  // segment resolves the thread the switch will land on and opens its detail
-  // subscription early, so the destination transcript is warm instead of popping
-  // in after a subscribe round-trip once the route has already swapped.
-  const prewarmSidebarViewTarget = useCallback(
-    (view: SidebarView) => {
-      if (view !== "groups" && view !== "threads") {
-        return;
-      }
-      const target = view === "groups" ? resolveBackToGroupsTarget() : resolveBackToThreadsTarget();
-      if (target.kind === "thread") {
-        prewarmThreadDetailForIntent(ThreadId.makeUnsafe(target.threadId));
-      }
-    },
-    [prewarmThreadDetailForIntent, resolveBackToGroupsTarget, resolveBackToThreadsTarget],
-  );
-
   const copyThreadIdToClipboard = useCopyThreadIdToClipboard();
   const copyPathToClipboard = useCopyPathToClipboard();
   const handoffThread = useCallback(
@@ -3838,10 +3546,9 @@ export default function Sidebar() {
       );
       const threadSummary = sidebarThreadSummaryById[threadId];
       const isPinned = pinnedThreadIdSet.has(threadId);
-      // The redesign offers Done in the menu as well as on hover (D45).
+      // Done is offered in the menu as well as on hover (D45).
       // A snoozed thread offers Return now instead, as its hover action does.
-      const offersDone =
-        workspaceSidebar && threadSummary !== undefined && threadSummary.snoozedUntil == null;
+      const offersDone = threadSummary !== undefined && threadSummary.snoozedUntil == null;
       const isSettled =
         threadSummary !== undefined &&
         isThreadSettledForActivity(threadSummary, settledOverrideByThreadId);
@@ -4314,7 +4021,6 @@ export default function Sidebar() {
       toggleThreadPinned,
       t,
       setSnoozeDialogThreadId,
-      workspaceSidebar,
       settledOverrideByThreadId,
       markThreadVisited,
       setThreadSettledWithToast,
@@ -4442,15 +4148,9 @@ export default function Sidebar() {
         projectThreadListExtraPagesByCwd: Object.fromEntries(threadListExtraPagesByProjectCwd),
         dismissedThreadStatusKeyByThreadId,
         lastThreadRoute: nextLastThreadRoute,
-        activityViewEnabled,
-        activityScope,
-        activityGroupMode,
       });
     },
     [
-      activityScope,
-      activityGroupMode,
-      activityViewEnabled,
       chatSectionExpanded,
       chatThreadListExtraPages,
       dismissedThreadStatusKeyByThreadId,
@@ -5024,18 +4724,16 @@ export default function Sidebar() {
   const sidebarThreadsByProjectId = useMemo(
     () =>
       groupSidebarThreadsByProjectId(
-        // Under the redesign a thread marked done leaves its project for the Done view (D45).
+        // A thread marked done leaves its project for the Done view (D45).
         // Nested threads stay: Done lists only top-level threads, so hiding one here would
         // leave it in no view at all.
-        workspaceSidebar
-          ? displaySidebarTreeThreads.filter(
-              (thread) =>
-                Boolean(thread.parentThreadId) ||
-                !isThreadSettledForActivity(thread, settledOverrideByThreadId),
-            )
-          : displaySidebarTreeThreads,
+        displaySidebarTreeThreads.filter(
+          (thread) =>
+            Boolean(thread.parentThreadId) ||
+            !isThreadSettledForActivity(thread, settledOverrideByThreadId),
+        ),
       ),
-    [displaySidebarTreeThreads, settledOverrideByThreadId, workspaceSidebar],
+    [displaySidebarTreeThreads, settledOverrideByThreadId],
   );
   // Rows hold still while the pointer is over the list, so opening an unread
   // chat or a chat starting work never moves the row the user is about to click.
@@ -5450,17 +5148,6 @@ export default function Sidebar() {
             `/${entry.thread.id}` === activeWorkspaceParams.get("path")?.split("?")[0],
         )?.[0] ?? null)
       : activeSidebarThreadId;
-  // Activity folds agent-created threads under their creator with the project list's state.
-  const activityChildThreadNesting = useMemo(
-    () =>
-      nestChildThreads
-        ? {
-            collapsedParentIds: collapsedChildParentIds,
-            onToggleCollapsed: toggleChildParentCollapsed,
-          }
-        : null,
-    [collapsedChildParentIds, nestChildThreads, toggleChildParentCollapsed],
-  );
   const activityVisualActiveThreadId = useMemo(
     () =>
       resolveSidebarRootThreadId(activityActiveThreadId, {
@@ -5887,14 +5574,8 @@ export default function Sidebar() {
       projectThreadListExtraPagesByCwd: Object.fromEntries(threadListExtraPagesByProjectCwd),
       dismissedThreadStatusKeyByThreadId,
       lastThreadRoute,
-      activityViewEnabled,
-      activityScope,
-      activityGroupMode,
     });
   }, [
-    activityScope,
-    activityGroupMode,
-    activityViewEnabled,
     chatSectionExpanded,
     chatThreadListExtraPages,
     dismissedThreadStatusKeyByThreadId,
@@ -6075,10 +5756,6 @@ export default function Sidebar() {
         }
       }
     }
-    // The redesign has no Snoozed section; its last reported rows are not on screen.
-    if (!workspaceSidebar) {
-      for (const threadId of classicSnoozedVisibleThreadIds) add(threadId, null);
-    }
     if (chatsSectionVisible && chatSectionExpanded) {
       for (const entry of renderedChatEntries)
         add(entry.row.thread.id, entry.row.workspaceEntry.session);
@@ -6086,8 +5763,6 @@ export default function Sidebar() {
     return rows;
   }, [
     localEnvironmentId,
-    classicSnoozedVisibleThreadIds,
-    workspaceSidebar,
     isOnSettings,
     showRailAutomationsPanel,
     activitySurfaceShown,
@@ -6248,13 +5923,7 @@ export default function Sidebar() {
     };
   }, [activeSidebarThreadId, visibleSidebarThreadIds]);
 
-  // Pinned rows share the thread-container label rule (project name, or
-  // "SpaceVibe" for project-less chats) with the hover cards and Activity rows.
-  function resolvePinnedThreadProjectLabel(projectId: ProjectId): string {
-    return resolveThreadProjectLabel(projectById.get(projectId));
-  }
-
-  // The redesign's pinned row names the project on line 2; a chat reads "No project" (D44, D47).
+  // A pinned row names the project on line 2; a chat reads "No project" (D44, D47).
   function resolvePinnedThreadContextLabel(projectId: ProjectId): string {
     return resolveThreadContextProjectLabel(
       projectById.get(projectId),
@@ -6262,18 +5931,7 @@ export default function Sidebar() {
     );
   }
 
-  // Keep hover actions in the same trailing slot used by the timestamp they replace.
-  function renderThreadArchiveAction(threadId: ThreadId, toneClassName: string) {
-    return (
-      <ThreadArchiveActionButton
-        threadId={threadId}
-        toneClassName={toneClassName}
-        onArchive={() => void archiveThreadWithUndo(threadId)}
-      />
-    );
-  }
-
-  // Done from a redesign row or menu: like the Activity feed, it first records the thread's
+  // Done from a row or menu first records the thread's
   // result as seen so the Done list never carries an unread mark.
   function setThreadSettledFromSidebar(threadId: ThreadId, settled: boolean) {
     const thread = sidebarThreadSummaryById[threadId];
@@ -6285,47 +5943,23 @@ export default function Sidebar() {
     threadId: ThreadId;
     toneClassName: string;
     isPinned: boolean;
-    includePinToggle?: boolean;
   }) {
-    const includePinToggle = input.includePinToggle !== false;
-    if (workspaceSidebar) {
-      // The redesign adds Mark done beside pin and archive (D45).
-      const thread = sidebarThreadSummaryById[input.threadId];
-      const isSettled = thread
-        ? isThreadSettledForActivity(thread, settledOverrideByThreadId)
-        : false;
-      return (
-        <SidebarRowHoverActions threadId={input.threadId}>
-          <ThreadRowQuickActions
-            threadId={input.threadId}
-            isPinned={input.isPinned}
-            isSettled={isSettled}
-            toneClassName={input.toneClassName}
-            onTogglePinned={() => toggleThreadPinned(input.threadId)}
-            onArchive={() => void archiveThreadWithUndo(input.threadId)}
-            onDone={() => setThreadSettledFromSidebar(input.threadId, !isSettled)}
-          />
-        </SidebarRowHoverActions>
-      );
-    }
-
+    // Mark done sits beside pin and archive (D45).
+    const thread = sidebarThreadSummaryById[input.threadId];
+    const isSettled = thread
+      ? isThreadSettledForActivity(thread, settledOverrideByThreadId)
+      : false;
     return (
       <SidebarRowHoverActions threadId={input.threadId}>
-        <div className="pointer-events-auto inline-flex items-center gap-2">
-          {includePinToggle ? (
-            <ThreadPinToggleButton
-              pinned={input.isPinned}
-              presentation="inline"
-              toneClassName={input.toneClassName}
-              onToggle={(event) => {
-                event.preventDefault();
-                event.stopPropagation();
-                toggleThreadPinned(input.threadId);
-              }}
-            />
-          ) : null}
-          {renderThreadArchiveAction(input.threadId, input.toneClassName)}
-        </div>
+        <ThreadRowQuickActions
+          threadId={input.threadId}
+          isPinned={input.isPinned}
+          isSettled={isSettled}
+          toneClassName={input.toneClassName}
+          onTogglePinned={() => toggleThreadPinned(input.threadId)}
+          onArchive={() => void archiveThreadWithUndo(input.threadId)}
+          onDone={() => setThreadSettledFromSidebar(input.threadId, !isSettled)}
+        />
       </SidebarRowHoverActions>
     );
   }
@@ -6361,55 +5995,6 @@ export default function Sidebar() {
     );
   }
 
-  function renderThreadRowTrailingCluster(input: {
-    threadJumpLabel: string | null;
-    rightMetaChips: ThreadMetaChip[];
-    prChip: ThreadMetaChip | null;
-    threadStatus: ReturnType<typeof resolveThreadStatusForSidebar>;
-    timestampToneClassName?: string;
-    hoverActions: ReactNode;
-  }) {
-    // The jump shortcut owns the slot while it is visible; otherwise the shared
-    // rule decides which status glyph shows here.
-    const trailingStatus = resolveThreadStatusTrailingIndicator({
-      status: input.threadStatus,
-      slotOccupied: Boolean(input.threadJumpLabel),
-    });
-    return (
-      <div className="relative flex min-w-0 items-center justify-end gap-2 group-hover/thread-row:min-w-12 group-focus-within/thread-row:min-w-12">
-        {input.rightMetaChips.length > 0 ? (
-          <div className={cn("shrink-0", THREAD_ROW_META_CHIP_HOVER_FADE_CLASS_NAME)}>
-            <SidebarMetaChipStack chips={input.rightMetaChips} />
-          </div>
-        ) : null}
-        {input.threadJumpLabel ? (
-          <ShortcutKbd
-            shortcutLabel={input.threadJumpLabel}
-            title={input.threadJumpLabel}
-            groupClassName={cn(THREAD_ROW_META_CHIP_HOVER_FADE_CLASS_NAME, "shrink")}
-          />
-        ) : null}
-        {trailingStatus ? (
-          // The relative time now lives in the row hover card, so the trailing
-          // slot only carries the live status/loader glyph; when idle it
-          // collapses and the hover action icons sit flush at the end.
-          <span
-            title={trailingStatus.label}
-            className={threadRowStatusSlotClassName(input.timestampToneClassName)}
-          >
-            <SidebarStatusTrailingGlyph status={trailingStatus} />
-          </span>
-        ) : null}
-        {input.prChip ? (
-          <div className={cn("shrink-0", THREAD_ROW_META_CHIP_HOVER_FADE_CLASS_NAME)}>
-            <SidebarMetaChipStack chips={[input.prChip]} />
-          </div>
-        ) : null}
-        {input.hoverActions}
-      </div>
-    );
-  }
-
   // Section header (label + hover-revealed toolbar) shared by the Threads and Groups surfaces,
   // so spacing/typography stay in lockstep; only the label and toolbar contents vary.
   // Identical "Pinned" header + rows block shared by the Threads and Groups surfaces.
@@ -6417,9 +6002,9 @@ export default function Sidebar() {
     if (visiblePinnedEntries.length === 0 && remotePinnedThreads.length === 0) {
       return null;
     }
-    // The redesign draws pinned rows as the two-line thread row, with the project (and the
+    // Pinned rows are drawn as the two-line thread row, with the project (and the
     // computer, for a remote thread) on line 2 in place of the branch (D44, D49).
-    const pinnedRows = workspaceSidebar ? (
+    const pinnedRows = (
       <SidebarMenu className="gap-0.5">
         {visiblePinnedEntries.map((entry) =>
           renderThreadRow(
@@ -6435,8 +6020,6 @@ export default function Sidebar() {
           <SidebarMenuItem key={entry.key}>
             <WorkspaceThreadRow
               entry={entry}
-              topLevel
-              twoLine
               contextLabel={workspaceThreadContextLabel(entry, t("workspace:sidebar_noProject"))}
               threadJumpLabel={visibleThreadJumpLabelByKey.get(entry.key) ?? null}
               renderHoverCard={renderRemoteThreadHoverCard(entry)}
@@ -6444,19 +6027,6 @@ export default function Sidebar() {
           </SidebarMenuItem>
         ))}
       </SidebarMenu>
-    ) : (
-      <div className="flex flex-col gap-0.5">
-        {visiblePinnedEntries.map((entry) => renderPinnedThreadRow(entry.thread, entry))}
-        {remotePinnedThreads.map((entry) => (
-          <WorkspaceThreadRow
-            key={entry.key}
-            entry={entry}
-            topLevel
-            threadJumpLabel={visibleThreadJumpLabelByKey.get(entry.key) ?? null}
-            renderHoverCard={renderRemoteThreadHoverCard(entry)}
-          />
-        ))}
-      </div>
     );
     return (
       <div className="mb-3">
@@ -6465,47 +6035,6 @@ export default function Sidebar() {
         </div>
         {pinnedRows}
       </div>
-    );
-  }
-
-  function renderSnoozedThreadRow(thread: SidebarThreadSummary) {
-    return (
-      <ActivityThreadRow
-        key={thread.id}
-        thread={thread}
-        project={projectById.get(thread.projectId)}
-        isActive={visualActiveSidebarThreadId === thread.id}
-        isOpen={activeSidebarThreadId === thread.id}
-        isSettled={false}
-        isPinned={pinnedThreadIdSet.has(thread.id)}
-        threadJumpLabel={visibleThreadJumpLabelByThreadId.get(thread.id) ?? null}
-        hasPendingDraft={draftThreadIdSet.has(thread.id)}
-        pr={
-          prByThreadId.has(thread.id)
-            ? (prByThreadId.get(thread.id) ?? null)
-            : resolveThreadPullRequestFallback({
-                branch: thread.branch,
-                hasDedicatedWorktree: thread.worktreePath !== null,
-                lastKnownPr: thread.lastKnownPr ?? null,
-                pullRequests: thread.pullRequests,
-              })
-        }
-        status={resolveThreadStatusForSidebar(thread)}
-        onOpen={() => activateThreadFromSidebarIntent(thread.id)}
-        onOpenPullRequest={(event, pr) => openThreadPullRequest(event, thread, pr)}
-        onSetSettled={(settled) => setThreadSettledWithToast(thread.id, settled)}
-        onReturnSnoozed={() => setThreadSnoozedUntil(thread.id, null)}
-        onTogglePinned={() => toggleThreadPinned(thread.id)}
-        onArchive={() => void archiveThreadWithUndo(thread.id)}
-        onRename={openRenameThreadDialog}
-        onRenamePointerUp={handleThreadRenamePointerUp}
-        onContextMenu={(threadId, position) => {
-          void handleThreadContextMenu(threadId, position);
-        }}
-        renderHoverCard={(anchorId) =>
-          renderThreadHoverCardPopup(thread, anchorId, activeSidebarThreadId === thread.id)
-        }
-      />
     );
   }
 
@@ -6599,155 +6128,6 @@ export default function Sidebar() {
           onEditProject={() => void handleProjectContextMenuAction(project.id, "rename")}
         />
       </PreviewCardPopup>
-    );
-  }
-
-  function renderPinnedThreadRow(
-    thread: SidebarThreadSummary,
-    nesting?: Pick<
-      SidebarProjectEntry,
-      "depth" | "childCount" | "childrenCollapsed" | "isLastChild" | "guideContinues"
-    >,
-  ) {
-    const nestDepth = nesting?.depth ?? 0;
-    const childCount = nesting?.childCount ?? 0;
-    const childrenCollapsed = nesting?.childrenCollapsed === true;
-    const threadTerminalState = selectThreadTerminalState(terminalStateByThreadId, thread.id);
-    const threadEntryPoint = threadTerminalState.entryPoint;
-    const terminalStatus = terminalStatusFromThreadState({
-      runningTerminalIds: threadTerminalState.runningTerminalIds,
-      terminalAttentionStatesById: threadTerminalState.terminalAttentionStatesById,
-    });
-    const terminalCount = threadTerminalState.terminalIds.length;
-    const isActive = visualActiveSidebarThreadId === thread.id;
-    const projectLabel = resolvePinnedThreadProjectLabel(thread.projectId);
-    const rightMetaChips = resolveThreadRowMetaChips({
-      thread,
-      includeHandoffBadge: true,
-      handoffShownInAvatar:
-        threadEntryPoint !== "terminal" &&
-        !isGenericChatThreadTitle(thread.title) &&
-        Boolean(thread.handoff?.sourceProvider),
-      threadAutomations: automationsByThreadId.get(thread.id),
-    });
-    const threadStatus = resolveThreadStatusForSidebar(thread);
-    const pr = prByThreadId.get(thread.id) ?? null;
-    const prChip = !thread.forkSourceThreadId && pr ? resolveThreadRowPrChip(pr) : null;
-    const threadJumpLabel = visibleThreadJumpLabelByThreadId.get(thread.id) ?? null;
-    const hoverAnchorId = createSidebarThreadHoverAnchorId({
-      scope: "pinned",
-      threadId: thread.id,
-    });
-    return (
-      <Tooltip key={thread.id}>
-        <TooltipTrigger
-          {...SIDEBAR_HOVER_CARD_TRIGGER_PROPS}
-          render={
-            <div
-              data-thread-hover-anchor={hoverAnchorId}
-              className="group/thread-row relative w-full"
-            />
-          }
-        >
-          {renderChildThreadStems(nesting, PINNED_ROW_PADDING_PX)}
-          {childCount > 0
-            ? renderChildThreadsChip({
-                threadId: thread.id,
-                count: childCount,
-                collapsed: childrenCollapsed,
-                glyphLeftPx: PINNED_ROW_PADDING_PX + nestDepth * SIDEBAR_CHILD_INDENT_PX,
-                overlaysGlyph: true,
-              })
-            : null}
-          <div
-            role="button"
-            tabIndex={0}
-            data-thread-item
-            aria-label={resolveThreadRowAriaLabel(thread)}
-            aria-description={prChip?.tooltip}
-            className={cn(
-              SIDEBAR_HEADER_ROW_CLASS_NAME,
-              // Metadata and shortcut hints occupy their actual width in the flex row.
-              "relative gap-1.5 pr-2 transition-colors",
-              isActive
-                ? SIDEBAR_ROW_ACTIVE_CLASS_NAME
-                : cn(
-                    SIDEBAR_ROW_IDLE_TEXT_CLASS_NAME,
-                    SIDEBAR_ROW_HOVER_CLASS_NAME,
-                    threadStatus?.label === "Reminder" && SIDEBAR_ROW_SNOOZE_REMINDER_CLASS_NAME,
-                  ),
-            )}
-            style={
-              nestDepth > 0
-                ? { paddingLeft: PINNED_ROW_PADDING_PX + nestDepth * SIDEBAR_CHILD_INDENT_PX }
-                : undefined
-            }
-            onPointerDown={(event) => primeThreadActivation(event, thread.id)}
-            onClick={(event) => activateThreadRow(thread.id, event.currentTarget)}
-            onDoubleClick={(event) => {
-              event.preventDefault();
-              event.stopPropagation();
-              openRenameThreadDialog(thread.id);
-            }}
-            onPointerUp={(event) => handleThreadRenamePointerUp(event, thread.id)}
-            onKeyDown={(event) => {
-              if (event.key === "Enter" || event.key === " ") {
-                event.preventDefault();
-                activateThreadRow(thread.id, event.currentTarget);
-              }
-            }}
-            onContextMenu={(event) => {
-              event.preventDefault();
-              void handleThreadContextMenu(thread.id, {
-                x: event.clientX,
-                y: event.clientY,
-              });
-            }}
-          >
-            <SidebarThreadRowContent
-              thread={thread}
-              terminalEntryPoint={threadEntryPoint === "terminal"}
-              terminalStatus={terminalStatus}
-              terminalCount={terminalCount}
-              isActive={isActive}
-              variant="pinned"
-              // Pinned rows have no slot before the glyph; the child-count chip takes its place.
-              hideLeadingGlyph={childCount > 0}
-              pendingStatusColorClass={
-                threadStatus?.label === "Pending Approval" ? threadStatus.colorClass : null
-              }
-              suffix={
-                projectLabel ? (
-                  // While shortcut hints show, the project name yields width before the title.
-                  <span
-                    className={cn(
-                      "min-w-0 max-w-[40%] truncate text-right text-ui-meta text-[var(--color-text-foreground-tertiary)]",
-                      threadJumpLabel ? "shrink-[2]" : "shrink-0",
-                    )}
-                  >
-                    {projectLabel}
-                  </span>
-                ) : null
-              }
-            />
-            <div className="flex min-w-0 items-center">
-              {renderThreadRowTrailingCluster({
-                threadJumpLabel,
-                rightMetaChips,
-                prChip,
-                threadStatus,
-                timestampToneClassName: "text-[var(--color-text-foreground-tertiary)]",
-                hoverActions: renderThreadHoverActions({
-                  threadId: thread.id,
-                  toneClassName: "text-[var(--color-text-foreground-tertiary)]",
-                  isPinned: true,
-                }),
-              })}
-            </div>
-          </div>
-        </TooltipTrigger>
-        {renderThreadHoverCardPopup(thread, hoverAnchorId, activeSidebarThreadId === thread.id)}
-      </Tooltip>
     );
   }
 
@@ -6857,8 +6237,8 @@ export default function Sidebar() {
 
     const childCount = nesting?.childCount ?? 0;
     const childrenCollapsed = nesting?.childrenCollapsed === true;
-    // The redesign's rows sit flush with the project row (px-2); the old rows indent to pl-8.
-    const rowPaddingPx = workspaceSidebar ? PINNED_ROW_PADDING_PX : SIDEBAR_THREAD_ROW_PADDING_PX;
+    // Rows sit flush with the project row (px-2).
+    const rowPaddingPx = PINNED_ROW_PADDING_PX;
     const hoverActions = renderThreadHoverActions({
       threadId: thread.id,
       toneClassName: secondaryMetaClass,
@@ -6879,7 +6259,7 @@ export default function Sidebar() {
               collapsed: childrenCollapsed,
               glyphLeftPx: rowPaddingPx + nestDepth * SIDEBAR_CHILD_INDENT_PX,
               overlaysGlyph: false,
-              ...(workspaceSidebar ? { inFlowSlot: true } : {}),
+              inFlowSlot: true,
             })
           : null}
         <Tooltip>
@@ -6901,7 +6281,7 @@ export default function Sidebar() {
                   }),
                   topLevel ? "pl-2" : null,
                   "pr-2",
-                  workspaceSidebar && SIDEBAR_TWO_LINE_THREAD_ROW_CLASS_NAME,
+                  SIDEBAR_TWO_LINE_THREAD_ROW_CLASS_NAME,
                 )}
                 style={
                   nestDepth > 0
@@ -6950,93 +6330,47 @@ export default function Sidebar() {
               />
             }
           >
-            {workspaceSidebar ? (
-              <SidebarThreadRowTwoLineContent
-                thread={thread}
-                terminalEntryPoint={threadEntryPoint === "terminal"}
-                terminalStatus={terminalStatus}
-                terminalCount={terminalCount}
-                isActive={isActive}
-                leading={
-                  childCount > 0 ? (
-                    <span aria-hidden="true" className="w-[18px] shrink-0" />
-                  ) : undefined
-                }
-                titleAccessory={
-                  isTemporaryThread ? (
-                    <Tooltip>
-                      <TooltipTrigger
-                        render={
-                          <span className="inline-flex shrink-0 items-center text-muted-foreground">
-                            <TemporaryThreadIcon />
-                          </span>
-                        }
-                      />
-                      <TooltipPopup side="top">{t("chat:temporaryChat_ariaLabel")}</TooltipPopup>
-                    </Tooltip>
-                  ) : undefined
-                }
-                statusSlot={renderTwoLineThreadStatusSlot({
-                  threadJumpLabel,
-                  threadStatus,
-                  isActive,
-                  hoverActions,
-                })}
-                contextLabel={isTemporaryThread ? null : (projectContextLabel ?? thread.branch)}
-                chips={
-                  rightMetaChips.length > 0 || prChip ? (
-                    <SidebarMetaChipStack
-                      compact
-                      chips={prChip ? [...rightMetaChips, prChip] : rightMetaChips}
+            <SidebarThreadRowTwoLineContent
+              thread={thread}
+              terminalEntryPoint={threadEntryPoint === "terminal"}
+              terminalStatus={terminalStatus}
+              terminalCount={terminalCount}
+              isActive={isActive}
+              leading={
+                childCount > 0 ? (
+                  <span aria-hidden="true" className="w-[18px] shrink-0" />
+                ) : undefined
+              }
+              titleAccessory={
+                isTemporaryThread ? (
+                  <Tooltip>
+                    <TooltipTrigger
+                      render={
+                        <span className="inline-flex shrink-0 items-center text-muted-foreground">
+                          <TemporaryThreadIcon />
+                        </span>
+                      }
                     />
-                  ) : undefined
-                }
-              />
-            ) : (
-              <SidebarThreadRowContent
-                thread={thread}
-                terminalEntryPoint={threadEntryPoint === "terminal"}
-                terminalStatus={terminalStatus}
-                terminalCount={terminalCount}
-                isActive={isActive}
-                variant="standard"
-                pendingStatusColorClass={
-                  threadStatus?.label === "Pending Approval" ? threadStatus.colorClass : null
-                }
-                suffix={
-                  isTemporaryThread ? (
-                    <div className="ml-auto flex shrink-0 items-center gap-1.5 pr-1">
-                      <Tooltip>
-                        <TooltipTrigger
-                          render={
-                            <span className="inline-flex shrink-0 items-center text-[var(--color-text-foreground-tertiary)]">
-                              <TemporaryThreadIcon />
-                            </span>
-                          }
-                        />
-                        <TooltipPopup side="top">{t("chat:temporaryChat_ariaLabel")}</TooltipPopup>
-                      </Tooltip>
-                    </div>
-                  ) : projectContextLabel ? (
-                    <span className="min-w-0 max-w-[40%] shrink truncate pl-1 pr-1 text-ui-meta text-[var(--color-text-foreground-tertiary)]">
-                      {projectContextLabel}
-                    </span>
-                  ) : undefined
-                }
-              />
-            )}
-            {workspaceSidebar ? null : (
-              <div className="flex min-w-0 items-center">
-                {renderThreadRowTrailingCluster({
-                  threadJumpLabel,
-                  rightMetaChips,
-                  prChip,
-                  threadStatus,
-                  timestampToneClassName: secondaryMetaClass,
-                  hoverActions,
-                })}
-              </div>
-            )}
+                    <TooltipPopup side="top">{t("chat:temporaryChat_ariaLabel")}</TooltipPopup>
+                  </Tooltip>
+                ) : undefined
+              }
+              statusSlot={renderTwoLineThreadStatusSlot({
+                threadJumpLabel,
+                threadStatus,
+                isActive,
+                hoverActions,
+              })}
+              contextLabel={isTemporaryThread ? null : (projectContextLabel ?? thread.branch)}
+              chips={
+                rightMetaChips.length > 0 || prChip ? (
+                  <SidebarMetaChipStack
+                    compact
+                    chips={prChip ? [...rightMetaChips, prChip] : rightMetaChips}
+                  />
+                ) : undefined
+              }
+            />
           </TooltipTrigger>
           {renderThreadHoverCardPopup(thread, hoverAnchorId, activeSidebarThreadId === thread.id)}
         </Tooltip>
@@ -7249,99 +6583,39 @@ export default function Sidebar() {
                 });
               }}
             >
-              {workspaceSidebar ? (
-                <SidebarProjectRowContent
-                  icon={
-                    <ProjectSidebarIcon
-                      cwd={project.cwd}
-                      expanded={project.expanded}
-                      appearance={project.appearance}
-                    />
-                  }
-                  label={projectRowLabel}
-                  labelClassName="font-medium"
-                  iconClassName={projectFolderIconClassName}
-                  reserveClassName={projectToolbarReserveClassName}
-                  trailing={
-                    <span
-                      className={cn(
-                        "ml-auto flex shrink-0 items-center justify-end gap-1.5 self-center",
-                        sidebarHoverRevealHideClassName("project-header"),
-                      )}
-                    >
-                      {isProjectRunning ? <ProjectRunIndicatorDot /> : null}
-                      {/* D57: the most urgent thread's glyph, only while collapsed. */}
-                      {collapsedProjectStatus ? (
-                        <SidebarStatusShapeGlyph status={collapsedProjectStatus} />
-                      ) : null}
-                      {!project.expanded && allProjectThreadCount > 0 ? (
-                        <span className="text-ui-sm leading-none tabular-nums text-muted-foreground">
-                          {allProjectThreadCount}
-                        </span>
-                      ) : null}
-                      <DisclosureChevron
-                        open={project.expanded}
-                        className="text-muted-foreground"
-                      />
-                    </span>
-                  }
-                />
-              ) : (
-                <SidebarProjectRowContent
-                  icon={
-                    <ProjectSidebarIcon
-                      cwd={project.cwd}
-                      expanded={project.expanded}
-                      appearance={project.appearance}
-                    />
-                  }
-                  label={projectRowLabel}
-                  labelAccessory={
-                    isProjectPinned ? (
-                      <DisclosureChevron
-                        open={project.expanded}
-                        className={PROJECT_ROW_CHEVRON_CLASS_NAME}
-                      />
-                    ) : (
-                      <ProjectDisclosureChevron
-                        cwd={project.cwd}
-                        expanded={project.expanded}
-                        appearance={project.appearance}
-                        className={PROJECT_ROW_CHEVRON_CLASS_NAME}
-                      />
-                    )
-                  }
-                  iconClassName={projectFolderIconClassName}
-                  reserveClassName={projectToolbarReserveClassName}
-                  trailing={
-                    isProjectRunning || collapsedProjectStatus ? (
-                      <span
-                        aria-label={
-                          collapsedProjectStatus
-                            ? t("workspace:projectStatus", {
-                                value0: t(THREAD_STATUS_LABEL_KEYS[collapsedProjectStatus.label]),
-                              })
-                            : undefined
-                        }
-                        title={
-                          collapsedProjectStatus
-                            ? t(THREAD_STATUS_LABEL_KEYS[collapsedProjectStatus.label])
-                            : undefined
-                        }
-                        className={cn(
-                          "ml-auto flex min-w-[1.625rem] shrink-0 items-center justify-end gap-2 self-center",
-                          sidebarHoverRevealHideClassName("project-header"),
-                        )}
-                      >
-                        {isProjectRunning ? <ProjectRunIndicatorDot /> : null}
-                        {collapsedProjectStatus ? (
-                          <SidebarStatusTrailingGlyph status={collapsedProjectStatus} />
-                        ) : null}
+              <SidebarProjectRowContent
+                icon={
+                  <ProjectSidebarIcon
+                    cwd={project.cwd}
+                    expanded={project.expanded}
+                    appearance={project.appearance}
+                  />
+                }
+                label={projectRowLabel}
+                labelClassName="font-medium"
+                iconClassName={projectFolderIconClassName}
+                reserveClassName={projectToolbarReserveClassName}
+                trailing={
+                  <span
+                    className={cn(
+                      "ml-auto flex shrink-0 items-center justify-end gap-1.5 self-center",
+                      sidebarHoverRevealHideClassName("project-header"),
+                    )}
+                  >
+                    {isProjectRunning ? <ProjectRunIndicatorDot /> : null}
+                    {/* D57: the most urgent thread's glyph, only while collapsed. */}
+                    {collapsedProjectStatus ? (
+                      <SidebarStatusShapeGlyph status={collapsedProjectStatus} />
+                    ) : null}
+                    {!project.expanded && allProjectThreadCount > 0 ? (
+                      <span className="text-ui-sm leading-none tabular-nums text-muted-foreground">
+                        {allProjectThreadCount}
                       </span>
-                    ) : null
-                  }
-                />
-              )}
+                    ) : null}
+                    <DisclosureChevron open={project.expanded} className="text-muted-foreground" />
+                  </span>
+                }
+              />
             </SidebarMenuButton>
             <button
               type="button"
@@ -7442,7 +6716,6 @@ export default function Sidebar() {
         threadJumpLabels={visibleThreadJumpLabelByKey}
         dragHandleProps={dragHandleProps}
         manualSorting={isManualProjectSorting}
-        redesign={workspaceSidebar}
       />
     );
   }
@@ -7691,17 +6964,6 @@ export default function Sidebar() {
         setSearchPaletteOpen((prev) => !prev || searchPaletteMode !== "search");
         return;
       }
-      // The redesign has no Activity feed (D45); the command stays Stable's.
-      if (command === "sidebar.activity" && !workspaceSidebar) {
-        event.preventDefault();
-        event.stopPropagation();
-        const shouldOpenActivity = isOnSettings || isOnGroups || !activityViewEnabled;
-        setActivityViewEnabledSmoothly(shouldOpenActivity);
-        if (shouldOpenActivity && (isOnSettings || isOnGroups)) {
-          handleSidebarViewChange("threads");
-        }
-        return;
-      }
       if (command === "sidebar.addProject") {
         event.preventDefault();
         event.stopPropagation();
@@ -7831,8 +7093,6 @@ export default function Sidebar() {
     activeSidebarThreadId,
     visualActiveSidebarThreadId,
     activeSpaceId,
-    activityViewEnabled,
-    workspaceSidebar,
     handleSelectSpace,
     handleSidebarViewChange,
     keybindings,
@@ -7842,7 +7102,6 @@ export default function Sidebar() {
     isOnGroups,
     navigate,
     searchPaletteMode,
-    setActivityViewEnabledSmoothly,
     setCreateProjectDialogOpen,
     spaces,
     threadJumpCommandByThreadId,
@@ -8345,9 +7604,9 @@ export default function Sidebar() {
     setCollapsedWorkspaceProjects,
   ]);
 
-  // The redesign's view row (D46): the view menu, then Add project and expand or collapse
+  // The view row (D46): the view menu, then Add project and expand or collapse
   // all, which only the Projects view shows. One element, shown by Projects and the flat views.
-  const workspaceViewRow = workspaceSidebar ? (
+  const workspaceViewRow = (
     <div className="mb-1 flex h-7 items-center justify-between gap-2 px-2">
       <SidebarViewMenu
         view={workspaceSidebarView}
@@ -8398,7 +7657,7 @@ export default function Sidebar() {
         </div>
       ) : null}
     </div>
-  ) : null;
+  );
 
   const betaBadge = isBetaDesktopFlavor ? (
     <span
@@ -8464,9 +7723,6 @@ export default function Sidebar() {
         badge: null,
         active: railActiveItem === id && activeRailShortcutKey === null,
         onSelect: () => {
-          // Home is the threads panel, so it keeps the Activity view the user chose;
-          // only the Spaces drill-in replaces it.
-          if (id === "spaces") setActivityViewEnabledSmoothly(false);
           selectRailPanelItem(id);
           // Projects live next to the threads only: from another section, Home and
           // Spaces go back to the thread view instead of opening over that section.
@@ -8541,7 +7797,6 @@ export default function Sidebar() {
           badge: null,
           active: activeRailShortcutKey === shortcut.key,
           onSelect: () => {
-            setActivityViewEnabledSmoothly(false);
             selectRailPanelItem("home");
             // Switching Space already lands on its last thread; the same Space only needs
             // the thread view back when another section is open.
@@ -8561,7 +7816,6 @@ export default function Sidebar() {
         badge: null,
         active: activeRailShortcutKey === shortcut.key,
         onSelect: () => {
-          setActivityViewEnabledSmoothly(false);
           selectRailPanelItem("spaces");
           openRailSpacesProject(project.id);
           if (!isOnThreadsSection) handleSidebarViewChange("threads");
@@ -8642,11 +7896,9 @@ export default function Sidebar() {
     ? `spaces:${railSpacesProject?.id ?? ""}`
     : isOnGroups
       ? "groups"
-      : activityFeedShown
-        ? "activity"
-        : workspaceFlatView
-          ? `view:${workspaceFlatView}`
-          : "threads";
+      : workspaceFlatView
+        ? `view:${workspaceFlatView}`
+        : "threads";
   const relocateProjectDialogProject = relocateProjectDialogId
     ? (projectById.get(relocateProjectDialogId) ?? null)
     : null;
@@ -8790,7 +8042,7 @@ export default function Sidebar() {
           </div>
         ) : null}
         <div className={isMobile ? "flex min-h-0 min-w-0 flex-1 flex-col" : "contents"}>
-          {workspaceSidebar && !isOnSettings && !isOnGroups ? (
+          {!isOnSettings && !isOnGroups ? (
             <div className="flex shrink-0 items-center gap-1.5 px-3 pt-2 pb-2">
               <button
                 type="button"
@@ -8835,9 +8087,6 @@ export default function Sidebar() {
             </div>
           ) : null}
           <SidebarContent ref={setSidebarContentElement} className="gap-0 font-system-ui">
-            {APP_RAIL_ENABLED || workspaceSidebar ? null : (
-              <SidebarNavTabs items={sidebarNavTabItems} />
-            )}
             {showArm64IntelBuildWarning && arm64IntelBuildWarningDescription ? (
               <SidebarGroup className="px-2 pt-2 pb-0">
                 <Alert variant="warning" className="rounded-2xl border-warning/40 bg-warning/8">
@@ -8866,10 +8115,10 @@ export default function Sidebar() {
             {isOnSettings ? (
               <SidebarGroup className="p-0">
                 {/* The rail is the way back, so the panel opens on its title like every section.
-                    The redesign has no Home tab, so the title becomes the way back (← Settings). */}
+                    There is no Home tab, so the title becomes the way back (← Settings). */}
                 <SidebarPanelTitle
                   title={t("workspace:toast_settings")}
-                  onBack={workspaceSidebar ? () => railItemFor("home").onSelect() : undefined}
+                  onBack={() => railItemFor("home").onSelect()}
                 />
                 <SettingsSidebarNav
                   activeSection={activeSettingsSection}
@@ -8911,91 +8160,11 @@ export default function Sidebar() {
                 <LazyRailAutomationsPanel
                   createOpen={automationCreateOpen}
                   onCreateOpenChange={setAutomationCreateOpen}
-                  onBack={workspaceSidebar ? () => railItemFor("home").onSelect() : undefined}
+                  onBack={() => railItemFor("home").onSelect()}
                 />
               </Suspense>
             ) : (
               <>
-                {workspaceSidebar ? null : (
-                  <div
-                    // The panel has no header above it, so the title row gets breathing room from
-                    // the panel's top edge. pt-1.5 puts the title's cap height as far from the top
-                    // edge as its first letter is from the side.
-                    className="flex items-center gap-1 pt-1.5 pb-1 pr-2.5 pl-1.5"
-                  >
-                    <SidebarSurfacePicker
-                      views={["threads", ...(groupsSectionVisible ? (["groups"] as const) : [])]}
-                      activeView={isOnGroups ? "groups" : "threads"}
-                      onSelectView={handleSidebarViewChange}
-                      onPrewarmView={prewarmSidebarViewTarget}
-                    />
-                    <div className="ml-auto flex items-center gap-1.5">
-                      {!APP_RAIL_ENABLED && showDesktopUpdateButton && desktopUpdateState ? (
-                        <DesktopUpdateRailButton
-                          placement="header"
-                          state={desktopUpdateState}
-                          installing={installingDesktopUpdate}
-                          onClick={handleDesktopUpdateButtonClick}
-                        />
-                      ) : null}
-                      <SidebarIconButton
-                        icon={SearchIcon}
-                        label={t("workspace:primaryActions_search")}
-                        glyph="leading"
-                        size="header"
-                        tooltip={
-                          searchShortcutLabel
-                            ? t("workspace:search", { value0: searchShortcutLabel })
-                            : t("workspace:primaryActions_search")
-                        }
-                        tooltipSide="bottom"
-                        onClick={() => {
-                          setSearchPaletteOpen(true);
-                        }}
-                      />
-                      {!isOnGroups ? (
-                        <>
-                          <SidebarIconButton
-                            icon={NewThreadIcon}
-                            label={sidebarNavDescriptors.newThread.label}
-                            glyph="leading"
-                            size="header"
-                            tooltip={
-                              newThreadShortcutLabel
-                                ? t("workspace:newThread", {
-                                    value0: String(newThreadShortcutLabel),
-                                  })
-                                : sidebarNavDescriptors.newThread.label
-                            }
-                            tooltipSide="bottom"
-                            data-app-tour="newThread"
-                            onClick={handlePrimaryNewThread}
-                            onMouseEnter={prefetchModelsForPrimaryNewThread}
-                            onFocus={prefetchModelsForPrimaryNewThread}
-                          />
-                          <SidebarIconButton
-                            icon={FolderAddIcon}
-                            label={t("workspace:sections_addProject")}
-                            glyph="leading"
-                            size="header"
-                            tooltip={t("workspace:sections_addProject")}
-                            tooltipSide="bottom"
-                            onClick={handleStartAddProject}
-                          />
-                        </>
-                      ) : null}
-                      {!isOnGroups ? (
-                        <SidebarActivityBellButton
-                          active={activityViewEnabled}
-                          showUnreadDot={hasUnreadActivity}
-                          shortcutLabel={activityShortcutLabel}
-                          onClick={() => setActivityViewEnabledSmoothly(!activityViewEnabled)}
-                        />
-                      ) : null}
-                      {betaBadge}
-                    </div>
-                  </div>
-                )}
                 {/* The keyed content remounts with a short enter animation while the picker
                 stays mounted so its thumb can glide between Projects and Groups. */}
                 <div key={sidebarSurfaceKey} className="sidebar-surface-enter">
@@ -9020,50 +8189,6 @@ export default function Sidebar() {
                       }}
                       onProjectContextMenu={handleProjectContextMenu}
                     />
-                  ) : activityFeedShown ? (
-                    <SidebarGroup className="px-1.5 py-1.5">
-                      <SidebarActivityView
-                        threads={activityThreads}
-                        projectById={activityProjectById}
-                        externalRows={externalActivityRows}
-                        activeThreadId={activityActiveThreadId}
-                        pinnedThreadIdSet={activityPinnedThreadIdSet}
-                        visualActiveThreadId={activityVisualActiveThreadId}
-                        settledOverrideByThreadId={activitySettledOverrideByThreadId}
-                        childThreadNesting={activityChildThreadNesting}
-                        threadsHydrated={threadsHydrated}
-                        scopeSelection={activityScope}
-                        onScopeSelectionChange={setActivityScope}
-                        groupMode={activityGroupMode}
-                        onChangeGroupMode={setActivityGroupMode}
-                        resolveThreadStatus={resolveThreadStatusForSidebar}
-                        onOpenThread={activateThreadFromSidebarIntent}
-                        onOpenThreadPullRequest={openThreadPullRequest}
-                        onSetThreadSettled={setThreadSettledWithToast}
-                        onReturnSnoozedThread={(threadId) => setThreadSnoozedUntil(threadId, null)}
-                        onToggleThreadPinned={toggleThreadPinned}
-                        onArchiveThread={(threadId) => void archiveThreadWithUndo(threadId)}
-                        onMarkThreadRead={markThreadVisited}
-                        onRenameThread={openRenameThreadDialog}
-                        onThreadRenamePointerUp={handleThreadRenamePointerUp}
-                        onThreadContextMenu={(threadId, position) => {
-                          void handleThreadContextMenu(threadId, position);
-                        }}
-                        onProjectContextMenu={handleProjectContextMenu}
-                        prByThreadId={prByThreadId}
-                        threadJumpLabelByThreadId={activityThreadJumpLabelByThreadId}
-                        onVisibleThreadIdsChange={handleWorkspaceActivityVisibleThreadIdsChange}
-                        renderThreadHoverCard={(thread, anchorId) =>
-                          renderThreadHoverCardPopup(
-                            thread,
-                            anchorId,
-                            activityActiveThreadId === thread.id,
-                          )
-                        }
-                        onCreateChat={handlePrimaryNewThread}
-                        onAddProject={handleStartAddProject}
-                      />
-                    </SidebarGroup>
                   ) : workspaceFlatView ? (
                     // Recent, Done and Snoozed (D45): the view row heads them as it heads
                     // Projects; Recent keeps Pinned above it.
@@ -9079,12 +8204,7 @@ export default function Sidebar() {
                         pinnedThreadIdSet={activityPinnedThreadIdSet}
                         visualActiveThreadId={activityVisualActiveThreadId}
                         settledOverrideByThreadId={activitySettledOverrideByThreadId}
-                        childThreadNesting={null}
                         threadsHydrated={threadsHydrated}
-                        scopeSelection={activityScope}
-                        onScopeSelectionChange={setActivityScope}
-                        groupMode={activityGroupMode}
-                        onChangeGroupMode={setActivityGroupMode}
                         resolveThreadStatus={resolveThreadStatusForSidebar}
                         onOpenThread={activateThreadFromSidebarIntent}
                         onOpenThreadPullRequest={openThreadPullRequest}
@@ -9098,7 +8218,6 @@ export default function Sidebar() {
                         onThreadContextMenu={(threadId, position) => {
                           void handleThreadContextMenu(threadId, position);
                         }}
-                        onProjectContextMenu={handleProjectContextMenu}
                         prByThreadId={prByThreadId}
                         threadJumpLabelByThreadId={activityThreadJumpLabelByThreadId}
                         onVisibleThreadIdsChange={handleWorkspaceActivityVisibleThreadIdsChange}
@@ -9109,8 +8228,6 @@ export default function Sidebar() {
                             activityActiveThreadId === thread.id,
                           )
                         }
-                        onCreateChat={handlePrimaryNewThread}
-                        onAddProject={handleStartAddProject}
                       />
                     </SidebarGroup>
                   ) : showRailSpacesPanel ? (
@@ -9137,44 +8254,7 @@ export default function Sidebar() {
                         jumpShortcutLabelForTab={jumpShortcutLabelForSpaceTab}
                       />
                       {renderPinnedThreadsSection()}
-                      {workspaceSidebar
-                        ? workspaceViewRow
-                        : renderListSectionHeader(
-                            t("workspace:sections_projects"),
-                            <>
-                              {workspaceProjects.length > 0 ? (
-                                <SidebarIconButton
-                                  icon={allProjectsExpanded ? CollapseAllIcon : ExpandAllIcon}
-                                  label={
-                                    allProjectsExpanded
-                                      ? focusedProjectId
-                                        ? t("workspace:collapseAllProjectsExceptTheActiveProject")
-                                        : t("workspace:collapse_collapseAllProjects")
-                                      : t("workspace:collapse_expandAllProjects")
-                                  }
-                                  className="disabled:cursor-default disabled:opacity-45"
-                                  onClick={handleToggleProjects}
-                                  tooltip={
-                                    allProjectsExpanded
-                                      ? focusedProjectId
-                                        ? t(
-                                            "workspace:collapseAllProjectsExceptTheActiveChatSProject",
-                                          )
-                                        : t("workspace:collapse_collapseAllProjects")
-                                      : t("workspace:collapse_expandAllProjects")
-                                  }
-                                  tooltipSide="bottom"
-                                />
-                              ) : null}
-                              <ProjectSortMenu
-                                projectSortOrder={appSettings.sidebarProjectSortOrder}
-                                onProjectSortOrderChange={(sortOrder) => {
-                                  updateSettings({ sidebarProjectSortOrder: sortOrder });
-                                }}
-                                {...threadSortMenuProps}
-                              />
-                            </>,
-                          )}
+                      {workspaceViewRow}
 
                       {isManualProjectSorting ? (
                         <DndContext
@@ -9248,22 +8328,6 @@ export default function Sidebar() {
             {!isOnSettings &&
             !isOnGroups &&
             !activitySurfaceShown &&
-            // The redesign moves snoozed threads to their own view (D45).
-            !workspaceSidebar &&
-            !showRailSpacesPanel &&
-            !showRailAutomationsPanel &&
-            snoozedSidebarThreads.length > 0 ? (
-              <SidebarGroup className="px-1.5 pt-1 pb-2">
-                <SidebarSnoozedThreadsSection
-                  threads={snoozedSidebarThreads}
-                  renderThreadRow={renderSnoozedThreadRow}
-                  onVisibleThreadIdsChange={setClassicSnoozedVisibleThreadIds}
-                />
-              </SidebarGroup>
-            ) : null}
-            {!isOnSettings &&
-            !isOnGroups &&
-            !activitySurfaceShown &&
             !showRailSpacesPanel &&
             !showRailAutomationsPanel &&
             chatsSectionVisible ? (
@@ -9288,34 +8352,22 @@ export default function Sidebar() {
                         setChatSectionExpanded((current) => !current);
                       }}
                     >
-                      {workspaceSidebar ? (
-                        // D47: the chats are the "No project" group, drawn like a project row.
-                        <SidebarProjectRowContent
-                          icon={<MessageCircleIcon className="size-4" aria-hidden />}
-                          label={t("workspace:sidebar_noProject")}
-                          labelClassName="font-medium"
-                          reserveClassName="group-hover/project-header:pr-[3.25rem] project-header-focus:pr-[3.25rem]"
-                          trailing={
-                            <DisclosureChevron
-                              open={chatSectionExpanded}
-                              className={cn(
-                                "ml-auto text-muted-foreground",
-                                sidebarHoverRevealHideClassName("project-header"),
-                              )}
-                            />
-                          }
-                        />
-                      ) : (
-                        <div className="flex min-w-0 flex-1 items-center gap-1 overflow-hidden">
-                          <span className="truncate font-system-ui text-ui font-normal text-muted-foreground">
-                            {t("workspace:general_chats")}
-                          </span>
+                      {/* D47: the chats are the "No project" group, drawn like a project row. */}
+                      <SidebarProjectRowContent
+                        icon={<MessageCircleIcon className="size-4" aria-hidden />}
+                        label={t("workspace:sidebar_noProject")}
+                        labelClassName="font-medium"
+                        reserveClassName="group-hover/project-header:pr-[3.25rem] project-header-focus:pr-[3.25rem]"
+                        trailing={
                           <DisclosureChevron
                             open={chatSectionExpanded}
-                            className="text-[var(--color-text-foreground-tertiary)]"
+                            className={cn(
+                              "ml-auto text-muted-foreground",
+                              sidebarHoverRevealHideClassName("project-header"),
+                            )}
                           />
-                        </div>
-                      )}
+                        }
+                      />
                     </SidebarMenuButton>
                     <SidebarSectionToolbar placement="overlay" revealOnHover>
                       <ChatSortMenu {...threadSortMenuProps} />
@@ -9351,12 +8403,8 @@ export default function Sidebar() {
                                   threadJumpLabel={
                                     visibleThreadJumpLabelByKey.get(entry.rowId) ?? null
                                   }
-                                  topLevel
-                                  twoLine={workspaceSidebar}
                                   contextLabel={
-                                    workspaceSidebar
-                                      ? (entry.row.workspaceEntry.session?.host.hostName ?? null)
-                                      : null
+                                    entry.row.workspaceEntry.session?.host.hostName ?? null
                                   }
                                   renderHoverCard={renderRemoteThreadHoverCard(
                                     entry.row.workspaceEntry,
@@ -9435,10 +8483,9 @@ export default function Sidebar() {
                 </div>
               </SidebarMenuItem>
             </SidebarMenu>
-            {workspaceSidebar && !APP_RAIL_ENABLED ? (
-              // Redesign footer (D29): Tasks and Code review, Settings at the right end. The
-              // update button and the Beta badge move here from the header row, which the
-              // redesign drops; the Activity bell goes with the Activity feed (D45).
+            {!APP_RAIL_ENABLED ? (
+              // Footer (D29): Tasks and Code review, Settings at the right end, with the
+              // update button and the Beta badge.
               <div className="-mx-2 -mb-2">
                 <SidebarNavTabs
                   variant="footer"

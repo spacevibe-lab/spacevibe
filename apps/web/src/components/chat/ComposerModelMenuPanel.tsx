@@ -1,7 +1,7 @@
 // FILE: ComposerModelMenuPanel.tsx
-// Purpose: Open panel of the redesigned composer model menu (dev-only `workspace-model-menu`
-//   switch): search, agent rail, a grid of model tiles and the trait footer. State and commits
-//   stay in ComposerModelPicker; this file owns layout and keyboard movement between regions.
+// Purpose: Open panel of the redesigned composer model menu: search, agent rail, a grid of
+//   model tiles and the trait footer. State and commits stay in ComposerModelPicker; this file
+//   owns layout and keyboard movement between regions.
 // Layer: Chat composer presentation
 // Depends on: the picker's rail, tile and trait-footer pieces and shared menu primitives.
 
@@ -262,7 +262,7 @@ function handleMenuKeyDown(event: ReactKeyboardEvent<HTMLElement>, onEnterSearch
   event.stopPropagation();
 }
 
-type TraitFooterProps = Omit<ComponentProps<typeof ComposerModelPickerTraitRows>, "effortControl">;
+type TraitFooterProps = ComponentProps<typeof ComposerModelPickerTraitRows>;
 
 export function ComposerModelMenuPanel(props: {
   /** Rail entry whose tiles are shown. */
@@ -504,7 +504,7 @@ export function ComposerModelMenuPanel(props: {
               </div>
             </div>
           </div>
-          <ComposerModelPickerTraitRows {...props.footer} effortControl="bar" />
+          <ComposerModelPickerTraitRows {...props.footer} />
         </div>
       </div>
       {props.onRefreshModels

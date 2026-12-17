@@ -52,7 +52,6 @@ export function acknowledgeStartupAnnouncementsForTest(config: ServerConfig): vo
     JSON.stringify([config.worktreesDir]),
   );
   localStorage.setItem(TASKS_COACHMARK.storageKey, "seen");
-  localStorage.setItem("spacevibe:activity-onboarding:v1", "seen");
 }
 
 export function createFullscreenTestHost(): HTMLDivElement {

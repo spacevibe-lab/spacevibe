@@ -6,11 +6,9 @@ import { useTranslation } from "~/i18n";
 // Depends on: shared button primitive and caller-owned open state.
 
 import { PlusIcon } from "~/lib/icons";
-import { cn } from "~/lib/utils";
 import { Button } from "../ui/button";
 import { COMPOSER_EXTRAS_TRIGGER_ATTRIBUTE } from "./ComposerExtrasPanel";
-import { COMPOSER_ACTION_CIRCLE_CLASS_NAME } from "./composerPickerStyles";
-import { COMPOSER_TILE_ICON_CLASS_NAME, useComposerTiles } from "./composerTiles";
+import { COMPOSER_TILE_ICON_CLASS_NAME } from "./composerTiles";
 
 export function ComposerExtrasTrigger(props: {
   open: boolean;
@@ -18,20 +16,12 @@ export function ComposerExtrasTrigger(props: {
   onToggle: () => void;
 }) {
   const { t } = useTranslation();
-  const tiles = useComposerTiles();
 
   return (
     <Button
       size="icon-sm"
-      variant={tiles ? "tile" : "circle"}
-      className={
-        tiles
-          ? COMPOSER_TILE_ICON_CLASS_NAME
-          : cn(
-              COMPOSER_ACTION_CIRCLE_CLASS_NAME,
-              props.open && "bg-[var(--color-background-button-secondary-hover)]",
-            )
-      }
+      variant="tile"
+      className={COMPOSER_TILE_ICON_CLASS_NAME}
       aria-label={t("chat:composerExtras_extras")}
       aria-expanded={props.open}
       aria-controls={props.open ? props.panelId : undefined}

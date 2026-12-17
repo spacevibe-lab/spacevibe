@@ -358,6 +358,29 @@ describe("removed settings", () => {
     expect(decoded).not.toHaveProperty("githubInboxListWidth");
     expect(decoded.githubInboxKind).toBe("issue");
   });
+
+  it("ignores retired chat settings in a stored profile and keeps the rest", () => {
+    const decoded = Schema.decodeUnknownSync(AppSettingsSchema)({
+      showHeaderActions: false,
+      showHeaderHandoff: false,
+      collapseFinishedTurns: false,
+      composerEffortSlider: false,
+      showOpenThreadTabs: true,
+      showEnvironmentActions: false,
+      confirmThreadDelete: false,
+    });
+    for (const key of [
+      "showHeaderActions",
+      "showHeaderHandoff",
+      "collapseFinishedTurns",
+      "composerEffortSlider",
+    ]) {
+      expect(decoded).not.toHaveProperty(key);
+    }
+    expect(decoded.showOpenThreadTabs).toBe(true);
+    expect(decoded.showEnvironmentActions).toBe(false);
+    expect(decoded.confirmThreadDelete).toBe(false);
+  });
 });
 
 const customModels = (codex: string[]) => ({

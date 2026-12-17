@@ -48,7 +48,6 @@ Shortcuts follow the character your layout types: on AZERTY, the key labelled A 
   { "key": "mod+b", "command": "sidebar.toggle", "when": "!terminalFocus" },
   { "key": "cmd+k", "command": "sidebar.search" },
   { "key": "ctrl+k", "command": "sidebar.search", "when": "!isMac" },
-  { "key": "mod+alt+u", "command": "sidebar.activity", "when": "!terminalFocus || isMac" },
   { "key": "mod+shift+o", "command": "sidebar.addProject", "when": "!terminalFocus" },
   { "key": "mod+i", "command": "sidebar.importThread", "when": "!terminalFocus" },
   { "key": "mod+alt+arrowleft", "command": "space.previous", "when": "!terminalFocus" },
@@ -204,7 +203,6 @@ The command identifiers are defined by [`STATIC_KEYBINDING_COMMANDS`](packages/c
 | -------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
 | `sidebar.toggle`                                         | Show or hide the sidebar.                                                                            |
 | `sidebar.search`                                         | Open the project and thread search palette.                                                          |
-| `sidebar.activity`                                       | Show or hide Activity.                                                                               |
 | `sidebar.addProject`                                     | Open the Create project dialog to import a local folder.                                             |
 | `sidebar.importThread`                                   | Open thread import.                                                                                  |
 | `space.previous`, `space.next`                           | Switch project spaces and restore the last working context.                                          |

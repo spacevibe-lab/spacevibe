@@ -26,7 +26,6 @@ import {
   type MessageTrailAudioSource,
   type TimestampFormat,
 } from "../../appSettings";
-import { useChatOutcomeFirstEnabled } from "../../featureFlags";
 import { type TurnDiffSummary, type WorktreeSetupSnapshot } from "../../types";
 import { ArrowDownIcon } from "~/lib/icons";
 import { cn } from "~/lib/utils";
@@ -67,8 +66,7 @@ interface ChatTranscriptPaneProps {
   /** The newest card with subagents at work; drives the floating "N running" chip. */
   runningSubagentRun?: { entryId: string; runningCount: number } | null;
   subagentThread?: ComponentProps<typeof MessagesTimeline>["subagentThread"];
-  collapseFinishedTurns?: boolean;
-  /** Outcome-first transcript (dev switch) only: how much of each turn's work shows. */
+  /** Outcome-first transcript: how much of each turn's work shows. */
   workDensity?: ChatWorkDensity;
   activeTurnStartedAt: string | null;
   agentActivityDetail?: AgentActivityDetail | null;
@@ -178,7 +176,6 @@ export const ChatTranscriptPane = memo(function ChatTranscriptPane({
   subagentRun,
   runningSubagentRun,
   subagentThread,
-  collapseFinishedTurns,
   workDensity,
   activeTurnStartedAt,
   agentActivityDetail,
@@ -270,7 +267,6 @@ export const ChatTranscriptPane = memo(function ChatTranscriptPane({
   findHighlightStore: findHighlightStoreProp,
 }: ChatTranscriptPaneProps) {
   const { t } = useTranslation();
-  const outcomeFirst = useChatOutcomeFirstEnabled();
 
   // The composer floats over the transcript's bottom edge, so the scroll-to-bottom
   // affordance rides above it on the same inset the transcript content uses.
@@ -427,8 +423,6 @@ export const ChatTranscriptPane = memo(function ChatTranscriptPane({
               activeTurnId={activeTurnId ?? null}
               activeTurnInProgress={activeTurnInProgress}
               {...(liveSubagentRunEntryIds ? { liveSubagentRunEntryIds } : {})}
-              collapseFinishedTurns={collapseFinishedTurns !== false}
-              outcomeFirst={outcomeFirst}
               {...(workDensity ? { workDensity } : {})}
               activeTurnStartedAt={activeTurnStartedAt}
               listRef={listRef}

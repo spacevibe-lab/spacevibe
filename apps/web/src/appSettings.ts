@@ -49,7 +49,6 @@ import type { SpaceVibeDesktopFlavor } from "@spacevibe/shared/desktopIdentity";
 import { codexAccountInstanceId } from "@spacevibe/shared/providerInstances";
 import { useLocalStorage } from "./hooks/useLocalStorage";
 import { APP_SETTINGS_STORAGE_KEY } from "./appSettingsStorage";
-import { readWorkspaceTopBarEnabled } from "./featureFlags";
 import { EnvMode } from "./components/BranchToolbar.logic";
 import { normalizeCursorModelVariantBaseId } from "./cursorModelVariants";
 import { formatProviderModelOptionName, type ProviderModelOption } from "./providerModelOptions";
@@ -395,12 +394,9 @@ export const AppSettingsSchema = Schema.Struct({
   anchorSentMessagesToTop: Schema.Boolean.pipe(withDefaults(() => true)),
   // When false, the desktop chat header shows the plain thread title instead of the
   // open-thread tab strip.
-  // Off by default under the workspace redesign top bar (dev-only switch), where the title
-  // takes the row; on everywhere else until the cut-over. Profiles store the whole settings
-  // object, so a stored value (including the old default) is kept either way, and a dev
-  // profile that saves any setting with the switch on stores `false` (Settings › Layout turns
-  // the tabs back on). Read once at load: flipping the switch needs a reload.
-  showOpenThreadTabs: Schema.Boolean.pipe(withDefaults(() => !readWorkspaceTopBarEnabled())),
+  // Off by default: under the workspace top bar the title takes the row. Profiles store the
+  // whole settings object, so a stored value (including the old default of true) is kept as is.
+  showOpenThreadTabs: Schema.Boolean.pipe(withDefaults(() => false)),
   confirmThreadDelete: Schema.Boolean.pipe(withDefaults(() => true)),
   // Opt-in: archiving a task also releases its worktree when nothing else uses it.
   archiveDeletesOrphanedWorktree: Schema.Boolean.pipe(withDefaults(() => false)),
@@ -502,21 +498,11 @@ export const AppSettingsSchema = Schema.Struct({
   // Project actions (scripts) section in the Environment panel. The chat top bar runs the
   // selected project's actions; this section is where the first one gets created and edited.
   showEnvironmentActions: Schema.Boolean.pipe(withDefaults(() => true)),
-  // Chat top bar: which action controls sit before the divider. Hiding one keeps its
-  // command reachable elsewhere (keybinding, Environment panel, sidebar thread menu).
-  showHeaderHandoff: Schema.Boolean.pipe(withDefaults(() => true)),
-  showHeaderActions: Schema.Boolean.pipe(withDefaults(() => true)),
   followUpBehavior: FollowUpBehavior.pipe(withDefaults(() => DEFAULT_FOLLOW_UP_BEHAVIOR)),
   voiceEnterBehavior: VoiceEnterBehavior.pipe(withDefaults(() => DEFAULT_VOICE_ENTER_BEHAVIOR)),
   enableAssistantStreaming: Schema.Boolean.pipe(withDefaults(() => true)),
-  // Fold each finished turn's tool calls and intermediate messages behind one
-  // "Worked for…" line. Off keeps every step of finished turns visible.
-  collapseFinishedTurns: Schema.Boolean.pipe(withDefaults(() => true)),
-  // Outcome-first transcript only (dev switch): how much of each turn's work shows.
+  // Outcome-first transcript: how much of each turn's work shows.
   chatWorkDensity: ChatWorkDensity.pipe(withDefaults(() => DEFAULT_CHAT_WORK_DENSITY)),
-  // Started threads: show reasoning effort as a stepped slider card in the composer's
-  // model menu instead of radio rows. New chats keep the split model/effort pickers.
-  composerEffortSlider: Schema.Boolean.pipe(withDefaults(() => true)),
   // After a turn settles, show one predicted next message as ghost text in the
   // empty composer (Tab inserts it as a draft).
   showComposerSuggestions: Schema.Boolean.pipe(withDefaults(() => true)),

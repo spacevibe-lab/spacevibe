@@ -310,12 +310,9 @@ describe("ComposerPromptEditor prediction overlay", () => {
     expect(mounted.editor.textContent).toBe("My own message");
   });
 
-  describe.each([
-    ["block composer", false],
-    ["single-row composer", true],
-  ])("in the %s", (_layout, singleLine) => {
+  describe("in the block composer", () => {
     it("draws a one-row suggestion without changing the field's height", async () => {
-      const mounted = await mountPredictionEditor({ singleLine });
+      const mounted = await mountPredictionEditor({});
       const emptyHeight = field().getBoundingClientRect().height;
 
       await mounted.update({ prediction });
@@ -331,7 +328,7 @@ describe("ComposerPromptEditor prediction overlay", () => {
     it("wraps a two-row suggestion in full and grows the field above the controls", async () => {
       const twoRows =
         "Go ahead with the schema change and the backfill script, both look safe to me, and leave the index rebuild for later.";
-      await mountPredictionEditor({ singleLine, prediction: twoRows });
+      await mountPredictionEditor({ prediction: twoRows });
 
       await expect.poll(() => ghostRows()).toBe(2);
       expect(ghostParts().text.textContent).toBe(twoRows);
@@ -349,10 +346,7 @@ describe("ComposerPromptEditor prediction overlay", () => {
       async (width) => {
         const longSuggestion =
           "ok go ahead with the first two steps, but leave the third out for now, I do not want to touch the production table until we have a backup. tell me when both are done so I can check, and also rerun the migration dry run against staging before you open the pull request for review please";
-        const mounted = await mountPredictionEditor(
-          { singleLine, prediction: longSuggestion },
-          { width },
-        );
+        const mounted = await mountPredictionEditor({ prediction: longSuggestion }, { width });
 
         await expect.poll(() => ghostRows()).toBe(3);
         const shown = ghostParts().text.textContent ?? "";

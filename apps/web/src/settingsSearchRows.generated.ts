@@ -145,18 +145,6 @@ export const GENERATED_SETTINGS_SEARCH_ROWS: readonly GeneratedSettingsSearchRow
     description: "settings:showOpenThreadsAsTabsInTheChatHeader2",
   },
   {
-    target: "setting-hand-off",
-    section: "layout",
-    title: "common:header_handOff",
-    description: "settings:headerHandoffDescription",
-  },
-  {
-    target: "setting-project-actions",
-    section: "layout",
-    title: "workspace:projectActions",
-    description: "settings:headerActionsDescription",
-  },
-  {
     target: "setting-automatically-open-simulator",
     section: "layout",
     title: "settings:automaticallyOpenSimulator",
@@ -265,12 +253,6 @@ export const GENERATED_SETTINGS_SEARCH_ROWS: readonly GeneratedSettingsSearchRow
     description: "settings:showTokenByTokenOutputWhileAResponseIs",
   },
   {
-    target: "setting-fold-finished-turns",
-    section: "behavior",
-    title: "settings:foldFinishedTurns",
-    description: "settings:hideAFinishedTurnSToolCallsAndIntermediate2",
-  },
-  {
     target: "setting-chat-work-density",
     section: "behavior",
     title: "settings:chatWorkDensity",
@@ -281,12 +263,6 @@ export const GENERATED_SETTINGS_SEARCH_ROWS: readonly GeneratedSettingsSearchRow
     section: "behavior",
     title: "settings:moveSentMessagesToTop",
     description: "settings:moveEachSentMessageToTheTopOfThe",
-  },
-  {
-    target: "setting-effort-slider",
-    section: "behavior",
-    title: "settings:effortSlider",
-    description: "settings:showEffortAsASliderAtTheBottomOf",
   },
   {
     target: "setting-composer-suggestions",
