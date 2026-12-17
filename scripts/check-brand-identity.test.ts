@@ -107,6 +107,28 @@ describe("brand identity guard", () => {
     expect(violations).toHaveLength(3);
   });
 
+  it("rejects Windows installer GUIDs the retired upstream app still ships", () => {
+    // Split so this file does not hold the GUIDs the guard looks for.
+    const stableGuid = ["368107a8", "afe6-5db5-ab3b-d4f331684868"].join("-");
+    const betaGuid = ["a8e63b48", "d4f3-4db5-9e12-368107afe65d"].join("-");
+    const remoteGuid = ["7639a24e", "c753-4f4c-b4e3-37b259bdc793"].join("-");
+    const violations = findBrandIdentityViolations([
+      { path: "stable.ts", contents: `export const GUID = "${stableGuid}";` },
+      { path: "beta.md", contents: `Windows installer GUID: \`${betaGuid.toUpperCase()}\`` },
+      { path: "remote.nsh", contents: `!define APP_GUID "{${remoteGuid}}"` },
+    ]);
+    expect(violations.map((violation) => violation.path)).toEqual([
+      "stable.ts",
+      "beta.md",
+      "remote.nsh",
+    ]);
+    expect(
+      findBrandIdentityViolations([
+        { path: "current.ts", contents: 'const GUID = "3604b1d3-98be-43be-86ea-845f4074536c";' },
+      ]),
+    ).toEqual([]);
+  });
+
   it("does not match ordinary numeric type names or canonical SpaceVibe text", () => {
     expect(
       findBrandIdentityViolations([

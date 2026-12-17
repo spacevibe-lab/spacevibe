@@ -65,6 +65,25 @@ const forbiddenPatterns = [
   ),
 ] as const;
 
+// Windows installer GUIDs (Stable, Beta, Remote) the retired upstream app still ships.
+// NSIS runs the uninstaller registered under its GUID, so reusing one makes installing
+// either app silently remove the other. Stored as SHA-256 of the lowercase GUID so this
+// file does not contain them.
+const retiredInstallerGuidDigests: ReadonlySet<string> = new Set([
+  "309b6c31fbfa8d9ea32c77a30f5387d093c7308a27d740ed5023ed3546c752fa",
+  "36778681985655d87cf5e5495fdacc934568b7edbbe88a04705f01c2543711b2",
+  "1de5af0550750d7e76f17038a4c473735b0357d454b266bdb353f986d822629c",
+]);
+const guidPattern = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi;
+
+function containsRetiredInstallerGuid(value: string): boolean {
+  for (const match of value.matchAll(guidPattern)) {
+    const digest = createHash("sha256").update(match[0].toLowerCase()).digest("hex");
+    if (retiredInstallerGuidDigests.has(digest)) return true;
+  }
+  return false;
+}
+
 interface ApprovedIdentityLine {
   readonly path: string;
   readonly line: string;
@@ -108,7 +127,9 @@ export interface BrandIdentityBinaryFile {
 }
 
 function containsForbiddenIdentity(value: string): boolean {
-  return forbiddenPatterns.some((pattern) => pattern.test(value));
+  return (
+    forbiddenPatterns.some((pattern) => pattern.test(value)) || containsRetiredInstallerGuid(value)
+  );
 }
 
 function findApprovedIdentityLine(
