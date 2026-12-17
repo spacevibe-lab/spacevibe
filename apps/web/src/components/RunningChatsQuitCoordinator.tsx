@@ -7,6 +7,7 @@ import { ThreadId } from "@spacevibe/contracts";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { APP_DISPLAY_NAME } from "~/branding";
+import { useDesktopConfirmRequests } from "~/hooks/useDesktopConfirmRequests";
 import {
   listRunningChatsFromDesktopStore,
   quitResumeContinuationPrompt,
@@ -20,6 +21,7 @@ import { useStore } from "~/store";
 import { RunningChatsQuitDialog, type RunningChatsQuitDecision } from "./RunningChatsQuitDialog";
 
 export function RunningChatsQuitCoordinator() {
+  useDesktopConfirmRequests();
   const [chats, setChats] = useState<ReadonlyArray<RunningChatQuitSummary> | null>(null);
   // True while the resume record is being written: the dialog stays up (inert) so the
   // user does not see a bare window for the bounded wait before the desktop hides it.

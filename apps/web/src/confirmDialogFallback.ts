@@ -3,10 +3,60 @@
 // Layer: UI fallback helper
 // Depends on: global document/body and shared Tailwind theme tokens already loaded by the app.
 
+import type { ConfirmRequest } from "@spacevibe/contracts";
+
+import { isDevSwitchEnabled } from "./featureFlags";
+import { confirmRequestFromLegacyMessage, confirmRequestToMessage } from "./lib/confirmRequest";
 import { notifyNativeSurfaceOcclusionChange } from "./lib/nativeSurfaceOcclusion";
 import { ELEVATED_HOVER_SURFACE_CLASS_NAME } from "./surfaceStyles";
 
-export function showConfirmDialogFallback(message: string): Promise<boolean> {
+/** Whether confirms open in the app (verb button, item block, Cancel focus on destructive ones). */
+export function isInAppConfirmEnabled(): boolean {
+  return isDevSwitchEnabled("in-app-confirm");
+}
+
+/**
+ * Shows a confirm and resolves with the answer. A plain string keeps working everywhere; a
+ * `ConfirmRequest` names its action. With the `in-app-confirm` switch off, both render through
+ * the original dialog below (a request flattens to its title, item and body).
+ */
+export function showConfirmDialogFallback(input: string | ConfirmRequest): Promise<boolean> {
+  if (isInAppConfirmEnabled()) {
+    return showInAppConfirm(
+      typeof input === "string" ? confirmRequestFromLegacyMessage(input) : input,
+    );
+  }
+  return showLegacyConfirmDialog(
+    typeof input === "string" ? input : confirmRequestToMessage(input),
+  );
+}
+
+async function showInAppConfirm(request: ConfirmRequest): Promise<boolean> {
+  const [{ createElement }, { createRoot }, { InAppConfirmDialog }] = await Promise.all([
+    import("react"),
+    import("react-dom/client"),
+    import("./components/InAppConfirmDialog"),
+  ]);
+  return new Promise<boolean>((resolve) => {
+    const host = document.createElement("div");
+    host.dataset.slot = "in-app-confirm-host";
+    document.body.appendChild(host);
+    const root = createRoot(host);
+    root.render(
+      createElement(InAppConfirmDialog, {
+        request,
+        onAnswer: resolve,
+        onClosed: () => {
+          root.unmount();
+          host.remove();
+          notifyNativeSurfaceOcclusionChange();
+        },
+      }),
+    );
+  });
+}
+
+function showLegacyConfirmDialog(message: string): Promise<boolean> {
   return new Promise<boolean>((resolve) => {
     // Split message into title (first line) and description (rest)
     const lines = message.split("\n");

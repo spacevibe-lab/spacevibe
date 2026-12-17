@@ -4,7 +4,7 @@
 // Exports: deleteActiveThreadFromClient
 
 import { t } from "~/i18n";
-import type { ThreadId } from "@spacevibe/contracts";
+import type { ConfirmRequest, ThreadId } from "@spacevibe/contracts";
 import { terminalScopeIdsForThread } from "@spacevibe/shared/terminalThreads";
 import { collectSubagentDescendants } from "@spacevibe/shared/threadHierarchy";
 
@@ -35,6 +35,27 @@ async function disposeThreadTerminalRuntimes(threadId: ThreadId): Promise<void> 
     // already landed server-side and the server owns provider/terminal teardown.
     console.error("Failed to dispose terminal runtimes for deleted thread", { threadId, error });
   }
+}
+
+/**
+ * The worktree step after a thread delete. The delete forces removal, so uncommitted changes in
+ * the folder are lost; this path never reclaims a branch, so the branch stays whatever its name.
+ */
+export function worktreeDeleteConfirmRequest(
+  worktreePath: string,
+  branch: string | null | undefined,
+): ConfirmRequest {
+  const branchName = branch?.trim() || null;
+  return {
+    title: "Delete the worktree too?",
+    item: { kind: "path", path: worktreePath, branch: branchName },
+    body: branchName
+      ? `No other thread uses it. Uncommitted changes in this folder are lost; the branch ${branchName} stays.`
+      : "No other thread uses it. Uncommitted changes in this folder are lost.",
+    confirmLabel: "Delete worktree",
+    cancelLabel: "Keep worktree",
+    destructive: true,
+  };
 }
 
 export async function deleteActiveThreadFromClient<TPrepared = undefined>(input: {
@@ -81,14 +102,7 @@ export async function deleteActiveThreadFromClient<TPrepared = undefined>(input:
     (input.worktreeCleanupMode ?? "prompt") === "prompt" &&
     orphanedWorktreePath !== null &&
     project !== null &&
-    (await api.dialogs.confirm(
-      [
-        "This thread is the only one linked to this worktree:",
-        displayWorktreePath ?? orphanedWorktreePath,
-        "",
-        "Delete the worktree too?",
-      ].join("\n"),
-    ));
+    (await api.dialogs.confirm(worktreeDeleteConfirmRequest(orphanedWorktreePath, thread.branch)));
 
   // Children go first: if a delete fails, their surviving parent remains reachable.
   // Worktree removal happens only after the entire requested subtree was accepted.

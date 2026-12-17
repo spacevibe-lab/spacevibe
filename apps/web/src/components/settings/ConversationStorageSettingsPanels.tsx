@@ -31,6 +31,7 @@ import {
   SettingsSectionShell,
 } from "./SettingsPanelPrimitives";
 import { useTranslation } from "~/i18n";
+import { confirmRequestFromMessage } from "~/lib/confirmRequest";
 
 type ArchivedSortableThread = {
   id: string;
@@ -123,20 +124,24 @@ export function WorktreesSettingsPanel({ active }: { readonly active: boolean })
       const linkedActiveThreadCount = linkedThreads.length - linkedArchivedThreadIds.length;
       const linkedConversationCount = linkedThreads.length;
       const confirmed = await api.dialogs.confirm(
-        linkedConversationCount > 0
-          ? [
-              `Delete worktree "${displayName}"?`,
-              "",
-              `${linkedActiveThreadCount} active and ${linkedArchivedThreadIds.length} archived ${pluralize(linkedConversationCount, "conversation is", "conversations are")} linked to this worktree.`,
-              linkedArchivedThreadIds.length > 0
-                ? "Archived conversations will be deleted first."
-                : "Deleting it can break reopening those chats in the same workspace.",
-              "",
-              "Delete the worktree anyway?",
-            ].join("\n")
-          : [`Delete worktree "${displayName}"?`, "This removes the Git worktree from disk."].join(
-              "\n",
-            ),
+        confirmRequestFromMessage(
+          linkedConversationCount > 0
+            ? [
+                `Delete worktree "${displayName}"?`,
+                "",
+                `${linkedActiveThreadCount} active and ${linkedArchivedThreadIds.length} archived ${pluralize(linkedConversationCount, "conversation is", "conversations are")} linked to this worktree.`,
+                linkedArchivedThreadIds.length > 0
+                  ? "Archived conversations will be deleted first."
+                  : "Deleting it can break reopening those chats in the same workspace.",
+                "",
+                "Delete the worktree anyway?",
+              ].join("\n")
+            : [
+                `Delete worktree "${displayName}"?`,
+                "This removes the Git worktree from disk.",
+              ].join("\n"),
+          { confirmLabel: "Delete worktree", destructive: true },
+        ),
       );
       if (!confirmed) return;
 
@@ -357,7 +362,10 @@ export function ArchivedSettingsPanel({ active }: { readonly active: boolean }) 
       const api = readNativeApi();
       if (!api) return;
       const confirmed = await api.dialogs.confirm(
-        t("settings:permanentlyDeleteThisWillRemoveTheThreadAndIts", { value0: threadTitle }),
+        confirmRequestFromMessage(
+          t("settings:permanentlyDeleteThisWillRemoveTheThreadAndIts", { value0: threadTitle }),
+          { confirmLabel: "Delete thread", destructive: true },
+        ),
       );
       if (!confirmed) return;
       try {
@@ -400,10 +408,13 @@ export function ArchivedSettingsPanel({ active }: { readonly active: boolean }) 
     );
     if (rootThreadIds.length === 0) return;
     const confirmed = await api.dialogs.confirm(
-      t("settings:permanentlyDeleteAllArchivedThisWillRemoveThemAnd", {
-        value0: rootThreadIds.length,
-        value1: pluralize(rootThreadIds.length, "thread"),
-      }),
+      confirmRequestFromMessage(
+        t("settings:permanentlyDeleteAllArchivedThisWillRemoveThemAnd", {
+          value0: rootThreadIds.length,
+          value1: pluralize(rootThreadIds.length, "thread"),
+        }),
+        { confirmLabel: "Delete threads", destructive: true },
+      ),
     );
     if (!confirmed) return;
     setIsDeletingAll(true);

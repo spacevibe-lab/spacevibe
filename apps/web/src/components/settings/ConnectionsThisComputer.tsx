@@ -43,9 +43,12 @@ import {
   SettingsSection,
   SettingsSectionShell,
 } from "./SettingsPanelPrimitives";
+import { confirmRequestFromMessage } from "~/lib/confirmRequest";
 
-function confirmAction(message: string): Promise<boolean> {
-  return (readNativeApi() ?? ensureNativeApi()).dialogs.confirm(message);
+function confirmAction(message: string, confirmLabel: string): Promise<boolean> {
+  return (readNativeApi() ?? ensureNativeApi()).dialogs.confirm(
+    confirmRequestFromMessage(message, { confirmLabel, destructive: true }),
+  );
 }
 
 function showAccountActionError(title: string, cause: unknown) {
@@ -120,6 +123,7 @@ export function ConnectionsThisComputer({
     if (
       !(await confirmAction(
         `Revoke access for ${device.label}? It will need to be added again to control this ${computerNoun}.`,
+        "Revoke access",
       ))
     )
       return;
@@ -135,6 +139,7 @@ export function ConnectionsThisComputer({
       !local ||
       !(await confirmAction(
         `Repair remote access on this ${computerNoun}? Every device loses access and must be added again. Your projects and chats stay here.`,
+        "Repair access",
       ))
     )
       return;
@@ -274,6 +279,7 @@ function AccountAdvanced() {
     if (
       !(await confirmAction(
         "Unlink this machine?\n\nIts key is removed from your account and other devices' sessions to it end. SpaceVibe keeps working locally.",
+        "Unlink machine",
       ))
     )
       return;
@@ -293,6 +299,7 @@ function AccountAdvanced() {
     if (
       !(await confirmAction(
         `Revoke ${device.displayName}?\n\nThis blocks new remote connections for this device key. Online hosts receive a revocation; an offline host may keep an existing session until it expires. Account sign-in sessions are managed separately.`,
+        "Revoke device",
       ))
     )
       return;
@@ -313,6 +320,7 @@ function AccountAdvanced() {
     if (
       !(await confirmAction(
         `Sign out account sessions on ${device.displayName}? This does not revoke its locally paired device key. Existing remote sessions end when their authorization expires unless you also revoke the device.`,
+        "Sign out sessions",
       ))
     )
       return;
@@ -332,6 +340,7 @@ function AccountAdvanced() {
     if (
       !(await confirmAction(
         `End this session?\n\nUser ${session.userId} will be disconnected from this machine immediately.`,
+        "End session",
       ))
     )
       return;

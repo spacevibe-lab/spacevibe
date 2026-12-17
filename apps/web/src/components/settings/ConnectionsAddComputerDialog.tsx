@@ -34,6 +34,7 @@ import {
 } from "../ui/dialog";
 import { RootFingerprint } from "./ConnectionsRows";
 import { settleAfter } from "~/lib/settle";
+import { confirmRequestFromMessage } from "~/lib/confirmRequest";
 
 export function ConnectionsAddComputerDialog({
   open,
@@ -91,7 +92,9 @@ function AddComputerDialogContent({
         try {
           if (request.operation === "re-register-device") {
             const confirmed = await ensureNativeApi().dialogs.confirm(
-              t("settings:confirmPairingDeviceRegistration"),
+              confirmRequestFromMessage(t("settings:confirmPairingDeviceRegistration"), {
+                confirmLabel: "Re-register",
+              }),
             );
             if (!confirmed || !mounted.current) return;
           }
@@ -189,7 +192,10 @@ function AddComputerDialogContent({
     if (!preview) return;
     if (
       await ensureNativeApi().dialogs.confirm(
-        `Forget the saved identity for ${preview.label}? Active connections will close.`,
+        confirmRequestFromMessage(
+          `Forget the saved identity for ${preview.label}? Active connections will close.`,
+          { confirmLabel: "Forget identity", destructive: true },
+        ),
       )
     )
       await perform({ operation: "forget-host", environmentId: preview.environmentId });

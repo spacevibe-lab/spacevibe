@@ -3,7 +3,7 @@
 // Layer: Web Sidebar controller hook
 // Exports: useSidebarThreadActions
 
-import { type ProjectId, ThreadId } from "@spacevibe/contracts";
+import { type ConfirmRequest, type ProjectId, ThreadId } from "@spacevibe/contracts";
 import { pluralize } from "~/i18n/pluralize";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
@@ -71,6 +71,7 @@ import { getThreadFromState } from "../threadDerivation";
 import { useThreadSelectionStore } from "../threadSelectionStore";
 import type { Project, SidebarThreadSummary } from "../types";
 import { t, useTranslation } from "~/i18n";
+import { confirmRequestFromMessage } from "~/lib/confirmRequest";
 
 /**
  * How long a confirmed settle override may outlive its projection push. Well
@@ -782,13 +783,21 @@ export function useSidebarThreadActions(input: {
       if (!thread) return;
       if (appSettings.confirmThreadDelete) {
         const api = readNativeApi();
-        const confirmationMessage = [
-          t("workspace:deleteThread", { value0: thread.title }),
-          t("common:thisPermanentlyClearsConversationHistoryForThisThread"),
-        ].join("\n");
+        const request: ConfirmRequest = {
+          title: "Delete thread?",
+          item: {
+            kind: "thread",
+            title: thread.title,
+            provider: thread.modelSelection.provider,
+            branch: thread.branch,
+          },
+          body: t("common:thisPermanentlyClearsConversationHistoryForThisThread"),
+          confirmLabel: "Delete thread",
+          destructive: true,
+        };
         const confirmed = api
-          ? await api.dialogs.confirm(confirmationMessage)
-          : await showConfirmDialogFallback(confirmationMessage);
+          ? await api.dialogs.confirm(request)
+          : await showConfirmDialogFallback(request);
         if (!confirmed) return;
       }
       await deleteThread(threadId);
@@ -966,13 +975,16 @@ export function useSidebarThreadActions(input: {
       if (!thread) return;
       if (appSettings.confirmThreadArchive) {
         const api = readNativeApi();
-        const confirmationMessage = [
-          t("workspace:archiveThread", { value0: thread.title }),
-          t("workspace:confirmation_bulkArchiveDescription"),
-        ].join("\n");
+        const request = confirmRequestFromMessage(
+          [
+            t("workspace:archiveThread", { value0: thread.title }),
+            t("workspace:confirmation_bulkArchiveDescription"),
+          ].join("\n"),
+          { confirmLabel: "Archive thread" },
+        );
         const confirmed = api
-          ? await api.dialogs.confirm(confirmationMessage)
-          : await showConfirmDialogFallback(confirmationMessage);
+          ? await api.dialogs.confirm(request)
+          : await showConfirmDialogFallback(request);
         if (!confirmed) return;
       }
       if (isAvailable && !isAvailable())
@@ -1009,9 +1021,12 @@ export function useSidebarThreadActions(input: {
         }),
         t("workspace:confirmation_bulkArchiveDescription"),
       ];
+      const archiveRequest = confirmRequestFromMessage(archiveLines.join("\n"), {
+        confirmLabel: "Archive threads",
+      });
       const confirmed = api
-        ? await api.dialogs.confirm(archiveLines.join("\n"))
-        : await showConfirmDialogFallback(archiveLines.join("\n"));
+        ? await api.dialogs.confirm(archiveRequest)
+        : await showConfirmDialogFallback(archiveRequest);
       if (!confirmed) return;
 
       let archivedCount = 0;
@@ -1100,7 +1115,12 @@ export function useSidebarThreadActions(input: {
             ].join("\n")
           : options.confirmMessage;
       if (confirmationMessage !== null) {
-        const confirmed = await api.dialogs.confirm(confirmationMessage);
+        const confirmed = await api.dialogs.confirm(
+          confirmRequestFromMessage(confirmationMessage, {
+            confirmLabel: "Delete threads",
+            destructive: true,
+          }),
+        );
         if (!confirmed) return null;
       }
 

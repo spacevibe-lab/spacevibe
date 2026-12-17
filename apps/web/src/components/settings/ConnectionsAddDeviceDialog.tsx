@@ -309,16 +309,15 @@ function AddDeviceDialogContent({
           </p>
         ) : null}
 
-        {view === "joined" || view === "empty" || (view === "approval" && !createCode) ? (
-          <Button
-            shape="capsule"
-            variant={view === "approval" ? "subtle" : "default"}
-            className="w-full"
-            onClick={onClose}
-          >
-            Done
-          </Button>
-        ) : null}
+        {/* Every view needs a visible way out: dialogs have no close X (DESIGN.md Stage Rule). */}
+        <Button
+          shape="capsule"
+          variant={view === "joined" || view === "empty" ? "default" : "subtle"}
+          className="w-full"
+          onClick={onClose}
+        >
+          Done
+        </Button>
       </DialogPanel>
     </DialogPopup>
   );

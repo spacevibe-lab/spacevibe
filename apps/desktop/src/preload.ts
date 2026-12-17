@@ -9,6 +9,7 @@ import type {
 } from "@spacevibe/contracts";
 import { normalizeDesktopWsUrl, resolveDesktopWsUrlFromEnv } from "./desktopWsBridge";
 import { DESKTOP_IPC_CHANNELS } from "./ipcChannels";
+import { parseDesktopConfirmRequest, parseDesktopConfirmResponse } from "./rendererConfirm";
 import {
   parseQuitConfirmationRequest,
   parseQuitConfirmationResponse,
@@ -170,7 +171,23 @@ contextBridge.exposeInMainWorld("desktopBridge", {
   },
   pickFolder: () => ipcRenderer.invoke(IPC.pickFolder),
   saveFile: (input) => ipcRenderer.invoke(IPC.saveFile, input),
-  confirm: (message) => ipcRenderer.invoke(IPC.confirm, message),
+  confirm: (input) => ipcRenderer.invoke(IPC.confirm, input),
+  onConfirmRequest: (listener) => {
+    const wrappedListener = (_event: Electron.IpcRendererEvent, payload: unknown) => {
+      const request = parseDesktopConfirmRequest(payload);
+      if (request) listener(request);
+    };
+
+    ipcRenderer.on(IPC.confirmRequest, wrappedListener);
+    return () => {
+      ipcRenderer.removeListener(IPC.confirmRequest, wrappedListener);
+    };
+  },
+  replyConfirm: (response) => {
+    const parsed = parseDesktopConfirmResponse(response);
+    if (!parsed) return;
+    ipcRenderer.send(IPC.confirmResponse, parsed);
+  },
   setTheme: (theme) => ipcRenderer.invoke(IPC.setTheme, theme),
   setWindowMaterial: (input) => ipcRenderer.invoke(IPC.setWindowMaterial, input),
   ...(windowTranslucency ? { windowTranslucency } : {}),

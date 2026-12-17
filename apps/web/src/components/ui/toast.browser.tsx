@@ -2,6 +2,7 @@ import { ThreadId } from "@spacevibe/contracts";
 import { flushSync } from "react-dom";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { page, userEvent } from "vitest/browser";
 
 import "../../index.css";
 
@@ -9,7 +10,13 @@ const route = vi.hoisted(() => ({ threadId: "toast-thread" }));
 vi.mock("@tanstack/react-router", () => ({ useParams: () => route.threadId }));
 vi.mock("../../hooks/useDiffRouteSearch", () => ({ useDiffRouteSearch: () => ({}) }));
 
+import { Dialog, DialogHeader, DialogPopup, DialogTitle } from "./dialog";
 import { ToastProvider, toastManager } from "./toast";
+import {
+  registerComposerElement,
+  registerMainColumnElement,
+  startMainColumnStage,
+} from "~/lib/mainColumnStage";
 import { buildGitActionFailureToast } from "../GitActionsControl.logic";
 
 let root: Root;
@@ -220,18 +227,256 @@ describe("toast focus and visible lifetime", () => {
   });
 });
 
-describe("collapsed top-center stack", () => {
-  it("hides toasts behind the front one so wider ones do not peek out", () => {
+// Real time, not fake: CSS transitions and Base UI's exit wait on the animation clock.
+const settle = async (ms = 450) => {
+  const start = performance.now();
+  while (performance.now() - start < ms) {
+    await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+  }
+};
+
+const nextFrames = async () => {
+  for (let index = 0; index < 3; index += 1) {
+    await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+  }
+};
+
+const islandViewport = () => document.querySelector<HTMLElement>('[data-slot="toast-viewport"]')!;
+
+const islandToggle = () =>
+  document.querySelector<HTMLButtonElement>('[data-slot="toast-island-toggle"]');
+
+// Shown messages; collapsed ones stay mounted with display none.
+const shownMessages = () =>
+  Array.from(
+    document.querySelectorAll<HTMLElement>(
+      '[data-slot="toast-island-list"] > [data-island-hidden]',
+    ),
+  ).length === 0
+    ? Array.from(document.querySelectorAll<HTMLElement>('[data-slot="toast-island-list"] > *'))
+    : Array.from(
+        document.querySelectorAll<HTMLElement>('[data-slot="toast-island-list"] > *'),
+      ).filter((element) => !element.hasAttribute("data-island-hidden"));
+
+function addMessages(...titles: string[]) {
+  for (const title of titles) {
+    flushSync(() => toastManager.add({ title, timeout: 0 }));
+  }
+}
+
+describe("messages island", () => {
+  let stopStage: (() => void) | null = null;
+  let composer: HTMLElement;
+  let unregisterComposer: (() => void) | null = null;
+
+  const mountComposer = () => {
+    composer = document.createElement("div");
+    composer.style.cssText = "position:fixed;left:120px;width:520px;top:480px;height:140px";
+    document.body.append(composer);
+    unregisterComposer = registerComposerElement(composer);
+  };
+
+  beforeEach(async () => {
+    await page.viewport(1000, 700);
+    // The real pointer stays wherever an earlier test file clicked. Over the island it counts as
+    // hover and pauses every countdown, so park it in the top-left corner, away from the island.
+    const corner = document.createElement("div");
+    corner.style.cssText = "position:fixed;left:0;top:0;width:4px;height:4px";
+    document.body.append(corner);
+    await userEvent.hover(corner);
+    corner.remove();
+    stopStage = startMainColumnStage();
+  });
+
+  afterEach(() => {
+    unregisterComposer?.();
+    unregisterComposer = null;
+    composer?.remove();
+    stopStage?.();
+    stopStage = null;
+  });
+
+  it("docks 8px above the composer and matches its width", async () => {
+    mountComposer();
+    addMessages("Saved");
+    await nextFrames();
+    const rect = islandViewport().getBoundingClientRect();
+    expect(rect.bottom).toBeCloseTo(480 - 8, 0);
+    expect(rect.left).toBeCloseTo(120, 0);
+    expect(rect.width).toBeCloseTo(520, 0);
+    const card = shownMessages()[0]!.getBoundingClientRect();
+    expect(card.width).toBeCloseTo(520, 0);
+  });
+
+  it("follows the focused composer in split view, else the widest", async () => {
+    mountComposer();
+    const narrow = document.createElement("div");
+    narrow.style.cssText = "position:fixed;left:700px;width:240px;top:520px;height:100px";
+    const input = document.createElement("input");
+    narrow.append(input);
+    document.body.append(narrow);
+    const unregisterNarrow = registerComposerElement(narrow);
+    try {
+      addMessages("Saved");
+      await nextFrames();
+      expect(islandViewport().getBoundingClientRect().left).toBeCloseTo(120, 0);
+      input.focus();
+      await nextFrames();
+      expect(islandViewport().getBoundingClientRect().left).toBeCloseTo(700, 0);
+      expect(islandViewport().getBoundingClientRect().bottom).toBeCloseTo(520 - 8, 0);
+    } finally {
+      unregisterNarrow();
+      narrow.remove();
+    }
+  });
+
+  it("sits 16px above the column bottom when the page has no composer", async () => {
+    const column = document.createElement("div");
+    column.style.cssText = "position:fixed;left:200px;width:600px;top:0;height:500px";
+    document.body.append(column);
+    const unregisterColumn = registerMainColumnElement(column);
+    try {
+      addMessages("Saved");
+      await nextFrames();
+      const rect = islandViewport().getBoundingClientRect();
+      expect(rect.bottom).toBeCloseTo(500 - 16, 0);
+      const card = shownMessages()[0]!.getBoundingClientRect();
+      expect(card.left + card.width / 2).toBeCloseTo(500, 0);
+    } finally {
+      unregisterColumn();
+      column.remove();
+    }
+  });
+
+  it("shows two messages in full and a third behind +1, newest nearest the composer", async () => {
+    mountComposer();
+    addMessages("First", "Second", "Third");
+    await nextFrames();
+    const toggle = islandToggle()!;
+    expect(toggle.getAttribute("aria-label")).toBe("Show 1 more message");
+    expect(toggle.textContent).toBe("+1");
+    const shown = shownMessages();
+    expect(shown.map((element) => element.textContent)).toEqual([
+      expect.stringContaining("Second"),
+      expect.stringContaining("Third"),
+    ]);
+    await settle();
+    expect(shown[1]!.getBoundingClientRect().bottom).toBeCloseTo(480 - 8, 0);
+
+    flushSync(() => toggle.click());
+    await nextFrames();
+    expect(shownMessages()).toHaveLength(3);
+    expect(islandToggle()!.getAttribute("aria-expanded")).toBe("true");
+
+    flushSync(() => islandToggle()!.click());
+    await nextFrames();
+    expect(shownMessages()).toHaveLength(2);
+    expect(islandToggle()!.textContent).toBe("+1");
+  });
+
+  it("re-evaluates the count when a message is dismissed", async () => {
+    mountComposer();
+    addMessages("First", "Second", "Third", "Fourth");
+    await nextFrames();
+    expect(islandToggle()!.textContent).toBe("+2");
+    const newest = shownMessages()[1]!;
+    flushSync(() => newest.querySelector<HTMLButtonElement>('[data-slot="toast-close"]')!.click());
+    await vi.advanceTimersByTimeAsync(1_000);
+    await settle();
+    expect(islandToggle()!.textContent).toBe("+1");
+  });
+
+  it("keeps an error until dismissed and closes an info message at 8 seconds", async () => {
+    mountComposer();
+    flushSync(() => toastManager.add({ type: "error", title: "Broke" }));
+    flushSync(() => toastManager.add({ type: "info", title: "Heads up" }));
+    await vi.advanceTimersByTimeAsync(7_900);
+    expect(document.body.textContent).toContain("Heads up");
+    await vi.advanceTimersByTimeAsync(200);
+    await settle();
+    expect(document.body.textContent).not.toContain("Heads up");
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(document.body.textContent).toContain("Broke");
+  });
+
+  it("keeps a timeout the caller set on an error message", async () => {
+    mountComposer();
+    flushSync(() => toastManager.add({ type: "error", title: "Short lived", timeout: 2_000 }));
+    await vi.advanceTimersByTimeAsync(2_200);
+    await settle();
+    expect(document.body.textContent).not.toContain("Short lived");
+  });
+
+  it("pauses the countdown while the pointer is over the island", async () => {
+    mountComposer();
+    flushSync(() => toastManager.add({ type: "info", title: "Heads up" }));
+    await vi.advanceTimersByTimeAsync(4_000);
+    const viewport = islandViewport();
+    flushSync(() => {
+      viewport.dispatchEvent(new MouseEvent("mouseover", { bubbles: true, relatedTarget: null }));
+      viewport.dispatchEvent(new MouseEvent("mousemove", { bubbles: true }));
+    });
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(document.body.textContent).toContain("Heads up");
     flushSync(() =>
-      toastManager.add({ title: "A much longer older notification title", timeout: 0 }),
+      viewport.dispatchEvent(
+        new MouseEvent("mouseout", { bubbles: true, relatedTarget: document.body }),
+      ),
     );
-    flushSync(() => toastManager.add({ title: "Newer", timeout: 0 }));
-    const [front, behind] = Array.from(
-      document.querySelectorAll<HTMLElement>('[data-slot="toast-viewport"] > [data-position]'),
-    );
-    expect(front!.textContent).toContain("Newer");
-    expect(getComputedStyle(front!).pointerEvents).not.toBe("none");
-    expect(behind!.textContent).toContain("older notification");
-    expect(getComputedStyle(behind!).pointerEvents).toBe("none");
+    await vi.advanceTimersByTimeAsync(3_900);
+    expect(document.body.textContent).toContain("Heads up");
+    await vi.advanceTimersByTimeAsync(1_500);
+    await settle();
+    expect(document.body.textContent).not.toContain("Heads up");
+  });
+
+  describe("with a dialog open", () => {
+    const renderWithDialog = (popupHeight: number | null) =>
+      flushSync(() =>
+        root.render(
+          <ToastProvider>
+            <Dialog open>
+              <DialogPopup
+                className="max-w-sm"
+                style={popupHeight ? { height: popupHeight } : undefined}
+              >
+                <DialogHeader>
+                  <DialogTitle>Stage dialog</DialogTitle>
+                </DialogHeader>
+              </DialogPopup>
+            </Dialog>
+          </ToastProvider>,
+        ),
+      );
+
+    it("ends the stage above the island and leaves the stack alone when the dialog fits", async () => {
+      mountComposer();
+      renderWithDialog(null);
+      addMessages("First", "Second", "Third");
+      await nextFrames();
+      await nextFrames();
+      const stage = document.querySelector<HTMLElement>('[data-slot="dialog-viewport"]')!;
+      const islandTop = islandViewport().getBoundingClientRect().top;
+      expect(stage.getBoundingClientRect().bottom).toBeLessThanOrEqual(islandTop + 1);
+      expect(
+        Number.parseFloat(document.documentElement.style.getPropertyValue("--message-island-top")),
+      ).toBeCloseTo(islandTop, 0);
+      expect(shownMessages()).toHaveLength(2);
+      expect(
+        document.querySelector('[data-slot="dialog-popup"]')!.getBoundingClientRect().bottom,
+      ).toBeLessThanOrEqual(islandTop);
+    });
+
+    it("collapses to the newest message when the dialog needs the room", async () => {
+      mountComposer();
+      renderWithDialog(560);
+      addMessages("First", "Second", "Third");
+      await nextFrames();
+      await nextFrames();
+      await nextFrames();
+      expect(shownMessages()).toHaveLength(1);
+      expect(shownMessages()[0]!.textContent).toContain("Third");
+      expect(islandToggle()!.disabled).toBe(true);
+    });
   });
 });

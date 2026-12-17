@@ -123,6 +123,7 @@ import {
 } from "../composerDraftStore";
 import { composerDraftHasUnsentContent } from "../composerDraftDomain";
 import { useComposerFocusRequestStore } from "../composerFocusRequestStore";
+import { confirmRequestFromMessage } from "~/lib/confirmRequest";
 import {
   buildGoalSlashCommandPrompt,
   canExecuteSideSlashCommand,
@@ -4535,11 +4536,14 @@ export default function ChatView({
         return;
       }
       const confirmed = await api.dialogs.confirm(
-        [
-          `Revert this thread to checkpoint ${turnCount}?`,
-          "This will discard newer messages and turn diffs in this thread.",
-          "This action cannot be undone.",
-        ].join("\n"),
+        confirmRequestFromMessage(
+          [
+            `Revert this thread to checkpoint ${turnCount}?`,
+            "This will discard newer messages and turn diffs in this thread.",
+            "This action cannot be undone.",
+          ].join("\n"),
+          { confirmLabel: "Revert", destructive: true },
+        ),
       );
       if (!confirmed) {
         return;
@@ -4585,12 +4589,15 @@ export default function ChatView({
         return;
       }
       const confirmed = await api.dialogs.confirm(
-        [
-          "Undo the file changes shown in this card?",
-          "Earlier file changes will remain available to undo.",
-          "Messages and provider conversation history will be kept.",
-          "This action cannot be undone.",
-        ].join("\n"),
+        confirmRequestFromMessage(
+          [
+            "Undo the file changes shown in this card?",
+            "Earlier file changes will remain available to undo.",
+            "Messages and provider conversation history will be kept.",
+            "This action cannot be undone.",
+          ].join("\n"),
+          { confirmLabel: "Undo changes", destructive: true },
+        ),
       );
       if (!confirmed) return;
 

@@ -69,7 +69,7 @@ vi.mock("../components/ui/toast", () => ({
   toastManager: { add: harness.toast },
 }));
 
-import { deleteActiveThreadFromClient } from "./activeThreadDelete";
+import { deleteActiveThreadFromClient, worktreeDeleteConfirmRequest } from "./activeThreadDelete";
 
 beforeEach(() => {
   harness.events.length = 0;
@@ -257,5 +257,48 @@ describe("deleteActiveThreadFromClient", () => {
       [`dock-terminal:${grandchild.id}`],
     ]);
     expect(removeWorktree).not.toHaveBeenCalled();
+  });
+});
+
+describe("worktreeDeleteConfirmRequest", () => {
+  it("names the worktree step, shows the full path and branch, and focuses Keep worktree", () => {
+    expect(
+      worktreeDeleteConfirmRequest("/Users/me/.spacevibe/worktrees/app/feat-a", "feat/a"),
+    ).toEqual({
+      title: "Delete the worktree too?",
+      item: { kind: "path", path: "/Users/me/.spacevibe/worktrees/app/feat-a", branch: "feat/a" },
+      body: "No other thread uses it. Uncommitted changes in this folder are lost; the branch feat/a stays.",
+      confirmLabel: "Delete worktree",
+      cancelLabel: "Keep worktree",
+      destructive: true,
+    });
+  });
+
+  it("does not promise a branch when the thread has none", () => {
+    const request = worktreeDeleteConfirmRequest("/wt", null);
+    expect(request.body).toBe(
+      "No other thread uses it. Uncommitted changes in this folder are lost.",
+    );
+    expect(request.item).toEqual({ kind: "path", path: "/wt", branch: null });
+  });
+
+  it("asks through the dialog contract when a thread is the last user of its worktree", async () => {
+    harness.threads = [THREAD];
+    harness.orphanedWorktreePath = "/repo-worktree";
+    harness.confirm.mockResolvedValue(false);
+
+    await deleteActiveThreadFromClient({
+      threadId: THREAD_ID,
+      onDeleted: vi.fn(),
+      removeWorktree: vi.fn(),
+    });
+
+    expect(harness.confirm).toHaveBeenCalledWith(
+      expect.objectContaining({
+        title: "Delete the worktree too?",
+        item: expect.objectContaining({ kind: "path", path: "/repo-worktree" }),
+        destructive: true,
+      }),
+    );
   });
 });

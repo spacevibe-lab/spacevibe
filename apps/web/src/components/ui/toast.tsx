@@ -3,7 +3,7 @@
 import { canvasDockHostId } from "~/rightDockStore.logic";
 
 import { Toast, type ToastObject } from "@base-ui/react/toast";
-import { useMemo, useEffect, useEffectEvent, useState, type CSSProperties } from "react";
+import { useMemo, useEffect, useEffectEvent, useRef, useState, type CSSProperties } from "react";
 import { useParams } from "@tanstack/react-router";
 import { ThreadId } from "@spacevibe/contracts";
 import { CopyTextButton } from "./copyTextButton";
@@ -24,13 +24,15 @@ import { APP_TOOLTIP_SURFACE_CLASS_NAME } from "~/components/chat/composerPicker
 import { FLOATING_OVERLAY_SURFACE_CLASS_NAME } from "~/surfaceStyles";
 import { useCopyToClipboard } from "~/hooks/useCopyToClipboard";
 import {
-  buildVisibleToastLayout,
   DEFAULT_TOAST_TIMEOUT_MS,
-  shouldHideCollapsedToastContent,
+  islandMustCollapseForStage,
+  resolveIslandMessageVisibility,
   shouldRunVisibleToastAutoDismiss,
   shouldUseCompactToast,
+  withDefaultToastTimeout,
   type ToastCopyItem,
 } from "./toast.logic";
+import { setMessageIslandHeight } from "~/lib/messageIsland";
 import {
   NOTIFICATION_ICON_CLASS_NAME,
   notificationSurfaceClassName,
@@ -67,6 +69,13 @@ type ThreadToastData = {
 export type ThreadUndoToastDetails = NonNullable<ThreadToastData["archiveUndo"]>;
 
 const toastManager = Toast.createToastManager<ThreadToastData>();
+// Errors stay until dismissed. Callers that set a timeout keep it. Wrapping the manager keeps
+// every existing `toastManager.add` and `update` call on the same rule.
+const addToast = toastManager.add.bind(toastManager);
+const updateToast = toastManager.update.bind(toastManager);
+toastManager.add = (options) => addToast(withDefaultToastTimeout(options));
+toastManager.update = (id, updates) =>
+  updateToast(id, updates.type === "error" ? withDefaultToastTimeout(updates) : updates);
 const anchoredToastManager = Toast.createToastManager<ThreadToastData>();
 type ToastId = ReturnType<typeof toastManager.add>;
 const threadToastVisibleTimeoutRemainingMs = new Map<ToastId, number>();
@@ -87,7 +96,7 @@ function isArchiveUndoToast(toast: ToastObject<ThreadToastData>): boolean {
 // toast root no-drag so Electron titlebar hit testing cannot swallow clicks.
 const ARCHIVE_UNDO_TOAST_SURFACE_CLASS_NAME = cn(
   APP_TOOLTIP_SURFACE_CLASS_NAME,
-  "absolute w-max max-w-[min(calc(100vw-2rem),28rem)] rounded-[var(--radius-toast)] [--notification-fg:var(--popover-foreground)] [-webkit-app-region:no-drag]",
+  "relative w-full rounded-[var(--radius-toast)] [--notification-fg:var(--popover-foreground)] [-webkit-app-region:no-drag]",
 );
 
 // Toast actions are ghost buttons on the notification foreground. They keep the
@@ -104,32 +113,16 @@ function toastTone(type: ToastObject<ThreadToastData>["type"]): NotificationTone
   return type === "error" ? "error" : "default";
 }
 
-function toastRootClassName(
-  position: ToastPosition,
-  compact: boolean,
-  tone: NotificationTone,
-): string {
-  return cn(
-    notificationSurfaceClassName({ compact, tone }),
-    position.includes("center") ? "mx-auto" : compact ? "" : "w-full",
-  );
+function toastRootClassName(compact: boolean, tone: NotificationTone): string {
+  // Island messages are as wide as the composer, compact or not.
+  return cn(notificationSurfaceClassName({ compact, tone }), "w-full max-w-none");
 }
 
 function toastIconClassName(type: ToastObject<ThreadToastData>["type"]): string {
   return cn(NOTIFICATION_ICON_CLASS_NAME, type === "loading" && "animate-spin opacity-90");
 }
 
-type ToastPosition =
-  | "top-left"
-  | "top-center"
-  | "top-right"
-  | "bottom-left"
-  | "bottom-center"
-  | "bottom-right";
-
-interface ToastProviderProps extends Toast.Provider.Props {
-  position?: ToastPosition;
-}
+type ToastProviderProps = Toast.Provider.Props;
 
 function shouldRenderForActiveThread(
   data: ThreadToastData | undefined,
@@ -405,13 +398,11 @@ function ArchiveUndoToastSurface({
   archiveUndo,
   toast,
   dismissAfterVisibleMs,
-  hideCollapsedContent,
   onDismiss,
 }: {
   archiveUndo: NonNullable<ThreadToastData["archiveUndo"]>;
   toast: ToastObject<ThreadToastData>;
   dismissAfterVisibleMs: number | undefined;
-  hideCollapsedContent: boolean;
   onDismiss: () => void;
 }) {
   const { t } = useTranslation();
@@ -454,8 +445,6 @@ function ArchiveUndoToastSurface({
       <Toast.Content
         className={cn(
           "pointer-events-auto relative flex items-center gap-2 overflow-hidden px-4 py-2 text-ui-sm leading-normal transition-opacity duration-250 data-expanded:opacity-100",
-          hideCollapsedContent &&
-            "not-data-expanded:pointer-events-none not-data-expanded:opacity-0",
         )}
         data-slot="toast-archive-undo"
       >
@@ -498,11 +487,9 @@ function ArchiveUndoToastSurface({
 function ToastSurface({
   toast,
   compact,
-  hideCollapsedContent,
 }: {
   toast: ToastObject<ThreadToastData>;
   compact: boolean;
-  hideCollapsedContent: boolean;
 }) {
   const Icon = toast.type ? TOAST_ICONS[toast.type as keyof typeof TOAST_ICONS] : null;
   const compactContextual = compact && toast.data?.compactContextual === true;
@@ -517,7 +504,6 @@ function ToastSurface({
               compactContextual ? "items-start py-2" : "items-center",
             )
           : "items-start gap-2 px-4 py-3 pr-10 text-ui leading-normal",
-        hideCollapsedContent && "not-data-expanded:pointer-events-none not-data-expanded:opacity-0",
       )}
     >
       {Icon ? (
@@ -586,26 +572,105 @@ function ToastSurface({
   );
 }
 
+// How tall the older messages may grow once expanded before the list scrolls.
+const ISLAND_EXPANDED_MAX_HEIGHT = "min(60dvh,28rem)";
+
 function ToastProvider({
   children,
-  position: positionProp,
   timeout = DEFAULT_TOAST_TIMEOUT_MS,
+  // Base UI hides toasts past `limit`; the island collapses them itself behind "+N".
+  limit = 50,
   ...props
 }: ToastProviderProps) {
-  const position = positionProp ?? "top-center";
   return (
-    <Toast.Provider timeout={timeout} toastManager={toastManager} {...props}>
+    <Toast.Provider limit={limit} timeout={timeout} toastManager={toastManager} {...props}>
       {children}
-      <Toasts position={position} />
+      <Toasts />
     </Toast.Provider>
   );
 }
 
-function Toasts({ position: positionProp }: { position: ToastPosition }) {
-  const position = positionProp ?? "top-center";
+/**
+ * Open dialogs and alert dialogs need the room above the island. When the space left above it is
+ * shorter than the tallest open dialog, the island shows only its newest message.
+ */
+function useStageCollapse(
+  viewportRef: React.RefObject<HTMLElement | null>,
+  fullHeightRef: React.RefObject<number>,
+  expanded: boolean,
+  messageCount: number,
+): boolean {
+  const [collapsed, setCollapsed] = useState(false);
+  const expandedRef = useRef(expanded);
+  expandedRef.current = expanded;
+
+  useEffect(() => {
+    const observedPopups = new Set<Element>();
+    const evaluate = () => {
+      const popups = document.querySelectorAll<HTMLElement>(
+        '[data-slot="dialog-popup"], [data-slot="alert-dialog-popup"]',
+      );
+      for (const popup of popups) {
+        if (!observedPopups.has(popup)) {
+          observedPopups.add(popup);
+          popupObserver.observe(popup);
+        }
+      }
+      for (const popup of observedPopups) {
+        if (!popup.isConnected) {
+          popupObserver.unobserve(popup);
+          observedPopups.delete(popup);
+        }
+      }
+      const viewport = viewportRef.current;
+      let dialogHeightPx = 0;
+      for (const popup of popups) dialogHeightPx = Math.max(dialogHeightPx, popup.offsetHeight);
+      if (!viewport || dialogHeightPx === 0) {
+        setCollapsed(false);
+        return;
+      }
+      const rect = viewport.getBoundingClientRect();
+      const heightPx = expandedRef.current ? rect.height : fullHeightRef.current;
+      setCollapsed(
+        islandMustCollapseForStage({ islandTopPx: rect.bottom - heightPx, dialogHeightPx }),
+      );
+    };
+    const popupObserver = new ResizeObserver(evaluate);
+    // Dialogs mount in a portal under the body, so direct children are enough to see them.
+    const mutationObserver = new MutationObserver(evaluate);
+    mutationObserver.observe(document.body, { childList: true });
+    window.addEventListener("resize", evaluate);
+    evaluate();
+    return () => {
+      mutationObserver.disconnect();
+      popupObserver.disconnect();
+      window.removeEventListener("resize", evaluate);
+    };
+  }, [fullHeightRef, messageCount, viewportRef]);
+
+  return collapsed;
+}
+
+/**
+ * The messages island: toasts docked above the composer (see `lib/mainColumnStage.ts` for the
+ * frame), newest nearest the composer. Two messages show in full; older ones collapse behind a
+ * "+N" button. Base UI's viewport already pauses every timer while it is hovered or focused.
+ */
+function Toasts() {
+  const { t } = useTranslation();
   const { toasts } = Toast.useToastManager<ThreadToastData>();
   const visibleThreadIds = useVisibleThreadIdsFromRoute();
-  const isTop = position.startsWith("top");
+  const viewportRef = useRef<HTMLDivElement | null>(null);
+  // The portal mounts after the first commit, so the viewport arrives late; state re-runs effects.
+  const [viewportElement, setViewportElement] = useState<HTMLDivElement | null>(null);
+  const setViewport = (element: HTMLDivElement | null) => {
+    viewportRef.current = element;
+    setViewportElement(element);
+  };
+  const fullHeightRef = useRef(0);
+  const [expandedRequest, setExpandedRequest] = useState(false);
+
+  // Base UI keeps toasts newest first; messages animating out go last so they finish in place.
   const visibleToasts = toasts
     .filter((toast) => shouldRenderForActiveThread(toast.data, visibleThreadIds))
     .toSorted((left, right) => {
@@ -614,7 +679,28 @@ function Toasts({ position: positionProp }: { position: ToastPosition }) {
       if (leftEnding === rightEnding) return 0;
       return leftEnding ? 1 : -1;
     });
-  const visibleToastLayout = buildVisibleToastLayout(visibleToasts);
+  const stageCollapsed = useStageCollapse(
+    viewportRef,
+    fullHeightRef,
+    expandedRequest,
+    visibleToasts.length,
+  );
+  const expanded = expandedRequest && !stageCollapsed;
+  const { visible, hiddenCount } = resolveIslandMessageVisibility(visibleToasts, {
+    expanded,
+    stageCollapsed,
+  });
+  // Messages past the two shown in full, whether or not the stack is open right now.
+  const overflowCount = resolveIslandMessageVisibility(visibleToasts, {
+    expanded: false,
+    stageCollapsed: false,
+  }).hiddenCount;
+  const expandable = overflowCount > 0 || hiddenCount > 0;
+
+  useEffect(() => {
+    // A dismissed message re-evaluates the count; once nothing overflows, start collapsed again.
+    if (overflowCount === 0) setExpandedRequest(false);
+  }, [overflowCount]);
 
   useEffect(() => {
     const activeToastIds = new Set(toasts.map((toast) => toast.id));
@@ -625,144 +711,114 @@ function Toasts({ position: positionProp }: { position: ToastPosition }) {
     }
   }, [toasts]);
 
+  const expandedRef = useRef(expanded);
+  expandedRef.current = expanded;
+  const stageCollapsedRef = useRef(stageCollapsed);
+  stageCollapsedRef.current = stageCollapsed;
+
+  // Publish the island's height once: the transcript reserves it and the dialog stage reads the
+  // top edge derived from it (`lib/mainColumnStage.ts`).
+  useEffect(() => {
+    const viewport = viewportElement;
+    if (!viewport) return;
+    const measure = () => {
+      const height = viewport.getBoundingClientRect().height;
+      setMessageIslandHeight(height);
+      if (!expandedRef.current && !stageCollapsedRef.current) fullHeightRef.current = height;
+    };
+    const observer = new ResizeObserver(measure);
+    observer.observe(viewport);
+    measure();
+    return () => {
+      observer.disconnect();
+      setMessageIslandHeight(0);
+    };
+  }, [viewportElement]);
+  // Stack order top to bottom is oldest to newest, so the newest sits against the composer.
+  const ordered = visibleToasts
+    .map((toast, index) => ({ toast, show: visible[index] ?? true }))
+    .toReversed();
+
   return (
     <Toast.Portal data-slot="toast-portal">
       <Toast.Viewport
-        className={cn(
-          "fixed z-[300] mx-auto flex w-[calc(100%-var(--toast-inset)*2)] max-w-sm [--toast-inset:--spacing(4)] sm:[--toast-inset:--spacing(8)]",
-          // 44px is CHAT_SURFACE_HEADER_HEIGHT_PX, literal so Tailwind can scan it.
-          "data-[position=top-center]:top-[calc(--spacing(2)+44px)]",
-          "data-[position=top-left]:top-[calc(var(--toast-inset)+44px)]",
-          "data-[position=top-right]:top-[calc(var(--toast-inset)+44px)]",
-          "data-[position*=bottom]:bottom-(--toast-inset)",
-          // Horizontal positioning
-          "data-[position*=left]:left-(--toast-inset)",
-          "data-[position*=right]:right-(--toast-inset)",
-          "data-[position*=center]:-translate-x-1/2 data-[position*=center]:left-1/2",
-        )}
-        data-position={position}
+        className="pointer-events-none fixed bottom-[var(--message-island-bottom,1rem)] left-[var(--message-island-left,1rem)] z-[300] flex w-[var(--message-island-width,calc(100%-2rem))] flex-col items-center gap-2 outline-none"
         data-slot="toast-viewport"
-        style={
-          {
-            "--toast-frontmost-height": `${visibleToastLayout.frontmostHeight}px`,
-          } as CSSProperties
-        }
+        ref={setViewport}
       >
-        {visibleToastLayout.items.map(({ toast, visibleIndex, offsetY }) => {
-          const hideCollapsedContent = shouldHideCollapsedToastContent(
-            visibleIndex,
-            visibleToastLayout.items.length,
-          );
-          const compact = shouldUseCompactToast(toast);
-          const archiveUndoToast = isArchiveUndoToast(toast);
+        {expandable ? (
+          <button
+            aria-expanded={expanded}
+            aria-label={
+              expanded ? undefined : t("common:toast_showMoreMessages", { count: hiddenCount })
+            }
+            className={cn(
+              FLOATING_OVERLAY_SURFACE_CLASS_NAME,
+              "pointer-events-auto inline-flex h-6 items-center rounded-full px-2.5 text-ui-sm font-medium text-[var(--popover-foreground)] transition-colors hover:bg-[var(--color-background-elevated-secondary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-55",
+            )}
+            data-slot="toast-island-toggle"
+            disabled={stageCollapsed}
+            onClick={() => setExpandedRequest((current) => !current)}
+            type="button"
+          >
+            {expanded
+              ? t("common:toast_showFewerMessages")
+              : t("common:toast_hiddenMessageCount", { count: hiddenCount })}
+          </button>
+        ) : null}
+        <div
+          className={cn(
+            "pointer-events-none flex w-full flex-col gap-2",
+            // Clipping to scroll would cut the card shadows, so only an opened stack scrolls.
+            expanded && "pointer-events-auto -m-3 overflow-y-auto overscroll-contain p-3",
+          )}
+          data-slot="toast-island-list"
+          style={expanded ? { maxHeight: ISLAND_EXPANDED_MAX_HEIGHT } : undefined}
+        >
+          {ordered.map(({ toast, show }) => {
+            const compact = shouldUseCompactToast(toast);
+            const archiveUndoToast = isArchiveUndoToast(toast);
 
-          return (
-            <Toast.Root
-              className={cn(
-                "absolute z-[calc(9999-var(--toast-index))] h-(--toast-calc-height) select-none [transition:transform_.5s_cubic-bezier(.22,1,.36,1),opacity_.5s,height_.15s]",
-                archiveUndoToast
-                  ? cn(
-                      ARCHIVE_UNDO_TOAST_SURFACE_CLASS_NAME,
-                      position.includes("center") ? "mx-auto" : "",
-                    )
-                  : toastRootClassName(position, compact, toastTone(toast.type)),
-                // Base positioning using data-position
-                "data-[position*=right]:right-0 data-[position*=right]:left-auto",
-                "data-[position*=left]:right-auto data-[position*=left]:left-0",
-                "data-[position*=center]:right-0 data-[position*=center]:left-0",
-                "data-[position*=top]:top-0 data-[position*=top]:bottom-auto data-[position*=top]:origin-top",
-                "data-[position*=bottom]:top-auto data-[position*=bottom]:bottom-0 data-[position*=bottom]:origin-bottom",
-                // Gap fill for hover
-                "after:absolute after:left-0 after:h-[calc(var(--toast-gap)+1px)] after:w-full",
-                "data-[position*=top]:after:top-full",
-                "data-[position*=bottom]:after:bottom-full",
-                // Define some variables
-                // Base UI exposes a shared front-most height for the collapsed stack.
-                // If that shared measurement is briefly stale, long content can render
-                // outside the card until hover expands the toast and swaps to its own height.
-                "[--toast-calc-height:max(var(--toast-frontmost-height,var(--toast-height)),var(--toast-height))] [--toast-gap:--spacing(3)] [--toast-peek:--spacing(3)] [--toast-scale:calc(max(0,1-(var(--toast-index)*.1)))] [--toast-shrink:calc(1-var(--toast-scale))]",
-                // Top-center uses a flat banner stack without peek/shrink offsets.
-                "data-[position=top-center]:[--toast-peek:0px] data-[position=top-center]:[--toast-scale:1] data-[position=top-center]:[--toast-shrink:0]",
-                "data-[position=top-center]:transform-[translateX(var(--toast-swipe-movement-x))_translateY(var(--toast-swipe-movement-y))]",
-                "data-[position=top-center]:data-expanded:transform-[translateX(var(--toast-swipe-movement-x))_translateY(calc(var(--toast-offset-y)+var(--toast-swipe-movement-y)))]",
-                // With no peek, toasts behind the front one would sit exactly under it and
-                // show their edges when wider; hide them until hover expands the stack.
-                hideCollapsedContent &&
-                  "data-[position=top-center]:not-data-expanded:pointer-events-none data-[position=top-center]:not-data-expanded:opacity-0",
-                // Define offset-y variable
-                "data-[position*=top]:[--toast-calc-offset-y:calc(var(--toast-offset-y)+var(--toast-index)*var(--toast-gap)+var(--toast-swipe-movement-y))]",
-                "data-[position*=bottom]:[--toast-calc-offset-y:calc(var(--toast-offset-y)*-1+var(--toast-index)*var(--toast-gap)*-1+var(--toast-swipe-movement-y))]",
-                // Default state transform
-                "data-[position*=top]:transform-[translateX(var(--toast-swipe-movement-x))_translateY(calc(var(--toast-swipe-movement-y)+(var(--toast-index)*var(--toast-peek))+(var(--toast-shrink)*var(--toast-calc-height))))_scale(var(--toast-scale))]",
-                "data-[position*=bottom]:transform-[translateX(var(--toast-swipe-movement-x))_translateY(calc(var(--toast-swipe-movement-y)-(var(--toast-index)*var(--toast-peek))-(var(--toast-shrink)*var(--toast-calc-height))))_scale(var(--toast-scale))]",
-                // Limited state
-                "data-limited:opacity-0",
-                // Expanded state
-                "data-expanded:h-(--toast-height)",
-                "data-position:data-expanded:transform-[translateX(var(--toast-swipe-movement-x))_translateY(var(--toast-calc-offset-y))]",
-                // Starting and ending animations
-                "data-[position*=top]:data-starting-style:transform-[translateY(calc(-100%-var(--toast-inset)))]",
-                "data-[position=top-center]:data-ending-style:not-data-limited:not-data-swipe-direction:transform-[translateY(calc(var(--toast-swipe-movement-y)-100%-var(--toast-inset)))]",
-                "data-[position*=bottom]:data-starting-style:transform-[translateY(calc(100%+var(--toast-inset)))]",
-                "data-[position*=top]:data-[position*=right]:data-starting-style:transform-[translateX(calc(100%+var(--toast-inset)))_translateY(var(--toast-calc-offset-y))]",
-                "data-ending-style:opacity-0",
-                // Ending animations (direction-aware)
-                "data-ending-style:not-data-limited:not-data-swipe-direction:transform-[translateY(calc(100%+var(--toast-inset)))]",
-                "data-[position*=top]:data-[position*=right]:data-ending-style:not-data-limited:not-data-swipe-direction:transform-[translateX(calc(100%+var(--toast-inset)))_translateY(var(--toast-calc-offset-y))]",
-                "data-ending-style:data-[swipe-direction=left]:transform-[translateX(calc(var(--toast-swipe-movement-x)-100%-var(--toast-inset)))_translateY(var(--toast-calc-offset-y))]",
-                "data-ending-style:data-[swipe-direction=right]:transform-[translateX(calc(var(--toast-swipe-movement-x)+100%+var(--toast-inset)))_translateY(var(--toast-calc-offset-y))]",
-                "data-ending-style:data-[swipe-direction=up]:transform-[translateY(calc(var(--toast-swipe-movement-y)-100%-var(--toast-inset)))]",
-                "data-ending-style:data-[swipe-direction=down]:transform-[translateY(calc(var(--toast-swipe-movement-y)+100%+var(--toast-inset)))]",
-                // Ending animations (expanded)
-                "data-expanded:data-ending-style:data-[swipe-direction=left]:transform-[translateX(calc(var(--toast-swipe-movement-x)-100%-var(--toast-inset)))_translateY(var(--toast-calc-offset-y))]",
-                "data-expanded:data-ending-style:data-[swipe-direction=right]:transform-[translateX(calc(var(--toast-swipe-movement-x)+100%+var(--toast-inset)))_translateY(var(--toast-calc-offset-y))]",
-                "data-expanded:data-ending-style:data-[swipe-direction=up]:transform-[translateY(calc(var(--toast-swipe-movement-y)-100%-var(--toast-inset)))]",
-                "data-expanded:data-ending-style:data-[swipe-direction=down]:transform-[translateY(calc(var(--toast-swipe-movement-y)+100%+var(--toast-inset)))]",
-                // Closed/limited toasts stay mounted briefly for animation; they must
-                // never sit as invisible hit targets above a fresh interactive toast.
-                "data-ending-style:pointer-events-none data-limited:pointer-events-none",
-              )}
-              data-position={position}
-              key={toast.id}
-              style={
-                {
-                  "--toast-index": visibleIndex,
-                  "--toast-offset-y": `${offsetY}px`,
-                } as CSSProperties
-              }
-              swipeDirection={
-                position.includes("center")
-                  ? [isTop ? "up" : "down"]
-                  : position.includes("left")
-                    ? ["left", isTop ? "up" : "down"]
-                    : ["right", isTop ? "up" : "down"]
-              }
-              toast={toast}
-            >
-              {archiveUndoToast && toast.data?.archiveUndo ? (
-                <ArchiveUndoToastSurface
-                  archiveUndo={toast.data.archiveUndo}
-                  toast={toast}
-                  dismissAfterVisibleMs={toast.data.dismissAfterVisibleMs}
-                  hideCollapsedContent={hideCollapsedContent}
-                  onDismiss={() => toastManager.close(toast.id)}
-                />
-              ) : (
-                <>
-                  <ThreadToastVisibleAutoDismiss
-                    dismissAfterVisibleMs={toast.data?.dismissAfterVisibleMs}
+            return (
+              <Toast.Root
+                className={cn(
+                  "pointer-events-auto relative w-full shrink-0 select-none [transition:translate_.25s_cubic-bezier(.22,1,.36,1),opacity_.25s]",
+                  archiveUndoToast
+                    ? ARCHIVE_UNDO_TOAST_SURFACE_CLASS_NAME
+                    : toastRootClassName(compact, toastTone(toast.type)),
+                  // The swipe moves the card down toward the composer; enter and exit use `translate`.
+                  "transform-[translateX(var(--toast-swipe-movement-x))_translateY(var(--toast-swipe-movement-y))]",
+                  "data-starting-style:translate-y-2 data-starting-style:opacity-0",
+                  "data-ending-style:translate-y-2 data-ending-style:opacity-0",
+                  // Hidden older messages stay mounted so Base UI can still close them.
+                  "[&[data-island-hidden]]:hidden",
+                  "data-ending-style:pointer-events-none data-limited:pointer-events-none",
+                )}
+                data-island-hidden={show ? undefined : ""}
+                key={toast.id}
+                swipeDirection={["down"]}
+                toast={toast}
+              >
+                {archiveUndoToast && toast.data?.archiveUndo ? (
+                  <ArchiveUndoToastSurface
+                    archiveUndo={toast.data.archiveUndo}
                     toast={toast}
+                    dismissAfterVisibleMs={toast.data.dismissAfterVisibleMs}
+                    onDismiss={() => toastManager.close(toast.id)}
                   />
-                  <ToastSurface
-                    compact={compact}
-                    hideCollapsedContent={hideCollapsedContent}
-                    toast={toast}
-                  />
-                </>
-              )}
-            </Toast.Root>
-          );
-        })}
+                ) : (
+                  <>
+                    <ThreadToastVisibleAutoDismiss
+                      dismissAfterVisibleMs={toast.data?.dismissAfterVisibleMs}
+                      toast={toast}
+                    />
+                    <ToastSurface compact={compact} toast={toast} />
+                  </>
+                )}
+              </Toast.Root>
+            );
+          })}
+        </div>
       </Toast.Viewport>
     </Toast.Portal>
   );
@@ -825,7 +881,7 @@ function AnchoredToasts() {
                       <Toast.Title data-slot="toast-title" />
                     </Toast.Content>
                   ) : (
-                    <ToastSurface compact={compact} hideCollapsedContent={false} toast={toast} />
+                    <ToastSurface compact={compact} toast={toast} />
                   )}
                 </Toast.Root>
               </Toast.Positioner>
@@ -836,10 +892,4 @@ function AnchoredToasts() {
   );
 }
 
-export {
-  ToastProvider,
-  type ToastPosition,
-  toastManager,
-  AnchoredToastProvider,
-  anchoredToastManager,
-};
+export { ToastProvider, toastManager, AnchoredToastProvider, anchoredToastManager };

@@ -1,9 +1,11 @@
 import { assert, describe, it } from "vitest";
 import {
-  buildVisibleToastLayout,
-  shouldHideCollapsedToastContent,
+  DEFAULT_TOAST_TIMEOUT_MS,
+  islandMustCollapseForStage,
+  resolveIslandMessageVisibility,
   shouldRunVisibleToastAutoDismiss,
   shouldUseCompactToast,
+  withDefaultToastTimeout,
 } from "./toast.logic";
 
 describe("shouldUseCompactToast", () => {
@@ -40,16 +42,6 @@ describe("shouldUseCompactToast", () => {
   });
 });
 
-describe("shouldHideCollapsedToastContent", () => {
-  it("keeps the front-most toast readable in a visible stack", () => {
-    assert.equal(shouldHideCollapsedToastContent(0, 3), false);
-  });
-
-  it("hides non-front toasts until the stack is expanded", () => {
-    assert.equal(shouldHideCollapsedToastContent(1, 3), true);
-  });
-});
-
 describe("shouldRunVisibleToastAutoDismiss", () => {
   it("also pauses for explicit, visibility, and window-focus gates", () => {
     assert.equal(
@@ -82,49 +74,86 @@ describe("shouldRunVisibleToastAutoDismiss", () => {
   });
 });
 
-describe("buildVisibleToastLayout", () => {
-  it("computes indices and offsets from the visible subset", () => {
-    const visibleToasts = [
-      { id: "a", height: 48 },
-      { id: "b", height: 72 },
-      { id: "c", height: 24 },
-    ];
+describe("withDefaultToastTimeout", () => {
+  it("lets info toasts close after the 8 second default", () => {
+    assert.equal(DEFAULT_TOAST_TIMEOUT_MS, 8_000);
+    assert.deepEqual(withDefaultToastTimeout({ type: "info", title: "Saved" }), {
+      type: "info",
+      title: "Saved",
+    });
+  });
 
-    const layout = buildVisibleToastLayout(visibleToasts);
-
-    assert.equal(layout.frontmostHeight, 48);
-    assert.deepEqual(
-      layout.items.map(({ toast, visibleIndex, offsetY }) => ({
-        id: toast.id,
-        visibleIndex,
-        offsetY,
-      })),
-      [
-        { id: "a", visibleIndex: 0, offsetY: 0 },
-        { id: "b", visibleIndex: 1, offsetY: 48 },
-        { id: "c", visibleIndex: 2, offsetY: 120 },
-      ],
+  it("keeps an error toast until it is dismissed", () => {
+    assert.equal(
+      withDefaultToastTimeout<{ type: string; timeout?: number }>({ type: "error" }).timeout,
+      0,
     );
   });
 
-  it("treats missing heights as zero", () => {
-    const layout = buildVisibleToastLayout([
-      { id: "a" },
-      { id: "b", height: undefined },
-      { id: "c", height: 30 },
-    ]);
+  it("keeps a timeout the caller set on an error toast", () => {
+    assert.equal(withDefaultToastTimeout({ type: "error", timeout: 3_000 }).timeout, 3_000);
+    assert.equal(withDefaultToastTimeout({ type: "error", timeout: undefined }).timeout, undefined);
+  });
+});
 
-    assert.equal(layout.frontmostHeight, 0);
-    assert.deepEqual(
-      layout.items.map(({ toast, offsetY }) => ({
-        id: toast.id,
-        offsetY,
-      })),
-      [
-        { id: "a", offsetY: 0 },
-        { id: "b", offsetY: 0 },
-        { id: "c", offsetY: 0 },
-      ],
-    );
+describe("resolveIslandMessageVisibility", () => {
+  const messages = (count: number) => Array.from({ length: count }, () => ({}));
+
+  it("shows up to two messages in full", () => {
+    const result = resolveIslandMessageVisibility(messages(2), {
+      expanded: false,
+      stageCollapsed: false,
+    });
+    assert.deepEqual(result, { visible: [true, true], hiddenCount: 0 });
+  });
+
+  it("collapses the third and later messages behind a count", () => {
+    const result = resolveIslandMessageVisibility(messages(5), {
+      expanded: false,
+      stageCollapsed: false,
+    });
+    assert.deepEqual(result, { visible: [true, true, false, false, false], hiddenCount: 3 });
+  });
+
+  it("shows every message once expanded", () => {
+    const result = resolveIslandMessageVisibility(messages(4), {
+      expanded: true,
+      stageCollapsed: false,
+    });
+    assert.equal(result.hiddenCount, 0);
+  });
+
+  it("shows only the newest when a dialog needs the room, even if expanded", () => {
+    const result = resolveIslandMessageVisibility(messages(3), {
+      expanded: true,
+      stageCollapsed: true,
+    });
+    assert.deepEqual(result, { visible: [true, false, false], hiddenCount: 2 });
+  });
+
+  it("keeps a closing message rendered and out of the count", () => {
+    const result = resolveIslandMessageVisibility([{}, {}, { transitionStatus: "ending" }, {}], {
+      expanded: false,
+      stageCollapsed: false,
+    });
+    assert.deepEqual(result, { visible: [true, true, true, false], hiddenCount: 1 });
+  });
+});
+
+describe("islandMustCollapseForStage", () => {
+  it("keeps the stack when the dialog and its padding fit above it", () => {
+    assert.equal(islandMustCollapseForStage({ islandTopPx: 400, dialogHeightPx: 360 }), false);
+  });
+
+  it("collapses when the dialog is taller than the space above", () => {
+    assert.equal(islandMustCollapseForStage({ islandTopPx: 400, dialogHeightPx: 380 }), true);
+  });
+
+  it("collapses when the stage squeezed the dialog to the space above", () => {
+    assert.equal(islandMustCollapseForStage({ islandTopPx: 400, dialogHeightPx: 368 }), true);
+  });
+
+  it("ignores a missing dialog", () => {
+    assert.equal(islandMustCollapseForStage({ islandTopPx: 10, dialogHeightPx: 0 }), false);
   });
 });

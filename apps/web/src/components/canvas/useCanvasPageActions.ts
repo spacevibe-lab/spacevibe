@@ -19,6 +19,7 @@ import { randomUUID } from "~/lib/utils";
 import { ensureNativeApi } from "~/nativeApi";
 import { toastManager } from "../ui/toast";
 import { runCanvasWrite } from "./canvasWorkCache";
+import { confirmRequestFromMessage } from "~/lib/confirmRequest";
 
 export const CANVAS_PAGE_LIMIT = CANVAS_MAX_PAGES;
 export const CANVAS_PAGE_TITLE_MAX_LENGTH = 120;
@@ -97,7 +98,10 @@ export function useCanvasPageActions(
       if (
         !page ||
         !(await ensureNativeApi().dialogs.confirm(
-          t("workspace:canvasDeletePageHint", { title: page.title }),
+          confirmRequestFromMessage(t("workspace:canvasDeletePageHint", { title: page.title }), {
+            confirmLabel: "Delete page",
+            destructive: true,
+          }),
         ))
       )
         return;

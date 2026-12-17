@@ -84,6 +84,7 @@ import {
 } from "./EnvironmentRow";
 import { useTranslation } from "~/i18n";
 import type { RateLimitStatus } from "~/lib/rateLimitStatus";
+import { confirmRequestFromMessage } from "~/lib/confirmRequest";
 
 // Horizontal space (px) the docked card reserves on the right edge of the chat area.
 // Mirrors the card footprint — w-72 (288px) plus the p-3 wrapper gutters — so insetting
@@ -460,14 +461,17 @@ export function EnvironmentPanel({
           onDelete={(sidechat) => {
             void (async () => {
               if (settings.confirmThreadDelete) {
-                const confirmationMessage = [
-                  `Delete side chat "${sidechat.title}"?`,
-                  "This permanently clears conversation history for this side chat and its subagents.",
-                ].join("\n");
+                const request = confirmRequestFromMessage(
+                  [
+                    `Delete side chat "${sidechat.title}"?`,
+                    "This permanently clears conversation history for this side chat and its subagents.",
+                  ].join("\n"),
+                  { confirmLabel: "Delete side chat", destructive: true },
+                );
                 const api = readNativeApi();
                 const confirmed = api
-                  ? await api.dialogs.confirm(confirmationMessage)
-                  : await showConfirmDialogFallback(confirmationMessage);
+                  ? await api.dialogs.confirm(request)
+                  : await showConfirmDialogFallback(request);
                 if (!confirmed) return;
               }
               // The host can change workspace after the side chat is created. The shared delete

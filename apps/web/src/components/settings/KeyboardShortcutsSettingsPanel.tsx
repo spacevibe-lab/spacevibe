@@ -40,6 +40,7 @@ import {
 import { SettingsCard, SettingsEmptyState, SettingsListRow } from "./SettingsPanelPrimitives";
 import { ShortcutRecorderDialog, type ShortcutRecorderTarget } from "./ShortcutRecorderDialog";
 import { useTranslation } from "~/i18n";
+import { confirmRequestFromMessage } from "~/lib/confirmRequest";
 
 // Stable empty reference while the server config query is still loading.
 const EMPTY_KEYBINDINGS: ResolvedKeybindingsConfig = [];
@@ -100,14 +101,17 @@ function LocalKeyboardShortcutsResetButton() {
   const customized = rows.some((row) => !row.isDefault);
 
   const resetAll = async () => {
-    const message = [
-      "Reset all shortcuts to their defaults?",
-      "Every shortcut you changed, added, or removed goes back to what SpaceVibe ships with. Project script shortcuts are kept.",
-    ].join("\n");
+    const request = confirmRequestFromMessage(
+      [
+        "Reset all shortcuts to their defaults?",
+        "Every shortcut you changed, added, or removed goes back to what SpaceVibe ships with. Project script shortcuts are kept.",
+      ].join("\n"),
+      { confirmLabel: "Reset shortcuts", destructive: true },
+    );
     const api = readNativeApi();
     const confirmed = api
-      ? await api.dialogs.confirm(message)
-      : await showConfirmDialogFallback(message);
+      ? await api.dialogs.confirm(request)
+      : await showConfirmDialogFallback(request);
     if (!confirmed) return;
     setIsResetting(true);
     // `.finally` instead of try/finally: React Compiler skips components that use it.

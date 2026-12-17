@@ -76,6 +76,7 @@ import {
 import { ensureNativeApi } from "~/nativeApi";
 import { useStore } from "~/store";
 import { createSidebarThreadSummariesSelector } from "~/storeSelectors";
+import { confirmRequestFromMessage } from "~/lib/confirmRequest";
 import {
   AutomationApprovalBanner,
   AutomationModelPicker,
@@ -412,7 +413,10 @@ function AutomationDetailView() {
 
   const deleteDefinition = async () => {
     const confirmed = await ensureNativeApi().dialogs.confirm(
-      t("automation:delete", { value0: definition.name }),
+      confirmRequestFromMessage(t("automation:delete", { value0: definition.name }), {
+        confirmLabel: "Delete automation",
+        destructive: true,
+      }),
     );
     if (!confirmed) return;
     deleteMutation.mutate(definition, {

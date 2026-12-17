@@ -635,8 +635,8 @@ export function createWsNativeApi(): NativeApi {
         }
         return null;
       },
-      confirm: async (message) => {
-        return showConfirmDialogFallback(message);
+      confirm: async (input) => {
+        return showConfirmDialogFallback(input);
       },
     },
     terminal: {

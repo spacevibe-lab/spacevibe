@@ -12,7 +12,13 @@ vi.mock("electron", () => ({
   },
 }));
 
-import { guardDesktopWindowClose, showDesktopConfirmDialog } from "./confirmDialog";
+import type { ConfirmRequest } from "@spacevibe/contracts";
+import {
+  confirmInDesktop,
+  guardDesktopWindowClose,
+  showDesktopConfirmDialog,
+} from "./confirmDialog";
+import type { RendererConfirmBroker } from "./rendererConfirm";
 
 describe("showDesktopConfirmDialog", () => {
   beforeEach(() => {
@@ -129,5 +135,99 @@ describe("guardDesktopWindowClose", () => {
     window.close();
     await vi.waitFor(() => expect(showMessageBoxMock).toHaveBeenCalledTimes(2));
     expect(window.close).toHaveBeenCalledTimes(3);
+  });
+});
+
+describe("confirmInDesktop", () => {
+  const request: ConfirmRequest = {
+    title: "Quit SpaceVibe?",
+    body: "Chats keep running.",
+    confirmLabel: "Quit",
+  };
+
+  function createWindow(destroyed = false) {
+    return Object.assign(new EventEmitter(), {
+      isDestroyed: () => destroyed,
+      webContents: { isDestroyed: () => destroyed, send: vi.fn() },
+    });
+  }
+
+  function createBroker(answer: boolean | null) {
+    const ask = vi.fn<RendererConfirmBroker["ask"]>(async () => answer);
+    return { ask, receiveResponse: vi.fn() } satisfies RendererConfirmBroker;
+  }
+
+  beforeEach(() => {
+    showMessageBoxMock.mockReset();
+  });
+
+  it("asks the window's renderer and uses its answer without a native box", async () => {
+    const window = createWindow();
+    const broker = createBroker(true);
+
+    await expect(
+      confirmInDesktop(request, window as unknown as BrowserWindow, broker),
+    ).resolves.toBe(true);
+
+    expect(broker.ask).toHaveBeenCalledOnce();
+    const input = broker.ask.mock.calls[0]![0];
+    expect(input.request).toEqual(request);
+    input.send({ requestId: "r1", request });
+    expect(window.webContents.send).toHaveBeenCalledWith("desktop:confirm-request", {
+      requestId: "r1",
+      request,
+    });
+    expect(showMessageBoxMock).not.toHaveBeenCalled();
+  });
+
+  it("keeps a renderer's no", async () => {
+    await expect(
+      confirmInDesktop(request, createWindow() as unknown as BrowserWindow, createBroker(false)),
+    ).resolves.toBe(false);
+    expect(showMessageBoxMock).not.toHaveBeenCalled();
+  });
+
+  it("falls back to the native No/Yes box when the renderer cannot show it", async () => {
+    showMessageBoxMock.mockResolvedValue({ response: 1 });
+    const window = createWindow();
+
+    await expect(
+      confirmInDesktop(request, window as unknown as BrowserWindow, createBroker(null)),
+    ).resolves.toBe(true);
+
+    expect(showMessageBoxMock).toHaveBeenCalledWith(
+      window,
+      expect.objectContaining({
+        buttons: ["No", "Yes"],
+        message: "Quit SpaceVibe?\nChats keep running.",
+      }),
+    );
+  });
+
+  it("goes native without asking when there is no window or it is destroyed", async () => {
+    showMessageBoxMock.mockResolvedValue({ response: 0 });
+    const broker = createBroker(true);
+
+    await expect(confirmInDesktop(request, null, broker)).resolves.toBe(false);
+    await expect(
+      confirmInDesktop(request, createWindow(true) as unknown as BrowserWindow, broker),
+    ).resolves.toBe(false);
+
+    expect(broker.ask).not.toHaveBeenCalled();
+    expect(showMessageBoxMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("splits a plain message into a title and body for the renderer", async () => {
+    const broker = createBroker(true);
+    await confirmInDesktop(
+      "Quit SpaceVibe?\nChats keep running.",
+      createWindow() as unknown as BrowserWindow,
+      broker,
+    );
+    expect(broker.ask.mock.calls[0]![0].request).toEqual({
+      title: "Quit SpaceVibe?",
+      body: "Chats keep running.",
+      confirmLabel: "Confirm",
+    });
   });
 });
