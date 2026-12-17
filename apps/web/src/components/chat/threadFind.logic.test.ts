@@ -357,7 +357,7 @@ describe("shouldCaptureChatFindShortcut", () => {
     expect(
       shouldCaptureChatFindShortcut({
         shouldRenderChatPaneContent: true,
-        terminalWorkspaceTerminalTabActive: false,
+        terminalMaximized: false,
         inAppBrowserFocused: false,
       }),
     ).toBe(true);
@@ -367,21 +367,21 @@ describe("shouldCaptureChatFindShortcut", () => {
     expect(
       shouldCaptureChatFindShortcut({
         shouldRenderChatPaneContent: true,
-        terminalWorkspaceTerminalTabActive: true,
+        terminalMaximized: true,
         inAppBrowserFocused: false,
       }),
     ).toBe(false);
     expect(
       shouldCaptureChatFindShortcut({
         shouldRenderChatPaneContent: true,
-        terminalWorkspaceTerminalTabActive: false,
+        terminalMaximized: false,
         inAppBrowserFocused: true,
       }),
     ).toBe(false);
     expect(
       shouldCaptureChatFindShortcut({
         shouldRenderChatPaneContent: false,
-        terminalWorkspaceTerminalTabActive: false,
+        terminalMaximized: false,
         inAppBrowserFocused: false,
       }),
     ).toBe(false);

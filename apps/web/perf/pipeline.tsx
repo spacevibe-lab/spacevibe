@@ -535,7 +535,7 @@ function PipelineHarness() {
         resolvedTheme="dark"
         revertTurnCountByUserMessageId={EMPTY_REVERT_COUNTS}
         scrollButtonVisible={false}
-        terminalWorkspaceTerminalTabActive={false}
+        terminalMaximized={false}
         timelineEntries={timelineEntries}
         timestampFormat="locale"
         turnDiffSummaryByAssistantMessageId={EMPTY_TURN_DIFFS}

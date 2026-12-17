@@ -193,31 +193,35 @@ export function isTerminalBackgroundTranslucent(theme: ITheme): boolean {
 // index.css) clears it. The cleared color keeps the theme's RGB at zero alpha rather than
 // becoming transparent black: xterm paints reverse-video text in the opaque form of the theme
 // background, which would otherwise be black on any theme.
-function resolveTerminalBackground(fallback: string): string {
+function resolveTerminalBackground(fallback: string, surface?: "terminal"): string {
   const background = resolveTerminalCssColor(
-    "var(--color-token-terminal-background, var(--color-background-surface))",
+    surface === "terminal"
+      ? // The strip around xterm paints `--terminal-surface`, so the theme pack's own terminal
+        // background would show as a second box inside it.
+        "var(--terminal-surface, var(--color-background-surface))"
+      : "var(--color-token-terminal-background, var(--color-background-surface))",
     fallback,
     "backgroundColor",
   );
-  const surface = resolveTerminalCssColor(
+  const glass = resolveTerminalCssColor(
     "var(--app-terminal-surface, black)",
     "black",
     "backgroundColor",
   );
-  if (!/^rgba\(.*,\s*0\)$/.test(surface)) {
+  if (!/^rgba\(.*,\s*0\)$/.test(glass)) {
     return background;
   }
   const channels = background.match(/^rgba?\(\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})/);
   return channels ? `rgba(${channels[1]}, ${channels[2]}, ${channels[3]}, 0)` : "rgba(0, 0, 0, 0)";
 }
 
-export function terminalThemeFromApp(): ITheme {
+export function terminalThemeFromApp(surface?: "terminal"): ITheme {
   const isDark = document.documentElement.classList.contains("dark");
   const fallbackTheme = isDark ? DARK_TERMINAL_THEME_FALLBACK : LIGHT_TERMINAL_THEME_FALLBACK;
   const foregroundFallback = fallbackTheme.foreground;
 
   return {
-    background: resolveTerminalBackground(fallbackTheme.background),
+    background: resolveTerminalBackground(fallbackTheme.background, surface),
     black: resolveTerminalCssColor(
       "var(--color-token-terminal-ansi-black, var(--color-text-foreground-tertiary))",
       fallbackTheme.black,

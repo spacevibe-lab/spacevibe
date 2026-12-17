@@ -14,7 +14,7 @@ import { isElectron } from "../../env";
 import { resolveShortcutCommand } from "../../keybindings";
 import { focusedDockTerminalPaneId } from "../../hooks/useTerminalSurfaceController";
 import { isEditableEventTarget } from "../../lib/editableEventTarget";
-import { isTerminalFocused } from "../../lib/terminalFocus";
+import { isTerminalFocused, isTerminalStripFocused } from "../../lib/terminalFocus";
 import type { Project } from "../../types";
 import { type Thread } from "../../types";
 import { resolveCycledModelSlug } from "../ChatView.logic";
@@ -75,6 +75,9 @@ interface ChatKeyboardShortcutsInput {
   terminalWorkspaceChatTabActive: ReturnType<
     typeof useChatTerminalController
   >["terminalWorkspaceChatTabActive"];
+  terminalMaximized: boolean;
+  /** The terminal strip is on screen with the chat above it. */
+  terminalSplit: boolean;
   keybindings: ResolvedKeybindingsConfig;
   toggleComposerFocus: () => void;
   shouldRenderChatPaneContent: boolean;
@@ -110,6 +113,7 @@ interface ChatKeyboardShortcutsInput {
   closeActiveWorkspaceView: ReturnType<
     typeof useChatTerminalController
   >["closeActiveWorkspaceView"];
+  focusTerminal: ReturnType<typeof useChatTerminalController>["focusTerminal"];
   setTerminalWorkspaceTab: ReturnType<typeof useChatTerminalController>["setTerminalWorkspaceTab"];
   onCloseActiveThreadTab: () => boolean;
   onCloseDockTerminalPane: (paneId: string) => void;
@@ -143,6 +147,8 @@ export function useChatKeyboardShortcuts({
   terminalWorkspaceOpen,
   terminalWorkspaceTerminalTabActive,
   terminalWorkspaceChatTabActive,
+  terminalMaximized,
+  terminalSplit,
   keybindings,
   toggleComposerFocus,
   shouldRenderChatPaneContent,
@@ -164,6 +170,7 @@ export function useChatKeyboardShortcuts({
   createTerminalFromShortcut,
   openNewFullWidthTerminal,
   closeActiveWorkspaceView,
+  focusTerminal,
   setTerminalWorkspaceTab,
   onCloseActiveThreadTab,
   onCloseDockTerminalPane,
@@ -292,7 +299,8 @@ export function useChatKeyboardShortcuts({
         if (
           !shouldCaptureChatFindShortcut({
             shouldRenderChatPaneContent,
-            terminalWorkspaceTerminalTabActive,
+            // The strip's search box and tabs are not xterm, but the chord is still theirs.
+            terminalMaximized: terminalMaximized || isTerminalStripFocused(activeThreadId),
             inAppBrowserFocused: eventTargetsInAppBrowser(event.target),
           })
         ) {
@@ -385,6 +393,17 @@ export function useChatKeyboardShortcuts({
       if (command === "terminal.workspace.closeActive") {
         event.preventDefault();
         event.stopPropagation();
+        const dockPaneId = focusedDockTerminalPaneId(activeThreadId);
+        if (dockPaneId !== null) {
+          void onCloseDockTerminalPane(dockPaneId);
+          return;
+        }
+        // With the strip under the chat, Cmd/Ctrl+W ends a shell only from inside the strip.
+        // Anywhere else it closes the thread tab, or just puts the strip away.
+        if (terminalSplit && !isTerminalStripFocused(activeThreadId)) {
+          if (!onCloseActiveThreadTab()) setTerminalOpen(false);
+          return;
+        }
         closeActiveWorkspaceView();
         return;
       }
@@ -393,7 +412,7 @@ export function useChatKeyboardShortcuts({
         event.preventDefault();
         event.stopPropagation();
         if (!terminalWorkspaceOpen) return;
-        setTerminalWorkspaceTab("terminal");
+        focusTerminal();
         return;
       }
 
@@ -402,6 +421,7 @@ export function useChatKeyboardShortcuts({
         event.stopPropagation();
         if (!terminalWorkspaceOpen) return;
         setTerminalWorkspaceTab("chat");
+        scheduleComposerFocus();
         return;
       }
 
@@ -502,6 +522,9 @@ export function useChatKeyboardShortcuts({
     activeThreadId,
     closeTerminal,
     closeActiveWorkspaceView,
+    focusTerminal,
+    terminalMaximized,
+    terminalSplit,
     createTerminalFromShortcut,
     setTerminalOpen,
     openNewFullWidthTerminal,

@@ -176,15 +176,16 @@ A near-monochrome palette with a single pink accent that follows the user's chos
 
 ### Workspace roles
 
-Role tokens for the workspace chrome. In the dark SpaceVibe preset they take the values below (`WORKSPACE_REDESIGN_DARK_TONES` in `apps/web/src/theme/theme.logic.ts`, applied by `buildThemeCssVariables`; `useTheme` also sets `[data-workspace-tokens="on"]` for the radius scale in Shapes). Other theme packs and the light theme keep their own tones; the light values are approved but not built (see [9. Approved direction](#9-approved-direction-workspace-redesign)). Window, Card and Field keep the Canvas, Panel and Control values above.
+Role tokens for the workspace chrome. In the dark SpaceVibe preset they take the values below (`WORKSPACE_REDESIGN_DARK_TONES` in `apps/web/src/theme/theme.logic.ts`, applied by `buildThemeCssVariables`; `useTheme` also sets `[data-workspace-tokens="on"]` for the radius scale in Shapes). Other theme packs and the light theme keep their own tones, except the terminal tone, which the light SpaceVibe preset sets too; the other light values are approved but not built (see [9. Approved direction](#9-approved-direction-workspace-redesign)). Window, Card and Field keep the Canvas, Panel and Control values above.
 
-| Role                                                                     | Dark (SpaceVibe preset)                                     | Replaces                                  |
-| ------------------------------------------------------------------------ | ----------------------------------------------------------- | ----------------------------------------- |
-| Row hover (`--row-hover`)                                                | #222225                                                     | The current hover fill                    |
-| Open item (`--open-item`): open thread row, open page's icon, active tab | #2c2c2f                                                     | The accent bar on the selected thread row |
-| Ring (`--border`)                                                        | #262629                                                     | The hairline                              |
-| Muted text (`muted-foreground`)                                          | #939393                                                     | The neutral-500 mix                       |
-| Thread status (`--thread-status-needs-you`, `-working`, `-done`)         | Needs you #fe9a00, working #2b7fff, done and unread #00bc7d | New; PR state keeps `--status-*`          |
+| Role                                                                     | Dark (SpaceVibe preset)                                                | Replaces                                  |
+| ------------------------------------------------------------------------ | ---------------------------------------------------------------------- | ----------------------------------------- |
+| Row hover (`--row-hover`)                                                | #222225                                                                | The current hover fill                    |
+| Open item (`--open-item`): open thread row, open page's icon, active tab | #2c2c2f                                                                | The accent bar on the selected thread row |
+| Ring (`--border`)                                                        | #262629                                                                | The hairline                              |
+| Muted text (`muted-foreground`)                                          | #939393                                                                | The neutral-500 mix                       |
+| Terminal (`--terminal-surface`): the terminal strip                      | #171719 (light preset #f1f1f3; other packs mix 3% ink into the window) | New                                       |
+| Thread status (`--thread-status-needs-you`, `-working`, `-done`)         | Needs you #fe9a00, working #2b7fff, done and unread #00bc7d            | New; PR state keeps `--status-*`          |
 
 Hover is fainter than the open item so the open thread stays the brightest row while another row is hovered. The thread status tokens are set once in `apps/web/src/index.css` for every theme; the darker light set is not built yet. Tailwind reads each role as `bg-row-hover`, `bg-open-item` and so on, and each defaults to the fill that plays the role elsewhere.
 
@@ -388,6 +389,10 @@ Outcome first: each agent turn says whether it worked and what changed before th
 - **Prompt.** The user's prompt sits on the column's left edge in `--muted-foreground`, no bubble, clamped at 6 lines with Show more whenever the clamp cuts. Chat text keeps its sizes, line heights and weights. The approved right-aligned bubble that replaces this is not built (section 9).
 - **Header slots.** The diff badge keeps a 112px width (`w-28`); the labelled git button is at least 112px (`min-w-28`) and grows only when a longer label would otherwise spill past its border; counts of 1,000 or more shorten to "1.2k" (`lib/formatShortCount.ts`). Commit and Push stay in place, disabled, while a turn runs: tooltip "Wait for the agent to finish", a press shows "The agent is still working" with Stop.
 
+#### Terminal strip
+
+The chat's terminal (`ThreadTerminalStrip.tsx`, D51). ⌘J and the top-bar terminal toggle open a 240px strip (at most half the column) across the bottom of the main column; the chat and the composer stay usable above it. It paints `--terminal-surface`, xterm included, and draws no line above itself. A 40px row holds the shell tabs (the right dock's `SurfaceTabChip`: close on the icon, running and needs-you marks after the label), then New terminal, Maximize or Restore, and Hide terminal as 28px icon buttons. Maximize grows the same element to the whole column, so shells do not remount. The chat stays mounted behind a maximized terminal. Hiding keeps every shell running; closing a tab ends that shell, and closing the last tab closes the strip. ⌘W ends a shell only from inside the strip or while it is maximized. Keyboard focus moves between a shell and the composer only on a request (a click, a shortcut, a tab): a thread switch, a composer that becomes enabled again or a shell that exits must not move it, because Enter means "run" on one side and "send" on the other. The strip belongs to chat threads: terminal-first threads and the editor rail keep the full-column terminal, which shows the tab row (without Maximize) only once the thread has several shells. The right-panel Terminal pane is separate and unchanged.
+
 #### Right panel
 
 The right dock's tabs are the open panes: icon and label each, the active tab on the open-item fill with a close button, `+` for Add panel, overflow into a trailing button, maximize and collapse at the right end. Tab labels keep the code's names ("Diff", "Explorer"); the `+` menu uses the names the empty panel's launcher already shows (Review, Files, Source control), so both entry points read the same. It is built on the single chat surface only: split panes and the editor rail have no right panel. ChatView still owns the Environment panel and portals it into the dock's tab (`WorkspacePaneSlot.tsx`); the header has no Environment toggle and no floating overlay, and the transcript reserves no inset for it. The contents of every other pane kind belong to a separate "Right panel contents" spec (D71). The `+` menu adds these pane kinds:
@@ -497,7 +502,7 @@ Approved by the owner on 2026-12-13 from mocks of the workspace screen in five s
 
 ### Light values and the interrupted banner
 
-The light theme and other theme packs keep today's tones and radii. The values below are approved for the light theme, with the terminal token and the two agent-derived colours for both themes; nothing reads the terminal token until the Terminal strip is built (its default is `--background`). New values become role tokens under the Token-Not-Hex Rule; the hex values are the SpaceVibe preset.
+The light theme and other theme packs keep today's tones and radii. The values below are approved for the light theme, with the two agent-derived colours for both themes; the terminal row shipped with the Terminal strip. New values become role tokens under the Token-Not-Hex Rule; the hex values are the SpaceVibe preset.
 
 | Role                                                     | Dark                                                        | Light (agent-derived)                                       | Replaces                             |
 | -------------------------------------------------------- | ----------------------------------------------------------- | ----------------------------------------------------------- | ------------------------------------ |
@@ -517,7 +522,6 @@ The dark column of the first five roles shipped (Color Palette, Workspace roles)
 
 - **Spaces row.** One 28px switcher row replacing today's space name row and tab strip: the active space's icon and name with a chevron, between the search row and Pinned. Its menu lists Void and each space with icon, name, ⌘⌥ number and activity dot, then New space and Edit space. Dragging a project onto the row opens the menu to drop it on a space; Move to space stays in the project context menu. Every action of today's strip (select, create, edit, rename, delete, reorder, drop a project) stays reachable from the row or its menu. Approved, but building it is deferred and has no slot in the build order (D43).
 - **User prompt.** A right-aligned bubble (#242427, 16px radius, at most 80% of the lane). Replaces the outcome-first "no bubble" prompt line in Chat transcript.
-- **Terminal.** A 240px strip across the bottom of the main column, #171719 (the terminal token), no line above it, a row of terminal tabs with new and close. ⌘J and the top-bar terminal toggle open it in place of today's full-column overlay, with the chat still visible. The overlay's terminal-only layout becomes a maximize button on the strip that grows it to the full column and back. The strip keeps what the overlay terminal has today: several terminals as tabs, terminal search, scroll to bottom, Add to chat from a selection, session exit and retire handling. The right-panel Terminal pane kind stays in the `+` menu for a terminal beside the chat (D51).
 
 ### States
 

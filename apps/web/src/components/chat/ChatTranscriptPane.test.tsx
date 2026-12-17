@@ -42,7 +42,7 @@ function renderTranscriptPaneMarkup(
       resolvedTheme="light"
       revertTurnCountByUserMessageId={new Map()}
       scrollButtonVisible
-      terminalWorkspaceTerminalTabActive={false}
+      terminalMaximized={false}
       timelineEntries={[]}
       timestampFormat="locale"
       turnDiffSummaryByAssistantMessageId={new Map()}
@@ -95,7 +95,7 @@ describe("ChatTranscriptPane", () => {
   it("makes the pane inert, not aria-hidden, behind the terminal workspace tab", () => {
     // aria-hidden over a still-focused descendant is blocked by the browser; inert also
     // releases that focus.
-    const markup = renderTranscriptPaneMarkup({ terminalWorkspaceTerminalTabActive: true });
+    const markup = renderTranscriptPaneMarkup({ terminalMaximized: true });
     expect(markup).toMatch(/^<div data-chat-transcript-pane="true" inert=""/);
     expect(markup).not.toMatch(/^<div[^>]*aria-hidden/);
   });

@@ -136,7 +136,8 @@ interface ChatTranscriptPaneProps {
   resolvedTheme: "light" | "dark";
   revertTurnCountByUserMessageId: Map<MessageId, number>;
   scrollButtonVisible: boolean;
-  terminalWorkspaceTerminalTabActive: boolean;
+  /** The terminal covers the chat, so the transcript is hidden and inert. */
+  terminalMaximized: boolean;
   timelineEntries: ComponentProps<typeof MessagesTimeline>["timelineEntries"];
   messageChangeSignal?: ComponentProps<typeof MessagesTimeline>["messageChangeSignal"];
   hubWorkItemsByMessageId?: ComponentProps<typeof MessagesTimeline>["hubWorkItemsByMessageId"];
@@ -240,7 +241,7 @@ export const ChatTranscriptPane = memo(function ChatTranscriptPane({
   resolvedTheme,
   revertTurnCountByUserMessageId,
   scrollButtonVisible,
-  terminalWorkspaceTerminalTabActive,
+  terminalMaximized,
   timelineEntries,
   messageChangeSignal,
   hubWorkItemsByMessageId,
@@ -370,10 +371,10 @@ export const ChatTranscriptPane = memo(function ChatTranscriptPane({
   return (
     <div
       data-chat-transcript-pane="true"
-      inert={terminalWorkspaceTerminalTabActive}
+      inert={terminalMaximized}
       className={cn(
         "flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden",
-        terminalWorkspaceTerminalTabActive ? "pointer-events-none invisible" : "",
+        terminalMaximized ? "pointer-events-none invisible" : "",
       )}
     >
       {/* The thread error renders in flow above the transcript rather than as

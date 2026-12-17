@@ -9,7 +9,9 @@ import {
   shouldPromptForTerminalClose,
 } from "../../lib/terminalCloseConfirmation";
 import { readNativeApi } from "../../nativeApi";
+import { isTerminalStripFocused } from "../../lib/terminalFocus";
 import { shouldAutoDeleteTerminalThreadOnLastClose } from "../ChatView.logic";
+import { randomTerminalId } from "../terminal/terminalIds";
 import { toastManager } from "../ui/toast";
 import { disposeAndCloseTerminalSession } from "../terminal/terminalSession";
 import { registerWorkspaceTerminalCreation } from "../../lib/hosts/workspaceCommands";
@@ -24,6 +26,8 @@ interface UseChatTerminalControllerInput {
   readonly activeThreadId: ThreadId | null;
   readonly activeThread: AutoDeleteCandidateThread | null | undefined;
   readonly activeProjectPresent: boolean;
+  /** The editor's chat rail has no room to split, so its terminal fills the rail. */
+  readonly isEditorRail: boolean;
   readonly isFocusedPane: boolean;
   readonly isServerThread: boolean;
   readonly confirmTerminalClose: boolean;
@@ -35,6 +39,7 @@ export function useChatTerminalController({
   activeThreadId,
   activeThread,
   activeProjectPresent,
+  isEditorRail,
   isFocusedPane,
   isServerThread,
   confirmTerminalClose,
@@ -54,6 +59,7 @@ export function useChatTerminalController({
   const openTerminalThreadPageInStore = useTerminalStateStore(
     (state) => state.openTerminalThreadPage,
   );
+  const addTerminalInStore = useTerminalStateStore((state) => state.addTerminal);
   const closeWorkspaceChatInStore = useTerminalStateStore((state) => state.closeWorkspaceChat);
   const setWorkspaceTabInStore = useTerminalStateStore((state) => state.setTerminalWorkspaceTab);
   const setTerminalMetadataInStore = useTerminalStateStore((state) => state.setTerminalMetadata);
@@ -63,17 +69,37 @@ export function useChatTerminalController({
   );
   const setActiveTerminalInStore = useTerminalStateStore((state) => state.setActiveTerminal);
   const closeTerminalInStore = useTerminalStateStore((state) => state.closeTerminal);
-  const [focusRequestId, setFocusRequestId] = useState(0);
+  // `threadId` is the thread whose terminal the user last asked for. Switching threads clears
+  // it, so a strip that is merely restored does not take the keyboard from the composer.
+  const [focusRequest, setFocusRequest] = useState<{ id: number; threadId: ThreadId | null }>({
+    id: 0,
+    threadId: null,
+  });
+  if (focusRequest.threadId !== null && focusRequest.threadId !== activeThreadId) {
+    setFocusRequest({ id: focusRequest.id, threadId: null });
+  }
   const requestTerminalFocus = useCallback(() => {
-    setFocusRequestId((value) => value + 1);
-  }, []);
+    setFocusRequest((current) => ({ id: current.id + 1, threadId: activeThreadId }));
+  }, [activeThreadId]);
 
   const terminalWorkspaceOpen =
     terminalState.presentationMode === "workspace" && terminalState.terminalOpen;
+  // Keybinding context: which side of the workspace the user last chose.
   const terminalWorkspaceTerminalTabActive =
     terminalWorkspaceOpen &&
     (terminalState.workspaceLayout === "terminal-only" ||
       terminalState.workspaceActiveTab === "terminal");
+  // A chat thread gets the strip, which stays on screen while the chat has the keyboard.
+  // Terminal-first threads and the editor's chat rail keep the full-column terminal.
+  const terminalFillsColumn = isEditorRail || terminalState.entryPoint === "terminal";
+  const terminalVisible = terminalFillsColumn
+    ? terminalWorkspaceTerminalTabActive
+    : terminalWorkspaceOpen;
+  const terminalMaximized =
+    terminalVisible && (terminalFillsColumn || terminalState.workspaceLayout === "terminal-only");
+  const terminalAutoFocus =
+    terminalMaximized ||
+    (focusRequest.threadId !== null && focusRequest.threadId === activeThreadId);
   const terminalWorkspaceChatTabActive =
     terminalWorkspaceOpen &&
     terminalState.workspaceLayout === "both" &&
@@ -103,26 +129,56 @@ export function useChatTerminalController({
     },
     [activeThreadId, setWorkspaceTabInStore],
   );
-  const toggleTerminalVisibility = useCallback(() => {
-    // Returning to chat keeps the terminal workspace open with the chat tab selected.
-    if (terminalWorkspaceTerminalTabActive) {
-      setTerminalOpen(false);
-    } else {
-      setTerminalPresentationMode("workspace");
-    }
-  }, [setTerminalOpen, setTerminalPresentationMode, terminalWorkspaceTerminalTabActive]);
-  const createTerminalFromShortcut = useCallback(() => {
-    if (!activeThreadId) return;
+  const showTerminal = useCallback(() => {
+    // A chat thread always reopens as the strip, even if it was maximized when last closed.
+    if (terminalState.entryPoint === "chat") setTerminalWorkspaceLayout("both");
     setTerminalPresentationMode("workspace");
-    setTerminalOpen(true);
-    setTerminalWorkspaceTab("terminal");
     requestTerminalFocus();
   }, [
-    activeThreadId,
-    setTerminalPresentationMode,
-    setTerminalOpen,
-    setTerminalWorkspaceTab,
     requestTerminalFocus,
+    setTerminalPresentationMode,
+    setTerminalWorkspaceLayout,
+    terminalState.entryPoint,
+  ]);
+  const focusTerminal = useCallback(() => {
+    setTerminalWorkspaceTab("terminal");
+    requestTerminalFocus();
+  }, [requestTerminalFocus, setTerminalWorkspaceTab]);
+  const toggleTerminalVisibility = useCallback(() => {
+    if (terminalVisible) {
+      setTerminalOpen(false);
+    } else {
+      showTerminal();
+    }
+  }, [setTerminalOpen, showTerminal, terminalVisible]);
+  const toggleTerminalMaximized = useCallback(() => {
+    setTerminalWorkspaceLayout(
+      terminalState.workspaceLayout === "terminal-only" ? "both" : "terminal-only",
+    );
+    requestTerminalFocus();
+  }, [requestTerminalFocus, setTerminalWorkspaceLayout, terminalState.workspaceLayout]);
+  const addTerminalTab = useCallback(() => {
+    if (!activeThreadId) return;
+    addTerminalInStore(activeThreadId, randomTerminalId());
+    requestTerminalFocus();
+  }, [activeThreadId, addTerminalInStore, requestTerminalFocus]);
+  const createTerminalFromShortcut = useCallback(() => {
+    if (!activeThreadId) return;
+    if (terminalVisible && !terminalFillsColumn) {
+      addTerminalTab();
+    } else if (terminalWorkspaceOpen) {
+      focusTerminal();
+    } else {
+      showTerminal();
+    }
+  }, [
+    activeThreadId,
+    addTerminalTab,
+    focusTerminal,
+    showTerminal,
+    terminalFillsColumn,
+    terminalVisible,
+    terminalWorkspaceOpen,
   ]);
   const openNewFullWidthTerminal = useCallback(() => {
     if (!activeThreadId || !activeProjectPresent) return;
@@ -226,14 +282,25 @@ export function useChatTerminalController({
         clearHistoryBeforeClose: isFinalTerminal,
         processAlreadyExited: true,
       });
+      // A shell can end while the user is typing to the agent. Then the shell that takes its
+      // place must not take the keyboard, or the rest of the message would run as a command.
+      const stripHadFocus = isTerminalStripFocused(activeThreadId);
       closeTerminalInStore(activeThreadId, terminalId);
-      requestTerminalFocus();
+      if (stripHadFocus) {
+        requestTerminalFocus();
+      } else {
+        setFocusRequest((current) => ({ id: current.id, threadId: null }));
+      }
     },
     [activeThreadId, closeTerminalInStore, requestTerminalFocus, terminalState.terminalIds.length],
   );
   const closeActiveWorkspaceView = useCallback(() => {
     if (!activeThreadId || !terminalWorkspaceOpen) return;
-    if (terminalState.workspaceLayout === "both" && terminalState.workspaceActiveTab === "chat") {
+    if (
+      terminalFillsColumn &&
+      terminalState.workspaceLayout === "both" &&
+      terminalState.workspaceActiveTab === "chat"
+    ) {
       if (terminalState.entryPoint === "chat") {
         setTerminalOpen(false);
       } else {
@@ -247,6 +314,7 @@ export function useChatTerminalController({
     closeTerminal,
     closeWorkspaceChatInStore,
     setTerminalOpen,
+    terminalFillsColumn,
     terminalState.activeTerminalId,
     terminalState.entryPoint,
     terminalState.workspaceActiveTab,
@@ -256,11 +324,15 @@ export function useChatTerminalController({
 
   return {
     terminalState,
-    terminalFocusRequestId: focusRequestId,
+    terminalFocusRequestId: focusRequest.id,
     requestTerminalFocus,
     terminalWorkspaceOpen,
     terminalWorkspaceTerminalTabActive,
     terminalWorkspaceChatTabActive,
+    terminalFillsColumn,
+    terminalVisible,
+    terminalMaximized,
+    terminalAutoFocus,
     setTerminalOpen,
     setTerminalPresentationMode,
     setTerminalWorkspaceLayout,
@@ -271,6 +343,9 @@ export function useChatTerminalController({
     openTerminalThreadPageInStore,
     setActiveTerminalInStore,
     toggleTerminalVisibility,
+    toggleTerminalMaximized,
+    focusTerminal,
+    addTerminalTab,
     createTerminalFromShortcut,
     openNewFullWidthTerminal,
     activateTerminal,

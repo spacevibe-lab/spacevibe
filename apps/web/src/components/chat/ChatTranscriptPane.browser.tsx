@@ -125,7 +125,7 @@ function TranscriptPerfHarness(props: { onTranscriptRender: (actualDuration: num
           resolvedTheme="dark"
           revertTurnCountByUserMessageId={EMPTY_REVERT_COUNTS}
           scrollButtonVisible={false}
-          terminalWorkspaceTerminalTabActive={false}
+          terminalMaximized={false}
           timelineEntries={TIMELINE_ENTRIES}
           timestampFormat="locale"
           turnDiffSummaryByAssistantMessageId={EMPTY_TURN_DIFFS}
@@ -227,7 +227,7 @@ describe("ChatTranscriptPane", () => {
         resolvedTheme="dark"
         revertTurnCountByUserMessageId={EMPTY_REVERT_COUNTS}
         scrollButtonVisible={false}
-        terminalWorkspaceTerminalTabActive={false}
+        terminalMaximized={false}
         timelineEntries={[
           {
             id: "user-message-entry",
@@ -359,7 +359,7 @@ describe("ChatTranscriptPane", () => {
         resolvedTheme="dark"
         revertTurnCountByUserMessageId={EMPTY_REVERT_COUNTS}
         scrollButtonVisible={false}
-        terminalWorkspaceTerminalTabActive={false}
+        terminalMaximized={false}
         threadError="Thread is blocked by an earlier provider failure: provider adapter request failed (codex): connect ETIMEDOUT"
         unblockingThread={false}
         onDismissThreadError={onDismissThreadError}
@@ -438,7 +438,7 @@ describe("ChatTranscriptPane", () => {
           resolvedTheme="dark"
           revertTurnCountByUserMessageId={EMPTY_REVERT_COUNTS}
           scrollButtonVisible={false}
-          terminalWorkspaceTerminalTabActive={false}
+          terminalMaximized={false}
           timelineEntries={[
             {
               id: "user-message-entry-1",

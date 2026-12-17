@@ -63,7 +63,7 @@ const props: ComponentProps<typeof ChatTranscriptPane> = {
   resolvedTheme: "dark",
   revertTurnCountByUserMessageId: new Map(),
   scrollButtonVisible: false,
-  terminalWorkspaceTerminalTabActive: false,
+  terminalMaximized: false,
   timelineEntries: recent,
   timestampFormat: "locale",
   turnDiffSummaryByAssistantMessageId: new Map(),

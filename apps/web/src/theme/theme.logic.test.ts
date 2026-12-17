@@ -884,6 +884,15 @@ describe("workspace redesign tokens", () => {
     expect(saved.chromeThemes.dark.surface).toBe("#131313");
   });
 
+  it("gives the terminal strip its own tone on the light SpaceVibe preset only", () => {
+    expect(build("light")["--terminal-surface"]).toBe("#f1f1f3");
+    expect(
+      build("light", setThemeCodeThemeId(DEFAULT_THEME_STATE, "light", "linear"))[
+        "--terminal-surface"
+      ],
+    ).toBe("");
+  });
+
   it("reports whether the redesign values applied, which scopes the radius scale", () => {
     const flag = (variant: "dark" | "light", state = DEFAULT_THEME_STATE) =>
       buildThemeCssVariables(resolveThemePack(state, variant), variant).workspaceTokens;

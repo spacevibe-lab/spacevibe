@@ -103,6 +103,7 @@ interface TerminalViewportProps {
   cwd: string;
   runtimeEnv?: Record<string, string>;
   providerAuthInstanceId?: string;
+  surface?: "terminal";
   onRuntimeStatusChange?: (status: TerminalRuntimeStatus) => void;
   onSessionExited: () => void;
   onTerminalMetadataChange: (
@@ -127,6 +128,7 @@ export default function TerminalViewport({
   cwd,
   runtimeEnv,
   providerAuthInstanceId,
+  surface,
   onRuntimeStatusChange,
   onSessionExited,
   onTerminalMetadataChange,
@@ -171,6 +173,7 @@ export default function TerminalViewport({
       terminalCliKind,
       cwd,
       ...(providerAuthInstanceId ? { providerAuthInstanceId } : {}),
+      ...(surface ? { surface } : {}),
       ...(runtimeEnvPayload ? { runtimeEnv: runtimeEnvPayload } : {}),
       callbacks: {
         onSessionExited,
@@ -189,6 +192,7 @@ export default function TerminalViewport({
       onSessionExited,
       onRuntimeStatusChange,
       providerAuthInstanceId,
+      surface,
       onTerminalActivityChange,
       onTerminalMetadataChange,
       runtimeEnvPayload,
@@ -281,7 +285,7 @@ export default function TerminalViewport({
       !isVisible ||
       !runtimeCwdReady ||
       !document.hasFocus() ||
-      hasOpenDismissibleOverlay(containerRef.current)
+      hasOpenDismissibleOverlay(containerRef.current, { ignoreToasts: true })
     ) {
       return;
     }

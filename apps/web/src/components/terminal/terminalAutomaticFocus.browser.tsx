@@ -123,3 +123,34 @@ it.each(["hidden", "automatic focus disabled", "disposed", "detached"] as const)
     expect(document.activeElement).toBe(h.originalControl);
   },
 );
+
+function showDialogIn(viewportSlot: string | null) {
+  const host = document.createElement("div");
+  if (viewportSlot) host.dataset.slot = viewportSlot;
+  const dialog = document.createElement("div");
+  dialog.setAttribute("role", "dialog");
+  dialog.textContent = "Overlay";
+  host.append(dialog);
+  document.body.append(host);
+  expect(dialog.getClientRects().length).toBeGreaterThan(0);
+}
+
+it.each(["toast-viewport", "toast-viewport-anchored"])(
+  "focuses the terminal while a toast is on screen (%s)",
+  (slot) => {
+    const h = setup();
+    showDialogIn(slot);
+    updateRuntimeViewState(h.entry, { autoFocus: true, isVisible: true });
+    h.runFrames();
+    expect(h.focus).toHaveBeenCalledOnce();
+  },
+);
+
+it("leaves focus alone while a dialog that is not a toast is open", () => {
+  const h = setup();
+  showDialogIn(null);
+  updateRuntimeViewState(h.entry, { autoFocus: true, isVisible: true });
+  h.runFrames();
+  expect(h.focus).not.toHaveBeenCalled();
+  expect(document.activeElement).toBe(h.originalControl);
+});

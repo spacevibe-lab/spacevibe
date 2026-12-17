@@ -12,11 +12,15 @@ import { disposeAndCloseTerminalSession } from "./terminal/terminalSession";
 import TerminalViewport from "./terminal/TerminalViewport";
 import { useTranslation } from "~/i18n";
 
-interface ThreadTerminalDrawerProps {
+export interface ThreadTerminalDrawerProps {
   threadId: ThreadId;
   cwd: string;
   runtimeEnv?: Record<string, string>;
   isVisible?: boolean;
+  /** Whether the shell may take the keyboard when it mounts or changes. Defaults to true. */
+  autoFocus?: boolean;
+  /** `terminal` paints xterm with `--terminal-surface` instead of the pane's surface. */
+  surface?: "terminal";
   activeTerminalId: string;
   terminalLabelsById: Record<string, string>;
   terminalTitleOverridesById: Record<string, string>;
@@ -90,7 +94,8 @@ export default function ThreadTerminalDrawer(props: ThreadTerminalDrawerProps) {
         onTerminalActivityChange={props.onTerminalActivityChange}
         onAddTerminalContext={props.onAddTerminalContext}
         focusRequestId={props.focusRequestId}
-        autoFocus
+        {...(props.surface ? { surface: props.surface } : {})}
+        autoFocus={props.autoFocus ?? true}
         isVisible={props.isVisible ?? true}
       />
     </aside>

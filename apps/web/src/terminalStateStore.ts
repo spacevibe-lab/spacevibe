@@ -39,6 +39,8 @@ export interface ThreadTerminalState {
   activeTerminalId: string;
   retiredTerminalIds?: string[];
   dockTerminalIdsByPaneId?: Record<string, string>;
+  /** Set once the chat terminal opens a second tab. Without it, extra ids are legacy nested sessions. */
+  hasTerminalTabs?: true;
 }
 
 const TERMINAL_STATE_STORAGE_KEY = "spacevibe:terminal-state:v1";
@@ -219,6 +221,7 @@ function threadTerminalStateEqual(left: ThreadTerminalState, right: ThreadTermin
     left.workspaceLayout === right.workspaceLayout &&
     left.workspaceActiveTab === right.workspaceActiveTab &&
     left.activeTerminalId === right.activeTerminalId &&
+    left.hasTerminalTabs === right.hasTerminalTabs &&
     arraysEqual(left.terminalIds, right.terminalIds) &&
     JSON.stringify(left.terminalLabelsById) === JSON.stringify(right.terminalLabelsById) &&
     JSON.stringify(left.terminalTitleOverridesById) ===
@@ -270,7 +273,8 @@ function normalizeThreadTerminalState(state: ThreadTerminalState): ThreadTermina
     ? state.activeTerminalId
     : (terminalIds[0] ?? DEFAULT_THREAD_TERMINAL_ID);
   const dockTerminalIdsByPaneId = state.dockTerminalIdsByPaneId;
-  const nextTerminalIds = dockTerminalIdsByPaneId ? terminalIds : [activeTerminalId];
+  const nextTerminalIds =
+    dockTerminalIdsByPaneId || state.hasTerminalTabs ? terminalIds : [activeTerminalId];
   // Legacy nested sessions retire only after the server acknowledges an idle close.
   // Dock panes keep their independently owned sessions.
   const nextTerminalIdSet = new Set(nextTerminalIds);
@@ -320,6 +324,7 @@ function normalizeThreadTerminalState(state: ThreadTerminalState): ThreadTermina
     activeTerminalId,
     ...(retiredTerminalIds.length > 0 ? { retiredTerminalIds } : {}),
     ...(dockTerminalIdsByPaneId ? { dockTerminalIdsByPaneId } : {}),
+    ...(state.hasTerminalTabs ? { hasTerminalTabs: true as const } : {}),
   };
   const hasLegacyLayout =
     "terminalGroups" in state || "activeTerminalGroupId" in state || "terminalHeight" in state;
@@ -630,6 +635,24 @@ function newThreadTerminal(state: ThreadTerminalState, terminalId: string): Thre
   });
 }
 
+// A new tab beside the existing ones. Before the first shell exists there is nothing to sit
+// beside, so the request opens that shell instead.
+function addThreadTerminal(state: ThreadTerminalState, terminalId: string): ThreadTerminalState {
+  const normalized = normalizeThreadTerminalState(state);
+  if (!isValidTerminalId(terminalId) || normalized.terminalIds.includes(terminalId)) {
+    return normalized;
+  }
+  if (!normalized.hasSession) return setThreadTerminalPresentationMode(normalized, "workspace");
+  return normalizeThreadTerminalState({
+    ...normalized,
+    hasTerminalTabs: true,
+    terminalOpen: true,
+    workspaceActiveTab: "terminal",
+    terminalIds: [...normalized.terminalIds, terminalId],
+    activeTerminalId: terminalId,
+  });
+}
+
 function ensureDockTerminal(
   state: ThreadTerminalState,
   paneId: string,
@@ -683,18 +706,25 @@ function closeThreadTerminal(state: ThreadTerminalState, terminalId: string): Th
     return normalized;
   }
 
+  const closedIndex = normalized.terminalIds.indexOf(terminalId);
   const remainingIds = normalized.terminalIds.filter((id) => id !== terminalId);
   if (remainingIds.length > 0) {
+    // Like a browser tab: the neighbour on the right takes over, else the one on the left.
+    const neighbourId = remainingIds[Math.min(closedIndex, remainingIds.length - 1)]!;
     return normalizeThreadTerminalState({
       ...normalized,
       terminalIds: remainingIds,
       activeTerminalId:
-        normalized.activeTerminalId === terminalId ? remainingIds[0]! : normalized.activeTerminalId,
-      dockTerminalIdsByPaneId: Object.fromEntries(
-        Object.entries(normalized.dockTerminalIdsByPaneId ?? {}).filter(
-          ([, id]) => id !== terminalId,
-        ),
-      ),
+        normalized.activeTerminalId === terminalId ? neighbourId : normalized.activeTerminalId,
+      ...(normalized.dockTerminalIdsByPaneId
+        ? {
+            dockTerminalIdsByPaneId: Object.fromEntries(
+              Object.entries(normalized.dockTerminalIdsByPaneId).filter(
+                ([, id]) => id !== terminalId,
+              ),
+            ),
+          }
+        : {}),
     });
   }
 
@@ -856,6 +886,7 @@ interface TerminalStateStoreState {
     titleOverride: string | null | undefined,
   ) => void;
   newTerminal: (threadId: ThreadId, terminalId: string) => void;
+  addTerminal: (threadId: ThreadId, terminalId: string) => void;
   ensureDockTerminal: (threadId: ThreadId, paneId: string, openedTerminalId?: string) => void;
   openNewFullWidthTerminal: (threadId: ThreadId) => void;
   closeWorkspaceChat: (threadId: ThreadId) => void;
@@ -941,6 +972,8 @@ export const useTerminalStateStore = create<TerminalStateStoreState>()(
           updateTerminal(threadId, (state) => ensureDockTerminal(state, paneId, openedTerminalId)),
         newTerminal: (threadId, terminalId) =>
           updateTerminal(threadId, (state) => newThreadTerminal(state, terminalId)),
+        addTerminal: (threadId, terminalId) =>
+          updateTerminal(threadId, (state) => addThreadTerminal(state, terminalId)),
         openNewFullWidthTerminal: (threadId) =>
           updateTerminal(threadId, (state) => openThreadTerminalFullWidth(state)),
         closeWorkspaceChat: (threadId) =>

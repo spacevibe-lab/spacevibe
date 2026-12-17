@@ -228,6 +228,9 @@ const WORKSPACE_REDESIGN_DARK_TONES = {
   mutedText: "#939393",
 } as const;
 
+// The terminal strip is told apart from the chat by tone alone, so the light preset needs its own.
+const SPACEVIBE_LIGHT_TERMINAL_SURFACE = "#f1f1f3";
+
 const CODE_THEME_SEED_PATCH_METADATA: Partial<
   Record<string, Partial<Record<ThemeVariant, CodeThemeSeedPatchMetadata>>>
 > = {
@@ -1053,7 +1056,9 @@ export function buildThemeCssVariables(
     // index.css defaults (today's hover, selected and surface fills) take over.
     "--row-hover": workspaceTones?.rowHover ?? "",
     "--open-item": workspaceTones?.openItem ?? "",
-    "--terminal-surface": workspaceTones?.terminal ?? "",
+    "--terminal-surface":
+      workspaceTones?.terminal ??
+      (spaceVibePreset && variant === "light" ? SPACEVIBE_LIGHT_TERMINAL_SURFACE : ""),
     ...(workspaceTones
       ? {
           "--muted-foreground": workspaceTones.mutedText,
