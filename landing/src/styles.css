@@ -1,5 +1,6 @@
-/* spacevibe.dev landing page. index.html carries the Tailwind utility classes;
-   this file adds the theme, page-level rules, the hero scene and the sky. */
+/* spacevibe.dev landing page. The React components in src/components carry the
+   Tailwind utility classes; this file adds the theme, page-level rules, the
+   hero scene and the sky. */
 @import "tailwindcss";
 
 @theme {
@@ -80,8 +81,8 @@ p {
 }
 
 /* Hero scene: a fixed 900x460 drawing of three agent cards tethered to an app
-   window. Beats 1-4 come from hero.js; a .v element shows only in the beats
-   listed in its data-b. */
+   window. Beats 1-4 come from heroLoop.ts; a .v element shows only in the
+   beats listed in its data-b. The markup is prerendered with data-beat="1". */
 .hero-scene {
   --bg: #131313;
   --panel: #1b1b1b;
@@ -170,6 +171,23 @@ p {
 .hero-scene[data-beat="3"] .v[data-b~="3"] .ck,
 .hero-scene[data-beat="4"] .v[data-b~="4"] .ck {
   stroke-dashoffset: 0;
+}
+
+/* Reduced motion holds beat 2. The prerendered markup starts at beat 1, so show
+   beat 2 from the first paint instead of waiting for heroLoop.ts. */
+@media (prefers-reduced-motion: reduce) {
+  .hero-scene[data-beat] .v[data-b~="2"] {
+    opacity: 1;
+    visibility: visible;
+    transform: none;
+  }
+  .hero-scene[data-beat] .v:not([data-b~="2"]) {
+    opacity: 0;
+    visibility: hidden;
+  }
+  .hero-scene[data-beat] .v[data-b~="2"] .ck {
+    stroke-dashoffset: 0;
+  }
 }
 
 @keyframes hero-spin {
@@ -589,13 +607,6 @@ p {
   width: var(--ic-sm);
   height: var(--ic-sm);
   flex: none;
-}
-.hero-scene .pv.cl {
-  fill: var(--claude);
-}
-.hero-scene .pv.oc,
-.hero-scene .pv.cx {
-  fill: currentColor;
 }
 .hero-scene .ag-h .stk {
   margin-left: auto;
