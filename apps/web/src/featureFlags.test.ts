@@ -49,6 +49,7 @@ describe("feature flag storage recovery", () => {
     );
 
     expect(useFeatureFlags()).toEqual({
+      "new-project-picker": false,
       "persist-action-failed-debug-toasts": false,
       "pin-git-progress-toast-preview": false,
       "show-debug-task-banner": true,

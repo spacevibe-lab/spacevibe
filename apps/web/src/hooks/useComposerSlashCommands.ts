@@ -14,6 +14,8 @@ import {
 } from "@spacevibe/contracts";
 import { deriveAssociatedWorktreeMetadata } from "@spacevibe/shared/threadWorkspace";
 import { useCallback, useEffect, useRef, useState } from "react";
+import type { NewChatDefault } from "../appSettings";
+import { tryResolvePendingDraftProject } from "../lib/pendingDraftProject";
 import { newCommandId, newMessageId, newThreadId } from "../lib/utils";
 import { readNativeApi } from "../nativeApi";
 import type { Project, Thread } from "../types";
@@ -76,6 +78,7 @@ export function useComposerSlashCommands(input: {
   activeProject: Project | undefined;
   activeThread: Thread | undefined;
   activeRootBranch: string | null;
+  newChatDefault: NewChatDefault;
   isServerThread: boolean;
   isLocalDraftThread: boolean;
   supportsFastSlashCommand: boolean;
@@ -130,6 +133,7 @@ export function useComposerSlashCommands(input: {
     activeProject,
     activeThread,
     activeRootBranch,
+    newChatDefault,
     isServerThread,
     isLocalDraftThread,
     supportsFastSlashCommand,
@@ -644,6 +648,28 @@ export function useComposerSlashCommands(input: {
         return false;
       }
 
+      // A draft that still waits on a picked folder files the review under that folder's
+      // project, created now, instead of the project the draft was started in.
+      const pendingProjectResolution = await tryResolvePendingDraftProject({
+        threadId: activeThread.id,
+        newChatDefault,
+      });
+      if (pendingProjectResolution.kind === "failed") {
+        toastManager.add({
+          type: "error",
+          title: t("common:couldNotStartReview"),
+          description: pendingProjectResolution.message,
+        });
+        return false;
+      }
+      const createdReviewProject =
+        pendingProjectResolution.kind === "resolved"
+          ? useStore
+              .getState()
+              .projects.find((project) => project.id === pendingProjectResolution.projectId)
+          : undefined;
+      const reviewProjectId = createdReviewProject?.id ?? activeProject.id;
+
       const messageText =
         target === "base-branch" && activeRootBranch
           ? `Review against base branch ${activeRootBranch}`
@@ -667,7 +693,10 @@ export function useComposerSlashCommands(input: {
       // would skip this whole hook, so the composer would lose its memoization on every keystroke.
       const nextEnvMode =
         activeThread.envMode ?? (activeThread.worktreePath ? "worktree" : "local");
-      const nextWorkingDirectory = activeThread.workingDirectory ?? null;
+      // The staged folder is now the project's own root.
+      const nextWorkingDirectory = createdReviewProject
+        ? null
+        : (activeThread.workingDirectory ?? null);
       const nextLastKnownPr = activeThread.lastKnownPr ?? null;
       const reviewTarget =
         target === "base-branch"
@@ -679,7 +708,7 @@ export function useComposerSlashCommands(input: {
           type: "thread.create",
           commandId: newCommandId(),
           threadId: nextThreadId,
-          projectId: activeProject.id,
+          projectId: reviewProjectId,
           title: nextThreadTitle,
           modelSelection: selectedModelSelection,
           runtimeMode,
@@ -728,6 +757,7 @@ export function useComposerSlashCommands(input: {
       activeRootBranch,
       activeThread,
       navigateToThread,
+      newChatDefault,
       runtimeMode,
       selectedModelSelection,
       syncServerShellSnapshot,

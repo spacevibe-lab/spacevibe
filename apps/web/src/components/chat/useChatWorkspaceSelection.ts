@@ -11,6 +11,7 @@ import { newCommandId } from "~/lib/utils";
 import { readNativeApi } from "~/nativeApi";
 import type { NewChatDefault } from "../../appSettings";
 import { type DraftThreadEnvMode, useComposerDraftStore } from "../../composerDraftStore";
+import { DEV_SWITCHES_AVAILABLE, useFeatureFlags } from "../../featureFlags";
 import { ensureHomeChatProject } from "../../lib/chatProjects";
 import {
   PROJECT_CREATE_EXISTING_SYNC_ERROR,
@@ -93,13 +94,25 @@ export function useChatWorkspaceSelection({
   const setStoreThreadWorkspace = useStore((store) => store.setThreadWorkspace);
   const setDraftThreadContext = useComposerDraftStore((store) => store.setDraftThreadContext);
   const moveDraftThreadToProject = useComposerDraftStore((store) => store.moveDraftThreadToProject);
+  const setDraftPendingProject = useComposerDraftStore((store) => store.setDraftPendingProject);
+  // Work-in-progress switch: with it on, a picked folder that is not a project yet waits on the
+  // draft and becomes a project when the first message is sent.
+  const featureFlags = useFeatureFlags();
+  const newProjectPickerEnabled = DEV_SWITCHES_AVAILABLE && featureFlags["new-project-picker"];
   const draftThread = useComposerDraftStore(
     (store) => store.draftThreadsByThreadId[threadId] ?? null,
   );
   const homeDir = useWorkspacePathsStore((state) => state.homeDir);
   const chatWorkspaceRoot = useWorkspacePathsStore((state) => state.chatWorkspaceRoot);
+  const draftHasPendingProject = Boolean(draftThread?.pendingProject);
+  const hasPendingProject = isLocalDraftThread && draftHasPendingProject;
   const onEnvModeChange = useCallback(
     (mode: DraftThreadEnvMode) => {
+      // A worktree needs a real project, so a picked folder stays local until the first send.
+      if (hasPendingProject) {
+        scheduleComposerFocus();
+        return;
+      }
       if (activeProject) {
         useProjectEnvironmentStore.getState().setProjectEnvMode(activeProject.id, mode);
       }
@@ -135,6 +148,7 @@ export function useChatWorkspaceSelection({
       activeRootBranch,
       draftThread?.branch,
       hasNativeUserMessages,
+      hasPendingProject,
       isLocalDraftThread,
       isServerThread,
       scheduleComposerFocus,
@@ -171,6 +185,7 @@ export function useChatWorkspaceSelection({
           branch: null,
           worktreePath: null,
           workingDirectory: null,
+          pendingProject: null,
           lastKnownPr: null,
         });
         if (restoreComposerFocus) {
@@ -208,6 +223,7 @@ export function useChatWorkspaceSelection({
         envMode: "local",
         worktreePath: null,
         workingDirectory: null,
+        pendingProject: null,
         branch: null,
         lastKnownPr: null,
       });
@@ -331,16 +347,23 @@ export function useChatWorkspaceSelection({
         throw new Error("Selected project is not available.");
       }
       if (draftThread?.projectId === projectId) {
+        // Picking the draft's own project drops a folder that was waiting to become a project.
+        if (draftHasPendingProject) {
+          setDraftPendingProject(threadId, null);
+        }
         scheduleComposerFocus();
         return;
       }
       moveEmptyDraftToLocalProject(projectId);
     },
     [
+      draftHasPendingProject,
       draftThread?.projectId,
       isLocalDraftThread,
       moveEmptyDraftToLocalProject,
       scheduleComposerFocus,
+      setDraftPendingProject,
+      threadId,
     ],
   );
 
@@ -362,6 +385,13 @@ export function useChatWorkspaceSelection({
         );
       if (existingProject) {
         handleSelectProjectForEmptyDraft(existingProject.id);
+        return;
+      }
+
+      if (newProjectPickerEnabled) {
+        // Nothing is created for the folder yet: the first send (or "Add without a chat") does it.
+        setDraftPendingProject(threadId, { root: workspaceRoot, createFolder: false });
+        scheduleComposerFocus();
         return;
       }
 
@@ -388,7 +418,11 @@ export function useChatWorkspaceSelection({
       isLocalDraftThread,
       moveEmptyDraftToLocalProject,
       newChatDefault,
+      newProjectPickerEnabled,
+      scheduleComposerFocus,
+      setDraftPendingProject,
       syncServerShellSnapshot,
+      threadId,
     ],
   );
   return {

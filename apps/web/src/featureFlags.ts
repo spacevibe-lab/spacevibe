@@ -41,6 +41,7 @@ export type FeatureFlag =
     };
 
 export type ToggleFeatureFlagId =
+  | "new-project-picker"
   | "persist-action-failed-debug-toasts"
   | "pin-git-progress-toast-preview"
   | "show-debug-task-banner";
@@ -50,6 +51,7 @@ type FeatureFlagState = Record<ToggleFeatureFlagId, boolean>;
 const FEATURE_FLAG_STORAGE_KEY = "spacevibe:feature-flags";
 
 const DEFAULT_FEATURE_FLAG_STATE: FeatureFlagState = {
+  "new-project-picker": false,
   "persist-action-failed-debug-toasts": false,
   "pin-git-progress-toast-preview": false,
   "show-debug-task-banner": false,
@@ -61,6 +63,13 @@ export const FEATURE_FLAGS: readonly FeatureFlag[] = [
     kind: "action",
     label: "Trigger action failed toasts",
     description: "Show stacked Git action failure toasts for local UI testing.",
+  },
+  {
+    id: "new-project-picker",
+    kind: "toggle",
+    label: "New project picker",
+    description: "Pick a folder under the composer; the project is created on the first send.",
+    defaultEnabled: DEFAULT_FEATURE_FLAG_STATE["new-project-picker"],
   },
   {
     id: "persist-action-failed-debug-toasts",
@@ -101,6 +110,10 @@ function normalizeFeatureFlagState(value: unknown): FeatureFlagState {
 
   const record = value as Partial<Record<ToggleFeatureFlagId, unknown>>;
   return {
+    "new-project-picker":
+      typeof record["new-project-picker"] === "boolean"
+        ? record["new-project-picker"]
+        : DEFAULT_FEATURE_FLAG_STATE["new-project-picker"],
     "persist-action-failed-debug-toasts":
       typeof record["persist-action-failed-debug-toasts"] === "boolean"
         ? record["persist-action-failed-debug-toasts"]

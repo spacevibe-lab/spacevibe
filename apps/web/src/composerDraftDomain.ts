@@ -227,6 +227,17 @@ export interface ComposerThreadDraftState {
   computerControlGeneration?: number | undefined;
 }
 
+/**
+ * A folder the user picked on the new-thread page that is not a project yet. Nothing exists on
+ * the server for it: the project is created when the first message is sent (or on "Add without
+ * a chat"), and the draft then moves to it. `createFolder` asks the server to create a missing
+ * folder along with the project.
+ */
+export interface DraftPendingProject {
+  root: string;
+  createFolder: boolean;
+}
+
 export interface DraftThreadState {
   projectId: ProjectId;
   createdAt: string;
@@ -236,6 +247,9 @@ export interface DraftThreadState {
   branch: string | null;
   worktreePath: string | null;
   workingDirectory?: string | null;
+  // Set only while the picked folder is not a project yet; `projectId` stays the draft's old
+  // project until the first send creates the new one.
+  pendingProject?: DraftPendingProject | null;
   lastKnownPr?: OrchestrationThreadPullRequest | null;
   envMode: DraftThreadEnvMode;
   // Goal staged before the thread exists server-side; persisted via
@@ -249,6 +263,8 @@ export interface DraftThreadMutationOptions {
   branch?: string | null;
   worktreePath?: string | null;
   workingDirectory?: string | null;
+  // undefined leaves the pending folder unchanged; null clears it.
+  pendingProject?: DraftPendingProject | null;
   lastKnownPr?: OrchestrationThreadPullRequest | null;
   createdAt?: string;
   // Explicitly `| undefined`: callers forward a `ThreadWorkspacePatch`, whose `envMode` is
@@ -317,6 +333,12 @@ export interface ComposerDraftStoreState {
     threadId: ThreadId,
     options: DraftThreadMutationOptions & { projectId?: ProjectId },
   ) => void;
+  /**
+   * Stages (or, with null, drops) a picked folder that is not a project yet. Staging also points
+   * the draft's `workingDirectory` at the folder and forces a local, branchless environment;
+   * dropping resets `workingDirectory`. Touches nothing on the server.
+   */
+  setDraftPendingProject: (threadId: ThreadId, pendingProject: DraftPendingProject | null) => void;
   /**
    * Moves an existing draft into a project's primary draft slot while deleting
    * the draft that used to occupy that slot, if no other project still maps it.
@@ -523,6 +545,10 @@ export function buildDraftThreadState(input: {
   const nextPromotedTo = existingThread?.promotedTo;
   const nextGoal =
     options?.goal === undefined ? existingThread?.goal : options.goal.trim() || undefined;
+  const nextPendingProject =
+    options?.pendingProject === undefined
+      ? (existingThread?.pendingProject ?? null)
+      : (options.pendingProject ?? null);
 
   return {
     projectId: input.projectId,
@@ -542,6 +568,7 @@ export function buildDraftThreadState(input: {
       options?.workingDirectory === undefined
         ? (existingThread?.workingDirectory ?? null)
         : (options.workingDirectory ?? null),
+    ...(nextPendingProject ? { pendingProject: nextPendingProject } : {}),
     lastKnownPr:
       options?.lastKnownPr === undefined
         ? (existingThread?.lastKnownPr ?? null)
@@ -571,6 +598,9 @@ export function draftThreadStatesEqual(
     left.branch === right.branch &&
     left.worktreePath === right.worktreePath &&
     (left.workingDirectory ?? null) === (right.workingDirectory ?? null) &&
+    (left.pendingProject?.root ?? null) === (right.pendingProject?.root ?? null) &&
+    (left.pendingProject?.createFolder ?? false) ===
+      (right.pendingProject?.createFolder ?? false) &&
     Equal.equals(left.lastKnownPr ?? null, right.lastKnownPr ?? null) &&
     left.envMode === right.envMode &&
     (left.goal ?? "") === (right.goal ?? "") &&

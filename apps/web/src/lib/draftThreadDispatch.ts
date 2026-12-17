@@ -62,6 +62,7 @@ import {
   filterTerminalContextsWithText,
   IMAGE_ONLY_BOOTSTRAP_PROMPT,
 } from "./terminalContext";
+import { tryResolvePendingDraftProject } from "./pendingDraftProject";
 import { resolveTerminalThreadCreationState } from "./threadBootstrap";
 import { promoteThreadCreate } from "./threadCreatePromotion";
 import {
@@ -243,7 +244,8 @@ export function dispatchDraftThread(
 async function dispatchDraftThreadOnce(
   input: DraftThreadDispatchInput,
 ): Promise<DraftThreadDispatchResult> {
-  const { threadId, projectId, thread } = input;
+  const { threadId, thread } = input;
+  let projectId = input.projectId;
   const api = readNativeApi();
   if (!api) {
     return { kind: "unavailable" };
@@ -270,10 +272,23 @@ async function dispatchDraftThreadOnce(
     return { kind: "open-thread", reason: "empty" };
   }
 
+  // A folder the draft picked becomes a project before anything reads the project, so the
+  // thread and its defaults use the new one. The draft keeps its folder when creation fails.
+  const pendingProjectResolution = await tryResolvePendingDraftProject({
+    threadId,
+    newChatDefault: input.newChatDefault,
+  });
+  if (pendingProjectResolution.kind === "failed") {
+    return { kind: "error", message: pendingProjectResolution.message };
+  }
+  if (pendingProjectResolution.kind === "resolved") {
+    projectId = pendingProjectResolution.projectId;
+  }
+
   const appState = useStore.getState();
   const project = appState.projects.find((candidate) => candidate.id === projectId) ?? null;
   const existingThread = thread ? getThreadFromState(appState, threadId) : null;
-  const { modelSelection } = resolveDraftThreadDispatchTarget(input);
+  const { modelSelection } = resolveDraftThreadDispatchTarget({ ...input, projectId });
   const draftThread = composerStore.getDraftThread(threadId);
   // Worktree creation is owned by the full chat composer path. This helper stays a
   // control surface and opens chat when a draft still needs that preflight.

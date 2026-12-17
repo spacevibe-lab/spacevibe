@@ -64,6 +64,7 @@ export type {
   ComposerImageAttachment,
   ComposerPromptHistorySavedDraft,
   ComposerThreadDraftState,
+  DraftPendingProject,
   DraftThreadEnvMode,
   DraftThreadState,
   QueuedComposerChatTurn,

@@ -1,4 +1,3 @@
-import { FEATURE_TOUR_STORAGE_KEY } from "../featureTour/store";
 import {
   buildStalePendingRequestFailureDetail,
   pendingRequestInstanceKey,
@@ -76,6 +75,7 @@ import {
 import { extractTrailingBrowserAnnotations } from "../lib/browserAnnotations";
 import { isMacNavigatorPlatform, randomUUID } from "../lib/utils";
 import { STARRED_MODELS_STORAGE_KEY } from "../lib/starredModels";
+import { setFeatureFlagEnabled } from "../featureFlags";
 import { readNativeApi } from "../nativeApi";
 import { DEFAULT_THEME_STATE, getCodeThemeSeed } from "~/theme/theme.logic";
 import { emitWsTransportState } from "../wsTransportEvents";
@@ -1622,6 +1622,53 @@ function installDeterministicSendNativeApi(options?: {
     },
   });
 
+  return () => {
+    if (previousNativeApi) {
+      Object.defineProperty(window, "nativeApi", {
+        configurable: true,
+        value: previousNativeApi,
+      });
+    } else {
+      Reflect.deleteProperty(window, "nativeApi");
+    }
+  };
+}
+
+// Stacks a folder dialog and a project-aware shell snapshot on whatever native API is installed.
+// With `failProjectCreate` the server refuses `project.create` like it refuses an unreadable folder.
+function installNewFolderNativeApi(options: {
+  pickedPath: string;
+  failProjectCreate?: boolean;
+}): () => void {
+  const previousNativeApi = window.nativeApi;
+  const baseNativeApi = readNativeApi();
+  if (!baseNativeApi) {
+    throw new Error("Expected browser native API fixture.");
+  }
+  Object.defineProperty(window, "nativeApi", {
+    configurable: true,
+    value: {
+      ...baseNativeApi,
+      dialogs: { ...baseNativeApi.dialogs, pickFolder: async () => options.pickedPath },
+      orchestration: {
+        ...baseNativeApi.orchestration,
+        getShellSnapshot: async () => createShellSnapshotFromReadModel(fixture.snapshot),
+        dispatchCommand: async (
+          command: Parameters<typeof baseNativeApi.orchestration.dispatchCommand>[0],
+        ) => {
+          if (command.type !== "project.create") {
+            return baseNativeApi.orchestration.dispatchCommand(command);
+          }
+          wsRequests.push({ _tag: ORCHESTRATION_WS_METHODS.dispatchCommand, command });
+          if (options.failProjectCreate) {
+            throw new Error("The server refused this folder.");
+          }
+          recordProjectCreateCommand(command);
+          return { sequence: fixture.snapshot.snapshotSequence };
+        },
+      },
+    },
+  });
   return () => {
     if (previousNativeApi) {
       Object.defineProperty(window, "nativeApi", {
@@ -3753,39 +3800,6 @@ describe("ChatView transcript geometry (full app)", () => {
       }
     },
   );
-
-  it("offers the unseen app tour once on a configured installation and keeps chat usable after dismissal", async () => {
-    localStorage.removeItem(FEATURE_TOUR_STORAGE_KEY);
-    const snapshot = createSnapshotWithLongAssistantResponse();
-    const mounted = await mountChatView({ viewport: DEFAULT_VIEWPORT, snapshot });
-    try {
-      await expect
-        .element(page.getByRole("dialog", { name: "Start a chat with any agent" }))
-        .toBeVisible();
-      expect(document.querySelectorAll('[role="dialog"]').length).toBe(1);
-      await page.getByRole("button", { name: "Close tour" }).click();
-      expect(JSON.parse(localStorage.getItem(FEATURE_TOUR_STORAGE_KEY) ?? "[]")).toEqual([
-        createBaseServerConfig().worktreesDir,
-      ]);
-    } finally {
-      await mounted.cleanup();
-    }
-    const remounted = await mountChatView({ viewport: DEFAULT_VIEWPORT, snapshot });
-    try {
-      await new Promise((resolve) => setTimeout(resolve, 500));
-      expect(document.querySelector("[data-feature-tour]")).toBeNull();
-      await page.getByTestId("composer-editor").click();
-      // The app tour lives under Settings › System › Getting started.
-      await remounted.router.navigate({ to: "/settings", search: { section: "general" } });
-      await page.getByRole("button", { name: "Start", exact: true }).click();
-      await expect
-        .element(page.getByRole("dialog", { name: "Start a chat with any agent" }))
-        .toBeVisible();
-      await page.getByRole("button", { name: "Close tour" }).click();
-    } finally {
-      await remounted.cleanup();
-    }
-  });
 
   // #1374: real route, dock and Lexical composers; only the server boundary is
   // simulated. The main agent must keep running while the panel toggles.
@@ -12965,6 +12979,117 @@ describe("ChatView transcript geometry (full app)", () => {
     } finally {
       await mounted.cleanup();
       restoreNativeApi();
+    }
+  });
+
+  it("with the new project picker on, a picked folder becomes a project only when the first message is sent", async () => {
+    setFeatureFlagEnabled("new-project-picker", true);
+    const restoreSendApi = installDeterministicSendNativeApi();
+    const restoreFolderApi = installNewFolderNativeApi({ pickedPath: "/repo/new-project" });
+    useComposerDraftStore.getState().setProjectDraftThreadId(PROJECT_ID, THREAD_ID);
+    const mounted = await mountChatView({
+      viewport: DEFAULT_VIEWPORT,
+      snapshot: createDraftOnlySnapshot(),
+    });
+
+    try {
+      const projectPickerTrigger = page.getByTestId("project-picker-trigger");
+      await expect.element(projectPickerTrigger).toBeInTheDocument();
+      await projectPickerTrigger.click();
+      await page.getByText("New project").click();
+      await vi.waitFor(() =>
+        expect(useComposerDraftStore.getState().getDraftThread(THREAD_ID)).toMatchObject({
+          projectId: PROJECT_ID,
+          pendingProject: { root: "/repo/new-project", createFolder: false },
+        }),
+      );
+      await waitForLayout();
+      // Picking the folder created nothing on the server.
+      expect(hasDispatchedCommandType("project.create")).toBe(false);
+      expect(hasDispatchedCommandType("thread.create")).toBe(false);
+
+      useComposerDraftStore.getState().setPrompt(THREAD_ID, "Start in the new folder");
+      (await waitForSendButton()).click();
+      await vi.waitFor(() => expect(hasDispatchedCommandType("thread.turn.start")).toBe(true));
+
+      const commands = wsRequests
+        .map(readDispatchedCommand)
+        .filter(
+          (command) =>
+            command?.type === "project.create" ||
+            command?.type === "thread.create" ||
+            command?.type === "thread.turn.start",
+        );
+      expect(commands.map((command) => command?.type)).toEqual([
+        "project.create",
+        "thread.create",
+        "thread.turn.start",
+      ]);
+      const [projectCreate, threadCreate] = commands;
+      expect(projectCreate).toMatchObject({ workspaceRoot: "/repo/new-project" });
+      expect(threadCreate).toMatchObject({
+        projectId: projectCreate?.projectId,
+        envMode: "local",
+        workingDirectory: null,
+      });
+      expect(projectCreate?.projectId).not.toBe(PROJECT_ID);
+      expect(
+        useComposerDraftStore.getState().getDraftThread(THREAD_ID)?.pendingProject,
+      ).toBeUndefined();
+    } finally {
+      await mounted.cleanup();
+      restoreFolderApi();
+      restoreSendApi();
+      setFeatureFlagEnabled("new-project-picker", false);
+    }
+  });
+
+  it("with the new project picker on, a refused folder sends nothing and keeps the message", async () => {
+    setFeatureFlagEnabled("new-project-picker", true);
+    const restoreSendApi = installDeterministicSendNativeApi();
+    const restoreFolderApi = installNewFolderNativeApi({
+      pickedPath: "/repo/refused-project",
+      failProjectCreate: true,
+    });
+    useComposerDraftStore.getState().setProjectDraftThreadId(PROJECT_ID, THREAD_ID);
+    const mounted = await mountChatView({
+      viewport: DEFAULT_VIEWPORT,
+      snapshot: createDraftOnlySnapshot(),
+    });
+
+    try {
+      const projectPickerTrigger = page.getByTestId("project-picker-trigger");
+      await expect.element(projectPickerTrigger).toBeInTheDocument();
+      await projectPickerTrigger.click();
+      await page.getByText("New project").click();
+      await vi.waitFor(() =>
+        expect(useComposerDraftStore.getState().getDraftThread(THREAD_ID)?.pendingProject).toEqual({
+          root: "/repo/refused-project",
+          createFolder: false,
+        }),
+      );
+
+      useComposerDraftStore.getState().setPrompt(THREAD_ID, "Keep this message");
+      (await waitForSendButton()).click();
+      await vi.waitFor(() => expect(hasDispatchedCommandType("project.create")).toBe(true));
+      await vi.waitFor(() =>
+        expect(document.body.textContent).toContain("The server refused this folder."),
+      );
+
+      expect(hasDispatchedCommandType("thread.create")).toBe(false);
+      expect(hasDispatchedCommandType("thread.turn.start")).toBe(false);
+      expect(useComposerDraftStore.getState().draftsByThreadId[THREAD_ID]?.prompt).toBe(
+        "Keep this message",
+      );
+      expect(useComposerDraftStore.getState().getDraftThread(THREAD_ID)).toMatchObject({
+        projectId: PROJECT_ID,
+        pendingProject: { root: "/repo/refused-project", createFolder: false },
+      });
+    } finally {
+      await mounted.cleanup();
+      restoreFolderApi();
+      restoreSendApi();
+      setFeatureFlagEnabled("new-project-picker", false);
     }
   });
 

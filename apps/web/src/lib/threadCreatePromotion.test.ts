@@ -10,7 +10,7 @@ import {
 import { useComposerDraftStore } from "../composerDraftStore";
 import { useStore } from "../store";
 import { getThreadFromState } from "../threadDerivation";
-import { promoteThreadCreate } from "./threadCreatePromotion";
+import { PENDING_PROJECT_THREAD_CREATE_ERROR, promoteThreadCreate } from "./threadCreatePromotion";
 
 const initialStoreState = useStore.getState();
 const initialComposerDraftState = useComposerDraftStore.getState();
@@ -233,5 +233,28 @@ describe("threadCreatePromotion", () => {
     );
     expect(getShellSnapshot).toHaveBeenCalledTimes(1);
     expect(getThreadFromState(useStore.getState(), threadId)).toBeUndefined();
+  });
+
+  it("refuses to create a thread for a draft that still waits on a picked folder", async () => {
+    const threadId = ThreadId.makeUnsafe("thread-pending-guard");
+    useComposerDraftStore
+      .getState()
+      .setProjectDraftThreadId(ProjectId.makeUnsafe("project-old"), threadId);
+    useComposerDraftStore
+      .getState()
+      .setDraftPendingProject(threadId, { root: "/work/new-folder", createFolder: false });
+    const dispatchCommand = vi.fn();
+    const api = makeApi({ dispatchCommand });
+
+    await expect(promoteThreadCreate(makeThreadCreateCommand(threadId), api)).rejects.toThrow(
+      PENDING_PROJECT_THREAD_CREATE_ERROR,
+    );
+    expect(dispatchCommand).not.toHaveBeenCalled();
+
+    useComposerDraftStore.getState().setDraftPendingProject(threadId, null);
+    await expect(promoteThreadCreate(makeThreadCreateCommand(threadId), api)).resolves.toBe(
+      "created",
+    );
+    expect(dispatchCommand).toHaveBeenCalledTimes(1);
   });
 });
