@@ -1,7 +1,7 @@
 import { localizedProviderUsageNeedsAuthDetail } from "~/lib/providerUsageDisplay";
 // FILE: ProviderUsageSettingsPanel.tsx
 // Purpose: Settings → Usage panel. One card per supported provider account showing live remaining
-// quota/credits with linear progress meters, the provider brand icon, and plan/status pills.
+// quota/credits with linear progress meters, the provider brand icon, and plan or status.
 // Usage is fetched read-only from each CLI's stored credentials by the server.
 
 import {
@@ -39,7 +39,7 @@ import { Button } from "~/components/ui/button";
 import { Switch } from "~/components/ui/switch";
 import { useProviderUsageSummary } from "~/hooks/useProviderUsageSummary";
 import { readWorkspaceFrame } from "~/lib/hosts/workspaceFrame";
-import { RotateCcwIcon, TriangleAlertIcon } from "~/lib/icons";
+import { RefreshCwIcon, TriangleAlertIcon } from "~/lib/icons";
 import { deriveProviderUsageDisplayRows } from "~/lib/providerUsageDisplay";
 import {
   fetchAllProviderUsage,
@@ -48,6 +48,12 @@ import {
   setProviderUsageQueryData,
 } from "~/lib/serverReactQuery";
 import { cn } from "~/lib/utils";
+import {
+  ACCOUNT_STATUS_DOT_CLASS_NAME,
+  SETTINGS_CARD_ROW_CLASS_NAME,
+  SETTINGS_CARD_ROW_TITLE_CLASS_NAME,
+} from "~/settingsPanelStyles";
+import type { ProviderAccountStatusTone } from "~/lib/providerSetupStatus";
 import { t, useTranslation } from "~/i18n";
 
 const RAIL_USAGE_WINDOW_OPTIONS = [
@@ -56,30 +62,20 @@ const RAIL_USAGE_WINDOW_OPTIONS = [
   { value: "weekly", label: "common:schedule_weekly" },
 ] as const satisfies ReadonlyArray<{ value: RailUsageWindow; label: string }>;
 
-const PILL_CLASS_NAME = "shrink-0 rounded-full px-2 py-1 text-ui-sm font-medium leading-none";
-
-interface StatusPill {
+interface UsageStatus {
   label: string;
-  className: string;
+  /** Dot colour; none for a state that needs nothing from the user (no grey dot). */
+  tone: ProviderAccountStatusTone | null;
 }
 
-function statusPill(status: ServerProviderUsageSnapshot["status"]): StatusPill | null {
+function usageStatus(status: ServerProviderUsageSnapshot["status"]): UsageStatus | null {
   switch (status) {
     case "needs-auth":
-      return {
-        label: t("settings:providerUsage_needsAuth"),
-        className: "bg-amber-500/12 text-amber-600 dark:text-amber-400",
-      };
+      return { label: t("settings:providerUsage_needsAuth"), tone: "warning" };
     case "unsupported":
-      return {
-        label: t("chat:providerUsage_unsupported"),
-        className: "bg-muted text-muted-foreground",
-      };
+      return { label: t("chat:providerUsage_unsupported"), tone: null };
     case "error":
-      return {
-        label: t("chat:providerModelPicker_unavailable"),
-        className: "bg-red-500/12 text-red-600 dark:text-red-400",
-      };
+      return { label: t("chat:providerModelPicker_unavailable"), tone: "error" };
     default:
       return null;
   }
@@ -128,33 +124,41 @@ export function ProviderUsageCard({
   const resetCredits = provider === "codex" ? snapshot.resetCredits : undefined;
   const hasResetCredits = Boolean(resetCredits && resetCredits.availableCount > 0);
   const hasUsage = meterRows.length > 0 || usageLines.length > 0 || hasResetCredits;
-  const pill = status === "ok" ? null : statusPill(snapshot.status);
+  const statusInfo = status === "ok" ? null : usageStatus(snapshot.status);
 
   return (
-    <SettingsCard>
-      <div className="space-y-3.5 p-4">
-        <div className="flex items-center justify-between gap-2">
+    <SettingsCard divided={false}>
+      {/* Same head as an agent card: logo, name, then who is signed in under it. */}
+      <div className="space-y-3 p-3">
+        <div className="flex items-center justify-between gap-3">
           <div className="flex min-w-0 items-center gap-2.5">
-            <span className="flex size-7 shrink-0 items-center justify-center rounded-lg border border-[color:var(--color-border)] bg-muted/60">
-              <ProviderIcon provider={provider} className="size-4" />
-            </span>
-            <div className="min-w-0 space-y-0.5">
-              <span className="block truncate text-ui-lg font-semibold text-foreground">
+            <ProviderIcon provider={provider} className="size-5 shrink-0" />
+            <div className="flex min-w-0 flex-col">
+              <span className={cn(SETTINGS_CARD_ROW_TITLE_CLASS_NAME, "truncate")}>
                 {providerUsageDisplayName(provider)}
               </span>
               {accountLabel ? (
-                <p className="truncate text-ui-sm text-muted-foreground" title={accountLabel}>
+                <span className="truncate text-ui-sm text-muted-foreground" title={accountLabel}>
                   {accountLabel}
-                </p>
+                </span>
               ) : null}
             </div>
           </div>
           {status === "ok" && snapshot.planName ? (
-            <span className={cn(PILL_CLASS_NAME, "bg-muted text-muted-foreground")}>
-              {snapshot.planName}
+            <span className="shrink-0 text-ui-sm text-muted-foreground">{snapshot.planName}</span>
+          ) : statusInfo ? (
+            <span className="flex shrink-0 items-center gap-1.5 text-ui-sm text-muted-foreground">
+              {statusInfo.tone ? (
+                <span
+                  aria-hidden
+                  className={cn(
+                    "size-1.5 shrink-0 rounded-full",
+                    ACCOUNT_STATUS_DOT_CLASS_NAME[statusInfo.tone],
+                  )}
+                />
+              ) : null}
+              {statusInfo.label}
             </span>
-          ) : pill ? (
-            <span className={cn(PILL_CLASS_NAME, pill.className)}>{pill.label}</span>
           ) : null}
         </div>
 
@@ -174,10 +178,7 @@ export function ProviderUsageCard({
             ) : null}
             {usageLines.length > 0 ? (
               <ProviderUsageLineList
-                className={cn(
-                  (meterRows.length > 0 || hasResetCredits) &&
-                    "border-t border-[color:var(--color-border)] pt-3",
-                )}
+                className={cn((meterRows.length > 0 || hasResetCredits) && "pt-3")}
                 lines={usageLines}
                 surface="settings"
               />
@@ -258,6 +259,7 @@ export function ProviderUsageSettingsPanel() {
       <SettingsSection
         translateTitle={false}
         title={t("settings:sidebarUsageAccountLimit", { count: MAX_RAIL_USAGE_ACCOUNTS })}
+        divided={false}
       >
         {railUsageAccounts.map(({ instance, label }) => {
           const checked = railUsageInstanceIds.includes(instance.instanceId);
@@ -312,7 +314,7 @@ export function ProviderUsageSettingsPanel() {
           }
         />
       </SettingsSection>
-      <SettingsSection title="settings:usagePopovers">
+      <SettingsSection title="settings:usagePopovers" divided={false}>
         <SettingsListRow
           title={t("settings:showDetailsByDefault")}
           description={t("settings:openTheDetailsBelowTheLimitsWhenOffThey")}
@@ -364,25 +366,25 @@ export function ProviderUsageSettingsPanel() {
         title="settings:providerUsage"
         action={
           <Button
-            size="xs"
-            variant="outline"
+            size="sm"
+            variant="secondary"
             className="shrink-0"
             disabled={isRefreshing}
             onClick={() => refreshMutation.mutate()}
           >
-            <RotateCcwIcon className={cn("size-3.5", isRefreshing && "animate-spin")} />
+            <RefreshCwIcon className={cn("size-3.5", isRefreshing && "animate-spin")} />
             {t("chat:list_refreshAriaLabel")}
           </Button>
         }
       >
         {showInitialLoading ? (
-          <SettingsCard>
-            <div className="px-4 py-3.5 text-ui leading-snug text-muted-foreground">
+          <SettingsCard divided={false}>
+            <p className={cn(SETTINGS_CARD_ROW_CLASS_NAME, "text-ui text-muted-foreground")}>
               {t("settings:loadingProviderUsage")}
-            </div>
+            </p>
           </SettingsCard>
         ) : (
-          <div className="flex flex-col gap-3">
+          <div className="flex flex-col gap-2">
             {cards.map((snapshot) => {
               const instanceId = snapshot.instanceId ?? snapshot.provider;
               const instance = providerInstances.get(instanceId);

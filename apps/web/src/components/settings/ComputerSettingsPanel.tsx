@@ -432,6 +432,7 @@ function LocalComputerSettingsPanel({
       <SettingsSectionShell
         id="setting-computer-control"
         title="settings:computerControl"
+        description="settings:enableComputerByDefaultInAnyChatLeaveThis"
         badge={settingsSectionBadge("computer")}
         action={
           <div className="flex items-center gap-1.5">
@@ -453,10 +454,7 @@ function LocalComputerSettingsPanel({
           </div>
         }
       >
-        <p className="px-2 text-ui text-muted-foreground">
-          {t("settings:enableComputerByDefaultInAnyChatLeaveThis")}
-        </p>
-        <SettingsCard>
+        <SettingsCard divided={false}>
           {showAttentionRow ? (
             <SettingsRow
               title={
@@ -575,7 +573,7 @@ function LocalComputerSettingsPanel({
         title="settings:nav_advanced"
         action={
           <Button
-            size="xs"
+            size="sm"
             variant="ghost"
             aria-expanded={advancedOpen}
             onClick={() => setAdvancedOpen((open) => !open)}
@@ -604,7 +602,7 @@ function LocalComputerSettingsPanel({
                 showRecheck={false}
               />
             ) : null}
-            <SettingsCard>
+            <SettingsCard divided={false}>
               {status && availabilityView.kind === "ready" ? (
                 <SettingsRow
                   id="setting-desktop-abilities"

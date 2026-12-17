@@ -31,7 +31,7 @@ export function ComputerGettingStarted({
       title="settings:gettingStarted"
       action={
         <Button
-          size="xs"
+          size="sm"
           variant="ghost"
           aria-expanded={open}
           onClick={() => (open ? dismiss() : setRequestedOpen(true))}
@@ -42,7 +42,7 @@ export function ComputerGettingStarted({
       }
     >
       <DisclosureRegion open={open}>
-        <SettingsCard>
+        <SettingsCard divided={false}>
           <SettingsRow
             id="setting-ask-for-a-task"
             title="settings:askForATask"

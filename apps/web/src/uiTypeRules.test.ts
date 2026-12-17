@@ -41,8 +41,6 @@ const ALLOWED_LEGACY_HEAVY_WEIGHTS: Readonly<Record<string, number>> = {
   "components/settings/ConnectionsAddDeviceDialog.tsx": 1,
   "components/settings/ConnectionsAddDeviceHero.tsx": 3,
   "components/settings/McpConnectorCard.tsx": 1,
-  "components/settings/ProviderUsageSettingsPanel.tsx": 1,
-  "components/settings/UsageAnalyticsPanel.tsx": 3,
   "components/settings/accounts/ProviderSignInDialog.tsx": 1,
   "components/tasks/TaskTextFields.tsx": 1,
   "components/tasks/TasksView.tsx": 1,

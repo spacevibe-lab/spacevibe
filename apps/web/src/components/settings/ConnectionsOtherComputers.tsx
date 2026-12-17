@@ -163,13 +163,13 @@ export function ConnectionsOtherComputers() {
             <IconButton label="Refresh" variant="ghost" onClick={refresh}>
               <RotateCcwIcon className="size-3.5" />
             </IconButton>
-            <Button size="xs" shape="capsule" onClick={() => setAddOpen(true)}>
+            <Button size="sm" variant="secondary" onClick={() => setAddOpen(true)}>
               Add
             </Button>
           </div>
         }
       >
-        <SettingsCard>
+        <SettingsCard divided={false}>
           {remote.hostsQuery.isPending || connections.connectionsQuery.isPending ? (
             <SettingsListRow title={<Muted>Loading computers…</Muted>} />
           ) : hostsError ? (
@@ -238,7 +238,7 @@ export function ConnectionsOtherComputers() {
       </SettingsSectionShell>
 
       <SettingsSectionShell title="This window">
-        <SettingsCard className="p-1">
+        <SettingsCard divided={false} className="p-1">
           <HostConnectionControl />
         </SettingsCard>
       </SettingsSectionShell>

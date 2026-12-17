@@ -36,12 +36,9 @@ export const ACCOUNT_STATUS_PILL_CLASS_NAME: Record<ProviderAccountStatusTone, s
   idle: "bg-muted text-muted-foreground",
 };
 
-export const ACCOUNT_STATUS_DOT_CLASS_NAME: Record<ProviderAccountStatusTone, string> = {
-  ready: "bg-emerald-500",
-  warning: "bg-amber-500",
-  error: "bg-red-500",
-  idle: "bg-muted-foreground/40",
-};
+// Lives with the settings styles so a panel can colour a status dot without loading the
+// account sign-in code (the Usage page does).
+export { ACCOUNT_STATUS_DOT_CLASS_NAME } from "~/settingsPanelStyles";
 
 /** Marks an agent's default account beside its name. */
 export function DefaultAccountBadge() {

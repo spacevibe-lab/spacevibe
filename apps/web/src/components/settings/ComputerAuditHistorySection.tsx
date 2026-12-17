@@ -80,7 +80,7 @@ export function ComputerAuditHistorySection() {
       title="settings:recentComputerActions"
       action={
         <Button
-          size="xs"
+          size="sm"
           variant="ghost"
           aria-expanded={open}
           onClick={() => setOpen((value) => !value)}
@@ -110,12 +110,12 @@ export function ComputerAuditHistorySection() {
               <ComputerAuditHistoryList entries={entries} status={status} truncated={truncated} />
             ) : null}
             <div className="flex flex-wrap items-center gap-2">
-              <Button size="xs" variant="outline" disabled={history.isFetching} onClick={refresh}>
+              <Button size="sm" variant="outline" disabled={history.isFetching} onClick={refresh}>
                 {t("settings:refreshHistory")}
               </Button>
               {history.hasNextPage && !history.isError ? (
                 <Button
-                  size="xs"
+                  size="sm"
                   variant="outline"
                   disabled={history.isFetching}
                   onClick={() => void history.fetchNextPage()}
@@ -142,7 +142,7 @@ export function ComputerAuditHistoryList(props: {
     <>
       {props.entries.length > 0 ? (
         <div role="list" aria-label={t("settings:recentComputerActions")}>
-          <SettingsCard>
+          <SettingsCard divided={false}>
             {props.entries.map((entry) => (
               <div role="listitem" key={entry.id}>
                 <SettingsListRow

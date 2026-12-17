@@ -65,7 +65,7 @@ export function KeybindingsFileSettingsSection(props: { resetEpoch: number }) {
   }, [availableEditors, keybindingsConfigPath, t]);
 
   return (
-    <SettingsSection title="settings:shortcuts_keybindingsFile">
+    <SettingsSection title="settings:shortcuts_keybindingsFile" divided={false}>
       <SettingsRow
         id="setting-keybindings"
         title="common:advanced_keybindings"
