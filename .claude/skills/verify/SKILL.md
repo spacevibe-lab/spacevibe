@@ -74,7 +74,7 @@ node $K/shot-mock.mjs --file <mock>/index.html --out <dir> --measure [--rows ".a
 
 Read these before drawing; each one cost a search or a review round.
 
-- Headings use Cal Sans, which `apps/web/index.html` loads from Google Fonts; nothing is bundled. `build-mock.mjs` adds the same stylesheet, so do not look for a font file.
+- Headings use the UI font at weight 500; there is no display face. `build-mock.mjs` adds the Google Fonts sheet from `apps/web/index.html`, which carries only the theme alternates, so do not look for a font file.
 - List rows are 28px (`--control-height-sm`) with `--radius-menu-item` (8px). The onboarding card is `ONBOARDING_CARD_CLASS_NAME` in `apps/web/src/onboarding/OnboardingScreen.tsx`: `--radius-card` (16px), 4px padding, 1px ring.
 - The onboarding primary button has `min-w-42` (168px), so it keeps one width on every step. Accent fills only that button; per-row actions are outline or ghost `sm`.
 - Provider order and names come from `packages/shared/src/providerMetadata.ts`; logos come from `extract-icons.mjs`, never by hand.

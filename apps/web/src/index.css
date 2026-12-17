@@ -934,9 +934,8 @@
     system-ui,
     sans-serif
   );
-  /* Display/wordmark face: Cal Sans ships as a single semibold-looking cut, so
-     consumers should pair it with a normal font-weight. */
-  --font-display-family: "Cal Sans", var(--font-ui-family);
+  /* Display face: the UI family; display text sets weight 500. */
+  --font-display-family: var(--font-ui-family);
   --font-mono-family: var(
     --theme-font-code-family,
     "JetBrains Mono Variable",

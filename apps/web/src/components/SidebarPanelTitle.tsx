@@ -11,7 +11,7 @@ import { SidebarIconButton } from "./SidebarIconButton";
 
 /** Panel title type: display face at the title size (titles may use a fixed size). */
 export const SIDEBAR_PANEL_TITLE_CLASS_NAME =
-  "font-display min-w-0 truncate text-[17px] text-foreground";
+  "font-display font-medium min-w-0 truncate text-[17px] text-foreground";
 
 export function SidebarPanelTitle({
   title,
