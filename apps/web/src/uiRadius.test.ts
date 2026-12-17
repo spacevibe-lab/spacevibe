@@ -42,7 +42,6 @@ const ALLOWED_LEGACY_FIXED_RADII: Readonly<Record<string, number>> = {
   "components/sidebarSearchPaletteStyles.ts": 1,
   "components/ui/checkbox.tsx": 2,
   "components/ui/keycap.tsx": 2,
-  "featureTour/AppTour.tsx": 5,
   "lib/brandIcons.tsx": 1,
   "projectImport/ProjectImportHeroScene.tsx": 1,
 };

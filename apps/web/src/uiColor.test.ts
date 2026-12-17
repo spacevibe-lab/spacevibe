@@ -44,7 +44,6 @@ const ALLOWED_LEGACY_COLOUR_VALUES: Readonly<Record<string, number>> = {
   "components/terminal/terminalRuntimeAppearance.ts": 50,
   "components/TerminalSearch.tsx": 6,
   "components/ThemePackEditor.tsx": 6,
-  "featureTour/AppTour.tsx": 1,
   "lib/brandIcons.tsx": 29,
   "lib/canvasExport.ts": 6,
   "lib/composerImagePreparation.ts": 1,

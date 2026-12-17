@@ -53,12 +53,7 @@ vi.mock("~/store", () => ({
 }));
 
 import { APP_VERSION } from "~/branding";
-import { useFeatureTourStore } from "~/featureTour/store";
-import {
-  AboutSettingsSection,
-  AdvancedSettingsPanel,
-  AppTourSettingsRow,
-} from "./AdvancedSettingsPanel";
+import { AboutSettingsSection, AdvancedSettingsPanel } from "./AdvancedSettingsPanel";
 
 describe("AdvancedSettingsPanel", () => {
   afterEach(() => {
@@ -99,7 +94,7 @@ describe("AdvancedSettingsPanel", () => {
       expect(disclosureButton.element().getAttribute("aria-expanded")).toBe("true"),
     );
 
-    // Version and the app tour live on About and Getting started.
+    // Version lives on About.
     expect(page.getByRole("button", { name: "Start", exact: true }).elements()).toHaveLength(0);
   });
 
@@ -107,16 +102,5 @@ describe("AdvancedSettingsPanel", () => {
     await render(<AboutSettingsSection />);
 
     expect(document.body.textContent).toContain(APP_VERSION);
-  });
-
-  it("replays the app tour from the workspace, where its controls are on screen", async () => {
-    useFeatureTourStore.getState().close();
-    await render(<AppTourSettingsRow />);
-
-    await page.getByRole("button", { name: "Start", exact: true }).click();
-
-    expect(harness.navigate).toHaveBeenCalledWith({ to: "/" });
-    await vi.waitFor(() => expect(useFeatureTourStore.getState().replay).toBe(true));
-    useFeatureTourStore.getState().close();
   });
 });

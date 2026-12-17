@@ -1,17 +1,15 @@
 // FILE: AdvancedSettingsPanel.tsx
 // Purpose: Own advanced settings state and workflows for auth and recovery, plus the
-//          keybindings-file, app-tour, and About rows that other settings pages show.
+//          keybindings-file and About rows that other settings pages show.
 // Layer: Settings UI components
-// Exports: AdvancedSettingsPanel, KeybindingsFileSettingsSection, AppTourSettingsRow,
+// Exports: AdvancedSettingsPanel, KeybindingsFileSettingsSection,
 //          AboutSettingsSection
 
 import { FOCUS_RING_CLASS_NAME } from "~/touchTargetStyles";
 import { useQuery } from "@tanstack/react-query";
-import { useNavigate } from "@tanstack/react-router";
 import { useCallback, useState } from "react";
 
 import { logoutCurrentBrowserSession } from "~/authLogout";
-import { useFeatureTourStore } from "~/featureTour/store";
 import { APP_VERSION } from "~/branding";
 import { resolveAndPersistPreferredEditor } from "~/editorPreferences";
 import { DisclosureChevron } from "~/components/ui/DisclosureChevron";
@@ -96,31 +94,6 @@ export function KeybindingsFileSettingsSection(props: { resetEpoch: number }) {
         }
       />
     </SettingsSection>
-  );
-}
-
-/** Replays the feature tour. Shown under General › Getting started. */
-export function AppTourSettingsRow() {
-  const { t } = useTranslation();
-  const navigate = useNavigate();
-  return (
-    <SettingsRow
-      id="setting-app-tour"
-      title="settings:appTour"
-      control={
-        <Button
-          size="sm"
-          variant="outline"
-          onClick={() => {
-            // The tour points at the workspace's sidebar and rail, so leave Settings
-            // first; the chat sidebar is not mounted here.
-            void navigate({ to: "/" }).then(() => useFeatureTourStore.getState().open());
-          }}
-        >
-          {t("settings:system_start")}
-        </Button>
-      }
-    />
   );
 }
 

@@ -49,7 +49,6 @@ import { AppSnapWelcomeDialog } from "../components/AppSnapWelcomeDialog";
 import { useOnboarding } from "../onboarding/useOnboarding";
 import { ProjectImportAnnouncementDialog } from "../projectImport/ProjectImportAnnouncementDialog";
 import { useProjectImportDialogStore } from "../projectImport/projectImportDialogStore";
-import { FeatureTourDialog } from "../components/FeatureTourDialog";
 import { SafariAccessOnboarding } from "../components/SafariAccessOnboarding";
 import { NewThreadDefaultsSyncCoordinator } from "../components/NewThreadDefaultsSyncCoordinator";
 import { AgentCursorDesktopSync } from "../components/settings/agentCursorDesktopSync";
@@ -411,9 +410,7 @@ function RootRouteView() {
               {/* Mirrors the accent-tinted agent cursor to the desktop host. */}
               <AgentCursorDesktopSync />
               <SafariAccessOnboarding startup>
-                <AppSnapWelcomeDialog>
-                  <FeatureTourDialog />
-                </AppSnapWelcomeDialog>
+                <AppSnapWelcomeDialog />
               </SafariAccessOnboarding>
               <GlobalOnboardingDialog />
               <ProjectImportAnnouncementDialog />

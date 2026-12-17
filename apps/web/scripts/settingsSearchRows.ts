@@ -85,7 +85,6 @@ export const SETTINGS_ROW_SOURCES: ReadonlyArray<{
     file: "src/components/settings/AdvancedSettingsPanel.tsx",
     owners: {
       KeybindingsFileSettingsSection: "shortcuts",
-      AppTourSettingsRow: "general",
       AboutSettingsSection: "about",
       AdvancedSettingsPanel: "advanced",
     },

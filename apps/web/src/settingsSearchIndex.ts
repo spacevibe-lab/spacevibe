@@ -297,7 +297,6 @@ export const ROW_EXTRA_KEYWORDS: Readonly<Record<string, readonly string[]>> = {
     "settings:updateInstalledProviderToolsThatSpaceVibeCanSafelyUpdate",
   ],
   "setting-version": ["settings:currentApplicationVersionAbout"],
-  "setting-app-tour": ["settings:appTourKeywords", "settings:appTourDescription"],
   "setting-keep-computer-awake": [
     "settings:caffeinateSleepMacOSPreventSleepKeepAwakeAgentWorking",
     "settings:keepAwakeDescription",

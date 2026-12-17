@@ -11,7 +11,6 @@ const ALLOWED_LEGACY_HEAVY_WEIGHTS: Readonly<Record<string, number>> = {
   "components/CreateGitHubProjectFields.tsx": 1,
   "components/DesktopUpdateRailButton.tsx": 1,
   "components/LocalServerIdentity.tsx": 1,
-  "components/OneTimeCoachmark.tsx": 1,
   "components/PluginLibrary.tsx": 4,
   "components/ShortcutsDialog.tsx": 1,
   "components/Sidebar.tsx": 1,
@@ -50,7 +49,6 @@ const ALLOWED_LEGACY_HEAVY_WEIGHTS: Readonly<Record<string, number>> = {
   "components/ui/popover.tsx": 1,
   "components/ui/sheet.tsx": 1,
   "confirmDialogFallback.ts": 1,
-  "featureTour/AppTour.tsx": 1,
   "routes/__root.tsx": 4,
 };
 
@@ -66,7 +64,6 @@ const ALLOWED_LEGACY_TRACKING: Readonly<Record<string, number>> = {
   "components/settings/accounts/ProviderSignInDialog.tsx": 1,
   "components/ui/command.tsx": 1,
   "components/ui/menu.tsx": 1,
-  "featureTour/AppTour.tsx": 1,
   "projectImport/ProjectImportPanel.tsx": 1,
   "projectImport/ProjectImportSourcesRail.tsx": 1,
 };
