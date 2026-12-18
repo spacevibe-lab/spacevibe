@@ -1,6 +1,6 @@
 // FILE: ComposerGoalHeader.tsx
-// Purpose: Persistent thread-goal capsule above the composer, beside the live
-// file-changes/task capsules: the pursuit state plus the live timer. Clicking it opens the
+// Purpose: Persistent thread-goal row on the composer dock's fixed line: the pursuit state
+// plus the live timer. Clicking it opens the
 // full objective with Edit / pause-resume / delete, which act on the persisted goal.
 // Layer: Chat composer UI
 // Exports: ComposerGoalHeader, goalElapsedMs
@@ -54,6 +54,7 @@ interface ComposerGoalHeaderProps {
   // False while the goal is only staged on a draft thread: pursuit has not
   // started, so pausing has nothing to act on and the control is hidden.
   canPause?: boolean;
+  variant?: "capsule" | "line";
 }
 
 export function ComposerGoalHeader({
@@ -64,6 +65,7 @@ export function ComposerGoalHeader({
   onSetPaused,
   onClear,
   canPause = true,
+  variant,
 }: ComposerGoalHeaderProps) {
   const { t } = useTranslation();
 
@@ -86,6 +88,7 @@ export function ComposerGoalHeader({
       }
       title={goal}
       testId="composer-goal-header"
+      {...(variant ? { variant } : {})}
     >
       {(close) => (
         <>

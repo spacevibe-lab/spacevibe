@@ -1,11 +1,9 @@
 // FILE: ComposerQueuedHeader.tsx
-// Purpose: Queued follow-up rows shown as a panel that merges into the top of the
-// composer input (each with Steer / Delete / Edit actions), led by a "Queue paused"
-// notice with Resume / Edit when a stop, failure, or usage limit holds the queue. Rounded only on top with
-// a flat, borderless bottom that fuses flush onto the composer; spans the full composer
-// width while the composer below keeps its own full rounding.
+// Purpose: Queued follow-up rows for the composer dock's Queue tab (each with Steer /
+// Delete / Edit actions), and the "Queue paused" notice with Resume / Edit that heads the
+// dock when a stop, failure, or usage limit holds the queue.
 // Layer: Chat composer UI
-// Exports: ComposerQueuedHeader
+// Exports: ComposerQueuedRows, QueuedComposerPausedNotice, compactQueuedComposerPreviewMarkdown
 
 import type { QueuedComposerTurn } from "../../composerDraftStore";
 import type { QueuedComposerPause, QueuedComposerPauseReason } from "~/lib/queuedComposerPause";
@@ -16,10 +14,6 @@ import {
   ComposerStackedPanelRow,
   ComposerStackedPanelRowMain,
 } from "./ComposerStackedPanelContent";
-import {
-  COMPOSER_STACKED_PANEL_DIVIDER_CLASS_NAME,
-  ComposerStackedPanel,
-} from "./ComposerStackedPanel";
 import {
   COMPOSER_STACKED_PANEL_ICON_CLASS_NAME,
   COMPOSER_STACKED_PANEL_PREVIEW_MARKDOWN_CLASS_NAME,
@@ -36,7 +30,7 @@ const PAUSE_DETAIL_BY_REASON: Record<QueuedComposerPauseReason, string> = {
 
 const PAUSE_ACTION_CLASS_NAME = cn(COMPOSER_INLINE_ACTION_PILL_CLASS_NAME, "text-ui-sm");
 
-function QueuedComposerPausedNotice({
+export function QueuedComposerPausedNotice({
   pause,
   onResume,
   onEdit,
@@ -119,55 +113,33 @@ export function compactQueuedComposerPreviewMarkdown(value: string): string {
   return normalized.length > 0 ? normalized : "Queued follow-up";
 }
 
-interface ComposerQueuedHeaderProps {
+export interface ComposerQueuedRowsProps {
   queuedTurns: QueuedComposerTurn[];
   onSteer: (queuedTurn: QueuedComposerTurn) => void;
   onRemove: (queuedTurnId: string) => void;
   onEdit: (queuedTurn: QueuedComposerTurn) => void;
-  /** Set while a stop, failure, or usage limit holds the queue. */
-  pause?: QueuedComposerPause | null;
-  onResume?: () => void;
-  /** The computer owns this wait; queue Resume must not bypass its reset deadline. */
-  resumeDisabled?: boolean | undefined;
-  /** Takes the next queued message back into the composer. */
-  onEditPaused?: () => void;
+  /** The computer owns this wait; Steer must not bypass its reset deadline. */
+  steerDisabled?: boolean | undefined;
   /** Workspace root used to resolve local file links/mentions inside the parsed preview. */
   cwd?: string | undefined;
 }
 
-export const ComposerQueuedHeader = function ComposerQueuedHeader({
+export function ComposerQueuedRows({
   queuedTurns,
   onSteer,
   onRemove,
   onEdit,
-  pause,
-  onResume,
-  onEditPaused,
-  resumeDisabled,
+  steerDisabled,
   cwd,
-}: ComposerQueuedHeaderProps) {
-  if (queuedTurns.length === 0) {
-    return null;
-  }
-
+}: ComposerQueuedRowsProps) {
   return (
-    <ComposerStackedPanel className="flex flex-col">
-      {pause && onResume && onEditPaused ? (
-        <QueuedComposerPausedNotice
-          pause={pause}
-          onResume={onResume}
-          onEdit={onEditPaused}
-          resumeDisabled={resumeDisabled}
-        />
-      ) : null}
-      {queuedTurns.map((queuedTurn, queuedTurnIndex) => (
+    <div className="flex flex-col">
+      {queuedTurns.map((queuedTurn) => (
         <ComposerStackedPanelRow
           key={queuedTurn.id}
           compact
           data-testid="queued-follow-up-row"
-          className={cn(
-            (queuedTurnIndex > 0 || pause) && COMPOSER_STACKED_PANEL_DIVIDER_CLASS_NAME,
-          )}
+          className="px-2"
         >
           <ComposerStackedPanelRowMain>
             <SteerIcon className={COMPOSER_STACKED_PANEL_ICON_CLASS_NAME} />
@@ -181,12 +153,12 @@ export const ComposerQueuedHeader = function ComposerQueuedHeader({
           <QueuedComposerActions
             queuedTurn={queuedTurn}
             onSteer={onSteer}
-            steerDisabled={resumeDisabled}
+            steerDisabled={steerDisabled}
             onRemove={onRemove}
             onEdit={onEdit}
           />
         </ComposerStackedPanelRow>
       ))}
-    </ComposerStackedPanel>
+    </div>
   );
-};
+}

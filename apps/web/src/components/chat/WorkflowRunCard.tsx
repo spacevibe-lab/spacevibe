@@ -531,7 +531,10 @@ export function WorkflowRunCard({
 }
 
 /** Capsule label: name plus running count (or settled state); opens the full card. */
-export function WorkflowRunCapsule(props: WorkflowRunCardProps) {
+export function WorkflowRunCapsule({
+  variant,
+  ...props
+}: WorkflowRunCardProps & { variant?: "capsule" | "line" }) {
   const { t } = useTranslation();
 
   const { workflowRun } = props;
@@ -562,6 +565,7 @@ export function WorkflowRunCapsule(props: WorkflowRunCardProps) {
       }
       title={workflowRun.description ?? undefined}
       testId="workflow-run-capsule"
+      {...(variant ? { variant } : {})}
     >
       <WorkflowRunCard {...props} />
     </ComposerCapsulePopover>

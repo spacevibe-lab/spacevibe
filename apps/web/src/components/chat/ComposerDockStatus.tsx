@@ -1,8 +1,9 @@
 // FILE: ComposerDockStatus.tsx
 // Purpose: The status tabs inside the composer dock (DESIGN.md "Composer Dock"): Tasks,
-// Changes and Agents, each shown only while it has content. Collapsed, the dock is one row
+// Changes, Agents and Queue, each shown only while it has content. Collapsed, the dock is one row
 // (the running task with its count, then the other tabs' counts); expanded, a tab header
 // with the selected tab's count and its open-in-sidebar action above that tab's rows.
+// Queueing a message opens the Queue tab, so its Steer / Edit / Delete stay one click away.
 // Layer: Chat composer UI
 // Exports: ComposerDockStatus, composerDockStatusHasContent, ComposerDockStatusProps
 
@@ -18,6 +19,7 @@ import type { ActiveTaskListState } from "../../session-logic";
 import type { TurnDiffFileChange } from "../../types";
 import { Button } from "../ui/button";
 import { LiveStatusSpinner } from "../ui/spinner";
+import { ComposerQueuedRows, type ComposerQueuedRowsProps } from "./ComposerQueuedHeader";
 import { DiffStatLabel } from "./DiffStatLabel";
 import { ActiveSubagentRow } from "./SubagentsDockPane";
 import { TaskProgressSteps } from "./TaskProgressSteps";
@@ -29,7 +31,7 @@ import {
 import { useSubagentRunControls } from "./useSubagentRunControls";
 import { useThreadSubagentRoster } from "./useSubagentStripSource";
 
-type DockTab = "tasks" | "changes" | "agents";
+type DockTab = "tasks" | "changes" | "agents" | "queue";
 
 export interface ComposerDockStatusProps {
   tasks: {
@@ -46,17 +48,23 @@ export interface ComposerDockStatusProps {
     onReview?: (() => void) | undefined;
   } | null;
   agents: { count: number; threadId: ThreadId; onShow: () => void } | null;
+  queue: ComposerQueuedRowsProps | null;
 }
 
 export function composerDockStatusHasContent(props: ComposerDockStatusProps): boolean {
   return availableTabs(props).length > 0;
 }
 
-function availableTabs({ tasks, changes, agents }: ComposerDockStatusProps): DockTab[] {
+function queuedCount(queue: ComposerDockStatusProps["queue"]): number {
+  return queue?.queuedTurns.length ?? 0;
+}
+
+function availableTabs({ tasks, changes, agents, queue }: ComposerDockStatusProps): DockTab[] {
   const tabs: DockTab[] = [];
   if (tasks && tasks.list.tasks.length > 0) tabs.push("tasks");
   if (changes && changes.fileCount !== 0) tabs.push("changes");
   if (agents && agents.count > 0) tabs.push("agents");
+  if (queuedCount(queue) > 0) tabs.push("queue");
   return tabs;
 }
 
@@ -80,8 +88,18 @@ const DOCK_META_CLASS_NAME = "shrink-0 text-ui tabular-nums text-muted-foregroun
 
 export function ComposerDockStatus(props: ComposerDockStatusProps) {
   const { t } = useTranslation();
-  const [expanded, setExpanded] = useState(false);
-  const [selectedTab, setSelectedTab] = useState<DockTab>("tasks");
+  const queueCount = queuedCount(props.queue);
+  const [expanded, setExpanded] = useState(queueCount > 0);
+  const [selectedTab, setSelectedTab] = useState<DockTab>(queueCount > 0 ? "queue" : "tasks");
+  const [seenQueueCount, setSeenQueueCount] = useState(queueCount);
+  if (queueCount !== seenQueueCount) {
+    setSeenQueueCount(queueCount);
+    // A newly queued message opens the Queue tab; a message leaving the queue changes nothing.
+    if (queueCount > seenQueueCount) {
+      setSelectedTab("queue");
+      setExpanded(true);
+    }
+  }
 
   const tabs = availableTabs(props);
   if (tabs.length === 0) return null;
@@ -92,7 +110,9 @@ export function ComposerDockStatus(props: ComposerDockStatusProps) {
       ? t("chat:tasks")
       : tab === "changes"
         ? t("git:panel_changes")
-        : t("chat:dock_agents");
+        : tab === "agents"
+          ? t("chat:dock_agents")
+          : t("chat:dock_queue");
   const tabCount = (tab: DockTab): string | null => {
     if (tab === "tasks" && props.tasks) {
       const { completed, total } = taskCounts(props.tasks.list);
@@ -102,6 +122,7 @@ export function ComposerDockStatus(props: ComposerDockStatusProps) {
       return props.changes.fileCount === null ? null : String(props.changes.fileCount);
     }
     if (tab === "agents" && props.agents) return String(props.agents.count);
+    if (tab === "queue") return String(queueCount);
     return null;
   };
 
@@ -189,6 +210,7 @@ export function ComposerDockStatus(props: ComposerDockStatusProps) {
         {activeTab === "tasks" && props.tasks ? <TasksTab {...props.tasks} /> : null}
         {activeTab === "changes" && props.changes ? <ChangesTab {...props.changes} /> : null}
         {activeTab === "agents" && props.agents ? <AgentsTab {...props.agents} /> : null}
+        {activeTab === "queue" && props.queue ? <ComposerQueuedRows {...props.queue} /> : null}
       </div>
     </div>
   );
