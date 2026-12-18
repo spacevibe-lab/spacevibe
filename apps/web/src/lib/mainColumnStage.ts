@@ -30,6 +30,12 @@ export const MESSAGE_ISLAND_BOTTOM_VAR = "--message-island-bottom";
 /** Top edge of the island from the window top; unset while no message shows. */
 export const MESSAGE_ISLAND_TOP_VAR = "--message-island-top";
 
+/** Width of the chat column inside the main column: the chat width, never wider than the column minus 32px. */
+export const STAGE_FALLBACK_WIDTH_CSS =
+  "min(var(--app-chat-max-width, 46rem), calc(var(--main-column-width, 100%) - 2rem))";
+/** Left edge of an element of `STAGE_FALLBACK_WIDTH_CSS` centred in the main column. */
+export const STAGE_FALLBACK_LEFT_CSS = `calc(var(--main-column-left, 0px) + (var(--main-column-width, 100%) - ${STAGE_FALLBACK_WIDTH_CSS}) / 2)`;
+
 const PUBLISHED_VARS = [
   MAIN_COLUMN_LEFT_VAR,
   MAIN_COLUMN_WIDTH_VAR,
@@ -50,7 +56,8 @@ type ComposerRect = { left: number; width: number; top: number; bottom: number }
 type IslandFrame = { left: number | null; width: number | null; bottom: number };
 
 const columns = new Set<HTMLElement>();
-const composers = new Set<HTMLElement>();
+/** `centred`: the composer sits in vertically centred content (the landing), not at the column bottom. */
+const composers = new Map<HTMLElement, { centred: boolean }>();
 const listeners = new Set<() => void>();
 
 /** `SidebarInset` registers itself here; the stage picks the visible one. */
@@ -67,8 +74,11 @@ export function registerMainColumnElement(element: HTMLElement): () => void {
  * The composer overlay registers itself here (`useComposerOverlayHeight`). With several on screen
  * (split view) the island follows the one that holds focus, else the widest.
  */
-export function registerComposerElement(element: HTMLElement): () => void {
-  composers.add(element);
+export function registerComposerElement(
+  element: HTMLElement,
+  options: { centred?: boolean } = {},
+): () => void {
+  composers.set(element, { centred: options.centred === true });
   listeners.forEach((listener) => listener());
   return () => {
     composers.delete(element);
@@ -96,6 +106,9 @@ function columnRect(element: HTMLElement): ColumnRect | null {
     : null;
 }
 
+/** Marks the composer card itself, so capsules that share its surface class never stand in for it. */
+const COMPOSER_CARD_SELECTOR = "[data-chat-composer-surface]";
+
 // The composer overlay spans the column and pads its gutters; the card inside is what the island
 // should match, so prefer the surface and fall back to the overlay's content box.
 function composerRect(element: HTMLElement): ComposerRect | null {
@@ -103,7 +116,7 @@ function composerRect(element: HTMLElement): ComposerRect | null {
   if (rect.width <= 0 || rect.height <= 0) return null;
   const style = getComputedStyle(element);
   if (style.visibility === "hidden") return null;
-  const surface = element.querySelector<HTMLElement>(".chat-composer-surface");
+  const surface = element.querySelector<HTMLElement>(COMPOSER_CARD_SELECTOR);
   const surfaceRect = surface?.getBoundingClientRect();
   if (surfaceRect && surfaceRect.width > 0) {
     return {
@@ -127,7 +140,7 @@ function composerRect(element: HTMLElement): ComposerRect | null {
 function pickComposer(): { element: HTMLElement; rect: ComposerRect } | null {
   const active = document.activeElement;
   let best: { element: HTMLElement; rect: ComposerRect } | null = null;
-  for (const element of composers) {
+  for (const element of composers.keys()) {
     const rect = element.isConnected ? composerRect(element) : null;
     if (!rect) continue;
     if (active && element.contains(active)) return { element, rect };
@@ -196,6 +209,9 @@ export function startMainColumnStage(root: HTMLElement = document.documentElemen
       viewportHeight,
     });
     const islandHeight = getMessageIslandHeight();
+    // The dialog stage ends above the island only when the island hugs the column bottom (docked
+    // to a bottom composer or the column). Over a centred landing it would squeeze dialogs.
+    const islandDocked = !composer || !composers.get(composer.element)?.centred;
     setPx(MAIN_COLUMN_LEFT_VAR, column?.left ?? null);
     setPx(MAIN_COLUMN_WIDTH_VAR, column?.width ?? null);
     setPx(COMPOSER_LEFT_VAR, composer?.rect.left ?? null);
@@ -210,7 +226,7 @@ export function startMainColumnStage(root: HTMLElement = document.documentElemen
     const bottom = island?.bottom ?? MESSAGE_ISLAND_COLUMN_GAP_PX;
     setPx(
       MESSAGE_ISLAND_TOP_VAR,
-      islandHeight > 0 ? Math.max(0, viewportHeight - bottom - islandHeight) : null,
+      islandHeight > 0 && islandDocked ? Math.max(0, viewportHeight - bottom - islandHeight) : null,
     );
   };
   const schedule = () => {
@@ -218,14 +234,31 @@ export function startMainColumnStage(root: HTMLElement = document.documentElemen
   };
   const observer = new ResizeObserver(schedule);
   const observed = new Set<HTMLElement>();
+  // A centred composer moves when anything above it changes height without its own size
+  // changing, so its ancestors up to the column are observed too.
+  const observedTargets = () => {
+    const targets = new Set<HTMLElement>([...columns, ...composers.keys()]);
+    for (const [element, { centred }] of composers) {
+      if (!centred) continue;
+      for (
+        let node = element.parentElement;
+        node && !columns.has(node) && node !== document.body;
+        node = node.parentElement
+      ) {
+        targets.add(node);
+      }
+    }
+    return targets;
+  };
   const sync = () => {
+    const targets = observedTargets();
     for (const element of observed) {
-      if (!columns.has(element) && !composers.has(element)) {
+      if (!targets.has(element)) {
         observer.unobserve(element);
         observed.delete(element);
       }
     }
-    for (const element of [...columns, ...composers]) {
+    for (const element of targets) {
       if (!observed.has(element)) {
         observer.observe(element);
         observed.add(element);

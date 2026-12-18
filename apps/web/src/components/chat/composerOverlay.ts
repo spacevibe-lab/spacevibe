@@ -135,7 +135,7 @@ export function useStageComposerRef(): (node: HTMLElement | null) => void {
   const unregisterRef = useRef<(() => void) | null>(null);
   return useCallback((node: HTMLElement | null) => {
     unregisterRef.current?.();
-    unregisterRef.current = node ? registerComposerElement(node) : null;
+    unregisterRef.current = node ? registerComposerElement(node, { centred: true }) : null;
   }, []);
 }
 
@@ -179,7 +179,7 @@ export function useComposerOverlayHeight(): {
     }
     const commit = (height: number) => {
       const footer = node.querySelector<HTMLElement>("[data-chat-composer-footer]");
-      const surface = footer?.closest<HTMLElement>(".chat-composer-surface");
+      const surface = footer?.closest<HTMLElement>("[data-chat-composer-surface]");
       const overlayBottomClearancePx =
         footer && surface
           ? composerOverlayBottomClearancePx(
