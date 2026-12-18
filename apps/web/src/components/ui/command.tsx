@@ -4,6 +4,7 @@ import { Dialog as CommandDialogPrimitive } from "@base-ui/react/dialog";
 import { SearchIcon } from "~/lib/icons";
 import type * as React from "react";
 import { cn } from "~/lib/utils";
+import { STAGE_FALLBACK_LEFT_CSS, STAGE_FALLBACK_WIDTH_CSS } from "~/lib/mainColumnStage";
 import { ShortcutKbd } from "./kbd";
 import {
   Autocomplete,
@@ -64,14 +65,13 @@ const commandDialogPopupClassName =
 // variables `lib/mainColumnStage.ts` publishes; without them the frame falls back to the window.
 const PALETTE_WINDOW_GAP = "1rem";
 const PALETTE_BOTTOM_Y = `var(--composer-bottom, calc(var(--main-column-bottom, 100%) - ${PALETTE_WINDOW_GAP}))`;
-const PALETTE_FALLBACK_WIDTH = `min(var(--app-chat-max-width, 46rem), calc(var(--main-column-width, 100%) - 2rem))`;
 
 /** At most this tall; the list inside scrolls. */
 export const COMPOSER_PALETTE_MAX_HEIGHT_PX = 504;
 
 const composerPaletteStyle = {
-  left: `var(--composer-left, calc(var(--main-column-left, 0px) + (var(--main-column-width, 100%) - ${PALETTE_FALLBACK_WIDTH}) / 2))`,
-  width: `var(--composer-width, ${PALETTE_FALLBACK_WIDTH})`,
+  left: `var(--composer-left, ${STAGE_FALLBACK_LEFT_CSS})`,
+  width: `var(--composer-width, ${STAGE_FALLBACK_WIDTH_CSS})`,
   bottom: `calc(100% - ${PALETTE_BOTTOM_Y})`,
   maxHeight: `min(${COMPOSER_PALETTE_MAX_HEIGHT_PX}px, calc(${PALETTE_BOTTOM_Y} - ${PALETTE_WINDOW_GAP}))`,
 } satisfies React.CSSProperties;

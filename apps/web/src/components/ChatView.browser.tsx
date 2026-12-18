@@ -13059,7 +13059,7 @@ describe("ChatView transcript geometry (full app)", () => {
   describe("landing composer and the stage", () => {
     const landingCard = () =>
       document.querySelector<HTMLElement>(
-        '[data-empty-landing-composer-block="true"] .chat-composer-surface',
+        '[data-empty-landing-composer-block="true"] [data-chat-composer-surface]',
       )!;
 
     it("docks the messages island 8px above the landing composer card", async () => {
@@ -13068,9 +13068,12 @@ describe("ChatView transcript geometry (full app)", () => {
         viewport: DEFAULT_VIEWPORT,
         snapshot: createDraftOnlySnapshot(),
       });
+      let toastId: ReturnType<typeof toastManager.add> | null = null;
       try {
         await expect.element(page.getByTestId("empty-landing-heading")).toBeVisible();
-        flushSync(() => toastManager.add({ title: "Already up to date", timeout: 0 }));
+        flushSync(() => {
+          toastId = toastManager.add({ title: "Already up to date", timeout: 0 });
+        });
         await vi.waitFor(() => {
           const island = document.querySelector<HTMLElement>('[data-slot="toast-viewport"]')!;
           const card = landingCard().getBoundingClientRect();
@@ -13080,6 +13083,7 @@ describe("ChatView transcript geometry (full app)", () => {
           expect(rect.width).toBeCloseTo(card.width, 0);
         });
       } finally {
+        if (toastId !== null) toastManager.close(toastId);
         await mounted.cleanup();
       }
     });

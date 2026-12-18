@@ -521,3 +521,120 @@ describe("messages island", () => {
     });
   });
 });
+
+// A realistic composer: capsules (the task list card) share the card's surface class and render
+// before it, so only the marked card may set the island's left and width.
+describe("island frame with capsules above the composer card", () => {
+  let stopStage: (() => void) | null = null;
+  const cleanups: Array<() => void> = [];
+  const toastIds: Array<ReturnType<typeof toastManager.add>> = [];
+
+  const addIslandMessage = (title: string) => {
+    flushSync(() => toastIds.push(toastManager.add({ title, timeout: 0 })));
+  };
+
+  const mountComposer = (
+    host: HTMLElement,
+    { centred, style }: { centred: boolean; style: string },
+  ) => {
+    const overlay = document.createElement("div");
+    overlay.style.cssText = style;
+    overlay.innerHTML = `
+      <div data-testid="capsule" class="chat-composer-surface" style="width:180px;height:28px"></div>
+      <div data-testid="card" data-chat-composer-surface="" class="chat-composer-surface" style="width:520px;height:100px;margin-top:8px"></div>`;
+    host.append(overlay);
+    cleanups.push(registerComposerElement(overlay, { centred }));
+    return overlay;
+  };
+
+  beforeEach(async () => {
+    await page.viewport(1000, 700);
+    stopStage = startMainColumnStage();
+  });
+
+  afterEach(() => {
+    for (const id of toastIds.splice(0)) toastManager.close(id);
+    for (const cleanup of cleanups.splice(0).reverse()) cleanup();
+    stopStage?.();
+    stopStage = null;
+  });
+
+  it("docks to the composer card, not the capsule above it, on a docked composer", async () => {
+    const overlay = mountComposer(document.body, {
+      centred: false,
+      style: "position:fixed;left:120px;width:520px;top:440px",
+    });
+    cleanups.push(() => overlay.remove());
+    addIslandMessage("Br");
+    await nextFrames();
+    const rect = islandViewport().getBoundingClientRect();
+    expect(rect.left).toBeCloseTo(120, 0);
+    expect(rect.width).toBeCloseTo(520, 0);
+  });
+
+  it("docks to the composer card on a centred landing composer", async () => {
+    const overlay = mountComposer(document.body, {
+      centred: true,
+      style: "position:fixed;left:200px;width:520px;top:200px",
+    });
+    cleanups.push(() => overlay.remove());
+    addIslandMessage("Already up to date");
+    await nextFrames();
+    const rect = islandViewport().getBoundingClientRect();
+    expect(rect.left).toBeCloseTo(200, 0);
+    expect(rect.width).toBeCloseTo(520, 0);
+  });
+
+  it("keeps the dialog stage full height over a centred composer", async () => {
+    const overlay = mountComposer(document.body, {
+      centred: true,
+      style: "position:fixed;left:200px;width:520px;top:300px",
+    });
+    cleanups.push(() => overlay.remove());
+    flushSync(() =>
+      root.render(
+        <ToastProvider>
+          <Dialog open>
+            <DialogPopup>
+              <DialogTitle>Stage dialog</DialogTitle>
+            </DialogPopup>
+          </Dialog>
+        </ToastProvider>,
+      ),
+    );
+    addIslandMessage("Already up to date");
+    await nextFrames();
+    await nextFrames();
+    expect(document.documentElement.style.getPropertyValue("--message-island-top")).toBe("");
+    const stage = document.querySelector<HTMLElement>('[data-slot="dialog-viewport"]')!;
+    expect(stage.getBoundingClientRect().bottom).toBeCloseTo(window.innerHeight, 0);
+  });
+
+  it("follows a centred composer that moves without resizing", async () => {
+    const column = document.createElement("div");
+    column.style.cssText =
+      "position:fixed;left:0;top:0;width:800px;height:600px;display:flex;flex-direction:column;justify-content:center";
+    const above = document.createElement("div");
+    above.style.height = "40px";
+    const block = document.createElement("div");
+    block.style.cssText = "width:520px;height:100px";
+    // Like the landing: a content-sized stack centred in the column, heading above the block.
+    const stack = document.createElement("div");
+    stack.append(above, block);
+    column.append(stack);
+    document.body.append(column);
+    cleanups.push(() => column.remove());
+    cleanups.push(registerMainColumnElement(column));
+    block.innerHTML = `<div data-chat-composer-surface="" class="chat-composer-surface" style="width:520px;height:100px"></div>`;
+    cleanups.push(registerComposerElement(block, { centred: true }));
+    addIslandMessage("Saved");
+    await nextFrames();
+    const before = islandViewport().getBoundingClientRect().bottom;
+    above.style.height = "200px";
+    await nextFrames();
+    await nextFrames();
+    const card = block.getBoundingClientRect();
+    expect(islandViewport().getBoundingClientRect().bottom).toBeCloseTo(card.top - 8, 0);
+    expect(islandViewport().getBoundingClientRect().bottom).not.toBeCloseTo(before, 0);
+  });
+});
