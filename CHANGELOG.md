@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.1.6 — 2026-12-18
+
+macOS builds are signed and notarized. Windows builds are not signed yet.
+
+### Changed
+
+- Thread rows keep only Done when you hover them (project list, Recent and threads on other computers). Pin, rename and archive are in the row's right-click menu. A project row no longer shows a pin on hover; a pinned project still shows its pin.
+- The open thread row has a brighter fill and a medium-weight title, so it stands out from the sidebar.
+- Sidebar hover cards open after a short pause instead of the instant the pointer lands.
+
+### Fixed
+
+- The folder list in the New project picker no longer squashes its rows once it needs to scroll, and its icons, search field and hints follow the approved design.
+
 ## 0.1.5 — 2026-12-18
 
 macOS builds are signed and notarized. Windows builds are not signed yet.
