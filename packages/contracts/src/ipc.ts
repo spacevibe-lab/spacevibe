@@ -479,6 +479,11 @@ import type {
   StatsGetUsageAnalyticsInput,
   StatsGetUsageAnalyticsResult,
 } from "./stats";
+import type {
+  StatsGetAttentionInput,
+  StatsGetAttentionResult,
+  StatsRecordAttentionInput,
+} from "./attention";
 import type { BrowserAnnotationMethods } from "./browserAnnotations";
 import {
   type KeybindingCommand,
@@ -1527,6 +1532,8 @@ export interface NativeApi {
     getUsageAnalytics: (
       input: StatsGetUsageAnalyticsInput,
     ) => Promise<StatsGetUsageAnalyticsResult>;
+    recordAttention: (input: StatsRecordAttentionInput) => Promise<void>;
+    getAttention: (input: StatsGetAttentionInput) => Promise<StatsGetAttentionResult>;
   };
   provider: {
     getComposerCapabilities: (
