@@ -36,7 +36,7 @@ const PAUSE_DETAIL_BY_REASON: Record<QueuedComposerPauseReason, string> = {
 
 const PAUSE_ACTION_CLASS_NAME = cn(COMPOSER_INLINE_ACTION_PILL_CLASS_NAME, "text-ui-sm");
 
-function QueuedComposerPausedNotice({
+export function QueuedComposerPausedNotice({
   pause,
   onResume,
   onEdit,

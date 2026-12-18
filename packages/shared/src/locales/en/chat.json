@@ -1185,5 +1185,14 @@
   "outcome_running_fetch": "Fetching",
   "outcome_running_agent": "Asking a subagent",
   "outcome_running_tool": "Calling",
-  "diff_newFileTag": "New"
+  "diff_newFileTag": "New",
+  "composerDock_status": "Status",
+  "composerDock_tasks": "Tasks",
+  "composerDock_agents": "Agents",
+  "composerDock_queue": "Queue",
+  "composerDock_review": "Review",
+  "composerDock_expand": "Show details",
+  "composerDock_collapse": "Hide details",
+  "composerDock_openAgents": "Open agents list",
+  "composerDock_stopAgent": "Stop agent"
 }

@@ -335,7 +335,6 @@ import { ChatSurfaceHeader } from "./chat/ChatSurfaceHeader";
 import { useAsyncUserInputResponse } from "./chat/useAsyncUserInputResponse";
 import { BackgroundTaskStopContext } from "./chat/BackgroundTaskRow";
 import { ChatTranscriptPane } from "./chat/ChatTranscriptPane";
-import { ComposerActiveTaskListCard } from "./chat/ComposerActiveTaskListCard";
 import { ComposerBranchMismatchBanner } from "./chat/ComposerBranchMismatchBanner";
 import { ComposerCapsuleRow } from "./chat/ComposerCapsule";
 import { ComposerColumnFrame } from "./chat/ComposerColumnFrame";
@@ -359,7 +358,6 @@ import {
 } from "./chat/ComposerUsageLimitCapsules";
 import { ComposerInputBanners } from "./chat/ComposerInputBanners";
 import { ComposerTransportNotice } from "./chat/ComposerTransportNotice";
-import { ComposerLiveChangesHeader } from "./chat/ComposerLiveChangesHeader";
 import {
   ComposerLocalDirectoryMenu,
   type ComposerLocalDirectoryMenuHandle,
@@ -374,14 +372,13 @@ import { ThreadTerminalStrip } from "./chat/ThreadTerminalStrip";
 import { isThreadTerminalSurfaceFocused } from "../lib/terminalFocus";
 import { HubPendingApprovals } from "./chat/group/HubPendingApprovals";
 import { ComposerDelegatedThreadsCapsule } from "./chat/ComposerDelegatedThreadsCapsule";
-import { ComposerRunningAgentsCapsule } from "./chat/ComposerRunningAgentsCapsule";
 import {
   ComposerClaudeCacheReviewPanel,
   isClaudeCacheReviewPanelVisible,
   type ClaudeCacheReviewDecision,
 } from "./chat/ComposerClaudeCacheReviewPanel";
 import { ComposerPendingUserInputPanel } from "./chat/ComposerPendingUserInputPanel";
-import { ComposerQueuedHeader } from "./chat/ComposerQueuedHeader";
+import { ComposerStatusDock } from "./chat/ComposerStatusDock";
 import {
   COMPUTER_CONTROL_HINT_EFFORT,
   shouldShowComputerControlEffortHint,
@@ -5772,6 +5769,15 @@ export default function ChatView({
     }
     onOpenTurnDiff(activeTurnLiveDiffState.turnId);
   }, [activeTurnLiveDiffState.turnId, onOpenTurnDiff]);
+  const onOpenComposerLiveChangesFile = useCallback(
+    (filePath: string) => {
+      if (!activeTurnLiveDiffState.turnId) {
+        return;
+      }
+      onOpenTurnDiff(activeTurnLiveDiffState.turnId, filePath);
+    },
+    [activeTurnLiveDiffState.turnId, onOpenTurnDiff],
+  );
   const onNavigateToThread = useCallback(
     (nextThreadId: ThreadId) =>
       navigate({
@@ -6579,8 +6585,8 @@ export default function ChatView({
           {/* A bare wrapper keeps the normal-flow panels' -mb-px seam onto the input shell
                 via margin collapse. */}
           <div>
-            {/* Activity above the input floats as capsules; only queued follow-ups keep
-                the stacked rail fused onto the input. */}
+            {/* Activity not yet in the composer dock floats above the input as capsules;
+                tasks, changes, agents and queued follow-ups live in the dock. */}
             <ComposerCapsuleRow>
               <ComposerTransportNotice />
               <ComposerUsageLimitCapsules
@@ -6592,23 +6598,6 @@ export default function ChatView({
                 onDismissWarning={dismissActiveRateLimitBanner}
                 onCancelRecovery={onInterruptFromStopControl}
               />
-              {showComposerLiveChangesHeader ? (
-                <ComposerLiveChangesHeader
-                  fileCount={activeTurnLiveDiffState.fileCount}
-                  additions={activeTurnLiveDiffState.additions}
-                  deletions={activeTurnLiveDiffState.deletions}
-                  onReview={
-                    activeTurnLiveDiffState.turnId ? onReviewComposerLiveChanges : undefined
-                  }
-                />
-              ) : null}
-              {activeTaskList && showComposerActiveTaskListCard ? (
-                <ComposerActiveTaskListCard
-                  activeTaskList={activeTaskList}
-                  backgroundTaskCount={composerBackgroundTaskCount}
-                  onOpenSidebar={() => setPlanSidebarOpen(true)}
-                />
-              ) : null}
               {workflowRunState ? (
                 <WorkflowRunCapsule
                   workflowRun={workflowRunState}
@@ -6630,12 +6619,6 @@ export default function ChatView({
                     await setThreadGoalPaused(paused);
                   }}
                   onClear={clearThreadGoal}
-                />
-              ) : null}
-              {runningAgents.count > 0 ? (
-                <ComposerRunningAgentsCapsule
-                  count={runningAgents.count}
-                  onShow={onShowRunningAgents}
                 />
               ) : null}
               {isServerThread ? (
@@ -6679,17 +6662,6 @@ export default function ChatView({
             {isSidechatExpired ? (
               <ExpiredSidechatNotice onStartNew={startReplacementSidechat} />
             ) : null}
-            <ComposerQueuedHeader
-              queuedTurns={queuedComposerTurns}
-              onSteer={onSteerQueuedComposerTurn}
-              onRemove={removeQueuedComposerTurn}
-              onEdit={onEditQueuedComposerTurn}
-              pause={queuePause}
-              onResume={onResumeQueuedComposerTurns}
-              resumeDisabled={activeThread?.usageLimitRecovery != null}
-              onEditPaused={onEditPausedQueuedComposerTurn}
-              cwd={threadWorkspaceCwd ?? undefined}
-            />
             {settledThreadBranchMismatch ? (
               <div className="pb-2">
                 <ComposerBranchMismatchBanner {...settledThreadBranchMismatch} />
@@ -6804,6 +6776,55 @@ export default function ChatView({
                 composerOverlayOpen && !isComposerApprovalState && "overflow-visible",
               )}
             >
+              <ComposerStatusDock
+                tasks={
+                  activeTaskList && showComposerActiveTaskListCard
+                    ? {
+                        list: activeTaskList,
+                        backgroundTaskCount: composerBackgroundTaskCount,
+                        onOpenSidebar: () => setPlanSidebarOpen(true),
+                      }
+                    : null
+                }
+                changes={
+                  showComposerLiveChangesHeader
+                    ? {
+                        files: activeTurnLiveDiffState.files,
+                        fileCount: activeTurnLiveDiffState.fileCount,
+                        onReview: activeTurnLiveDiffState.turnId
+                          ? onReviewComposerLiveChanges
+                          : undefined,
+                        onOpenFile: activeTurnLiveDiffState.turnId
+                          ? onOpenComposerLiveChangesFile
+                          : undefined,
+                      }
+                    : null
+                }
+                agents={
+                  activeThreadId && runningAgents.count > 0
+                    ? {
+                        hostThreadId: activeThreadId,
+                        count: runningAgents.count,
+                        onShow: onShowRunningAgents,
+                      }
+                    : null
+                }
+                queue={
+                  queuedComposerTurns.length > 0
+                    ? {
+                        turns: queuedComposerTurns,
+                        onSteer: onSteerQueuedComposerTurn,
+                        onRemove: removeQueuedComposerTurn,
+                        onEdit: onEditQueuedComposerTurn,
+                        pause: queuePause,
+                        onResume: onResumeQueuedComposerTurns,
+                        resumeDisabled: activeThread?.usageLimitRecovery != null,
+                        onEditPaused: onEditPausedQueuedComposerTurn,
+                        cwd: threadWorkspaceCwd ?? undefined,
+                      }
+                    : null
+                }
+              />
               <ComposerInputBanners
                 roundedTopReset={false}
                 planFollowUp={

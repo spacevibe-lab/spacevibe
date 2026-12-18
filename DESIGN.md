@@ -546,7 +546,7 @@ The dark column of the first five roles shipped (Color Palette, Workspace roles)
 
 ### Composer Dock
 
-Approved by the owner on 2026-12-18 from Stitch mocks; not built. It replaces the floating capsule row and the separate panels above the composer (`ComposerCapsule.tsx`), and is SpaceVibe's signature for quick looks.
+Approved by the owner on 2026-12-18 from Stitch mocks. Built so far: the frame (`ComposerDock.tsx`) and the status tabs (`ComposerStatusDock.tsx`); needs-you, notices and the project picker still use their old surfaces. It replaces the floating capsule row and the separate panels above the composer (`ComposerCapsule.tsx`), and is SpaceVibe's signature for quick looks.
 
 **The Dock Rule.** What is about the message you are about to send, or about what the agent is doing now, opens in the dock. Anything else keeps its surface:
 
@@ -563,7 +563,7 @@ Approved by the owner on 2026-12-18 from Stitch mocks; not built. It replaces th
 - **One at a time.** Needs you (approval, then question, then usage limit, then cache review) opens on its own and takes the whole dock; otherwise the status tabs show. A notice is one dismissible line at the top of the dock.
 - **Search stays out.** ⌘K and ⌘P never open in the dock. Why: search needs room for many rows of results, and the dock shares its height with the input (owner, 2026-12-18).
 - **Goal and Workflow.** One fixed line above the tabs, not tabs: they hold for the whole thread, so they stay visible whichever tab is open (owner, 2026-12-18).
-- **Status tabs.** A tab shows only while it has content. The selected tab sits on the open-item fill; the header's right side shows the tab's count (`1/3`, `2`) and the open-in-sidebar button. Collapsed, the dock is one row: the running task with its count, then the other tabs' counts.
+- **Status tabs.** A tab shows only while it has content. The selected tab sits on the open-item fill; the header's right side shows the tab's count (`1/3`, `2`) and the open-in-sidebar button. Collapsed, the dock is one row: the running task with its count, then the other tabs' counts. The dock opens collapsed and agent activity (new tasks, changes, agents) never expands it; the reader expands it from that row and collapses it with the chevron at the header's right end. Queuing a message is the reader's own action, so it expands the dock on the Queue tab, and a dock that opens with queued messages (back on a thread with a queue) starts there. With a single tab the header shows its name instead of a tab strip. Changes shows Review in place of the count, and a file row opens that file's diff. Rows are 32px and scroll inside the dock past 384px.
 - **Task rows.** Status is the glyph alone: a muted check for done, the working colour spinner for running, a hollow circle for pending. No step numbers, no strikethrough, no status words, no square checkboxes (the agent sets the state, not the user). The running row is 500 weight on the open-item fill.
 - **Colour.** The accent marks only the primary action, the selected option and focus; "Recommended" and the running state do not take it. Send stays neutral while the input is empty.
 - **Scroll.** Opening, growing or closing the dock follows the transcript rules: a reader at the bottom stays there, a reader scrolled up is not pulled down.

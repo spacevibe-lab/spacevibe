@@ -42,6 +42,7 @@ import {
   LucideChevronRight,
   LucideChevronUp,
   LucideChevronsUpDown,
+  LucideCircle,
   LucideCircleAlert,
   LucideCircleArrowUp,
   LucideCircleCheck,
@@ -284,6 +285,7 @@ export const ChevronLeftIcon: LucideIcon = LucideChevronLeft;
 export const ChevronRightIcon: LucideIcon = LucideChevronRight;
 export const ChevronUpIcon: LucideIcon = LucideChevronUp;
 export const ChevronsUpDownIcon: LucideIcon = LucideChevronsUpDown;
+export const CircleIcon: LucideIcon = LucideCircle;
 export const CircleAlertIcon: LucideIcon = LucideCircleAlert;
 export const OctagonAlertIcon: LucideIcon = LucideOctagonAlert;
 export const CircleCheckIcon: LucideIcon = LucideCircleCheck;

@@ -16888,11 +16888,11 @@ describe("ChatView transcript geometry (full app)", () => {
       await expect
         .element(page.getByTestId("composer-editor"))
         .toHaveAttribute("contenteditable", "false");
-      const capsule = await waitForElement(
-        () => document.querySelector<HTMLElement>('[data-testid="running-agents-capsule"]'),
+      const dockRow = await waitForElement(
+        () => document.querySelector<HTMLElement>('[data-testid="composer-status-dock-collapsed"]'),
         "Nested agents must remain visible while their root runtime is alive.",
       );
-      expect(capsule.textContent).toContain("2 agents running");
+      expect(dockRow.textContent).toBe("Agents2");
       // Once its own tasks finish, the child-shell fallback still sees only the nested worker.
       useStore.getState().syncServerReadModel({
         ...fixture.snapshot,
@@ -16917,14 +16917,14 @@ describe("ChatView transcript geometry (full app)", () => {
         ),
       });
       await expect
-        .element(page.getByTestId("running-agents-capsule"))
-        .toHaveTextContent("1 agent running");
+        .element(page.getByTestId("composer-status-dock-collapsed"))
+        .toHaveTextContent(/^Agents1$/);
     } finally {
       await mounted.cleanup();
     }
   });
 
-  it("keeps the final transcript row clear of the composer capsules", async () => {
+  it("keeps the final transcript row clear of the composer dock", async () => {
     const mounted = await mountChatView({
       viewport: DEFAULT_VIEWPORT,
       snapshot: createSnapshotWithTallComposerStack(),
@@ -16933,18 +16933,14 @@ describe("ChatView transcript geometry (full app)", () => {
     const maxFixedClearancePx = 128;
 
     try {
-      const changesCapsule = await waitForElement(
-        () => document.querySelector<HTMLElement>('[data-testid="composer-live-changes"]'),
-        "Unable to find the live changes capsule.",
+      const dockRow = await waitForElement(
+        () => document.querySelector<HTMLElement>('[data-testid="composer-status-dock-collapsed"]'),
+        "Unable to find the collapsed composer dock.",
       );
-      const taskCapsule = await waitForElement(
-        () => document.querySelector<HTMLElement>('[data-testid="active-task-list-capsule"]'),
-        "Unable to find the task-list capsule.",
-      );
-      // Activity collapses into capsules in one capsule row instead of a stack of panels.
-      const capsuleRow = taskCapsule.closest("[data-composer-capsule-row]");
-      expect(capsuleRow).not.toBeNull();
-      expect(changesCapsule.closest("[data-composer-capsule-row]")).toBe(capsuleRow);
+      // Tasks and changes share one dock inside the composer card, collapsed to one row.
+      expect(dockRow.closest("[data-chat-composer-surface]")).not.toBeNull();
+      expect(dockRow.textContent).toContain("Changes");
+      const composerSurface = dockRow.closest<HTMLElement>("[data-chat-composer-surface]")!;
 
       const scrollContainer = await waitForElement(
         () => document.querySelector<HTMLElement>("[data-chat-scroll-container='true']"),
@@ -16964,15 +16960,13 @@ describe("ChatView transcript geometry (full app)", () => {
             ? row
             : latest;
         }, null);
-        const capsuleRow = taskCapsule.closest<HTMLElement>("[data-composer-capsule-row]");
         expect(
           finalTranscriptRow,
           "Unable to find the final rendered transcript row.",
         ).toBeTruthy();
-        expect(capsuleRow, "Unable to find the composer capsule row.").toBeTruthy();
         return {
           gapPx:
-            capsuleRow!.getBoundingClientRect().top -
+            composerSurface.getBoundingClientRect().top -
             finalTranscriptRow!.getBoundingClientRect().bottom,
           distanceFromBottomPx: getScrollContainerDistanceFromBottom(scrollContainer),
         };
@@ -17001,45 +16995,41 @@ describe("ChatView transcript geometry (full app)", () => {
         return measured;
       };
 
-      const closed = await waitForBoundedGap("capsules");
-      const scrollTopBeforeOpen = scrollContainer.scrollTop;
+      await waitForBoundedGap("collapsed dock");
 
-      // The full task list opens in a popover over the transcript, so it never moves the reader.
-      taskCapsule.click();
+      // Expanding grows the composer card; a reader at the bottom stays there, unobscured.
+      dockRow.click();
       await waitForElement(
-        () => document.querySelector<HTMLElement>('[data-testid="active-task-list-card"]'),
-        "Unable to find the task-list popover.",
+        () => document.querySelector<HTMLElement>('[data-testid="composer-dock-task-rows"]'),
+        "Unable to find the dock's task rows.",
       );
-      expect(document.body.textContent).toContain("1 out of 3 tasks completed");
-      const opened = await waitForBoundedGap("task list open");
-      expect(Math.abs(opened.gapPx - closed.gapPx)).toBeLessThanOrEqual(1);
-      expect(Math.abs(scrollContainer.scrollTop - scrollTopBeforeOpen)).toBeLessThanOrEqual(1);
+      await waitForBoundedGap("expanded dock");
     } finally {
       await mounted.cleanup();
     }
   });
 
-  it("shows active turn plans as a task capsule that opens the full list", async () => {
+  it("shows active turn plans in the composer dock's Tasks tab", async () => {
     const mounted = await mountChatView({
       viewport: DEFAULT_VIEWPORT,
       snapshot: createSnapshotWithActiveInlinePlan(),
     });
 
     try {
-      const taskCapsule = await waitForElement(
-        () => document.querySelector<HTMLElement>('[data-testid="active-task-list-capsule"]'),
-        "Unable to find the task-list capsule.",
+      const dockRow = await waitForElement(
+        () => document.querySelector<HTMLElement>('[data-testid="composer-status-dock-collapsed"]'),
+        "Unable to find the collapsed composer dock.",
       );
-      expect(taskCapsule.textContent).toContain("1/3 tasks");
-      await expect
-        .element(page.getByTestId("running-agents-capsule"))
-        .toHaveTextContent("1 agent running");
+      // Collapsed: the running task with its count, then the other tabs' counts.
+      expect(dockRow.textContent).toBe("Inspecting ChatView boundariesAgents 11/3");
 
-      taskCapsule.click();
+      dockRow.click();
       await vi.waitFor(
         () => {
-          expect(document.body.textContent).toContain("1 out of 3 tasks completed");
-          expect(document.body.textContent).toContain("Inspecting ChatView boundaries");
+          const rows = document.querySelector('[data-testid="composer-dock-task-rows"]');
+          expect(rows?.querySelector('[data-status="inProgress"]')?.textContent).toBe(
+            "Inspecting ChatView boundaries",
+          );
           expect(document.body.textContent).toContain("Patch the shared checklist receiver");
           expect(document.body.textContent).toContain("1 background agent");
         },
@@ -17047,8 +17037,8 @@ describe("ChatView transcript geometry (full app)", () => {
       );
 
       const openPlanButton = await waitForElement(
-        () => document.querySelector<HTMLButtonElement>('button[title="Open tasks sidebar"]'),
-        "Unable to find the task popover sidebar button.",
+        () => document.querySelector<HTMLButtonElement>('button[aria-label="Open tasks sidebar"]'),
+        "Unable to find the dock's open-in-sidebar button.",
       );
       openPlanButton.click();
 
@@ -17068,7 +17058,9 @@ describe("ChatView transcript geometry (full app)", () => {
       await vi.waitFor(
         () => {
           expect(document.body.textContent).toContain("Finished the investigation.");
-          expect(document.querySelector('[data-testid="active-task-list-capsule"]')).toBeNull();
+          expect(
+            document.querySelector('[data-testid="composer-status-dock-collapsed"]'),
+          ).toBeNull();
           expect(document.body.textContent).not.toContain("1 background agent");
         },
         { timeout: 8_000, interval: 16 },

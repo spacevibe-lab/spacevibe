@@ -761,6 +761,12 @@ export function resolveActiveTurnLiveDiffState(input: {
   additions: number;
   deletions: number;
   hasChanges: boolean;
+  /** Per-file rows for the composer dock's Changes tab; work-log paths carry no stats. */
+  files: ReadonlyArray<{
+    path: string;
+    additions?: number | undefined;
+    deletions?: number | undefined;
+  }>;
 } {
   const summary = input.latestTurnId
     ? (input.turnDiffSummaries.find((entry) => entry.turnId === input.latestTurnId) ?? null)
@@ -773,6 +779,7 @@ export function resolveActiveTurnLiveDiffState(input: {
       additions: files.reduce((total, file) => total + (file.additions ?? 0), 0),
       deletions: files.reduce((total, file) => total + (file.deletions ?? 0), 0),
       hasChanges: true,
+      files,
     };
   }
   if (summary) {
@@ -782,6 +789,7 @@ export function resolveActiveTurnLiveDiffState(input: {
       additions: 0,
       deletions: 0,
       hasChanges: false,
+      files: [],
     };
   }
 
@@ -808,6 +816,7 @@ export function resolveActiveTurnLiveDiffState(input: {
       additions: 0,
       deletions: 0,
       hasChanges: true,
+      files: [...workLogFilePaths].map((path) => ({ path })),
     };
   }
 
@@ -817,6 +826,7 @@ export function resolveActiveTurnLiveDiffState(input: {
     additions: 0,
     deletions: 0,
     hasChanges: false,
+    files: [],
   };
 }
 

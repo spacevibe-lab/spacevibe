@@ -1484,6 +1484,10 @@ describe("resolveActiveTurnLiveDiffState", () => {
       additions: 5,
       deletions: 1,
       hasChanges: true,
+      files: [
+        { path: "src/a.ts", additions: 2, deletions: 1 },
+        { path: "src/b.ts", additions: 3, deletions: 0 },
+      ],
     });
   });
 
@@ -1505,6 +1509,7 @@ describe("resolveActiveTurnLiveDiffState", () => {
       additions: 0,
       deletions: 0,
       hasChanges: false,
+      files: [],
     });
   });
 
@@ -1535,6 +1540,7 @@ describe("resolveActiveTurnLiveDiffState", () => {
       additions: 0,
       deletions: 0,
       hasChanges: false,
+      files: [],
     });
   });
 
@@ -1563,6 +1569,7 @@ describe("resolveActiveTurnLiveDiffState", () => {
       additions: 0,
       deletions: 0,
       hasChanges: true,
+      files: [{ path: "src/a.ts" }, { path: "src/b.ts" }],
     });
   });
 
@@ -1581,6 +1588,7 @@ describe("resolveActiveTurnLiveDiffState", () => {
       additions: 0,
       deletions: 0,
       hasChanges: true,
+      files: [],
     });
   });
 });
