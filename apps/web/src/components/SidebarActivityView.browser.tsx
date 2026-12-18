@@ -100,8 +100,6 @@ function renderActivity(input: {
     pr: OrchestrationThreadPullRequest,
   ) => void;
   onSetThreadSettled?: (threadId: ThreadId, settled: boolean) => void;
-  onToggleThreadPinned?: (threadId: ThreadId) => void;
-  onArchiveThread?: (threadId: ThreadId) => void;
   onReturnSnoozedThread?: (threadId: ThreadId) => void;
   onMarkThreadRead?: (threadId: ThreadId, completedAt?: string) => void;
   onRenameThread?: (threadId: ThreadId) => void;
@@ -136,8 +134,6 @@ function ActivityHarness(input: Parameters<typeof renderActivity>[0]) {
       onOpenThreadPullRequest={input.onOpenThreadPullRequest ?? (() => {})}
       onSetThreadSettled={input.onSetThreadSettled ?? (() => {})}
       onReturnSnoozedThread={input.onReturnSnoozedThread ?? (() => {})}
-      onToggleThreadPinned={input.onToggleThreadPinned ?? (() => {})}
-      onArchiveThread={input.onArchiveThread ?? (() => {})}
       onMarkThreadRead={input.onMarkThreadRead ?? (() => {})}
       onRenameThread={input.onRenameThread ?? (() => {})}
       onThreadRenamePointerUp={input.onThreadRenamePointerUp ?? (() => {})}

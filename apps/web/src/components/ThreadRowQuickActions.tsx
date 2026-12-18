@@ -34,8 +34,9 @@ export function ThreadRowQuickActions({
   disabled?: boolean;
   archiveDisabled?: boolean;
   toneClassName?: string;
-  onTogglePinned: () => void;
-  onArchive: () => void;
+  /** Omit to leave pin and archive to the row's context menu; only done stays inline. */
+  onTogglePinned?: () => void;
+  onArchive?: () => void;
   onDone: () => void;
 }) {
   const { t } = useTranslation();
@@ -51,22 +52,26 @@ export function ThreadRowQuickActions({
       onDoubleClick={stopActivation}
       onPointerUp={(event) => event.stopPropagation()}
     >
-      <ThreadPinToggleButton
-        pinned={isPinned}
-        presentation="inline"
-        disabled={disabled}
-        toneClassName={toneClassName}
-        onToggle={(event) => {
-          stopActivation(event);
-          onTogglePinned();
-        }}
-      />
-      <ThreadArchiveActionButton
-        threadId={threadId}
-        disabled={disabled || archiveDisabled}
-        toneClassName={toneClassName}
-        onArchive={onArchive}
-      />
+      {onTogglePinned ? (
+        <ThreadPinToggleButton
+          pinned={isPinned}
+          presentation="inline"
+          disabled={disabled}
+          toneClassName={toneClassName}
+          onToggle={(event) => {
+            stopActivation(event);
+            onTogglePinned();
+          }}
+        />
+      ) : null}
+      {onArchive ? (
+        <ThreadArchiveActionButton
+          threadId={threadId}
+          disabled={disabled || archiveDisabled}
+          toneClassName={toneClassName}
+          onArchive={onArchive}
+        />
+      ) : null}
       <SidebarIconButton
         icon={isSnoozed || isSettled ? Undo2Icon : CircleCheckIcon}
         label={doneLabel}

@@ -223,7 +223,7 @@ const SPACEVIBE_PRESET_BORDER_ALPHA = 0.1;
 const WORKSPACE_REDESIGN_DARK_TONES = {
   ring: "#262629",
   rowHover: "#222225",
-  openItem: "#2c2c2f",
+  openItem: "#38383c",
   terminal: "#171719",
   mutedText: "#939393",
 } as const;

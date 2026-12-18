@@ -860,9 +860,9 @@ describe("workspace redesign tokens", () => {
     expect(variables["--color-text-secondary"]).toBe("#939393");
     expect(variables["--color-background-button-secondary-hover"]).toBe("#222225");
     expect(variables["--sidebar-accent"]).toBe("#222225");
-    expect(variables["--sidebar-selected"]).toBe("#2c2c2f");
+    expect(variables["--sidebar-selected"]).toBe("#38383c");
     expect(variables["--row-hover"]).toBe("#222225");
-    expect(variables["--open-item"]).toBe("#2c2c2f");
+    expect(variables["--open-item"]).toBe("#38383c");
     expect(variables["--terminal-surface"]).toBe("#171719");
   });
 

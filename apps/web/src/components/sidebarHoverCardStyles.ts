@@ -41,14 +41,14 @@ export const SIDEBAR_HOVER_CARD_SURFACE_CLASS_NAME = `${APP_TOOLTIP_SURFACE_CLAS
 /**
  * Open/close timing spread onto BOTH cards' triggers. In Base UI v1.5 `delay`/
  * `closeDelay` live on the trigger (Tooltip.Trigger and PreviewCard.Trigger), NOT
- * the root — passing them to the root is silently ignored. `delay: 0` surfaces the
- * card the instant the pointer lands; `closeDelay: 0` dismisses it the instant the
+ * the root — passing them to the root is silently ignored. `delay: 600` keeps the
+ * card from flashing while the pointer only passes over rows; `closeDelay: 0` dismisses it the instant the
  * pointer leaves, matching the tooltip's natural snappy close. The project card's
  * controls stay reachable while dismissing via PreviewCard's hoverable safe area
  * (the trigger/popup overlap from the negative side offset leaves no gap to cross).
  */
 export const SIDEBAR_HOVER_CARD_TRIGGER_PROPS = {
-  delay: 0,
+  delay: 600,
   closeDelay: 0,
 } as const;
 
