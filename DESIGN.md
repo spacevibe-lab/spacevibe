@@ -183,7 +183,7 @@ Role tokens for the workspace chrome. In the dark SpaceVibe preset they take the
 | Role                                                                     | Dark (SpaceVibe preset)                                                | Replaces                                  |
 | ------------------------------------------------------------------------ | ---------------------------------------------------------------------- | ----------------------------------------- |
 | Row hover (`--row-hover`)                                                | #222225                                                                | The current hover fill                    |
-| Open item (`--open-item`): open thread row, open page's icon, active tab | #2c2c2f                                                                | The accent bar on the selected thread row |
+| Open item (`--open-item`): open thread row, open page's icon, active tab | #38383c                                                                | The accent bar on the selected thread row |
 | Ring (`--border`)                                                        | #262629                                                                | The hairline                              |
 | Muted text (`muted-foreground`)                                          | #939393                                                                | The neutral-500 mix                       |
 | Terminal (`--terminal-surface`): the terminal strip                      | #171719 (light preset #f1f1f3; other packs mix 3% ink into the window) | New                                       |
