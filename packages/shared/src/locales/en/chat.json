@@ -448,6 +448,7 @@
   "dock_agents": "Agents",
   "dock_hideActivity": "Hide thread activity",
   "dock_openAgents": "Open agents beside the chat",
+  "dock_queue": "Queue",
   "dock_showActivity": "Show thread activity",
   "pressBrowserKeys": "Press browser keys",
   "preview": "Preview {{value0}}",

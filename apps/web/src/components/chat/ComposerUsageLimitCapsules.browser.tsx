@@ -24,7 +24,7 @@ vi.mock("~/nativeApi", async (importOriginal) => ({
 
 import { ComposerCapsuleRow } from "./ComposerCapsule";
 import { ComposerColumnFrame } from "./ComposerColumnFrame";
-import { ComposerQueuedHeader } from "./ComposerQueuedHeader";
+import { ComposerQueuedRows, QueuedComposerPausedNotice } from "./ComposerQueuedHeader";
 import {
   ComposerUsageLimitCapsules,
   ComposerUsageLimitCard,
@@ -254,15 +254,18 @@ it("keeps queued follow-ups editable while disabling Resume and Steer during a h
   const recovery = makeUsageLimitRecovery();
   await render(
     <ComposerColumnFrame>
-      <ComposerQueuedHeader
-        queuedTurns={[makeQueuedTurn("held-draft")]}
+      <QueuedComposerPausedNotice
         pause={{ reason: "usage-limit", turnId: recovery.turnId }}
         onResume={vi.fn()}
-        onEditPaused={vi.fn()}
+        onEdit={vi.fn()}
+        resumeDisabled
+      />
+      <ComposerQueuedRows
+        queuedTurns={[makeQueuedTurn("held-draft")]}
         onSteer={vi.fn()}
         onEdit={vi.fn()}
         onRemove={vi.fn()}
-        resumeDisabled
+        steerDisabled
       />
     </ComposerColumnFrame>,
   );

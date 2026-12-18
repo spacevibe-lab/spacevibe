@@ -384,7 +384,7 @@ import {
   type ClaudeCacheReviewDecision,
 } from "./chat/ComposerClaudeCacheReviewPanel";
 import { ComposerPendingUserInputPanel } from "./chat/ComposerPendingUserInputPanel";
-import { ComposerQueuedHeader } from "./chat/ComposerQueuedHeader";
+import { QueuedComposerPausedNotice } from "./chat/ComposerQueuedHeader";
 import {
   COMPUTER_CONTROL_HINT_EFFORT,
   shouldShowComputerControlEffortHint,
@@ -6541,6 +6541,8 @@ export default function ChatView({
   const composerBackgroundTaskCount = workflowRunState
     ? countTaskIdsOutside(activeBackgroundTasks?.taskIds, workflowRunState.taskIds)
     : (activeBackgroundTasks?.activeCount ?? 0);
+  // The computer owns a usage-limit wait; neither Resume nor Steer may bypass its deadline.
+  const queueResumeDisabled = activeThread?.usageLimitRecovery != null;
   const composerDockStatus: ComposerDockStatusProps = {
     tasks:
       activeTaskList && showComposerActiveTaskListCard
@@ -6563,8 +6565,25 @@ export default function ChatView({
       runningAgents.count > 0 && activeThreadId
         ? { count: runningAgents.count, threadId: activeThreadId, onShow: onShowRunningAgents }
         : null,
+    queue:
+      queuedComposerTurns.length > 0
+        ? {
+            queuedTurns: queuedComposerTurns,
+            onSteer: onSteerQueuedComposerTurn,
+            onRemove: removeQueuedComposerTurn,
+            onEdit: onEditQueuedComposerTurn,
+            steerDisabled: queueResumeDisabled,
+            cwd: threadWorkspaceCwd ?? undefined,
+          }
+        : null,
   };
-  const composerDockOpen = composerDockStatusHasContent(composerDockStatus);
+  const showComposerGoal = activeThreadGoalText.length > 0 && Boolean(activeThread);
+  const showQueuePausedNotice = queuePause != null && queuedComposerTurns.length > 0;
+  const composerDockOpen =
+    composerDockStatusHasContent(composerDockStatus) ||
+    showQueuePausedNotice ||
+    workflowRunState != null ||
+    showComposerGoal;
 
   const composerSectionContent = shouldRenderChatPaneContent ? (
     <div
@@ -6614,8 +6633,7 @@ export default function ChatView({
           {/* A bare wrapper keeps the normal-flow panels' -mb-px seam onto the input shell
                 via margin collapse. */}
           <div>
-            {/* Activity not yet in the composer dock floats as capsules; queued follow-ups
-                keep the stacked rail fused onto the input. */}
+            {/* Activity not yet in the composer dock floats as capsules. */}
             <ComposerCapsuleRow>
               <ComposerTransportNotice />
               <ComposerUsageLimitCapsules
@@ -6627,29 +6645,6 @@ export default function ChatView({
                 onDismissWarning={dismissActiveRateLimitBanner}
                 onCancelRecovery={onInterruptFromStopControl}
               />
-              {workflowRunState ? (
-                <WorkflowRunCapsule
-                  workflowRun={workflowRunState}
-                  onOpenThread={onNavigateToThread}
-                  onStop={onStopWorkflowRun}
-                  onPause={onPauseWorkflowRun}
-                  onResume={onResumeWorkflowRun}
-                  onDismiss={onDismissWorkflowRun}
-                />
-              ) : null}
-              {activeThreadGoalText.length > 0 && activeThread ? (
-                <ComposerGoalHeader
-                  goal={activeThreadGoalText}
-                  goalStartedAt={activeThread.goalStartedAt}
-                  goalPausedAt={activeThread.goalPausedAt}
-                  canPause={isServerThread}
-                  onEdit={editThreadGoalInComposer}
-                  onSetPaused={async (paused) => {
-                    await setThreadGoalPaused(paused);
-                  }}
-                  onClear={clearThreadGoal}
-                />
-              ) : null}
               {isServerThread ? (
                 <ComposerDelegatedThreadsCapsule
                   creatorThreadId={activeThread.id}
@@ -6691,17 +6686,6 @@ export default function ChatView({
             {isSidechatExpired ? (
               <ExpiredSidechatNotice onStartNew={startReplacementSidechat} />
             ) : null}
-            <ComposerQueuedHeader
-              queuedTurns={queuedComposerTurns}
-              onSteer={onSteerQueuedComposerTurn}
-              onRemove={removeQueuedComposerTurn}
-              onEdit={onEditQueuedComposerTurn}
-              pause={queuePause}
-              onResume={onResumeQueuedComposerTurns}
-              resumeDisabled={activeThread?.usageLimitRecovery != null}
-              onEditPaused={onEditPausedQueuedComposerTurn}
-              cwd={threadWorkspaceCwd ?? undefined}
-            />
             {settledThreadBranchMismatch ? (
               <div className="pb-2">
                 <ComposerBranchMismatchBanner {...settledThreadBranchMismatch} />
@@ -6852,6 +6836,44 @@ export default function ChatView({
                 }
               />
               <ComposerDock open={composerDockOpen}>
+                {showQueuePausedNotice && queuePause ? (
+                  <QueuedComposerPausedNotice
+                    pause={queuePause}
+                    onResume={onResumeQueuedComposerTurns}
+                    onEdit={onEditPausedQueuedComposerTurn}
+                    resumeDisabled={queueResumeDisabled}
+                  />
+                ) : null}
+                {/* Goal and Workflow hold for the whole thread: one fixed line above the tabs. */}
+                {workflowRunState || showComposerGoal ? (
+                  <div className="flex min-w-0 gap-1" data-testid="composer-dock-fixed-line">
+                    {workflowRunState ? (
+                      <WorkflowRunCapsule
+                        variant="line"
+                        workflowRun={workflowRunState}
+                        onOpenThread={onNavigateToThread}
+                        onStop={onStopWorkflowRun}
+                        onPause={onPauseWorkflowRun}
+                        onResume={onResumeWorkflowRun}
+                        onDismiss={onDismissWorkflowRun}
+                      />
+                    ) : null}
+                    {showComposerGoal && activeThread ? (
+                      <ComposerGoalHeader
+                        variant="line"
+                        goal={activeThreadGoalText}
+                        goalStartedAt={activeThread.goalStartedAt}
+                        goalPausedAt={activeThread.goalPausedAt}
+                        canPause={isServerThread}
+                        onEdit={editThreadGoalInComposer}
+                        onSetPaused={async (paused) => {
+                          await setThreadGoalPaused(paused);
+                        }}
+                        onClear={clearThreadGoal}
+                      />
+                    ) : null}
+                  </div>
+                ) : null}
                 <ComposerDockStatus key={threadId} {...composerDockStatus} />
               </ComposerDock>
               <div

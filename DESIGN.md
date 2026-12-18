@@ -546,7 +546,7 @@ The dark column of the first five roles shipped (Color Palette, Workspace roles)
 
 ### Composer Dock
 
-Approved by the owner on 2026-12-18 from Stitch mocks. Built so far: the frame (`ComposerDock.tsx`) and the Tasks, Changes and Agents tabs with the collapsed row (`ComposerDockStatus.tsx`); Queue, Goal and Workflow, needs you and notices still use their old surfaces. It replaces the floating capsule row and the separate panels above the composer (`ComposerCapsule.tsx`), and is SpaceVibe's signature for quick looks.
+Approved by the owner on 2026-12-18 from Stitch mocks. Built so far: the frame (`ComposerDock.tsx`), the Tasks, Changes, Agents and Queue tabs with the collapsed row (`ComposerDockStatus.tsx`), the Goal and Workflow line, and the Queue paused notice; needs you and the other notices still use their old surfaces. Queueing a message opens the Queue tab, so Steer, Edit and Delete stay one click away. It replaces the floating capsule row and the separate panels above the composer (`ComposerCapsule.tsx`), and is SpaceVibe's signature for quick looks.
 
 **The Dock Rule.** What is about the message you are about to send, or about what the agent is doing now, opens in the dock. Anything else keeps its surface:
 

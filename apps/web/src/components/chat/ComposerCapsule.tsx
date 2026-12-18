@@ -1,10 +1,10 @@
 // FILE: ComposerCapsule.tsx
 // Purpose: Floating capsules above the composer input. Activity that used to stack as
-// w-14/15 strips (workflow, goal, tips, reconnecting) collapses into one compact pill
-// each, in a wrapping row that floats over the transcript. A capsule can act on click,
-// carry trailing actions, or open its full panel in a popover above it. Queued follow-ups
-// stay a stacked panel. Tasks, live changes and running agents moved into the composer
-// dock (ComposerDockStatus); the rest follow.
+// w-14/15 strips (tips, reconnecting, usage limits) collapses into one compact pill each,
+// in a wrapping row that floats over the transcript. A capsule can act on click, carry
+// trailing actions, or open its full panel in a popover above it; the popover's `line`
+// variant is the composer dock's Goal / Workflow line. Tasks, changes, agents and the queue
+// live in the dock (ComposerDockStatus); the rest follow.
 // Layer: Chat composer UI
 // Exports: ComposerCapsuleRow, ComposerCapsule, ComposerCapsulePopover,
 // COMPOSER_CAPSULE_ACTION_CLASS_NAME
@@ -40,6 +40,15 @@ export const COMPOSER_CAPSULE_ACTION_CLASS_NAME = cn(
 );
 
 const COMPOSER_CAPSULE_ROW_SELECTOR = "[data-composer-capsule-row]";
+
+/** The composer dock (ComposerDock): a line-variant popover spans it, as a capsule's
+ *  popover spans the capsule row. */
+const COMPOSER_DOCK_SELECTOR = "[data-composer-dock]";
+
+/** Line variant: a 32px row inside the composer dock (its fixed Goal / Workflow line)
+ *  instead of a glass pill over the transcript. */
+const COMPOSER_DOCK_LINE_CLASS_NAME =
+  "flex h-8 min-w-0 flex-1 items-center gap-2 rounded-md px-2 text-left text-ui text-foreground outline-none transition-colors hover:bg-open-item focus-visible:ring-1 focus-visible:ring-ring data-popup-open:bg-open-item";
 
 export function ComposerCapsuleRow({ children }: { children: ReactNode }) {
   return (
@@ -126,20 +135,25 @@ interface ComposerCapsulePopoverProps {
   title?: string | undefined;
   testId?: string;
   popupTestId?: string;
+  /** `line` renders the trigger as a row of the composer dock's fixed line. */
+  variant?: "capsule" | "line";
   /** The full panel. A function receives `close` for actions that hand focus back. */
   children: ReactNode | ((close: () => void) => ReactNode);
 }
 
-/** Capsule that opens its full panel in a popover above it (tasks, workflow, goal). The
- *  popover anchors to the capsule row, so it spans the composer width wherever the capsule sits. */
+/** Capsule that opens its full panel in a popover above it (workflow, goal). The popover
+ *  anchors to the capsule row (the dock for the line variant), so it spans the composer
+ *  width wherever the trigger sits. */
 export function ComposerCapsulePopover({
   icon,
   label,
   title,
   testId,
   popupTestId,
+  variant: variantProp,
   children,
 }: ComposerCapsulePopoverProps) {
+  const line = (variantProp ?? "capsule") === "line";
   const [open, setOpen] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const close = () => setOpen(false);
@@ -148,7 +162,11 @@ export function ComposerCapsulePopover({
       <PopoverTrigger
         ref={triggerRef}
         type="button"
-        className={cn(COMPOSER_CAPSULE_CLASS_NAME, COMPOSER_CAPSULE_INTERACTIVE_CLASS_NAME)}
+        className={
+          line
+            ? COMPOSER_DOCK_LINE_CLASS_NAME
+            : cn(COMPOSER_CAPSULE_CLASS_NAME, COMPOSER_CAPSULE_INTERACTIVE_CLASS_NAME)
+        }
         title={title}
         data-testid={testId}
       >
@@ -160,7 +178,9 @@ export function ComposerCapsulePopover({
         align="start"
         sideOffset={8}
         anchor={() =>
-          triggerRef.current?.closest(COMPOSER_CAPSULE_ROW_SELECTOR) ?? triggerRef.current
+          triggerRef.current?.closest(
+            line ? COMPOSER_DOCK_SELECTOR : COMPOSER_CAPSULE_ROW_SELECTOR,
+          ) ?? triggerRef.current
         }
         className="w-(--anchor-width) [&_[data-slot=popover-viewport]]:p-1"
         data-testid={popupTestId}

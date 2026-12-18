@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import { page } from "vitest/browser";
 import { render } from "vitest-browser-react";
 
+import { makeQueuedTurn } from "../../composerDraftStoreTestFixtures";
 import type { ActiveTaskListState } from "../../session-logic";
 import { ComposerDockStatus, type ComposerDockStatusProps } from "./ComposerDockStatus";
 
@@ -29,6 +30,7 @@ function props(overrides: Partial<ComposerDockStatusProps> = {}): ComposerDockSt
       onReview: () => {},
     },
     agents: null,
+    queue: null,
     ...overrides,
   };
 }
@@ -69,5 +71,34 @@ describe("ComposerDockStatus", () => {
 
     await page.getByTestId("composer-dock-tab-changes").click();
     await expect.element(page.getByTestId("composer-dock-collapsed")).toBeInTheDocument();
+  });
+
+  it("opens the Queue tab when a message is queued, and on mount with a queue", async () => {
+    const queue = (ids: string[]) => ({
+      queuedTurns: ids.map(makeQueuedTurn),
+      onSteer: () => {},
+      onRemove: () => {},
+      onEdit: () => {},
+    });
+    const screen = await render(<ComposerDockStatus {...props()} />);
+    await expect.element(page.getByTestId("composer-dock-collapsed")).toBeInTheDocument();
+
+    await screen.rerender(<ComposerDockStatus {...props({ queue: queue(["a"]) })} />);
+    await expect
+      .element(page.getByTestId("composer-dock-tab-queue"))
+      .toHaveAttribute("aria-pressed", "true");
+    await expect.element(page.getByText("queued a")).toBeInTheDocument();
+
+    // A message leaving the queue keeps whatever the reader chose.
+    await page.getByTestId("composer-dock-tab-queue").click();
+    await screen.rerender(<ComposerDockStatus {...props({ queue: queue(["a", "b"]) })} />);
+    await expect.element(page.getByText("queued b")).toBeInTheDocument();
+    await page.getByTestId("composer-dock-tab-queue").click();
+    await screen.rerender(<ComposerDockStatus {...props({ queue: queue(["b"]) })} />);
+    await expect.element(page.getByTestId("composer-dock-collapsed")).toHaveTextContent("Queue 1");
+
+    screen.unmount();
+    await render(<ComposerDockStatus {...props({ queue: queue(["c"]) })} />);
+    await expect.element(page.getByText("queued c")).toBeInTheDocument();
   });
 });
