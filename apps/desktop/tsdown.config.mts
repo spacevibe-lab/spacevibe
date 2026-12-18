@@ -70,6 +70,10 @@ export default defineConfig([
   {
     ...shared,
     entry: ["src/preload.ts"],
+    // The sandboxed preload can only require Electron, so it must carry what it imports:
+    // the confirm IPC parsers (rendererConfirm.ts) bring in Effect's Schema.
+    define: { "import.meta": "{}" },
+    inlineOnly: false,
   },
   {
     ...shared,
