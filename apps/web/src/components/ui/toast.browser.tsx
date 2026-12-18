@@ -348,6 +348,47 @@ describe("messages island", () => {
     }
   });
 
+  it("centres at the chat width in a wide column and never exceeds the column minus 32px", async () => {
+    document.documentElement.style.setProperty("--app-chat-max-width", "400px");
+    const column = document.createElement("div");
+    column.style.cssText = "position:fixed;left:200px;width:700px;top:0;height:500px";
+    document.body.append(column);
+    const unregisterColumn = registerMainColumnElement(column);
+    try {
+      addMessages("Saved");
+      await nextFrames();
+      const rect = islandViewport().getBoundingClientRect();
+      expect(rect.width).toBeCloseTo(400, 0);
+      expect(rect.left + rect.width / 2).toBeCloseTo(550, 0);
+      expect(rect.bottom).toBeCloseTo(500 - 16, 0);
+      document.documentElement.style.setProperty("--app-chat-max-width", "100%");
+      await nextFrames();
+      const full = islandViewport().getBoundingClientRect();
+      expect(full.width).toBeCloseTo(700 - 32, 0);
+      expect(full.left).toBeCloseTo(216, 0);
+    } finally {
+      document.documentElement.style.removeProperty("--app-chat-max-width");
+      unregisterColumn();
+      column.remove();
+    }
+  });
+
+  it("centres in the window at the chat width when no column is published", async () => {
+    document.documentElement.style.setProperty("--app-chat-max-width", "400px");
+    try {
+      addMessages("Saved");
+      await nextFrames();
+      const rect = islandViewport().getBoundingClientRect();
+      expect(rect.width).toBeCloseTo(400, 0);
+      expect(rect.left + rect.width / 2).toBeCloseTo(500, 0);
+      expect(rect.bottom).toBeCloseTo(700 - 16, 0);
+      expect(rect.left).toBeGreaterThanOrEqual(0);
+      expect(rect.right).toBeLessThanOrEqual(1000);
+    } finally {
+      document.documentElement.style.removeProperty("--app-chat-max-width");
+    }
+  });
+
   it("shows two messages in full and a third behind +1, newest nearest the composer", async () => {
     mountComposer();
     addMessages("First", "Second", "Third");

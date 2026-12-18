@@ -80,6 +80,8 @@ import { isMacNavigatorPlatform, randomUUID } from "../lib/utils";
 import { STARRED_MODELS_STORAGE_KEY } from "../lib/starredModels";
 import { readNativeApi } from "../nativeApi";
 import { DEFAULT_THEME_STATE, getCodeThemeSeed } from "~/theme/theme.logic";
+import { toastManager } from "./ui/toast";
+import { flushSync } from "react-dom";
 import { emitWsTransportState } from "../wsTransportEvents";
 import { dispatchKanbanDraftThread } from "../lib/kanbanDispatch";
 import {
@@ -13052,6 +13054,57 @@ describe("ChatView transcript geometry (full app)", () => {
       restoreFolderApi();
       restoreSendApi();
     }
+  });
+
+  describe("landing composer and the stage", () => {
+    const landingCard = () =>
+      document.querySelector<HTMLElement>(
+        '[data-empty-landing-composer-block="true"] .chat-composer-surface',
+      )!;
+
+    it("docks the messages island 8px above the landing composer card", async () => {
+      useComposerDraftStore.getState().setProjectDraftThreadId(PROJECT_ID, THREAD_ID);
+      const mounted = await mountChatView({
+        viewport: DEFAULT_VIEWPORT,
+        snapshot: createDraftOnlySnapshot(),
+      });
+      try {
+        await expect.element(page.getByTestId("empty-landing-heading")).toBeVisible();
+        flushSync(() => toastManager.add({ title: "Already up to date", timeout: 0 }));
+        await vi.waitFor(() => {
+          const island = document.querySelector<HTMLElement>('[data-slot="toast-viewport"]')!;
+          const card = landingCard().getBoundingClientRect();
+          const rect = island.getBoundingClientRect();
+          expect(rect.bottom).toBeCloseTo(card.top - 8, 0);
+          expect(rect.left).toBeCloseTo(card.left, 0);
+          expect(rect.width).toBeCloseTo(card.width, 0);
+        });
+      } finally {
+        await mounted.cleanup();
+      }
+    });
+
+    it("raises the palette from the landing composer", async () => {
+      useComposerDraftStore.getState().setProjectDraftThreadId(PROJECT_ID, THREAD_ID);
+      const mounted = await mountChatView({
+        viewport: DEFAULT_VIEWPORT,
+        snapshot: createDraftOnlySnapshot(),
+      });
+      try {
+        await expect.element(page.getByTestId("empty-landing-heading")).toBeVisible();
+        await page.getByRole("button", { name: /^Search/ }).click();
+        await vi.waitFor(() => {
+          const popup = document.querySelector<HTMLElement>('[data-slot="command-dialog-popup"]')!;
+          const card = landingCard().getBoundingClientRect();
+          const rect = popup.getBoundingClientRect();
+          expect(rect.bottom).toBeCloseTo(card.bottom, 0);
+          expect(rect.left).toBeCloseTo(card.left, 0);
+          expect(rect.width).toBeCloseTo(card.width, 0);
+        });
+      } finally {
+        await mounted.cleanup();
+      }
+    });
   });
 
   it("shows a rejected first send on the empty landing and restores the original draft", async () => {
