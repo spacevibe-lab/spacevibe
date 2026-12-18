@@ -11748,7 +11748,7 @@ describe("ChatView transcript geometry (full app)", () => {
       await userEvent.keyboard("{Enter}");
 
       await expect.element(page.getByText("Choose a folder…")).toBeInTheDocument();
-      await expect.element(page.getByText("Don't work in a project")).toBeInTheDocument();
+      expect(page.getByTestId("new-project-reset").elements()).toHaveLength(0);
 
       await page.getByTestId("new-project-row").filter({ hasText: "project" }).click();
       await vi.waitFor(
@@ -12192,7 +12192,7 @@ describe("ChatView transcript geometry (full app)", () => {
     }
   });
 
-  it("can detach an empty project draft back to a normal chat before first send", async () => {
+  it("offers no detach-to-a-normal-chat row on a new project draft", async () => {
     const mounted = await mountChatView({
       viewport: DEFAULT_VIEWPORT,
       snapshot: withHomeChatProject(
@@ -12228,20 +12228,12 @@ describe("ChatView transcript geometry (full app)", () => {
       const projectPickerTrigger = page.getByTestId("project-picker-trigger");
       await expect.element(projectPickerTrigger).toBeInTheDocument();
       await projectPickerTrigger.click();
-      await page.getByTestId("new-project-reset").click();
-      await vi.waitFor(
-        () => {
-          expect(useComposerDraftStore.getState().getDraftThread(newThreadId)).toMatchObject({
-            projectId: HOME_PROJECT_ID,
-            envMode: "local",
-            branch: null,
-            worktreePath: null,
-          });
-        },
-        { timeout: 8_000, interval: 16 },
-      );
-      await expect.element(page.getByText("Don't work in a project")).not.toBeInTheDocument();
-      await expect.element(page.getByTestId("workspace-picker-trigger")).toBeInTheDocument();
+      await expect.element(page.getByTestId("new-project-picker")).toBeVisible();
+      // The new-thread page offers no "Don't work in a project" row (owner, 2026-12-18).
+      expect(page.getByTestId("new-project-reset").elements()).toHaveLength(0);
+      expect(useComposerDraftStore.getState().getDraftThread(newThreadId)).not.toMatchObject({
+        projectId: HOME_PROJECT_ID,
+      });
     } finally {
       await mounted.cleanup();
     }

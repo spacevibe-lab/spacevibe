@@ -15,6 +15,7 @@ import { useStore } from "../../store";
 import { initialState } from "../../storeState";
 import type { Project } from "../../types";
 import { useWorkspacePathsStore } from "../../workspacePathsStore";
+import { expectOverflowingListKeepsRowHeight } from "../../test/listOverflow";
 import { PendingProjectStrip } from "./NewProjectPicker";
 import { ProjectPicker } from "./ProjectPicker";
 import { ProjectSuggestionList } from "./ProjectSuggestionList";
@@ -236,9 +237,18 @@ describe("ProjectPicker", () => {
       await expect.element(page.getByText("Choose a folder…")).toBeVisible();
       // A plain browser draws the app's own folder browser, not the system's.
       await expect.element(page.getByText("Opens the file browser")).toBeVisible();
-      // Nothing is picked, so adding without a chat is off and says why.
-      await expect.element(page.getByTestId("new-project-add-without-chat")).toBeDisabled();
-      await expect.element(page.getByText("Pick a folder first")).toBeVisible();
+      // Nothing is picked, so there is nothing to add without a chat.
+      expect(page.getByTestId("new-project-add-without-chat").elements()).toHaveLength(0);
+      // The new-thread page has no "Don't work in a project" row.
+      expect(page.getByTestId("new-project-reset").elements()).toHaveLength(0);
+      // History rows say which agent worked there and when.
+      await expect
+        .element(page.getByRole("option", { name: /billing-worker/ }))
+        .toHaveTextContent("Codex · 2h ago");
+      // The computer chip is a 24px ghost chip in muted text.
+      const chip = page.getByTestId("new-project-computer").element() as HTMLElement;
+      expect(chip.offsetHeight).toBe(24);
+      expect(getComputedStyle(chip).backgroundColor).toBe("rgba(0, 0, 0, 0)");
       const popup = page
         .getByTestId("new-project-picker")
         .element()
@@ -249,6 +259,19 @@ describe("ProjectPicker", () => {
       expect(getComputedStyle(label).color).not.toBe(
         getComputedStyle(page.getByText("Opens the file browser").element()).color,
       );
+    } finally {
+      await screen.unmount();
+    }
+  });
+
+  it("a long list scrolls and keeps every row 28px", async () => {
+    const suggestions = Array.from({ length: 14 }, (_, index) => suggestion(`folder-${index}`));
+    const screen = await render(<ProjectPicker newProjectFlow={flow({ suggestions })} />);
+    try {
+      await page.getByTestId("workspace-picker-trigger").click();
+      await expect.element(page.getByText("folder-0", { exact: true })).toBeInTheDocument();
+      const list = page.getByTestId("new-project-picker").element().querySelector("[role=listbox]");
+      expectOverflowingListKeepsRowHeight(list as HTMLElement, "[role=option]", 28);
     } finally {
       await screen.unmount();
     }
@@ -327,7 +350,7 @@ describe("ProjectPicker", () => {
       const row = page.getByTestId("new-project-github-row");
       await expect.element(row).toBeVisible();
       await expect.element(row).toHaveTextContent("acme/billing-worker");
-      await expect.element(row).toHaveTextContent("Clone into ~/billing-worker");
+      await expect.element(row).toHaveTextContent("Clones into ~");
       await expect.element(page.getByText("Change where it clones…")).toBeVisible();
 
       await row.click();
@@ -355,7 +378,7 @@ describe("ProjectPicker", () => {
       await page.getByTestId("new-project-change-clone").click();
       await expect
         .element(page.getByTestId("new-project-github-row"))
-        .toHaveTextContent("Clone into ~/Development/billing-worker");
+        .toHaveTextContent("Clones into ~/Development");
       await page.getByTestId("new-project-github-row").click();
       expect(newFlow.onPickPendingProject).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -389,7 +412,10 @@ describe("ProjectPicker", () => {
       await field.fill("billing-api");
       await userEvent.keyboard("{Enter}");
       const row = page.getByTestId("new-project-github-row");
-      await expect.element(row).toHaveTextContent("Clone into ~/billing-api");
+      await expect.element(row).toHaveTextContent("Clones into ~");
+      await expect
+        .element(page.getByTestId("new-project-clone-name"))
+        .toHaveTextContent("billing-api");
       expect(page.getByRole("alert").elements()).toHaveLength(0);
 
       await row.click();
@@ -418,7 +444,10 @@ describe("ProjectPicker", () => {
       await expect.element(page.getByTestId("new-project-clone-name")).toBeVisible();
       await expect
         .element(page.getByTestId("new-project-github-row"))
-        .toHaveTextContent("Clone into ~/billing-worker");
+        .toHaveTextContent("Clones into ~");
+      await expect
+        .element(page.getByTestId("new-project-clone-name"))
+        .toHaveTextContent(/^Clone into another folder name…$/);
     } finally {
       await screen.unmount();
     }
