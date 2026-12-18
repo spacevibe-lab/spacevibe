@@ -11,7 +11,7 @@ const ALLOWED_LEGACY_EM_DASHES: Readonly<Record<string, number>> = {
 const ALLOWED_LEGACY_THREE_DOTS: Readonly<Record<string, number>> = {
   "automation.json": 1,
   "chat.json": 17,
-  "common.json": 20,
+  "common.json": 19,
   "computer.json": 5,
   "desktop.json": 2,
   "git.json": 12,

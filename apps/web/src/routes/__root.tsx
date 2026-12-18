@@ -4,7 +4,6 @@ import { onControllerStateChange } from "../lib/hosts/connectionClients";
 import { EditorDirtyRouteGuard } from "../components/EditorDirtyRouteGuard";
 import {
   ORCHESTRATION_STREAM_OVERFLOW_CODE,
-  PROVIDER_DISPLAY_NAMES,
   ThreadId,
   type ProjectId,
   type OrchestrationEvent,
@@ -12,7 +11,6 @@ import {
   type OrchestrationShellStreamEvent,
   type OrchestrationThread,
   type ServerConfig,
-  type ServerProviderStatus,
   type ServerSettingsView,
   type WsCompatibilityError,
 } from "@spacevibe/contracts";
@@ -26,17 +24,7 @@ import {
   useNavigate,
   useParams,
 } from "@tanstack/react-router";
-import {
-  Suspense,
-  lazy,
-  useCallback,
-  useEffect,
-  useEffectEvent,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
+import { Suspense, lazy, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { QueryClient, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Throttler } from "@tanstack/react-pacer";
 
@@ -59,7 +47,6 @@ import {
   isSessionOrLatestTurnStartingOrRunning,
 } from "../session-logic";
 import { HostDiscoverabilityPrompt } from "../components/hosts/HostDiscoverabilityPrompt";
-import { SETTINGS_TARGETS } from "../settingsNavigation";
 const ShortcutsDialog = lazy(() => import("../components/ShortcutsDialog"));
 import { readSidebarUiState } from "../components/Sidebar.uiState";
 import { shouldRenderTerminalWorkspace } from "../components/ChatView.logic";
@@ -80,7 +67,7 @@ import {
   serverQueryKeys,
   serverSettingsQueryOptions,
 } from "../lib/serverReactQuery";
-import { ensureNativeApi, readNativeApi } from "../nativeApi";
+import { readNativeApi } from "../nativeApi";
 import { registerThreadDetailSyncRetry, retryThreadDetailSync } from "../threadDetailSyncRetry";
 import {
   finalizePromotedDraftThreads,
@@ -213,14 +200,9 @@ import {
 
 import { getNavigatorPlatform } from "../lib/utils";
 import {
-  getNotifiableProviderUpdateStatuses,
-  isProviderUpdateActive,
-  providerUpdateNotificationKey,
   PROVIDER_UPDATE_INITIAL_REFRESH_DELAY_MS,
   PROVIDER_UPDATE_REFRESH_INTERVAL_MS,
-  withProviderUpdateTimeout,
 } from "../providerUpdates";
-import { isProviderKind } from "../providerOrdering";
 import {
   getGitInvalidationThreadIdForEvent,
   getProjectFileInvalidationThreadIdForEvent,
@@ -260,28 +242,6 @@ const THREAD_DETAIL_PROJECTION_RECONCILE_MAX_INTERVAL_MS = 72_000;
 const PENDING_SHELL_EVENT_BUFFER_LIMIT = 1_024;
 const PENDING_THREAD_EVENT_BUFFER_LIMIT = 512;
 const IMMEDIATE_ASSISTANT_FLUSH_ID_LIMIT = 512;
-const seenProviderUpdateNotificationKeys = new Set<string>();
-
-function providerStatusDisplayName(provider: ServerProviderStatus): string {
-  if (provider.displayName?.trim()) {
-    return provider.displayName;
-  }
-  const driver = provider.driver ?? provider.provider;
-  return isProviderKind(driver) ? PROVIDER_DISPLAY_NAMES[driver] : driver;
-}
-
-type ProviderUpdateToastId = ReturnType<typeof toastManager.add>;
-type ActiveProviderUpdateToast =
-  | {
-      readonly kind: "prompt";
-      readonly key: string;
-      readonly toastId: ProviderUpdateToastId;
-    }
-  | {
-      readonly kind: "update";
-      readonly key: string;
-      readonly toastId: ProviderUpdateToastId;
-    };
 
 function shellThreadHasStarted(thread: OrchestrationShellSnapshot["threads"][number]): boolean {
   return thread.latestTurn !== null || thread.session !== null;
@@ -478,13 +438,9 @@ function ProviderStatusRefreshCoordinator() {
   const { settings } = useAppSettings();
   const serverSettingsQuery = useQuery(serverSettingsQueryOptions());
   const [transportOpen, setTransportOpen] = useState(false);
-  const [liveVersionCheckCompleted, setLiveVersionCheckCompleted] = useState(false);
   const providerUpdateChecksEnabled =
     serverSettingsQuery.data !== undefined && settings.enableProviderUpdateChecks;
   const providerUpdateRefreshEnabled = providerUpdateChecksEnabled && transportOpen;
-  const markLiveVersionCheckCompleted = useCallback(() => {
-    setLiveVersionCheckCompleted(true);
-  }, []);
 
   // The update coordinator includes the same focus/visibility refresh. Keep the
   // auth-only loop for the setting-off case so enabling update checks never
@@ -494,39 +450,26 @@ function ProviderStatusRefreshCoordinator() {
     () =>
       addWsTransportStateListener(
         (state) => {
-          const open = state === "open";
-          setTransportOpen(open);
-          if (!open) {
-            setLiveVersionCheckCompleted(false);
-          }
+          setTransportOpen(state === "open");
         },
         { replayCurrent: true },
       ),
     [],
   );
 
-  if (!providerUpdateChecksEnabled && liveVersionCheckCompleted) {
-    setLiveVersionCheckCompleted(false);
-  }
-
   // Provider latest-version checks are slow/network-backed, so keep this cadence
-  // coarse while still honoring the automatic update-check setting.
+  // coarse while still honoring the automatic update-check setting. An update is not
+  // work blocked on the user, so it never raises a toast: the Settings button in the
+  // rail carries the count, and Settings › Overview lists each update under "Needs you".
   useProviderStatusRefresh({
     enabled: providerUpdateRefreshEnabled,
     initialDelayMs: PROVIDER_UPDATE_INITIAL_REFRESH_DELAY_MS,
     intervalMs: PROVIDER_UPDATE_REFRESH_INTERVAL_MS,
     minIntervalMs: PROVIDER_AUTH_REFRESH_MIN_INTERVAL_MS,
     refreshOnFocus: true,
-    onRefreshSuccess: markLiveVersionCheckCompleted,
   });
 
-  // Keep the notifier mounted while the transport is interrupted. Dropping the
-  // gate makes it close any active prompt before a reconnect can reuse cached data.
-  return (
-    <ProviderUpdateNotifications
-      liveVersionCheckCompleted={providerUpdateRefreshEnabled && liveVersionCheckCompleted}
-    />
-  );
+  return null;
 }
 
 function ProviderModelDiscoveryWarmer() {
@@ -562,307 +505,6 @@ function ProviderModelDiscoveryWarmer() {
     }, 1_500);
     return () => window.clearTimeout(timeoutId);
   }, [queryClient, ompHidden, ompBinaryPath, ompAgentDir, threadsHydrated]);
-  return null;
-}
-
-// Extracted to module scope so its run-always cleanup can stay a try/finally: the
-// React Compiler does not compile module functions, so the finally block is fine
-// here even though it would bail out the component body.
-async function runProviderUpdateAll(params: {
-  providers: ReadonlyArray<ServerProviderStatus>;
-  queryClient: QueryClient;
-  activeToastRef: { current: ActiveProviderUpdateToast | null };
-  isUpdatingAllRef: { current: boolean };
-  progressToastDismissedRef: { current: boolean };
-  setIsUpdatingAll: (value: boolean) => void;
-}): Promise<void> {
-  const {
-    providers,
-    queryClient,
-    activeToastRef,
-    isUpdatingAllRef,
-    progressToastDismissedRef,
-    setIsUpdatingAll,
-  } = params;
-  const activeNotificationKey = providerUpdateNotificationKey(providers);
-  if (isUpdatingAllRef.current || providers.length === 0 || !activeNotificationKey) {
-    return;
-  }
-
-  isUpdatingAllRef.current = true;
-  progressToastDismissedRef.current = false;
-  setIsUpdatingAll(true);
-  const trackedToast = activeToastRef.current;
-  const toastId =
-    trackedToast?.toastId ??
-    toastManager.add({
-      type: "loading",
-      title: t("common:common_updatingProviders"),
-      description:
-        providers.length === 1
-          ? t("common:updating", { value0: providerStatusDisplayName(providers[0]!) })
-          : t("common:updatingProviders", { value0: providers.length }),
-      timeout: 0,
-    });
-  activeToastRef.current = { kind: "update", key: activeNotificationKey, toastId };
-  const dismissProgressToast = () => {
-    progressToastDismissedRef.current = true;
-    if (activeToastRef.current?.toastId === toastId) {
-      activeToastRef.current = null;
-    }
-    toastManager.close(toastId);
-  };
-
-  toastManager.update(toastId, {
-    type: "loading",
-    title: t("common:common_updatingProviders"),
-    description:
-      providers.length === 1
-        ? t("common:updating", { value0: providerStatusDisplayName(providers[0]!) })
-        : t("common:updatingProviders", { value0: providers.length }),
-    actionProps: undefined,
-    data: { onClose: dismissProgressToast },
-    timeout: 0,
-  });
-
-  const failures: Array<{ provider: ServerProviderStatus; reason: string }> = [];
-
-  try {
-    const api = ensureNativeApi();
-    for (const provider of providers) {
-      try {
-        const driver = provider.driver ?? provider.provider;
-        if (!isProviderKind(driver)) {
-          failures.push({
-            provider,
-            reason: "This provider driver cannot be updated by this SpaceVibe build.",
-          });
-          continue;
-        }
-        const result = await withProviderUpdateTimeout({
-          provider: driver,
-          request: api.server.updateProvider({
-            provider: driver,
-            ...(provider.instanceId ? { instanceId: provider.instanceId } : {}),
-          }),
-        });
-        const refreshed = result.providers.find(
-          (entry) =>
-            (entry.driver ?? entry.provider) === driver &&
-            (entry.instanceId ?? entry.provider) === (provider.instanceId ?? provider.provider),
-        );
-        const updateState = refreshed?.updateState;
-        if (updateState?.status === "failed" || updateState?.status === "unchanged") {
-          failures.push({
-            provider,
-            reason: updateState.message ?? "The update command did not complete successfully.",
-          });
-        } else if (refreshed?.versionAdvisory?.status === "behind_latest") {
-          failures.push({
-            provider,
-            reason: "The provider still appears outdated after updating.",
-          });
-        }
-      } catch (error) {
-        failures.push({
-          provider,
-          reason: error instanceof Error ? error.message : "The update request failed.",
-        });
-      }
-    }
-  } catch (error) {
-    for (const provider of providers) {
-      failures.push({
-        provider,
-        reason:
-          error instanceof Error ? error.message : "The provider update request could not start.",
-      });
-    }
-  } finally {
-    // Refresh is best-effort UI sync; it must not keep the progress toast alive.
-    await queryClient
-      .invalidateQueries({ queryKey: serverQueryKeys.config() })
-      .catch(() => undefined);
-    isUpdatingAllRef.current = false;
-    setIsUpdatingAll(false);
-  }
-
-  if (progressToastDismissedRef.current || activeToastRef.current?.toastId !== toastId) {
-    return;
-  }
-
-  if (failures.length > 0) {
-    activeToastRef.current = null;
-    // Surface the exact manual commands so a user whose one-click update
-    // failed (EACCES on global npm, PATH/package-manager mismatch, etc.) can
-    // copy and run them in a terminal instead of being stuck.
-    const manualCommands = Array.from(
-      new Set(
-        failures
-          .map(({ provider }) => provider.versionAdvisory?.updateCommand)
-          .filter(
-            (command): command is string =>
-              typeof command === "string" && command.trim().length > 0,
-          ),
-      ),
-    );
-    const failureLines = failures
-      .map(({ provider, reason }) => `${providerStatusDisplayName(provider)}: ${reason}`)
-      .join("\n");
-    toastManager.update(toastId, {
-      type: "error",
-      title:
-        failures.length === providers.length
-          ? t("common:common_providerUpdatesFailed")
-          : t("common:common_someProviderUpdatesFailed"),
-      description:
-        manualCommands.length > 0
-          ? t("common:copyTheCommandsBelowToUpdateManuallyInA", {
-              failures: failureLines,
-              count: manualCommands.length,
-            })
-          : failureLines,
-      data: {
-        onClose: dismissProgressToast,
-        ...(manualCommands.length > 0 ? { copyText: manualCommands.join("\n") } : {}),
-      },
-      timeout: 0,
-    });
-    return;
-  }
-
-  activeToastRef.current = null;
-  toastManager.update(toastId, {
-    type: "success",
-    title:
-      providers.length === 1
-        ? t("common:updated2", { value0: providerStatusDisplayName(providers[0]!) })
-        : t("common:providersUpdated", { value0: providers.length }),
-    description: t("common:common_refreshedProviderTools"),
-    data: { onClose: dismissProgressToast },
-    timeout: 6000,
-  });
-}
-
-function ProviderUpdateNotifications({
-  liveVersionCheckCompleted,
-}: {
-  readonly liveVersionCheckCompleted: boolean;
-}) {
-  const { t } = useTranslation();
-
-  const navigate = useNavigate();
-  const queryClient = useQueryClient();
-  const { settings } = useAppSettings();
-  const serverConfigQuery = useQuery(serverConfigQueryOptions());
-  const serverSettingsQuery = useQuery(serverSettingsQueryOptions());
-  const providerUpdateServerSettings = serverSettingsQuery.data
-    ? {
-        ...serverSettingsQuery.data,
-        enableProviderUpdateChecks: settings.enableProviderUpdateChecks,
-      }
-    : null;
-  const [isUpdatingAll, setIsUpdatingAll] = useState(false);
-  const activeToastRef = useRef<ActiveProviderUpdateToast | null>(null);
-  const isUpdatingAllRef = useRef(false);
-  const progressToastDismissedRef = useRef(false);
-  const outdatedProviders = getNotifiableProviderUpdateStatuses({
-    providers: serverConfigQuery.data?.providers ?? [],
-    hiddenProviders: settings.hiddenProviders,
-    serverSettings: providerUpdateServerSettings,
-    liveVersionCheckCompleted,
-  });
-  const oneClickProviders = outdatedProviders.filter(
-    (provider) => !isProviderUpdateActive(provider),
-  );
-  const notificationKey = providerUpdateNotificationKey(outdatedProviders);
-
-  const updateAll = useEffectEvent((providers: ReadonlyArray<ServerProviderStatus>) =>
-    runProviderUpdateAll({
-      providers,
-      queryClient,
-      activeToastRef,
-      isUpdatingAllRef,
-      progressToastDismissedRef,
-      setIsUpdatingAll,
-    }),
-  );
-
-  useEffect(() => {
-    const activeToast = activeToastRef.current;
-    if (activeToast?.kind === "prompt" && activeToast.key !== notificationKey) {
-      toastManager.close(activeToast.toastId);
-      activeToastRef.current = null;
-    }
-
-    if (
-      outdatedProviders.length === 0 ||
-      oneClickProviders.length === 0 ||
-      !notificationKey ||
-      isUpdatingAll ||
-      activeToastRef.current ||
-      seenProviderUpdateNotificationKeys.has(notificationKey)
-    ) {
-      return;
-    }
-
-    // Key the prompt by the complete provider/version set so a partial refresh
-    // cannot stack a second "Update all" prompt on top of the first one.
-    seenProviderUpdateNotificationKeys.add(notificationKey);
-
-    const firstProvider = outdatedProviders[0]!;
-    const additionalCount = outdatedProviders.length - 1;
-    const providerName = providerStatusDisplayName(firstProvider);
-    const title =
-      outdatedProviders.length === 1
-        ? t("common:updateAvailable", { value0: providerName })
-        : t("common:providerUpdatesAvailable", { value0: outdatedProviders.length });
-    const description =
-      outdatedProviders.length === 1
-        ? t("common:hasANewerVersionAvailable", { value0: providerName })
-        : t("common:updatesAvailableForAndMoreProviders", {
-            provider: providerName,
-            count: additionalCount,
-          });
-
-    let toastId!: ProviderUpdateToastId;
-    const closeTrackedPrompt = () => {
-      if (activeToastRef.current?.toastId === toastId) {
-        activeToastRef.current = null;
-      }
-      toastManager.close(toastId);
-    };
-    toastId = toastManager.add({
-      type: "warning",
-      title,
-      description,
-      timeout: 0,
-      actionProps: {
-        children: t("common:providerReviewUpdates"),
-        onClick: () => {
-          if (activeToastRef.current?.toastId === toastId) {
-            toastManager.close(toastId);
-            activeToastRef.current = null;
-          }
-          void navigate({
-            to: "/settings",
-            search: { section: "providers", target: SETTINGS_TARGETS.providerUpdates },
-          });
-        },
-      },
-      data: {
-        onClose: closeTrackedPrompt,
-        secondaryActionProps: {
-          children: t("common:providerUpdateAll"),
-          onClick: () => {
-            void updateAll(oneClickProviders);
-          },
-        },
-      },
-    });
-    activeToastRef.current = { kind: "prompt", key: notificationKey, toastId };
-  }, [isUpdatingAll, navigate, notificationKey, oneClickProviders, outdatedProviders, t]);
-
   return null;
 }
 
