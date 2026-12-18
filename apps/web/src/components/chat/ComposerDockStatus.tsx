@@ -9,7 +9,7 @@
 
 import type { ThreadId } from "@spacevibe/contracts";
 import { pluralize } from "@spacevibe/shared/text";
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 
 import { useNowMs } from "~/hooks/useNowMs";
 import { useTranslation } from "~/i18n";
@@ -46,6 +46,8 @@ export interface ComposerDockStatusProps {
     additions: number;
     deletions: number;
     onReview?: (() => void) | undefined;
+    /** Opens one file's diff for the turn; rows are static without it. */
+    onOpenFile?: ((path: string) => void) | undefined;
   } | null;
   agents: { count: number; threadId: ThreadId; onShow: () => void } | null;
   queue: ComposerQueuedRowsProps | null;
@@ -102,8 +104,22 @@ export function ComposerDockStatus(props: ComposerDockStatusProps) {
   }
 
   const tabs = availableTabs(props);
-  if (tabs.length === 0) return null;
-  const activeTab = tabs.includes(selectedTab) ? selectedTab : tabs[0]!;
+  const activeTab = tabs.includes(selectedTab) ? selectedTab : (tabs[0] ?? null);
+  const scrollRegionRef = useRef<HTMLDivElement>(null);
+
+  // A long task list opens at the running task. Only the region's own scrollTop moves:
+  // scrollIntoView would also scroll the transcript and pull a detached reader down.
+  useLayoutEffect(() => {
+    const region = scrollRegionRef.current;
+    if (!expanded || activeTab !== "tasks" || !region) return;
+    if (region.scrollHeight <= region.clientHeight) return;
+    const running = region.querySelector<HTMLElement>('[data-task-status="inProgress"]');
+    if (!running) return;
+    const offset = running.getBoundingClientRect().top - region.getBoundingClientRect().top;
+    region.scrollTop += offset - (region.clientHeight - running.offsetHeight) / 2;
+  }, [expanded, activeTab]);
+
+  if (activeTab === null) return null;
 
   const tabLabel = (tab: DockTab) =>
     tab === "tasks"
@@ -206,7 +222,11 @@ export function ComposerDockStatus(props: ComposerDockStatusProps) {
         {activeCount !== null ? <span className={DOCK_META_CLASS_NAME}>{activeCount}</span> : null}
         <DockTabAction tab={activeTab} {...props} />
       </div>
-      <div className={cn("px-1 pb-1", COMPOSER_STACKED_PANEL_SCROLL_REGION_CLASS_NAME)}>
+      <div
+        ref={scrollRegionRef}
+        data-testid="composer-dock-scroll-region"
+        className={cn("px-1 pb-1", COMPOSER_STACKED_PANEL_SCROLL_REGION_CLASS_NAME)}
+      >
         {activeTab === "tasks" && props.tasks ? <TasksTab {...props.tasks} /> : null}
         {activeTab === "changes" && props.changes ? <ChangesTab {...props.changes} /> : null}
         {activeTab === "agents" && props.agents ? <AgentsTab {...props.agents} /> : null}
@@ -298,7 +318,11 @@ function TasksTab({ list, backgroundTaskCount }: NonNullable<ComposerDockStatusP
   );
 }
 
-function ChangesTab({ files, fileCount }: NonNullable<ComposerDockStatusProps["changes"]>) {
+function ChangesTab({
+  files,
+  fileCount,
+  onOpenFile,
+}: NonNullable<ComposerDockStatusProps["changes"]>) {
   const { t } = useTranslation();
   if (files.length === 0) {
     return (
@@ -311,16 +335,37 @@ function ChangesTab({ files, fileCount }: NonNullable<ComposerDockStatusProps["c
   }
   return (
     <ul data-testid="composer-dock-changes">
-      {files.map((file) => (
-        <li key={file.path} className={DOCK_ROW_CLASS_NAME} title={file.path}>
-          <span className="min-w-0 flex-1 truncate text-foreground">{file.path}</span>
-          {file.additions !== undefined || file.deletions !== undefined ? (
-            <span className={DOCK_META_CLASS_NAME}>
-              <DiffStatLabel additions={file.additions ?? 0} deletions={file.deletions ?? 0} />
-            </span>
-          ) : null}
-        </li>
-      ))}
+      {files.map((file) => {
+        const content = (
+          <>
+            <span className="min-w-0 flex-1 truncate text-foreground">{file.path}</span>
+            {file.additions !== undefined || file.deletions !== undefined ? (
+              <span className={DOCK_META_CLASS_NAME}>
+                <DiffStatLabel additions={file.additions ?? 0} deletions={file.deletions ?? 0} />
+              </span>
+            ) : null}
+          </>
+        );
+        return onOpenFile ? (
+          <li key={file.path} className="flex">
+            <button
+              type="button"
+              title={file.path}
+              className={cn(
+                DOCK_ROW_CLASS_NAME,
+                "w-full rounded-md text-left outline-none transition-colors hover:bg-open-item focus-visible:ring-1 focus-visible:ring-ring",
+              )}
+              onClick={() => onOpenFile(file.path)}
+            >
+              {content}
+            </button>
+          </li>
+        ) : (
+          <li key={file.path} className={DOCK_ROW_CLASS_NAME} title={file.path}>
+            {content}
+          </li>
+        );
+      })}
     </ul>
   );
 }

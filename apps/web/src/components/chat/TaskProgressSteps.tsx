@@ -30,6 +30,7 @@ export function TaskProgressSteps({
       {steps.map((step, index) => (
         <li
           key={step.id}
+          data-task-status={step.status}
           className={cn(
             "flex items-start gap-2 py-1",
             dock && "rounded-md px-2",
