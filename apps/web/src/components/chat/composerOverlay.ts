@@ -126,6 +126,20 @@ export function composerOverlayAffordanceBottomPx(bottomInsetPx: number): number
 }
 
 /**
+ * Ref callback that only registers a composer with the main column stage, so the messages island
+ * and ⌘K dock to it. For composers outside the floating overlay (the centred landing): it measures
+ * nothing and reserves no transcript room, because the stage's island anchor never matches a node
+ * that `useComposerOverlayHeight` did not register.
+ */
+export function useStageComposerRef(): (node: HTMLElement | null) => void {
+  const unregisterRef = useRef<(() => void) | null>(null);
+  return useCallback((node: HTMLElement | null) => {
+    unregisterRef.current?.();
+    unregisterRef.current = node ? registerComposerElement(node) : null;
+  }, []);
+}
+
+/**
  * Measures the composer overlay's border box. Rounded to whole pixels and only
  * committed on change, so a resize that settles on the same height never re-renders
  * the transcript (the composer resizes on every wrap of typed text).

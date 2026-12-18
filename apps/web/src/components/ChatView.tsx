@@ -469,7 +469,11 @@ import {
   CHAT_SURFACE_HEADER_ROW_CLASS_NAME,
 } from "./chat/chatHeaderControls";
 import type { LateComposerSendHandlers } from "./chat/chatSendTypes";
-import { composerTranscriptBottomInsetPx, useComposerOverlayHeight } from "./chat/composerOverlay";
+import {
+  composerTranscriptBottomInsetPx,
+  useComposerOverlayHeight,
+  useStageComposerRef,
+} from "./chat/composerOverlay";
 import {
   CHAT_BACKGROUND_CLASS_NAME,
   CHAT_COLUMN_GUTTER_CLASS_NAME,
@@ -725,6 +729,7 @@ export default function ChatView({
     overlayHeightPx: composerOverlayHeightPx,
     overlayBottomClearancePx: composerOverlayBottomClearancePx,
   } = useComposerOverlayHeight();
+  const landingComposerRef = useStageComposerRef();
   const composerTranscriptInsetPx = composerTranscriptBottomInsetPx(composerOverlayHeightPx);
   const navigate = useNavigate();
   // Without SpaceVibe Pro the header's Canvas button opens the locked view instead.
@@ -6533,6 +6538,8 @@ export default function ChatView({
       // take the sheer raised tint instead of the dense overlay fill (see index.css).
       data-chat-composer-slot=""
       data-empty-landing-composer-block={isCenteredEmptyLanding ? "true" : undefined}
+      // The landing composer is not in the floating overlay; register it so the island and ⌘K dock to it.
+      ref={isCenteredEmptyLanding ? landingComposerRef : undefined}
     >
       {draftPendingProject && !pendingProjectStripInContextRow ? (
         // The picked folder's strip normally sits in the context row under the composer; where

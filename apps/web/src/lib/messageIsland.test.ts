@@ -23,14 +23,14 @@ describe("resolveMessageIslandFrame", () => {
     ).toEqual({ left: 120, width: 520, bottom: 228 });
   });
 
-  it("sits 16px above the column bottom, inset 16px, without a composer", () => {
+  it("sits 16px above the column bottom and leaves left and width to CSS without a composer", () => {
     expect(
       resolveMessageIslandFrame({
         composer: null,
         column: { left: 200, width: 600, bottom: 500 },
         viewportHeight: 700,
       }),
-    ).toEqual({ left: 216, width: 568, bottom: 216 });
+    ).toEqual({ left: null, width: null, bottom: 216 });
   });
 
   it("leaves the frame to the CSS fallback without a composer or column", () => {

@@ -46,7 +46,8 @@ const PUBLISHED_VARS = [
 
 type ColumnRect = { left: number; width: number; bottom: number };
 type ComposerRect = { left: number; width: number; top: number; bottom: number };
-type IslandFrame = { left: number; width: number; bottom: number };
+/** `left` and `width` are null without a composer: the island CSS centres it in the column. */
+type IslandFrame = { left: number | null; width: number | null; bottom: number };
 
 const columns = new Set<HTMLElement>();
 const composers = new Set<HTMLElement>();
@@ -137,8 +138,8 @@ function pickComposer(): { element: HTMLElement; rect: ComposerRect } | null {
 
 /**
  * Where the island docks. Above a composer: its left and width, 8px over its top edge. Without
- * one: the column inset by 16px, 16px over the column bottom (CSS caps the width at the chat
- * width and centres it). Without either: null, and the island CSS falls back to the window.
+ * one: 16px over the column bottom (the island CSS centres it in the column at most the chat
+ * width wide). Without either: null, and the island CSS falls back to the window.
  */
 export function resolveMessageIslandFrame({
   composer,
@@ -158,8 +159,8 @@ export function resolveMessageIslandFrame({
   }
   if (column) {
     return {
-      left: column.left + MESSAGE_ISLAND_COLUMN_GAP_PX,
-      width: Math.max(0, column.width - MESSAGE_ISLAND_COLUMN_GAP_PX * 2),
+      left: null,
+      width: null,
       bottom:
         Math.max(0, viewportHeight - Math.min(column.bottom, viewportHeight)) +
         MESSAGE_ISLAND_COLUMN_GAP_PX,

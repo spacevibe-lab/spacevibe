@@ -68,6 +68,17 @@ type ThreadToastData = {
 
 export type ThreadUndoToastDetails = NonNullable<ThreadToastData["archiveUndo"]>;
 
+// The island docks above a composer through the variables `lib/mainColumnStage.ts` publishes.
+// Without a composer it is centred in the main column, 16px over its bottom, at most the chat
+// width and never wider than the column minus 32px. Without a column it falls back to the window.
+const ISLAND_FALLBACK_WIDTH =
+  "min(var(--app-chat-max-width, 46rem), calc(var(--main-column-width, 100%) - 2rem))";
+const ISLAND_VIEWPORT_STYLE = {
+  left: `var(--message-island-left, calc(var(--main-column-left, 0px) + (var(--main-column-width, 100%) - ${ISLAND_FALLBACK_WIDTH}) / 2))`,
+  width: `var(--message-island-width, ${ISLAND_FALLBACK_WIDTH})`,
+  bottom: "var(--message-island-bottom, calc(100% - var(--main-column-bottom, 100%) + 1rem))",
+} satisfies React.CSSProperties;
+
 const toastManager = Toast.createToastManager<ThreadToastData>();
 // Errors stay until dismissed. Callers that set a timeout keep it. Wrapping the manager keeps
 // every existing `toastManager.add` and `update` call on the same rule.
@@ -742,7 +753,8 @@ function Toasts() {
   return (
     <Toast.Portal data-slot="toast-portal">
       <Toast.Viewport
-        className="pointer-events-none fixed bottom-[var(--message-island-bottom,1rem)] left-[var(--message-island-left,1rem)] z-[300] flex w-[var(--message-island-width,calc(100%-2rem))] flex-col items-center gap-2 outline-none"
+        className="pointer-events-none fixed z-[300] flex flex-col items-center gap-2 outline-none"
+        style={ISLAND_VIEWPORT_STYLE}
         data-slot="toast-viewport"
         ref={setViewport}
       >
