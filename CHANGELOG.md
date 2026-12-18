@@ -1,5 +1,29 @@
 # Changelog
 
+## 0.1.5 — 2026-12-18
+
+macOS builds are signed and notarized. Windows builds are not signed yet.
+
+### Changed
+
+- Adding a project opens the new-thread page with a project picker: up to three folders your agents used recently, then a search for a project, a typed path (Tab completes), a GitHub repository, a folder that does not exist yet, or Finder. A picked folder becomes a project when you send the first message; "Add without a chat" adds it right away. Every add-project entry (sidebar, Space "+", ⌘K, the shortcut) opens this picker.
+- ⌘K rises from the composer at its width, with the search field at the bottom next to the first result. ⌘P keeps the centred palette.
+- Confirms open inside the app and name the action ("Delete thread"), show the full thread or path, and start with focus on Cancel when the action deletes something. Removing a worktree says whether its branch is deleted with it.
+- Messages appear in one island just above the composer instead of at the top of the window: two in full, older ones behind "+N". Info messages close after 8 seconds; errors stay until you dismiss them.
+- Menus, popovers, tooltips and pickers share one opaque surface, and menus split groups with space instead of lines. Dialogs centre in the chat column.
+- The Usage, Tools, Keyboard shortcuts, Devices and Storage settings pages use the same layout as the other Settings pages.
+- Headings use the UI font; the Cal Sans display font is gone.
+
+### Removed
+
+- The feature tour, its Tasks coachmark and the Settings "App tour" row. First-run onboarding stays.
+
+### Fixed
+
+- A connector that runs a command (for example `npx mcp-remote`) and takes more than 5 seconds to start no longer shows as unreachable and missing from new chats. It now has 20 seconds.
+- The Usage analytics tiles no longer cut off their detail line in Settings.
+- On the new-thread page, messages no longer appear at the bottom of the window at nearly full width or wrap after a few characters.
+
 ## 0.1.4 — 2026-12-17
 
 macOS builds are signed and notarized. Windows builds are not signed yet. From 0.1.0 to 0.1.2, install it by hand: the updater in those builds never started.
