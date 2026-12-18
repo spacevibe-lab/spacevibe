@@ -169,6 +169,38 @@ describe("local connector approval and execution", () => {
     }
   }, 30_000);
 
+  it("connects a stdio server that takes longer than a few seconds to initialize", async () => {
+    // Stands in for `npx mcp-remote`, which answered `initialize` after 7–7.5s.
+    const dir = await mkdtemp(Path.join(tmpdir(), "spacevibe-mcp-stdio-slow-"));
+    const fixture = Path.join(dir, "server.mjs");
+    await writeFile(
+      fixture,
+      `
+      import { createInterface } from "node:readline";
+      const send = (id, result) => process.stdout.write(JSON.stringify({jsonrpc:"2.0", id, result}) + "\\n");
+      createInterface({input:process.stdin}).on("line", (line) => {
+        const m = JSON.parse(line);
+        if(m.method === "initialize") setTimeout(() => send(m.id, {protocolVersion:"2025-06-18", capabilities:{tools:{}}, serverInfo:{name:"slow", version:"1"}}), 6_000);
+      });
+      process.stdin.on("end", () => process.exit(0));
+    `,
+    );
+    const h = harness();
+    try {
+      await h.runtime.init();
+      const proposal = await h.runtime.proposeAdd(
+        { name: "Slow", command: process.execPath, args: [fixture], cwd: dir },
+        "thread",
+      );
+      await h.runtime.resolveProposal({ proposalId: proposal.proposalId, resolution: "accepted" });
+      expect(h.runtime.list()[0]).toMatchObject({ transport: "stdio", status: "connected" });
+      expect(h.registrations()).toHaveLength(1);
+    } finally {
+      await h.runtime.dispose();
+      await rm(dir, { recursive: true, force: true });
+    }
+  }, 30_000);
+
   it("keeps an offline loopback connector and publishes it only when the server answers", async () => {
     let probes = 0;
     const server = Http.createServer((_req, res) => {

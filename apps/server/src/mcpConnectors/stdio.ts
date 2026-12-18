@@ -22,6 +22,13 @@ const loadMcpSdk = lazyModule(async () => {
 });
 
 type StdioConfig = Extract<McpConnectorTransport, { transport: "stdio" }>;
+
+/**
+ * How long a local server may take to answer `initialize`. A server launched through
+ * `npx` resolves its package and often connects to a remote endpoint first: a proxy such
+ * as `mcp-remote` measured 7–7.5s on a warm cache, so a few seconds marked it unreachable.
+ */
+export const STDIO_INITIALIZE_TIMEOUT_MS = 20_000;
 class StdioUnavailable extends Error {}
 interface StdioConnection {
   readonly client: Client;
@@ -55,7 +62,7 @@ async function open(
   const connection = { client, transport, connectorId };
   owned.add(connection);
   try {
-    await client.connect(transport, { timeout: 5_000 });
+    await client.connect(transport, { timeout: STDIO_INITIALIZE_TIMEOUT_MS });
     return connection;
   } catch {
     await transport.close();
