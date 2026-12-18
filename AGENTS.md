@@ -16,6 +16,7 @@ This project is open source, so take extra care with the code and configuration 
 
 Read only what the task needs:
 
+- Users, positioning and product principles: [PRODUCT.md](PRODUCT.md). Read it before proposing or building a feature; judge it against the principles there, especially "Interrupt on purpose".
 - Product and ownership semantics: [core concepts](docs/core-concepts.md) and [providers](docs/providers.md).
 - Visual design system (colors, type, spacing, radii, button tiers, menus, do's and don'ts): [DESIGN.md](DESIGN.md). Read it before any UI change; new design rules go there, not here, and it is updated in the same commit when a token or base component changes.
 - Contribution and verification conventions: [CONTRIBUTING.md](CONTRIBUTING.md) and the affected package's scripts.

@@ -24,7 +24,7 @@ No numeric success measure has been decided.
 
 ## Positioning
 
-Supervising many agents at once. The reason to choose SpaceVibe is that parallel agent work stays trackable: at a glance, which agent needs you, which is done, which failed. (owner, 2026-12-12)
+Supervising many agents without losing your focus. Agents scale; the developer's attention does not, so SpaceVibe treats that attention as the scarce resource. The reason to choose SpaceVibe is that parallel agent work stays trackable at a glance (which agent needs you, which is done, which failed) while only work that is blocked on the developer may interrupt them. (owner, 2026-12-18; refines the 2026-12-12 positioning "Supervising many agents at once")
 
 What carries that claim today ([core concepts](docs/core-concepts.md)):
 
@@ -32,6 +32,8 @@ What carries that claim today ([core concepts](docs/core-concepts.md)):
 - Activity leads with Priority: every chat waiting on an answer, then unseen finished or failed work, then running chats.
 - Inbox, Kanban and Tasks show the same status per chat (running, needs you, review, failed) and let a pending request be approved without opening the chat.
 - Managed worktrees keep parallel tasks out of each other's checkout.
+
+Not built yet: the interruption half of the claim. Finished work and work waiting on the developer reach the same toast and system notification, and nothing holds alerts back for a while or for one project ([taskCompletion.tsx](apps/web/src/notifications/taskCompletion.tsx)).
 
 Running nine agent runtimes on the subscriptions a developer already has supports that claim; it is not the lead. (inferred: the owner picked supervision over it as the main reason, 2026-12-12)
 
@@ -58,6 +60,7 @@ Not decided:
 
 - One word for the unit of work. Docs and interface use task, thread and chat for the same thing, and Tasks is also the name of the to-do list.
 - A numeric success measure.
+- The tagline. "Agents run in parallel. You stay on one thing." is proposed to replace the README line; not confirmed.
 
 ## Brand Commitments
 
@@ -84,6 +87,7 @@ Not on hand, and not to be invented: testimonials, user or download counts, case
 3. **Outcome before story.** Show whether a turn worked and what changed before the account of how ([chat spec](docs/specs/2026-12-12-chat-outcome-first.md)).
 4. **State is never overstated.** Running, stopped, failed and done mean exactly that; trust in a glance depends on it ([AGENTS.md](AGENTS.md)).
 5. **Your agents, your machine.** SpaceVibe works with the runtimes and accounts the developer already has, and shows each provider's real limits instead of hiding them ([providers](docs/providers.md)).
+6. **Interrupt on purpose.** Only work that is blocked on the user (an approval, a question) may interrupt them; finished and failed work waits for their next natural break. Holding an alert never hides state: the glance still shows it. A new feature must lower what the user has to keep in mind. (inferred from the 2026-12-18 positioning)
 
 ## Accessibility & Inclusion
 
