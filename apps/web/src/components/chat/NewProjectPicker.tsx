@@ -24,11 +24,15 @@ import {
   CheckIcon,
   ChevronDownIcon,
   DeviceComputerIcon,
+  FolderAddIcon,
   FolderIcon,
+  FolderOpenIcon,
   GitHubMarkIcon,
   PlusIcon,
+  SearchIcon,
   XIcon,
 } from "~/lib/icons";
+import { formatRelativeTimeAgo } from "~/lib/relativeTime";
 import { describeErrorMessage } from "@spacevibe/shared/errorMessages";
 import { useRemoteProjectCreation } from "~/hooks/useRemoteProjectCreation";
 import { ComputerPicker } from "../hosts/ComputerPicker";
@@ -134,6 +138,8 @@ type PickerRow =
       name: string;
       parentDisplay: string | null;
       completable: boolean;
+      /** A folder from the agents' history: who worked in it and when. */
+      history: { agentLabel: string; lastActiveAt: string } | null;
     }
   | {
       kind: "github";
@@ -148,7 +154,7 @@ type PickerRow =
   | { kind: "useTyped"; key: string; path: string; display: string }
   | { kind: "create"; key: string; path: string; parentDisplay: string }
   | { kind: "chooseFolder"; key: string; disabledReason: string | null }
-  | { kind: "addWithoutChat"; key: string; disabled: boolean }
+  | { kind: "addWithoutChat"; key: string }
   | { kind: "reset"; key: string };
 
 /** Rows that cannot be picked while a project is being added (`createLocked`) or cloned here. */
@@ -191,11 +197,13 @@ function hasNativeFolderPicker(): boolean {
   return typeof window !== "undefined" && Boolean(window.desktopBridge?.pickFolder);
 }
 
+// Rows sit in a height-capped flex column that scrolls; `shrink-0` keeps them at 28px there
+// instead of letting flexbox squash them to one line of text when the list is long.
 const ROW_CLASS_NAME =
-  "flex h-7 w-full min-w-0 items-center gap-2 rounded-lg px-2 text-left text-ui text-[var(--color-text-foreground)] transition-colors disabled:cursor-not-allowed disabled:opacity-64";
+  "flex h-7 w-full shrink-0 min-w-0 items-center gap-2 rounded-lg px-2 text-left text-ui text-[var(--color-text-foreground)] transition-colors disabled:cursor-not-allowed disabled:opacity-64";
 const ROW_LIT_CLASS_NAME = "bg-[var(--color-background-elevated-secondary)]";
-const ROW_ICON_CLASS_NAME = "size-4 shrink-0 text-muted-foreground";
-const GROUP_LABEL_CLASS_NAME = "px-2 pt-2 pb-1 text-ui-xs text-muted-foreground";
+const ROW_ICON_CLASS_NAME = "size-3.5 shrink-0 text-muted-foreground";
+const GROUP_LABEL_CLASS_NAME = "shrink-0 px-2 pt-2 pb-1 text-ui-xs text-muted-foreground";
 const ROW_DETAIL_CLASS_NAME = "ml-auto min-w-0 shrink truncate text-ui-sm text-muted-foreground";
 
 export const NewProjectPicker = memo(function NewProjectPicker(props: NewProjectPickerProps) {
@@ -443,6 +451,7 @@ export const NewProjectPicker = memo(function NewProjectPicker(props: NewProject
           name: entry.name,
           parentDisplay: abbreviateHomePath(trimTrailingSeparators(parent), displayHome),
           completable: true,
+          history: null,
         });
       }
       if (typed && !typed.existingFolder) {
@@ -481,6 +490,7 @@ export const NewProjectPicker = memo(function NewProjectPicker(props: NewProject
             name: suggestion.name,
             parentDisplay: null,
             completable: false,
+            history: { agentLabel: suggestion.agentLabel, lastActiveAt: suggestion.lastActiveAt },
           });
         }
       }
@@ -490,11 +500,19 @@ export const NewProjectPicker = memo(function NewProjectPicker(props: NewProject
       key: "choose-folder",
       disabledReason: remote && !remoteCreation.available ? remoteCreation.unavailableReason : null,
     });
-    // Another computer creates at once, so there is nothing pending to add without a chat.
-    if (!remote && pendingEnabled) {
-      next.push({ kind: "addWithoutChat", key: "add-without-chat", disabled: !hasPending });
+    // Shown only once a folder waits on the draft; another computer creates at once, so there is
+    // nothing pending to add there.
+    if (!remote && pendingEnabled && hasPending) {
+      next.push({ kind: "addWithoutChat", key: "add-without-chat" });
     }
-    if (!remote && onResetToHome && (props.showResetToHome || isProjectSelectionMode)) {
+    // The new-thread page has no "Don't work in a project" row (owner, 2026-12-18); a Group's
+    // container chat keeps it to clear its folder.
+    if (
+      !remote &&
+      !pendingEnabled &&
+      onResetToHome &&
+      (props.showResetToHome || isProjectSelectionMode)
+    ) {
       next.push({ kind: "reset", key: "reset" });
     }
     return { rows: next, missingFolder: missing };
@@ -532,7 +550,6 @@ export const NewProjectPicker = memo(function NewProjectPicker(props: NewProject
   const selectableIndexes = useMemo(
     () =>
       rows.flatMap((row, index) =>
-        (row.kind === "addWithoutChat" && row.disabled) ||
         (row.kind === "chooseFolder" && row.disabledReason !== null) ||
         (row.kind === "github" && row.disabledReason !== null) ||
         isRowLocked(row, createLocked, localCloneRunning)
@@ -744,7 +761,6 @@ export const NewProjectPicker = memo(function NewProjectPicker(props: NewProject
           void chooseFolderWithDialog(pickFolderPath);
           return;
         case "addWithoutChat":
-          if (row.disabled) return;
           setBusy(true);
           setErrorMessage(null);
           void onAddPendingWithoutChat?.()
@@ -828,18 +844,18 @@ export const NewProjectPicker = memo(function NewProjectPicker(props: NewProject
     setOpen(false);
     delegateAddProjectToHost();
   };
+  // A 24px ghost chip in muted 12px text; only the computer menu fills on hover.
   const chipClassName =
-    "h-5 shrink-0 gap-1 rounded-lg bg-foreground/5 px-2 text-ui-xs font-medium text-[var(--color-text-foreground)] dark:bg-foreground/12";
+    "h-6 shrink-0 gap-1 rounded-lg px-2 text-ui-xs font-normal text-muted-foreground";
+  const chipHoverClassName =
+    "transition-colors hover:bg-[var(--color-background-elevated-secondary)] hover:text-[var(--color-text-foreground)]";
   const computerChip =
     inFrame && pendingEnabled ? (
       // Inside a remote workspace the host owns adding projects and choosing the computer.
       <button
         type="button"
         data-testid="new-project-computer"
-        className={cn(
-          "inline-flex items-center transition-colors hover:bg-foreground/10 dark:hover:bg-foreground/16",
-          chipClassName,
-        )}
+        className={cn("inline-flex items-center", chipClassName, chipHoverClassName)}
         onClick={addOnAnotherComputer}
       >
         <DeviceComputerIcon className="size-3.5" aria-hidden />
@@ -859,8 +875,7 @@ export const NewProjectPicker = memo(function NewProjectPicker(props: NewProject
             remoteCreation.navigate("/settings?section=connections");
           }}
           triggerIcon={<DeviceComputerIcon className="size-3.5" aria-hidden />}
-          hideChevron
-          triggerClassName={cn(chipClassName, "hover:bg-foreground/10 dark:hover:bg-foreground/16")}
+          triggerClassName={cn(chipClassName, chipHoverClassName)}
         />
       </span>
     ) : (
@@ -929,17 +944,35 @@ export const NewProjectPicker = memo(function NewProjectPicker(props: NewProject
             {picked ? <CheckIcon className="size-3.5 shrink-0" aria-hidden /> : null}
             {row.parentDisplay ? (
               <span className={cn(ROW_DETAIL_CLASS_NAME, "font-mono")}>{row.parentDisplay}</span>
+            ) : row.history ? (
+              <span className={ROW_DETAIL_CLASS_NAME}>
+                {t("workspace:newProject_agentAndTime", {
+                  agent: row.history.agentLabel,
+                  time: formatRelativeTimeAgo(row.history.lastActiveAt),
+                })}
+              </span>
             ) : (
               <span className="ml-auto" />
             )}
             {lit && row.completable ? (
-              <ShortcutKbd shortcutLabel={t("workspace:newProject_tabKey")} className="shrink-0" />
+              <span className="flex shrink-0 items-center gap-1 text-ui-xs text-muted-foreground">
+                <ShortcutKbd shortcutLabel={t("workspace:newProject_tabKey")} />
+                {t("workspace:newProject_tabCompletes")}
+              </span>
             ) : null}
           </button>
         );
       }
       case "github": {
-        const target = row.pending ? abbreviateHomePath(row.pending.root, displayHome) : null;
+        // The folder it clones into, not the clone itself (mock fix-1); a changed folder name shows
+        // on the "Clone into another folder name…" row.
+        const parentPath = row.pending
+          ? (row.pending.clone?.destinationParent ?? getBrowseDirectoryPath(row.pending.root))
+          : null;
+        const target =
+          parentPath === null
+            ? null
+            : abbreviateHomePath(trimTrailingSeparators(parentPath), displayHome);
         return (
           <button
             key={row.key}
@@ -954,8 +987,9 @@ export const NewProjectPicker = memo(function NewProjectPicker(props: NewProject
             {row.disabledReason ? (
               <span className={ROW_DETAIL_CLASS_NAME}>{row.disabledReason}</span>
             ) : (
-              <span className={cn(ROW_DETAIL_CLASS_NAME, "font-mono")}>
-                {t("workspace:newProject_cloneInto", { path: target ?? "" })}
+              <span className={ROW_DETAIL_CLASS_NAME}>
+                {t("workspace:newProject_clonesInto")}{" "}
+                <span className="font-mono">{target ?? ""}</span>
               </span>
             )}
           </button>
@@ -1014,6 +1048,9 @@ export const NewProjectPicker = memo(function NewProjectPicker(props: NewProject
           >
             <FolderIcon className={ROW_ICON_CLASS_NAME} aria-hidden />
             <span className="min-w-0 truncate">{t("workspace:newProject_cloneName")}</span>
+            {cloneNameOverride ? (
+              <span className={cn(ROW_DETAIL_CLASS_NAME, "font-mono")}>{cloneNameOverride}</span>
+            ) : null}
           </button>
         );
       case "changeClone":
@@ -1036,7 +1073,7 @@ export const NewProjectPicker = memo(function NewProjectPicker(props: NewProject
             data-testid="new-project-create-folder"
             className={cn(ROW_CLASS_NAME, lit && ROW_LIT_CLASS_NAME)}
           >
-            <PlusIcon className={ROW_ICON_CLASS_NAME} aria-hidden />
+            <FolderAddIcon className={ROW_ICON_CLASS_NAME} aria-hidden />
             <span className="min-w-0 truncate">{t("workspace:newProject_createFolder")}</span>
             <span className={cn(ROW_DETAIL_CLASS_NAME, "font-mono")}>
               {t("workspace:newProject_createFolderIn", { path: row.parentDisplay })}
@@ -1053,7 +1090,7 @@ export const NewProjectPicker = memo(function NewProjectPicker(props: NewProject
             data-testid="new-project-choose-folder"
             className={cn(ROW_CLASS_NAME, lit && ROW_LIT_CLASS_NAME)}
           >
-            <FolderIcon className={ROW_ICON_CLASS_NAME} aria-hidden />
+            <FolderOpenIcon className={ROW_ICON_CLASS_NAME} aria-hidden />
             <span className="min-w-0 truncate">{t("workspace:newProject_chooseFolder")}</span>
             <span className={ROW_DETAIL_CLASS_NAME}>
               {row.disabledReason ??
@@ -1071,7 +1108,7 @@ export const NewProjectPicker = memo(function NewProjectPicker(props: NewProject
           <button
             key={row.key}
             {...common}
-            disabled={row.disabled || busy}
+            disabled={busy}
             data-testid="new-project-add-without-chat"
             className={cn(ROW_CLASS_NAME, lit && ROW_LIT_CLASS_NAME)}
           >
@@ -1079,11 +1116,6 @@ export const NewProjectPicker = memo(function NewProjectPicker(props: NewProject
             <span className="min-w-0 truncate">
               {busy ? t("workspace:newProject_adding") : t("workspace:newProject_addWithoutChat")}
             </span>
-            {row.disabled ? (
-              <span className={ROW_DETAIL_CLASS_NAME}>
-                {t("workspace:newProject_addWithoutChatNeedsFolder")}
-              </span>
-            ) : null}
           </button>
         );
       case "reset":
@@ -1168,12 +1200,13 @@ export const NewProjectPicker = memo(function NewProjectPicker(props: NewProject
           <div className="flex w-full min-w-0 flex-col gap-1 p-1" data-testid="new-project-picker">
             <div
               className={cn(
-                "flex h-8 items-center gap-2 rounded-lg border border-transparent bg-[var(--color-background-control-opaque)] px-3",
+                "flex h-8 items-center gap-2 rounded-lg border border-transparent bg-[var(--color-background-control-opaque)] pr-1 pl-3",
                 props.folderDropActive &&
                   !remote &&
                   "border-[color:var(--color-border-focus)] bg-foreground/6",
               )}
             >
+              <SearchIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden />
               <input
                 ref={inputRef}
                 autoFocus

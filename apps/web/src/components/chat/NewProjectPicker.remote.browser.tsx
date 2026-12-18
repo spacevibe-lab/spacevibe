@@ -259,7 +259,7 @@ describe("cloning on another computer", () => {
       await page.getByTestId("workspace-picker-trigger").click();
       await page.getByTestId("new-project-search").fill("openai/codex");
       const row = page.getByTestId("new-project-github-row");
-      await expect.element(row).toHaveTextContent("Clone into ~/codex");
+      await expect.element(row).toHaveTextContent("Clones into ~");
       await row.click();
 
       await expect
