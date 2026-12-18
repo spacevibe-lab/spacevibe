@@ -313,12 +313,7 @@ export function WorkspaceThreadActions({
       isSettled={isSettled}
       isSnoozed={thread.snoozedUntil != null}
       disabled={!online}
-      archiveDisabled={Boolean(thread.parentThreadId)}
       toneClassName="text-[var(--color-text-foreground-tertiary)]"
-      onTogglePinned={() =>
-        runQuickAction((actions) => actions.setThreadPinned(thread.id, thread.isPinned !== true))
-      }
-      onArchive={() => archiveInWorkspace(session)}
       onDone={() => {
         if (thread.snoozedUntil != null)
           runQuickAction((actions) => actions.returnSnoozedThread(thread.id));
@@ -409,7 +404,7 @@ export function WorkspaceThreadRow({
       terminalCount={0}
       isActive={active}
       statusSlot={
-        <span className="flex min-w-3 shrink-0 items-center justify-end group-hover/thread-row:min-w-[4.25rem] group-focus-within/thread-row:min-w-[4.25rem]">
+        <span className="flex min-w-3 shrink-0 items-center justify-end group-hover/thread-row:min-w-5 group-focus-within/thread-row:min-w-5">
           {threadJumpLabel ? (
             <ShortcutKbd
               shortcutLabel={threadJumpLabel}

@@ -107,8 +107,6 @@ export function ActivityThreadRow({
   onOpenPullRequest,
   onSetSettled,
   onReturnSnoozed,
-  onTogglePinned,
-  onArchive,
   onRename,
   onRenamePointerUp,
   onContextMenu,
@@ -129,8 +127,6 @@ export function ActivityThreadRow({
   onOpenPullRequest: (event: MouseEvent<HTMLElement>, pr: OrchestrationThreadPullRequest) => void;
   onSetSettled: (settled: boolean) => void;
   onReturnSnoozed: () => void;
-  onTogglePinned: () => void;
-  onArchive: () => void;
   onRename: (threadId: ThreadId) => void;
   onRenamePointerUp: (event: ReactPointerEvent<HTMLElement>, threadId: ThreadId) => void;
   onContextMenu: (threadId: ThreadId, position: SidebarRowContextMenuPosition) => void;
@@ -212,8 +208,6 @@ export function ActivityThreadRow({
         isSettled={isSettled}
         isSnoozed={thread.snoozedUntil != null}
         toneClassName={actionToneClassName}
-        onTogglePinned={onTogglePinned}
-        onArchive={onArchive}
         onDone={() => {
           if (thread.snoozedUntil != null) onReturnSnoozed();
           else onSetSettled(!isSettled);
@@ -239,7 +233,7 @@ export function ActivityThreadRow({
               className={cn(
                 "flex min-w-3 shrink-0 items-center justify-end",
                 hasRowActions &&
-                  "group-hover/activity-row:min-w-[4.25rem] group-focus-within/activity-row:min-w-[4.25rem]",
+                  "group-hover/activity-row:min-w-5 group-focus-within/activity-row:min-w-5",
               )}
             >
               {threadJumpLabel ? (
@@ -357,8 +351,6 @@ export function SidebarActivityView({
   onOpenThreadPullRequest,
   onSetThreadSettled,
   onReturnSnoozedThread,
-  onToggleThreadPinned,
-  onArchiveThread,
   onMarkThreadRead,
   onRenameThread,
   onThreadRenamePointerUp,
@@ -391,8 +383,6 @@ export function SidebarActivityView({
   ) => void;
   onSetThreadSettled: (threadId: ThreadId, settled: boolean) => void;
   onReturnSnoozedThread: (threadId: ThreadId) => void;
-  onToggleThreadPinned: (threadId: ThreadId) => void;
-  onArchiveThread: (threadId: ThreadId) => void;
   /** Records a completion or snooze reminder as seen (the sidebar's markThreadVisited). */
   onMarkThreadRead: (threadId: ThreadId, readAt?: string) => void;
   /** Double-click a row (the sidebar's rename gesture). */
@@ -586,8 +576,6 @@ export function SidebarActivityView({
           onSetThreadSettled(thread.id, settled);
         }}
         onReturnSnoozed={() => onReturnSnoozedThread(thread.id)}
-        onTogglePinned={() => onToggleThreadPinned(thread.id)}
-        onArchive={() => onArchiveThread(thread.id)}
         onRename={onRenameThread}
         onRenamePointerUp={onThreadRenamePointerUp}
         onContextMenu={onThreadContextMenu}

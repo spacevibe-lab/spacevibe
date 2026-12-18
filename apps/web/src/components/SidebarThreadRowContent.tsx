@@ -172,7 +172,7 @@ export function SidebarThreadRowTwoLineContent({
         <span
           className={cn(
             "min-w-0 flex-1 truncate-fade text-ui leading-5",
-            isActive ? "text-foreground" : SIDEBAR_ROW_LABEL_TEXT_CLASS_NAME,
+            isActive ? "font-medium text-foreground" : SIDEBAR_ROW_LABEL_TEXT_CLASS_NAME,
           )}
         >
           {thread.title}

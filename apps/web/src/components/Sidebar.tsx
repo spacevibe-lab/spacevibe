@@ -516,7 +516,6 @@ import {
   SIDEBAR_CHILD_INDENT_PX,
   SIDEBAR_CHILD_STEM_CLASS_NAME,
   SIDEBAR_HEADER_LEADING_ACTION_CLASS_NAME,
-  SIDEBAR_HEADER_LEADING_ACTION_REVEAL_CLASS_NAME,
   SIDEBAR_THREAD_ROW_FIRST_LINE_CENTER_CLASS_NAME,
   SIDEBAR_TWO_LINE_THREAD_ROW_CLASS_NAME,
   SIDEBAR_TWO_LINE_THREAD_ROW_FIRST_LINE_CENTER_CLASS_NAME,
@@ -2018,7 +2017,6 @@ export default function Sidebar() {
     deleteThread,
     confirmAndDeleteThread,
     archiveThread,
-    archiveThreadWithUndo,
     confirmAndArchiveThread,
     archiveAllThreadsInProject,
     deleteProjectThreads,
@@ -5517,8 +5515,6 @@ export default function Sidebar() {
           isPinned={input.isPinned}
           isSettled={isSettled}
           toneClassName={input.toneClassName}
-          onTogglePinned={() => toggleThreadPinned(input.threadId)}
-          onArchive={() => void archiveThreadWithUndo(input.threadId)}
           onDone={() => setThreadSettledFromSidebar(input.threadId, !isSettled)}
         />
       </SidebarRowHoverActions>
@@ -5539,7 +5535,7 @@ export default function Sidebar() {
       isActive: input.isActive,
     });
     return (
-      <span className="relative flex min-w-3 shrink-0 items-center justify-end group-hover/thread-row:min-w-[4.25rem] group-focus-within/thread-row:min-w-[4.25rem]">
+      <span className="relative flex min-w-3 shrink-0 items-center justify-end group-hover/thread-row:min-w-5 group-focus-within/thread-row:min-w-5">
         {input.threadJumpLabel ? (
           <ShortcutKbd
             shortcutLabel={input.threadJumpLabel}
@@ -6080,9 +6076,8 @@ export default function Sidebar() {
       return null;
     }
     const { allProjectThreadCount, projectStatus } = projectSidebarData;
-    const projectFolderIconClassName = isProjectPinned
-      ? "opacity-0"
-      : sidebarHoverRevealHideClassName("project-header");
+    // The folder yields to the pin glyph only while pinned; unpinned rows keep it on hover.
+    const projectFolderIconClassName = isProjectPinned ? "opacity-0" : undefined;
     const isProjectRunning = isSidebarProjectRunning(project.id);
     const collapsedProjectStatus = project.expanded ? null : projectStatus;
     // The "open dev server" affordance now lives in the project context menu, so
@@ -6178,30 +6173,31 @@ export default function Sidebar() {
                 }
               />
             </SidebarMenuButton>
-            <button
-              type="button"
-              aria-label={pinActionLabel(project.name, isProjectPinned)}
-              aria-pressed={isProjectPinned}
-              title={pinActionLabel(project.name, isProjectPinned)}
-              className={cn(
-                SIDEBAR_HEADER_LEADING_ACTION_CLASS_NAME,
-                SIDEBAR_ROW_LABEL_TEXT_CLASS_NAME,
-                isProjectPinned
-                  ? "pointer-events-auto opacity-100"
-                  : SIDEBAR_HEADER_LEADING_ACTION_REVEAL_CLASS_NAME,
-              )}
-              onMouseDown={(event) => {
-                event.preventDefault();
-                event.stopPropagation();
-              }}
-              onClick={(event) => {
-                event.preventDefault();
-                event.stopPropagation();
-                toggleProjectPinned(project.id);
-              }}
-            >
-              <PinStatusIcon pinned={isProjectPinned} className="size-3.5" />
-            </button>
+            {/* Pinning lives in the project's menu; the glyph only marks a pinned project. */}
+            {isProjectPinned ? (
+              <button
+                type="button"
+                aria-label={pinActionLabel(project.name, isProjectPinned)}
+                aria-pressed={isProjectPinned}
+                title={pinActionLabel(project.name, isProjectPinned)}
+                className={cn(
+                  SIDEBAR_HEADER_LEADING_ACTION_CLASS_NAME,
+                  SIDEBAR_ROW_LABEL_TEXT_CLASS_NAME,
+                  "pointer-events-auto opacity-100",
+                )}
+                onMouseDown={(event) => {
+                  event.preventDefault();
+                  event.stopPropagation();
+                }}
+                onClick={(event) => {
+                  event.preventDefault();
+                  event.stopPropagation();
+                  toggleProjectPinned(project.id);
+                }}
+              >
+                <PinStatusIcon pinned={isProjectPinned} className="size-3.5" />
+              </button>
+            ) : null}
             <SidebarSectionToolbar placement="overlay" revealOnHover>
               {renderProjectThreadActions(project)}
             </SidebarSectionToolbar>
@@ -7759,8 +7755,6 @@ export default function Sidebar() {
                         onOpenThreadPullRequest={openThreadPullRequest}
                         onSetThreadSettled={setThreadSettledWithToast}
                         onReturnSnoozedThread={(threadId) => setThreadSnoozedUntil(threadId, null)}
-                        onToggleThreadPinned={toggleThreadPinned}
-                        onArchiveThread={(threadId) => void archiveThreadWithUndo(threadId)}
                         onMarkThreadRead={markThreadVisited}
                         onRenameThread={openRenameThreadDialog}
                         onThreadRenamePointerUp={handleThreadRenamePointerUp}
