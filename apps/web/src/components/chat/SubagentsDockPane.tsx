@@ -7,7 +7,8 @@
 //          siblings plus a row back to the parent. Selecting a subagent opens it in a
 //          split beside this chat; the parent row returns to the parent with this list.
 // Layer: Chat right-dock UI
-// Exports: SubagentsDockPane, SubagentsList (the presentational list it renders)
+// Exports: SubagentsDockPane, SubagentsList (the presentational list it renders),
+//          ActiveSubagentRow (also listed in the composer dock's Agents tab)
 
 import type { ThreadId } from "@spacevibe/contracts";
 import { useNavigate } from "@tanstack/react-router";
@@ -69,7 +70,7 @@ function finishedAgoLabel(
   return formatRelativeTimeAgo(at, nowMs, formatLocale, translate);
 }
 
-function ActiveSubagentRow({
+export function ActiveSubagentRow({
   item,
   nowMs,
   onOpen,

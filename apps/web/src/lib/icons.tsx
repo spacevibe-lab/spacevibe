@@ -45,6 +45,7 @@ import {
   LucideCircleAlert,
   LucideCircleArrowUp,
   LucideCircleCheck,
+  LucideCircle,
   LucideCircleDashed,
   LucideCircleDot,
   LucideCircleQuestionMark,
@@ -288,6 +289,7 @@ export const CircleAlertIcon: LucideIcon = LucideCircleAlert;
 export const OctagonAlertIcon: LucideIcon = LucideOctagonAlert;
 export const CircleCheckIcon: LucideIcon = LucideCircleCheck;
 export const CircleDashedIcon: LucideIcon = LucideCircleDashed;
+export const CircleIcon: LucideIcon = LucideCircle;
 // User-input rows: a question-mark circle while the agent waits for an answer, and an up-arrow
 // circle once the answer is submitted.
 export const CircleQuestionIcon = size16(LucideCircleQuestionMark);
