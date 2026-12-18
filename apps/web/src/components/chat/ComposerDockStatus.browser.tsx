@@ -6,6 +6,7 @@ import { render } from "vitest-browser-react";
 
 import { makeQueuedTurn } from "../../composerDraftStoreTestFixtures";
 import type { ActiveTaskListState } from "../../session-logic";
+import { expectOverflowingListKeepsRowHeight } from "../../test/listOverflow";
 import { ComposerDockStatus, type ComposerDockStatusProps } from "./ComposerDockStatus";
 
 const taskList = {
@@ -97,8 +98,44 @@ describe("ComposerDockStatus", () => {
     await screen.rerender(<ComposerDockStatus {...props({ queue: queue(["b"]) })} />);
     await expect.element(page.getByTestId("composer-dock-collapsed")).toHaveTextContent("Queue 1");
 
-    screen.unmount();
+    await screen.unmount();
     await render(<ComposerDockStatus {...props({ queue: queue(["c"]) })} />);
     await expect.element(page.getByText("queued c")).toBeInTheDocument();
+  });
+
+  it("opens one file's diff from its row", async () => {
+    const onOpenFile = vi.fn();
+    const base = props();
+    await render(<ComposerDockStatus {...base} changes={{ ...base.changes!, onOpenFile }} />);
+    await page.getByTestId("composer-dock-collapsed").click();
+    await page.getByTestId("composer-dock-tab-changes").click();
+    await page.getByRole("button", { name: "src/styles/composer.css" }).click();
+    expect(onOpenFile).toHaveBeenCalledWith("src/styles/composer.css");
+  });
+
+  it("scrolls a long task list at fixed row height and opens it at the running task", async () => {
+    const list = {
+      tasks: Array.from({ length: 30 }, (_, index) => ({
+        task: `Task ${index}`,
+        status: index < 20 ? "completed" : index === 20 ? "inProgress" : "pending",
+      })),
+    } as unknown as ActiveTaskListState;
+    await render(
+      <ComposerDockStatus
+        {...props({
+          changes: null,
+          tasks: { list, backgroundTaskCount: 0, onOpenSidebar: () => {} },
+        })}
+      />,
+    );
+    await page.getByTestId("composer-dock-collapsed").click();
+    const region = page.getByTestId("composer-dock-scroll-region").element() as HTMLElement;
+    expectOverflowingListKeepsRowHeight(region, "li", 28);
+    const running = region
+      .querySelector('[data-task-status="inProgress"]')!
+      .getBoundingClientRect();
+    const box = region.getBoundingClientRect();
+    expect(running.top).toBeGreaterThanOrEqual(box.top);
+    expect(running.bottom).toBeLessThanOrEqual(box.bottom);
   });
 });

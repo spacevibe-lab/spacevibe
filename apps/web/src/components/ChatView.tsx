@@ -5783,6 +5783,15 @@ export default function ChatView({
     }
     onOpenTurnDiff(activeTurnLiveDiffState.turnId);
   }, [activeTurnLiveDiffState.turnId, onOpenTurnDiff]);
+  const onOpenComposerLiveChangesFile = useCallback(
+    (filePath: string) => {
+      if (!activeTurnLiveDiffState.turnId) {
+        return;
+      }
+      onOpenTurnDiff(activeTurnLiveDiffState.turnId, filePath);
+    },
+    [activeTurnLiveDiffState.turnId, onOpenTurnDiff],
+  );
   const onNavigateToThread = useCallback(
     (nextThreadId: ThreadId) =>
       navigate({
@@ -6559,6 +6568,7 @@ export default function ChatView({
           additions: activeTurnLiveDiffState.additions,
           deletions: activeTurnLiveDiffState.deletions,
           onReview: activeTurnLiveDiffState.turnId ? onReviewComposerLiveChanges : undefined,
+          onOpenFile: activeTurnLiveDiffState.turnId ? onOpenComposerLiveChangesFile : undefined,
         }
       : null,
     agents:
