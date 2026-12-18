@@ -6077,7 +6077,7 @@ export default function Sidebar() {
     }
     const { allProjectThreadCount, projectStatus } = projectSidebarData;
     // The folder yields to the pin glyph only while pinned; unpinned rows keep it on hover.
-    const projectFolderIconClassName = isProjectPinned ? "opacity-0" : undefined;
+    const projectFolderIconClassName = isProjectPinned ? "opacity-0" : "";
     const isProjectRunning = isSidebarProjectRunning(project.id);
     const collapsedProjectStatus = project.expanded ? null : projectStatus;
     // The "open dev server" affordance now lives in the project context menu, so
