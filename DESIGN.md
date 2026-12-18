@@ -537,6 +537,31 @@ The dark column of the first five roles shipped (Color Palette, Workspace roles)
 - **Spaces row.** One 28px switcher row replacing today's space name row and tab strip: the active space's icon and name with a chevron, between the search row and Pinned. Its menu lists Void and each space with icon, name, ⌘⌥ number and activity dot, then New space and Edit space. Dragging a project onto the row opens the menu to drop it on a space; Move to space stays in the project context menu. Every action of today's strip (select, create, edit, rename, delete, reorder, drop a project) stays reachable from the row or its menu. Approved, but building it is deferred and has no slot in the build order (D43).
 - **User prompt.** A right-aligned bubble (#242427, 16px radius, at most 80% of the lane). Replaces the outcome-first "no bubble" prompt line in Chat transcript.
 
+### Composer Dock
+
+Approved by the owner on 2026-12-18 from Stitch mocks; not built. It replaces the floating capsule row and the separate panels above the composer (`ComposerCapsule.tsx`), and is SpaceVibe's signature for quick looks.
+
+**The Dock Rule.** What is about the message you are about to send, or about what the agent is doing now, opens in the dock. Anything else keeps its surface:
+
+| Opens in the dock                                                                               | Keeps its own surface                                                  |
+| ----------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| Tasks, Changes, Agents, Queue                                                                   | Settings: its pages                                                    |
+| Workflow and Goal, as one fixed line above the tabs                                             | Row and context menus: anchored to their trigger                       |
+| Approval, the agent's question, usage limit, cache review                                       | Search (⌘K, ⌘P): its palette, under the Palette Rule                   |
+| Thread notices: reconnecting, branch mismatch, expired sidechat, blocked handoff, composer tips | Destructive confirms and multi-step forms: a dialog on the main column |
+| Picking a project before the first send (built last; the New Project Rule holds until then)     | Plans, diffs and files: the right panel                                |
+|                                                                                                 | Toasts: the Island Rule                                                |
+
+- **Shape.** The dock is part of the composer card, not a card above it: an inset block on the field fill, 8px radius, 8px from the card's edges, 12px above the input. No border, no divider. The input stays flat on the card, so a composer with nothing docked looks exactly like today's empty composer and the landing does not change.
+- **One at a time.** Needs you (approval, then question, then usage limit, then cache review) opens on its own and takes the whole dock; otherwise the status tabs show. A notice is one dismissible line at the top of the dock.
+- **Search stays out.** ⌘K and ⌘P never open in the dock. Why: search needs room for many rows of results, and the dock shares its height with the input (owner, 2026-12-18).
+- **Goal and Workflow.** One fixed line above the tabs, not tabs: they hold for the whole thread, so they stay visible whichever tab is open (owner, 2026-12-18).
+- **Status tabs.** A tab shows only while it has content. The selected tab sits on the open-item fill; the header's right side shows the tab's count (`1/3`, `2`) and the open-in-sidebar button. Collapsed, the dock is one row: the running task with its count, then the other tabs' counts.
+- **Task rows.** Status is the glyph alone: a muted check for done, the working colour spinner for running, a hollow circle for pending. No step numbers, no strikethrough, no status words, no square checkboxes (the agent sets the state, not the user). The running row is 500 weight on the open-item fill.
+- **Colour.** The accent marks only the primary action, the selected option and focus; "Recommended" and the running state do not take it. Send stays neutral while the input is empty.
+- **Scroll.** Opening, growing or closing the dock follows the transcript rules: a reader at the bottom stays there, a reader scrolled up is not pulled down.
+- **Height.** At most 504px. Open, and settled before the project picker moves into the dock: where the dock sits on the landing, and where the heading would be covered.
+
 ### States
 
 Each state restyles a component the app already has; none removes one. Drawn in the 2026-12-15 mocks; the interrupted banner's light red above is the one part known not to be built.
