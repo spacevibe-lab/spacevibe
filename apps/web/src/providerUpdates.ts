@@ -1,7 +1,7 @@
 // FILE: providerUpdates.ts
-// Purpose: Shared provider-update filtering and refresh cadence for global toasts and settings.
-// Layer: Web settings/notification utility
-// Exports: update candidate helpers, notification keys, and auto-refresh timing.
+// Purpose: Shared provider-update filtering and refresh cadence for Settings and its rail badge.
+// Layer: Web settings utility
+// Exports: update candidate helpers and auto-refresh timing.
 
 import {
   PROVIDER_DISPLAY_NAMES,
@@ -59,7 +59,6 @@ type ProviderUpdateFilterInput = {
     | Pick<ServerSettings, "providers" | "providerInstances" | "enableProviderUpdateChecks">
     | null
     | undefined;
-  readonly oneClickOnly?: boolean;
 };
 
 type ProviderUpdateVisibilityInput = {
@@ -70,7 +69,6 @@ type ProviderUpdateVisibilityInput = {
     | Pick<ServerSettings, "providers" | "providerInstances" | "enableProviderUpdateChecks">
     | null
     | undefined;
-  readonly oneClickOnly?: boolean;
 };
 
 export function isProviderUpdateActive(provider: ServerProviderStatus): boolean {
@@ -123,64 +121,32 @@ function isProviderEnabled(
   return true;
 }
 
-// Central visibility gate used by both global toasts and Settings update rows.
+// Central visibility gate for Settings update rows and the Settings rail badge.
 export function shouldShowProviderUpdateStatus(input: ProviderUpdateVisibilityInput): boolean {
   const advisory = input.provider.versionAdvisory;
   const hiddenProviderSet = input.hiddenProviderSet ?? new Set(input.hiddenProviders ?? []);
   const driver = input.provider.driver ?? input.provider.provider;
-  if (
-    !advisory ||
-    input.serverSettings?.enableProviderUpdateChecks === false ||
-    advisory.status !== "behind_latest" ||
-    advisory.latestVersion === null ||
-    !isProviderKind(driver) ||
-    hiddenProviderSet.has(driver) ||
-    !isProviderEnabled(input.provider, input.serverSettings)
-  ) {
-    return false;
-  }
-
-  return input.oneClickOnly === true
-    ? advisory.canUpdate === true && advisory.updateCommand !== null
-    : true;
+  return (
+    advisory !== undefined &&
+    input.serverSettings?.enableProviderUpdateChecks !== false &&
+    advisory.status === "behind_latest" &&
+    advisory.latestVersion !== null &&
+    isProviderKind(driver) &&
+    !hiddenProviderSet.has(driver) &&
+    isProviderEnabled(input.provider, input.serverSettings)
+  );
 }
 
 export function getVisibleProviderUpdateStatuses(
   input: ProviderUpdateFilterInput,
 ): ServerProviderStatus[] {
   const hiddenProviderSet = new Set(input.hiddenProviders ?? []);
-  const oneClickOnly = input.oneClickOnly ?? false;
 
   return input.providers.filter((provider) =>
     shouldShowProviderUpdateStatus({
       provider,
       serverSettings: input.serverSettings,
       hiddenProviderSet,
-      oneClickOnly,
     }),
   );
-}
-
-export function getNotifiableProviderUpdateStatuses(
-  input: ProviderUpdateFilterInput & { readonly liveVersionCheckCompleted: boolean },
-): ServerProviderStatus[] {
-  if (!input.liveVersionCheckCompleted) {
-    return [];
-  }
-  return getVisibleProviderUpdateStatuses({ ...input, oneClickOnly: true });
-}
-
-export function providerUpdateNotificationKey(
-  providers: ReadonlyArray<ServerProviderStatus>,
-): string | null {
-  const parts = providers
-    .map((provider) =>
-      [
-        provider.instanceId ?? provider.provider,
-        provider.versionAdvisory?.latestVersion ?? "unknown",
-      ].join(":"),
-    )
-    .toSorted();
-
-  return parts.length > 0 ? parts.join("|") : null;
 }

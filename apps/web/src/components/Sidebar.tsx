@@ -200,6 +200,7 @@ import { derivePendingApprovals, derivePendingUserInputs } from "../session-logi
 import { useActivityThreads, useHiddenHubThreadIds } from "../hooks/useActivityThreads";
 import { useCommittedPathname } from "../hooks/useCommittedPathname";
 import { countNeedsYouActions } from "./inbox/inbox.logic";
+import { useSettingsNeedsYou } from "./settings/overview/useSettingsNeedsYou";
 import { type ThreadPullRequest, useThreadPullRequests } from "../hooks/useThreadPullRequests";
 import {
   providerComposerCapabilitiesQueryOptions,
@@ -1413,6 +1414,21 @@ export default function Sidebar() {
           }
         : null,
     [tasksNeedingAttentionCount, t],
+  );
+  // Settings › Overview "Needs you" (accounts to sign in, agent CLIs with an update). An update
+  // is not work blocked on the user, so it shows here instead of raising a toast.
+  const settingsNeedsYouCount = useSettingsNeedsYou().length;
+  const settingsNeedsYouBadge = useMemo(
+    () =>
+      settingsNeedsYouCount > 0
+        ? {
+            text: String(settingsNeedsYouCount),
+            accessibleLabel: t("settings:overview_needsYouCount", {
+              count: settingsNeedsYouCount,
+            }),
+          }
+        : null,
+    [settingsNeedsYouCount, t],
   );
   const pullRequestRepositoryConfig = useMemo(
     () => pullRequestRepositoryConfigFingerprint(projects),
@@ -7504,7 +7520,7 @@ export default function Sidebar() {
     id: "settings",
     glyphs: railItemGlyphs("settings"),
     label: t(APP_RAIL_LABEL_KEYS.settings),
-    badge: null,
+    badge: settingsNeedsYouBadge,
     active: railActiveItem === "settings",
     onSelect: () => {
       selectRailRouteItem("settings");

@@ -1,5 +1,5 @@
 // FILE: providerUpdates.test.ts
-// Purpose: Covers provider-update filtering shared by notifications and settings.
+// Purpose: Covers provider-update filtering shared by Settings and its rail badge.
 // Layer: Web utility tests
 // Exports: Vitest suites for providerUpdates.ts
 
@@ -7,11 +7,9 @@ import type { ProviderKind, ServerProviderStatus, ServerSettings } from "@spacev
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
-  getNotifiableProviderUpdateStatuses,
   getVisibleProviderUpdateStatuses,
   isProviderLatestVersionKnowable,
   isProviderUpdateActive,
-  providerUpdateNotificationKey,
   shouldOfferProviderUpdateAction,
   shouldPromptProviderUpdate,
   withProviderUpdateTimeout,
@@ -197,7 +195,7 @@ describe("getVisibleProviderUpdateStatuses", () => {
     expect(result).toEqual([]);
   });
 
-  it("can narrow notifications to one-click updates while settings keep manual updates visible", () => {
+  it("keeps updates without a one-click command visible", () => {
     const manualOnly = providerStatus("pi", {
       versionAdvisory: {
         status: "behind_latest",
@@ -216,78 +214,6 @@ describe("getVisibleProviderUpdateStatuses", () => {
         serverSettings: serverSettings(),
       }).map((provider) => provider.provider),
     ).toEqual(["codex", "pi"]);
-    expect(
-      getVisibleProviderUpdateStatuses({
-        providers: [providerStatus("codex"), manualOnly],
-        serverSettings: serverSettings(),
-        oneClickOnly: true,
-      }).map((provider) => provider.provider),
-    ).toEqual(["codex"]);
-  });
-});
-
-describe("getNotifiableProviderUpdateStatuses", () => {
-  it("suppresses cached update advisories until a live version check completes", () => {
-    const providers = [providerStatus("claudeAgent")];
-    const settings = serverSettings();
-
-    expect(
-      getNotifiableProviderUpdateStatuses({
-        providers,
-        serverSettings: settings,
-        liveVersionCheckCompleted: false,
-      }),
-    ).toEqual([]);
-    expect(
-      getNotifiableProviderUpdateStatuses({
-        providers,
-        serverSettings: settings,
-        liveVersionCheckCompleted: true,
-      }).map((provider) => provider.provider),
-    ).toEqual(["claudeAgent"]);
-  });
-
-  it("keeps notifications limited to one-click updates after verification", () => {
-    const manualOnly = providerStatus("claudeAgent", {
-      versionAdvisory: {
-        ...providerStatus("claudeAgent").versionAdvisory!,
-        updateCommand: null,
-        canUpdate: false,
-      },
-    });
-
-    expect(
-      getNotifiableProviderUpdateStatuses({
-        providers: [manualOnly],
-        serverSettings: serverSettings(),
-        liveVersionCheckCompleted: true,
-      }),
-    ).toEqual([]);
-  });
-});
-
-describe("providerUpdateNotificationKey", () => {
-  it("keys by provider/version and ignores ordering", () => {
-    const left = providerUpdateNotificationKey([
-      providerStatus("pi", {
-        versionAdvisory: {
-          ...providerStatus("pi").versionAdvisory!,
-          latestVersion: "2.0.0",
-        },
-      }),
-      providerStatus("codex"),
-    ]);
-    const right = providerUpdateNotificationKey([
-      providerStatus("codex"),
-      providerStatus("pi", {
-        versionAdvisory: {
-          ...providerStatus("pi").versionAdvisory!,
-          latestVersion: "2.0.0",
-        },
-      }),
-    ]);
-
-    expect(left).toBe(right);
   });
 });
 
