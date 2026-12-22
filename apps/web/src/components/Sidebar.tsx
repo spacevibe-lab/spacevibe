@@ -1394,6 +1394,7 @@ export default function Sidebar() {
   const isOnCanvas =
     workspaceSurfacePath === "/canvas" || workspaceSurfacePath.startsWith("/canvas/");
   const isOnInbox = workspaceSurfacePath.startsWith("/inbox");
+  const isOnUsage = workspaceSurfacePath.startsWith("/usage");
   // Lightweight read of automations to drive the sidebar count badge. Shares the
   // ["automations"] query cache with the Automations route (and its live stream updates).
   const automationListQuery = useAutomationList();
@@ -6550,10 +6551,7 @@ export default function Sidebar() {
       if (command === "settings.usage") {
         event.preventDefault();
         event.stopPropagation();
-        void navigate({
-          to: "/settings",
-          search: { section: "usage", computer: "local" },
-        });
+        void navigate({ to: "/usage" });
         return;
       }
       if (command === "space.previous" || command === "space.next") {
@@ -7248,6 +7246,7 @@ export default function Sidebar() {
     !isOnPullRequests &&
     !isOnAutomations &&
     !isOnInbox &&
+    !isOnUsage &&
     !isOnCanvas;
   const sidebarHelpMenuProps = {
     onOpenShortcuts: () => void navigate({ to: "/settings", search: { section: "shortcuts" } }),
@@ -7527,6 +7526,16 @@ export default function Sidebar() {
       void navigate({ to: "/settings" });
     },
   };
+  const footerUsageItem: AppRailItem = {
+    id: "usage",
+    glyphs: railNamedGlyphs("gauge"),
+    label: t("settings:nav_usage"),
+    badge: null,
+    active: isOnUsage,
+    onSelect: () => {
+      void navigate({ to: "/usage" });
+    },
+  };
   const sidebarNavTabItems: AppRailItem[] = [
     { ...railItemFor("home"), active: railActiveItem === "home" || railActiveItem === "spaces" },
     {
@@ -7547,7 +7556,7 @@ export default function Sidebar() {
         <AppRailUsage
           deferUsage={!projectRunDiscoveryReady}
           onOpenUsageSettings={() => {
-            void navigate({ to: "/settings", search: { section: "usage", computer: "local" } });
+            void navigate({ to: "/usage" });
           }}
         />
         <SidebarHelpMenu inRail {...sidebarHelpMenuProps} />
@@ -8048,9 +8057,12 @@ export default function Sidebar() {
               <div className="-mx-2 -mb-2">
                 <SidebarNavTabs
                   variant="footer"
-                  items={sidebarNavTabItems.filter(
-                    (item) => item.id === "tasks" || item.id === "pullRequests",
-                  )}
+                  items={[
+                    ...sidebarNavTabItems.filter(
+                      (item) => item.id === "tasks" || item.id === "pullRequests",
+                    ),
+                    footerUsageItem,
+                  ]}
                   trailingItems={[railSettingsItem]}
                   trailing={
                     <>
@@ -8595,10 +8607,7 @@ export default function Sidebar() {
             });
           }}
           onOpenUsageSettings={() => {
-            void navigate({
-              to: "/settings",
-              search: { section: "usage", computer: "local" },
-            });
+            void navigate({ to: "/usage" });
           }}
           onOpenProject={(projectId, host, session) => {
             if (!host) {

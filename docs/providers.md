@@ -251,7 +251,7 @@ warnings; the notification's URL and branch are unverified hints and do not repl
 
 The Environment panel's Usage section shows enabled accounts for the active provider, with a
 separate row and detail menu for each account. Providers with multiple accounts show account names
-beside the provider label. Settings → Usage uses the same account-specific snapshots.
+beside the provider label. The Usage page uses the same account-specific snapshots.
 In Settings → Usage → Sidebar, select up to four enabled accounts for the rail rings, including
 two accounts of the same provider (for example, personal and work Claude accounts). Each ring's
 hover card identifies the account and shows its own usage. The rings use the same account color
@@ -830,7 +830,7 @@ same account as the login. Imported directories and explicit environment values 
 These account environments block ambient API credentials; explicitly configured secrets remain
 available to managed sessions and the selected login process, and are never written into terminal shims.
 
-Antigravity account limits appear in **Settings → Usage**. SpaceVibe runs the official CLI quota
+Antigravity account limits appear on the **Usage** page. SpaceVibe runs the official CLI quota
 report (`agy usage`, Antigravity CLI 1.5.22 or newer) in the background with the selected account,
 using the sign-in already managed by Antigravity. Background probes never start sign-in: a signed-out
 CLI shows as needing sign-in instead of opening a browser window.

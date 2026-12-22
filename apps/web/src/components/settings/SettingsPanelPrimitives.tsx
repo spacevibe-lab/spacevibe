@@ -100,7 +100,7 @@ export function SettingsSectionShell({
   return (
     <section id={id} className={cn(SETTINGS_PANEL_SECTION_CLASS_NAME, id && "scroll-mt-24")}>
       {action != null ? (
-        <div className="flex items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           {header}
           {action}
         </div>

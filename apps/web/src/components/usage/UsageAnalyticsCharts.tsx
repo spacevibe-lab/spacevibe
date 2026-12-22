@@ -1,9 +1,9 @@
 // FILE: UsageAnalyticsCharts.tsx
-// Purpose: The Analytics tab's charts as hand-drawn SVG and HTML: a daily stacked bar
-//          chart, smooth per-provider lines, and a weekday-by-hour grid. All three
-//          share one hover tooltip and one provider legend, which hides or shows series.
-// Layer: Web settings presentation
-// Exports: ChartLegend, ChartTooltip, DailyBarChart, ProviderLineChart, RhythmChart
+// Purpose: The Usage page's charts as hand-drawn SVG and HTML: a daily stacked bar
+//          chart and a weekday-by-hour grid. Both share one hover tooltip; the daily
+//          chart has a provider legend, which hides or shows series.
+// Layer: Web presentation
+// Exports: ChartLegend, ChartTooltip, DailyBarChart, RhythmChart
 
 import { type ReactNode, useState } from "react";
 
@@ -350,192 +350,66 @@ export function DailyBarChart(props: DayChartProps) {
   );
 }
 
-/** Fritsch–Carlson monotone cubic through the points, as an SVG path (no overshoot below 0). */
-function monotonePath(points: ReadonlyArray<{ x: number; y: number }>): string {
-  if (points.length === 0) return "";
-  const first = points[0]!;
-  if (points.length === 1) return `M${first.x} ${first.y}`;
-  const slopes = points.slice(1).map((point, i) => {
-    const previous = points[i]!;
-    return (point.y - previous.y) / (point.x - previous.x);
-  });
-  const tangents = points.map((_, i) => {
-    if (i === 0) return slopes[0]!;
-    if (i === points.length - 1) return slopes[i - 1]!;
-    const left = slopes[i - 1]!;
-    const right = slopes[i]!;
-    return left * right <= 0 ? 0 : (left + right) / 2;
-  });
-  for (let i = 0; i < slopes.length; i += 1) {
-    const slope = slopes[i]!;
-    if (slope === 0) {
-      tangents[i] = 0;
-      tangents[i + 1] = 0;
-      continue;
-    }
-    const a = tangents[i]! / slope;
-    const b = tangents[i + 1]! / slope;
-    const sum = a * a + b * b;
-    if (sum > 9) {
-      const scale = 3 / Math.sqrt(sum);
-      tangents[i] = scale * a * slope;
-      tangents[i + 1] = scale * b * slope;
-    }
-  }
-  let path = `M${first.x.toFixed(1)} ${first.y.toFixed(1)}`;
-  for (let i = 0; i < points.length - 1; i += 1) {
-    const p0 = points[i]!;
-    const p1 = points[i + 1]!;
-    const dx = (p1.x - p0.x) / 3;
-    path += `C${(p0.x + dx).toFixed(1)} ${(p0.y + tangents[i]! * dx).toFixed(1)} ${(p1.x - dx).toFixed(1)} ${(p1.y - tangents[i + 1]! * dx).toFixed(1)} ${p1.x.toFixed(1)} ${p1.y.toFixed(1)}`;
-  }
-  return path;
-}
-
-export function ProviderLineChart(props: DayChartProps) {
-  const { ref, width } = useChartWidth(props.width);
-  const height = props.height ?? 220;
-  const [hovered, setHovered] = useState<number | null>(null);
-  const bottom = height - AXIS_GAP;
-  const plotHeight = bottom - PLOT_TOP;
-  const max = niceCeiling(
-    Math.max(
-      0,
-      ...props.days.flatMap((day) =>
-        props.providers.map((provider) => amountOf(day.byProvider[provider], props.metric)),
-      ),
-    ),
-  );
-  const span = Math.max(1, props.days.length - 1);
-  const plotWidth = width - 4 - PLOT_LEFT;
-  const xAt = (index: number) => PLOT_LEFT + (index / span) * plotWidth;
-  const yAt = (value: number) => bottom - (value / max) * plotHeight;
-  const column = plotWidth / Math.max(1, props.days.length);
-  const hoveredDay = hovered === null ? null : props.days[hovered];
-
-  return (
-    <div ref={ref} className="relative" onMouseLeave={() => setHovered(null)}>
-      <ChartFrame
-        width={width}
-        height={height}
-        max={max}
-        format={props.format}
-        xLabels={xAxisLabels(props.days, xAt)}
-      >
-        {/* Largest first, so smaller series are drawn on top of its area. */}
-        {props.providers.map((provider) => {
-          const line = monotonePath(
-            props.days.map((day, index) => ({
-              x: xAt(index),
-              y: yAt(amountOf(day.byProvider[provider], props.metric)),
-            })),
-          );
-          const color = PROVIDER_SERIES_COLOR[provider];
-          return (
-            <g key={provider}>
-              <path
-                d={`${line}L${xAt(props.days.length - 1)} ${bottom}L${PLOT_LEFT} ${bottom}Z`}
-                style={{ fill: color }}
-                opacity={0.12}
-              />
-              <path d={line} style={{ stroke: color }} strokeWidth={1.75} fill="none" />
-            </g>
-          );
-        })}
-        {hoveredDay && hovered !== null ? (
-          <g pointerEvents="none">
-            <line
-              x1={xAt(hovered)}
-              x2={xAt(hovered)}
-              y1={PLOT_TOP}
-              y2={bottom}
-              className="stroke-foreground/30"
-              strokeDasharray="3 3"
-            />
-            {props.providers.map((provider) => (
-              <circle
-                key={provider}
-                cx={xAt(hovered)}
-                cy={yAt(amountOf(hoveredDay.byProvider[provider], props.metric))}
-                r={3.5}
-                className="fill-background"
-                strokeWidth={2}
-                style={{ stroke: PROVIDER_SERIES_COLOR[provider] }}
-              />
-            ))}
-          </g>
-        ) : null}
-        <HoverColumns
-          count={props.days.length}
-          left={(index) => xAt(index) - column / 2}
-          width={column}
-          height={plotHeight}
-          onHover={setHovered}
-        />
-      </ChartFrame>
-      {hoveredDay && hovered !== null ? (
-        <ChartTooltip
-          left={`${(xAt(hovered) / width) * 100}%`}
-          flip={hovered > props.days.length / 2}
-          title={longDayLabel(hoveredDay.date)}
-          rows={dayTooltipRows(hoveredDay, props.providers, props.metric, props.format)}
-        />
-      ) : null}
-    </div>
-  );
-}
-
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const HOURS = Array.from({ length: 24 }, (_, hour) => hour);
 const RHYTHM_ROW_PX = 20;
+const HOUR_LABELS = ["12 am", "6 am", "12 pm", "6 pm"];
+/** Cell shades by share of the busiest hour. */
+const RHYTHM_SHADES = [
+  "bg-foreground/[0.04]",
+  "bg-foreground/[0.12]",
+  "bg-foreground/[0.28]",
+  "bg-foreground/[0.52]",
+] as const;
 
-/** Tokens by local weekday and hour; the busiest hour uses the theme accent. */
+function rhythmShade(share: number): string {
+  if (share <= 0) return RHYTHM_SHADES[0];
+  if (share <= 1 / 3) return RHYTHM_SHADES[1];
+  return RHYTHM_SHADES[share <= 2 / 3 ? 2 : 3];
+}
+
+function hourRange(weekday: number, hour: number): string {
+  const pad = (value: number) => String(value % 24).padStart(2, "0");
+  return `${WEEKDAYS[weekday]} ${pad(hour)}:00–${pad(hour + 1)}:00`;
+}
+
+/** Tokens by local weekday and hour, as a grid of shaded cells. */
 export function RhythmChart(props: {
   rhythm: ReadonlyArray<ReadonlyArray<number>>;
   format: Format;
 }) {
   const [hovered, setHovered] = useState<{ weekday: number; hour: number } | null>(null);
   const max = Math.max(0, ...props.rhythm.flat());
-  let peak = { weekday: -1, hour: -1 };
-  props.rhythm.forEach((hours, weekday) =>
-    hours.forEach((value, hour) => {
-      if (value > 0 && value === max && peak.weekday < 0) peak = { weekday, hour };
-    }),
-  );
   const columns = { gridTemplateColumns: "repeat(24, minmax(0, 1fr))" };
   const hoveredValue = hovered ? (props.rhythm[hovered.weekday]?.[hovered.hour] ?? 0) : 0;
   return (
-    <div className="relative" role="presentation" onMouseLeave={() => setHovered(null)}>
+    <div className="relative" onMouseLeave={() => setHovered(null)}>
       {WEEKDAYS.map((label, weekday) => {
         const hours = props.rhythm[weekday] ?? [];
         return (
           <div key={label} className="flex items-center gap-2" style={{ height: RHYTHM_ROW_PX }}>
             <span className="w-8 shrink-0 text-ui-2xs text-muted-foreground">{label}</span>
-            <div className="grid h-full flex-1" style={columns}>
+            <div className="grid flex-1 gap-1" style={columns}>
               {HOURS.map((hour) => {
-                const share = max > 0 ? (hours[hour] ?? 0) / max : 0;
-                const isPeak = peak.weekday === weekday && peak.hour === hour;
-                const isHovered = hovered?.weekday === weekday && hovered.hour === hour;
-                const size = share > 0 ? Math.max(3, 12 * Math.sqrt(share)) : 2.5;
+                const value = hours[hour] ?? 0;
                 return (
                   <span
                     key={hour}
-                    className="flex items-center justify-center"
+                    {...(value > 0
+                      ? {
+                          role: "img",
+                          "aria-label": `${hourRange(weekday, hour)}, ${props.format(value)} tokens`,
+                        }
+                      : {})}
+                    className={cn(
+                      "h-3 rounded-xs",
+                      rhythmShade(max > 0 ? value / max : 0),
+                      hovered?.weekday === weekday &&
+                        hovered.hour === hour &&
+                        "ring-2 ring-foreground/25",
+                    )}
                     onMouseEnter={() => setHovered({ weekday, hour })}
-                  >
-                    <span
-                      className={cn(
-                        "rounded-full",
-                        isPeak ? "bg-info" : "bg-foreground",
-                        isHovered && "ring-2 ring-foreground/25",
-                      )}
-                      style={{
-                        width: size,
-                        height: size,
-                        opacity: isPeak || isHovered ? 1 : share > 0 ? 0.18 + 0.62 * share : 0.12,
-                      }}
-                    />
-                  </span>
+                  />
                 );
               })}
             </div>
@@ -544,11 +418,9 @@ export function RhythmChart(props: {
       })}
       <div className="flex items-center gap-2 pt-1.5">
         <span className="w-8 shrink-0" />
-        <div className="grid flex-1 text-ui-2xs text-muted-foreground tabular-nums" style={columns}>
-          {HOURS.map((hour) => (
-            <span key={hour} className="text-center">
-              {hour % 6 === 0 || hour === 23 ? String(hour).padStart(2, "0") : ""}
-            </span>
+        <div className="grid flex-1 grid-cols-4 text-ui-2xs text-muted-foreground tabular-nums">
+          {HOUR_LABELS.map((label) => (
+            <span key={label}>{label}</span>
           ))}
         </div>
       </div>
@@ -558,7 +430,7 @@ export function RhythmChart(props: {
           left={`calc(2.5rem + ${(hovered.hour + 0.5) / 24} * (100% - 2.5rem))`}
           top={(hovered.weekday + 1) * RHYTHM_ROW_PX + 4}
           flip={hovered.hour >= 12}
-          title={`${WEEKDAYS[hovered.weekday]} ${String(hovered.hour).padStart(2, "0")}:00–${String((hovered.hour + 1) % 24).padStart(2, "0")}:00`}
+          title={hourRange(hovered.weekday, hovered.hour)}
           rows={[{ key: "tokens", label: "Tokens", value: props.format(hoveredValue) }]}
         />
       ) : null}

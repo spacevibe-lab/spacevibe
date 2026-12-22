@@ -5,7 +5,7 @@
 import type { OpenUsageUsageLine } from "~/lib/openUsageRateLimits";
 import { cn } from "~/lib/utils";
 
-type ProviderUsageLineListSurface = "settings" | "popover";
+type ProviderUsageLineListSurface = "settings" | "popover" | "detail";
 
 const SURFACE_CLASSES: Record<
   ProviderUsageLineListSurface,
@@ -23,6 +23,14 @@ const SURFACE_CLASSES: Record<
     label: "font-medium text-foreground",
     value: "text-right tabular-nums text-muted-foreground",
     subtitle: "text-ui-sm text-[var(--color-text-foreground-tertiary)]",
+  },
+  /** Under a Usage page account row: quiet label, figure in the foreground. */
+  detail: {
+    item: "space-y-0.5",
+    row: "flex items-center justify-between gap-2 text-ui-sm",
+    label: "text-muted-foreground",
+    value: "text-right tabular-nums text-foreground",
+    subtitle: "text-ui-sm text-muted-foreground",
   },
   popover: {
     item: "space-y-0.5",

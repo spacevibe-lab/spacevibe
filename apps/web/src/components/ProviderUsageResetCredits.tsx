@@ -52,9 +52,12 @@ function readPendingResetAttempt(accountId: string | undefined | null): {
 export function ProviderUsageResetCredits({
   resetCredits,
   surface: surfaceProp,
+  className,
 }: {
   resetCredits: ServerCodexResetCredits;
   surface?: "settings" | "popover";
+  /** Replaces the line that separates it from the meters above, where nothing needs one. */
+  className?: string | undefined;
 }) {
   const { t } = useTranslation();
   // Defaulted in the body: React Compiler cannot lower a default in the props pattern.
@@ -139,7 +142,10 @@ export function ProviderUsageResetCredits({
     : "text-ui-sm text-[var(--color-text-foreground-tertiary)]";
   return (
     <div
-      className={`space-y-0.5 border-t border-[color:var(--color-border)] ${compact ? "pt-2" : "pt-3"}`}
+      className={
+        className ??
+        `space-y-0.5 border-t border-[color:var(--color-border)] ${compact ? "pt-2" : "pt-3"}`
+      }
     >
       <div className={rowClass}>
         <span className="font-medium text-foreground">{t("common:bankedResets")}</span>

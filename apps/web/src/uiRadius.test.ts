@@ -38,7 +38,7 @@ const ALLOWED_LEGACY_FIXED_RADII: Readonly<Record<string, number>> = {
   "components/settings/DevicePairing.tsx": 1,
   "components/settings/PairingQrCode.tsx": 1,
   "components/settings/ShortcutRecorderDialog.tsx": 1,
-  "components/settings/UsageAnalyticsCharts.tsx": 1,
+  "components/usage/UsageAnalyticsCharts.tsx": 1,
   "components/ui/checkbox.tsx": 2,
   "components/ui/keycap.tsx": 2,
   "lib/brandIcons.tsx": 1,

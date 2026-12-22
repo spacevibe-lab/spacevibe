@@ -739,7 +739,7 @@
   "translucencyOpacity": "{{value0}} translucency opacity",
   "attention2": "{{value0}} {{value1}} attention",
   "toReview": "{{value0}} {{value1}} to review",
-  "openUsageSettings": "{{value0}}. Open usage settings",
+  "openUsageSettings": "{{value0}}. Open usage",
   "cancelledSelectBrowserOptions": "Cancelled Select browser options",
   "cancelledUploadWorkspaceFiles": "Cancelled Upload workspace files",
   "computerTaskApprovalCancelled": "Computer task approval cancelled",

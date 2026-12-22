@@ -1,46 +1,40 @@
 // FILE: UsageSettingsPanel.tsx
-// Purpose: The Usage pane — Overview (provider limits and display options) and Analytics
-//          (local cost and tokens over time).
+// Purpose: The Usage pane holds settings only; the numbers live on the Usage page it links to.
 // Layer: Settings UI components
 // Exports: UsageSettingsPanel
 
-import { type ReactNode, useState } from "react";
+import { useNavigate } from "@tanstack/react-router";
+import { type ReactNode } from "react";
 
-import { SegmentedPicker } from "../SegmentedPicker";
+import { Button } from "~/components/ui/button";
+import { useTranslation } from "~/i18n";
+
 import { ProviderUsageSettingsPanel } from "./ProviderUsageSettingsPanel";
-import { UsageAnalyticsPanel } from "./UsageAnalyticsPanel";
-
-type UsageTab = "overview" | "analytics";
+import { SettingsCard, SettingsListRow } from "./SettingsPanelPrimitives";
 
 export function UsageSettingsPanel({
   overviewExtra,
 }: {
-  /** Settings that react to limits (warnings, auto-resume), shown under Overview. */
+  /** Settings that react to limits (warnings, auto-resume). */
   overviewExtra?: ReactNode;
 }) {
-  const [tab, setTab] = useState<UsageTab>("overview");
+  const { t } = useTranslation();
+  const navigate = useNavigate();
   return (
     <div className="space-y-6">
-      <SegmentedPicker<UsageTab>
-        ariaLabel="Usage"
-        variant="buttons"
-        value={tab}
-        onValueChange={setTab}
-        options={[
-          { value: "overview", label: "Overview" },
-          { value: "analytics", label: "Analytics" },
-        ]}
-      />
-      <div>
-        {tab === "analytics" ? (
-          <UsageAnalyticsPanel />
-        ) : (
-          <div className="space-y-6">
-            <ProviderUsageSettingsPanel />
-            {overviewExtra}
-          </div>
-        )}
-      </div>
+      <SettingsCard divided={false}>
+        <SettingsListRow
+          title={t("settings:usagePage_settingsRow")}
+          description={t("settings:usagePage_openDescription")}
+          actions={
+            <Button variant="outline" size="sm" onClick={() => void navigate({ to: "/usage" })}>
+              {t("settings:usagePage_open")}
+            </Button>
+          }
+        />
+      </SettingsCard>
+      <ProviderUsageSettingsPanel />
+      {overviewExtra}
     </div>
   );
 }
