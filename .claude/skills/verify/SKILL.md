@@ -100,6 +100,8 @@ Run this pass yourself; on the 2026-12-12 agents mock it would have caught four 
 
 ## Hubs-web testing (hub panel, hub threads, library)
 
+- For the Library panel itself (creating a hub from the console, adding files,
+  history, remote push), read [library-panel.md](library-panel.md).
 - There is no UI path to open a chat inside an unconfigured hub (the hub row
   only expands; "New thread" on the threads surface opens Create project). To get
   a hub thread, register a client-side draft in DevTools console:
