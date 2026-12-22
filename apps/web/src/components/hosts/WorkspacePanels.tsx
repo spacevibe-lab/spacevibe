@@ -32,7 +32,6 @@ import {
 import { useLocation, useParams } from "@tanstack/react-router";
 import {
   EnvironmentId,
-  MAX_PINNED_PROJECTS,
   ProjectId,
   ThreadId,
   type AutomationRun,
@@ -63,8 +62,8 @@ import {
 } from "../../storeSelectors";
 import { useSplitViewStore, selectSplitView } from "../../splitViewStore";
 import { usePinnedProjectsStore } from "../../pinnedProjectsStore";
+import { changeProjectPin } from "../../lib/projectPin";
 import { dispatchThreadRename } from "../../lib/threadRename";
-import { newCommandId } from "../../lib/utils";
 import { useStore } from "../../store";
 import { useComposerDraftStore } from "../../composerDraftStore";
 import { composerThreadDraftIsPending } from "../../composerDraftDomain";
@@ -105,34 +104,6 @@ import { useTerminalStateStore } from "../../terminalStateStore";
 import { useSidebar } from "../ui/sidebar";
 import { modelPickerShortcutRowIndex } from "../chat/ComposerModelPicker.logic";
 import { t } from "~/i18n";
-
-/**
- * Sends a project pin change while it is marked pending. A failed write restores the
- * local pin to the server's value and rethrows; the pending mark clears either way.
- */
-async function persistProjectPin(
-  projectId: ProjectId,
-  isPinned: boolean,
-  pins: ReturnType<typeof usePinnedProjectsStore.getState>,
-  pending: Map<ProjectId, boolean>,
-): Promise<void> {
-  pending.set(projectId, isPinned);
-  try {
-    await ensureNativeApi().orchestration.dispatchCommand({
-      type: "project.meta.update",
-      commandId: newCommandId(),
-      projectId,
-      isPinned,
-    });
-  } catch (error) {
-    if (useStore.getState().projects.find((project) => project.id === projectId)?.isPinned === true)
-      pins.pinProject(projectId);
-    else pins.unpinProject(projectId);
-    throw error;
-  } finally {
-    pending.delete(projectId);
-  }
-}
 
 function hasUnsentProjectDraft(projectId: ProjectId): boolean {
   const drafts = useComposerDraftStore.getState();
@@ -631,18 +602,7 @@ export function WorkspaceFrameNavigation() {
         setProjectPinned: async (projectId, isPinned) => {
           if (projectPinPending.current.has(projectId))
             throw new Error("This project's pin is still updating. Try again.");
-          const pins = usePinnedProjectsStore.getState();
-          const pinnedIds = derivePinnedProjectIdsForSidebar({
-            projects: useStore.getState().projects.filter((project) => project.kind === "project"),
-            persistedPinnedProjectIds: pins.pinnedProjectIds,
-            optimisticPinnedStateByProjectId: projectPinPending.current,
-          });
-          if (isPinned && !pinnedIds.includes(projectId) && pinnedIds.length >= MAX_PINNED_PROJECTS)
-            throw new Error(`You can pin up to ${MAX_PINNED_PROJECTS} projects.`);
-          if (isPinned && !pins.pinProject(projectId))
-            throw new Error(`You can pin up to ${MAX_PINNED_PROJECTS} projects.`);
-          if (!isPinned) pins.unpinProject(projectId);
-          await persistProjectPin(projectId, isPinned, pins, projectPinPending.current);
+          await changeProjectPin(projectId, isPinned, projectPinPending.current);
         },
       };
       return owner;

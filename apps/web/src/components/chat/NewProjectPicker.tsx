@@ -10,12 +10,14 @@ import {
   useCallback,
   useDeferredValue,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
   type KeyboardEvent,
   type ReactNode,
 } from "react";
+import { createPortal } from "react-dom";
 import type { FilesystemBrowseEntry, ProjectId, SpaceId } from "@spacevibe/contracts";
 import { normalizeProjectDirectoryName } from "@spacevibe/shared/projectDirectoryName";
 
@@ -34,6 +36,7 @@ import {
 } from "~/lib/icons";
 import { formatRelativeTimeAgo } from "~/lib/relativeTime";
 import { describeErrorMessage } from "@spacevibe/shared/errorMessages";
+import { useMountedThroughDisclosure } from "~/hooks/useMountedThroughDisclosure";
 import { useRemoteProjectCreation } from "~/hooks/useRemoteProjectCreation";
 import { ComputerPicker } from "../hosts/ComputerPicker";
 import { readExecutionContext } from "~/lib/hosts/executionContext";
@@ -50,6 +53,9 @@ import {
   resolveTypedFolderRows,
   type ProjectSuggestion,
 } from "~/lib/newProjectPicker";
+import { pinActionLabel, PinStatusIcon } from "~/lib/pin";
+import type { ProjectAppearance } from "~/lib/projectAppearance";
+import { changeProjectPin } from "~/lib/projectPin";
 import { parseGitHubRepositoryInput } from "@spacevibe/shared/githubRepository";
 import {
   expandProjectHomePath,
@@ -62,10 +68,16 @@ import {
 import { cn, getNavigatorPlatform } from "~/lib/utils";
 import type { DraftPendingProject } from "../../composerDraftDomain";
 import { readNativeApi } from "../../nativeApi";
+import { usePinnedProjectsStore } from "../../pinnedProjectsStore";
 import { useStore } from "../../store";
 import { useWorkspacePathsStore } from "../../workspacePathsStore";
 import { abbreviateHomePath } from "../sidebarHoverCardAnchors";
-import { describeAddProjectError } from "../Sidebar.logic";
+import { ProjectSidebarIcon } from "../ProjectSidebarIcon";
+import {
+  derivePinnedProjectIdsForSidebar,
+  describeAddProjectError,
+  orderPinnedProjectsForSidebar,
+} from "../Sidebar.logic";
 import { Button } from "../ui/button";
 import { IconButton } from "../ui/icon-button";
 import { ShortcutKbd } from "../ui/kbd";
@@ -124,13 +136,26 @@ export interface NewProjectPickerProps {
   folderDropActive?: boolean | undefined;
   /** Names this picker's drop zone, so each pane's drop listener sees only its own picker. */
   folderDropZoneId?: string | undefined;
+  /**
+   * The composer dock the list and the picked folder's row open in (the new-thread page). Null
+   * until the dock mounts; left out, the list opens as a popup under the trigger.
+   */
+  dockSlot?: HTMLElement | null | undefined;
   /** Controlled open state, so the suggestion list can hide while the picker is open. */
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
 }
 
 type PickerRow =
-  | { kind: "project"; key: string; projectId: ProjectId; cwd: string; label: string }
+  | {
+      kind: "project";
+      key: string;
+      projectId: ProjectId;
+      cwd: string;
+      label: string;
+      appearance: ProjectAppearance | null;
+      isPinned?: boolean | undefined;
+    }
   | {
       kind: "folder";
       key: string;
@@ -272,8 +297,16 @@ export const NewProjectPicker = memo(function NewProjectPicker(props: NewProject
   } | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
 
+  // The popup hands focus back to its trigger on close; the dock does the same.
+  const dockPanelRef = useRef<HTMLDivElement | null>(null);
+  const dockTriggerRef = useRef<HTMLDivElement | null>(null);
+  const restoreFocusRef = useRef(false);
+
   const setOpen = useCallback(
     (next: boolean) => {
+      if (!next) {
+        restoreFocusRef.current = Boolean(dockPanelRef.current?.contains(document.activeElement));
+      }
       setOpenState(next);
       props.onOpenChange?.(next);
       if (!next) {
@@ -303,9 +336,66 @@ export const NewProjectPicker = memo(function NewProjectPicker(props: NewProject
             projectId: project.id,
             cwd: project.cwd,
             label: project.localName?.trim() || folderName,
+            appearance: project.appearance ?? null,
+            isPinned: project.isPinned,
           };
         }),
     [projects],
+  );
+
+  const inDock = props.dockSlot !== undefined;
+  // The dock list leads with pinned projects, the same pins the sidebar shows.
+  const persistedPinnedIds = usePinnedProjectsStore((state) => state.pinnedProjectIds);
+  const pendingPinsRef = useRef(new Map<ProjectId, boolean>());
+  // What was just asked for, kept until the store agrees, so an unpin never flips back.
+  const [optimisticPins, setOptimisticPins] = useState<ReadonlyMap<ProjectId, boolean>>(
+    () => new Map(),
+  );
+  const { orderedProjectRows, pinnedIds } = useMemo(() => {
+    const ids = derivePinnedProjectIdsForSidebar({
+      projects: projectRows.map((row) => ({ id: row.projectId, isPinned: row.isPinned === true })),
+      persistedPinnedProjectIds: persistedPinnedIds,
+      optimisticPinnedStateByProjectId: optimisticPins,
+    });
+    const ordered = orderPinnedProjectsForSidebar(
+      projectRows.map((row) => ({ id: row.projectId, row })),
+      ids,
+    ).map((entry) => entry.row);
+    return { orderedProjectRows: inDock ? ordered : projectRows, pinnedIds: new Set(ids) };
+  }, [inDock, optimisticPins, persistedPinnedIds, projectRows]);
+
+  const forgetOptimisticPin = useCallback((projectId: ProjectId) => {
+    setOptimisticPins((current) => {
+      const next = new Map(current);
+      return next.delete(projectId) ? next : current;
+    });
+  }, []);
+  useEffect(() => {
+    for (const row of projectRows) {
+      if (optimisticPins.get(row.projectId) === (row.isPinned === true)) {
+        forgetOptimisticPin(row.projectId);
+      }
+    }
+  }, [forgetOptimisticPin, optimisticPins, projectRows]);
+
+  const togglePin = useCallback(
+    (projectId: ProjectId, isPinned: boolean) => {
+      if (pendingPinsRef.current.has(projectId)) return;
+      setErrorMessage(null);
+      setOptimisticPins((current) => new Map(current).set(projectId, isPinned));
+      void changeProjectPin(projectId, isPinned, pendingPinsRef.current).catch((error: unknown) => {
+        forgetOptimisticPin(projectId);
+        setErrorMessage(
+          describeErrorMessage(
+            error,
+            isPinned
+              ? t("workspace:toast_unableToPinProject")
+              : t("workspace:toast_unableToUnpinProject"),
+          ),
+        );
+      });
+    },
+    [forgetOptimisticPin, t],
   );
 
   const pendingEnabled = Boolean(
@@ -473,7 +563,7 @@ export const NewProjectPicker = memo(function NewProjectPicker(props: NewProject
         }
       }
     } else if (!remote) {
-      for (const row of projectRows) {
+      for (const row of orderedProjectRows) {
         if (!textFilter || `${row.label} ${row.cwd}`.toLowerCase().includes(loweredQuery)) {
           next.push(row);
         }
@@ -534,7 +624,7 @@ export const NewProjectPicker = memo(function NewProjectPicker(props: NewProject
     loweredQuery,
     onResetToHome,
     pathQuery,
-    projectRows,
+    orderedProjectRows,
     props.showResetToHome,
     suggestions,
     pendingEnabled,
@@ -813,13 +903,15 @@ export const NewProjectPicker = memo(function NewProjectPicker(props: NewProject
         setLitIndex(event.key === "ArrowDown" ? 0 : count - 1);
         return;
       }
+      followLitRef.current = true;
       setLitIndex((current) => (current + (event.key === "ArrowDown" ? 1 : count - 1)) % count);
       return;
     }
     const lit = litRowIndex >= 0 ? rows[litRowIndex] : undefined;
-    if (event.key === "Enter" && lit && !event.nativeEvent.isComposing) {
+    if (event.key === "Enter" && !event.nativeEvent.isComposing) {
+      // In the dock this field sits inside the composer's form: Enter must not send the message.
       event.preventDefault();
-      activateRow(lit);
+      if (lit) activateRow(lit);
       return;
     }
     if (event.key === "Tab" && !event.shiftKey && lit?.kind === "folder" && lit.completable) {
@@ -828,6 +920,73 @@ export const NewProjectPicker = memo(function NewProjectPicker(props: NewProject
       setLitIndex(0);
     }
   };
+
+  // A pin reorders the list: the highlight stays on its project, so Enter never picks another.
+  const litKeyRef = useRef<string | null>(null);
+  useLayoutEffect(() => {
+    const moved = selectableIndexes.findIndex((index) => rows[index]?.key === litKeyRef.current);
+    if (moved >= 0) setLitIndex(moved);
+    // Only a reorder moves the highlight; typing and arrows set it themselves.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [orderedProjectRows]);
+  useLayoutEffect(() => {
+    litKeyRef.current = rows[litRowIndex]?.key ?? null;
+  }, [litRowIndex, rows]);
+
+  const followLitRef = useRef(false);
+  const listRef = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    if (!followLitRef.current) return;
+    followLitRef.current = false;
+    listRef.current?.querySelector('[data-lit="true"]')?.scrollIntoView({ block: "nearest" });
+  }, [litRowIndex]);
+
+  // The popup dismisses itself; in the dock, Escape and a press outside do the same. Presses are
+  // marked through React, so a menu the list opens (another computer) still counts as inside.
+  const pressedInsideRef = useRef(false);
+  const markPressInside = useCallback(() => {
+    pressedInsideRef.current = true;
+  }, []);
+  const dockOpen = inDock && open;
+  useEffect(() => {
+    if (!dockOpen) return;
+    inputRef.current?.focus({ preventScroll: true });
+    pressedInsideRef.current = false;
+    const onPointerDown = () => {
+      if (!pressedInsideRef.current) {
+        setOpen(false);
+        // Focus belongs to whatever was pressed, not back to the trigger.
+        restoreFocusRef.current = false;
+      }
+      pressedInsideRef.current = false;
+    };
+    // Focus can fall to the page (a press on empty space); Escape still closes from there.
+    const onKeyDown = (event: globalThis.KeyboardEvent) => {
+      if (event.key === "Escape" && event.target === document.body) setOpen(false);
+    };
+    document.addEventListener("pointerdown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [dockOpen, setOpen]);
+  const closeOnEscape = (event: KeyboardEvent<HTMLElement>) => {
+    // Escape that only cancels an IME composition keeps the list and what was typed.
+    if (event.key !== "Escape" || !open || event.nativeEvent.isComposing) return;
+    event.preventDefault();
+    event.stopPropagation();
+    setOpen(false);
+  };
+  const panelMounted = useMountedThroughDisclosure(open);
+  useEffect(() => {
+    if (open || !restoreFocusRef.current) return;
+    restoreFocusRef.current = false;
+    const row = dockPanelRef.current?.querySelector<HTMLElement>(
+      '[data-testid="project-picker-trigger"]',
+    );
+    (row ?? dockTriggerRef.current?.querySelector("button"))?.focus({ preventScroll: true });
+  }, [open]);
 
   const canPickOtherComputer =
     readExecutionContext()?.controller.capabilities.remoteConnections === true;
@@ -917,17 +1076,53 @@ export const NewProjectPicker = memo(function NewProjectPicker(props: NewProject
     switch (row.kind) {
       case "project": {
         const selected = !pendingProject && selectedProject?.projectId === row.projectId;
-        return (
+        const pinned = pinnedIds.has(row.projectId);
+        const button = (
           <button
             key={row.key}
             {...common}
             data-testid="new-project-row"
-            className={cn(ROW_CLASS_NAME, lit && ROW_LIT_CLASS_NAME, selected && "bg-open-item")}
+            className={cn(
+              ROW_CLASS_NAME,
+              lit && ROW_LIT_CLASS_NAME,
+              selected && "bg-open-item",
+              inDock && "pr-8",
+            )}
           >
-            <FolderIcon className={ROW_ICON_CLASS_NAME} aria-hidden />
+            {inDock ? (
+              <ProjectSidebarIcon
+                cwd={row.cwd}
+                expanded={false}
+                appearance={row.appearance}
+                glyphClassName={ROW_ICON_CLASS_NAME}
+              />
+            ) : (
+              <FolderIcon className={ROW_ICON_CLASS_NAME} aria-hidden />
+            )}
             <span className={cn("min-w-0 truncate", selected && "font-medium")}>{row.label}</span>
             {selected ? <CheckIcon className="ml-auto size-3.5 shrink-0" aria-hidden /> : null}
           </button>
+        );
+        if (!inDock) return button;
+        return (
+          <div key={row.key} className="group/project relative flex shrink-0">
+            {button}
+            <IconButton
+              size="icon-xs"
+              label={pinActionLabel(row.label, pinned)}
+              data-testid="new-project-pin"
+              aria-pressed={pinned}
+              onClick={() => togglePin(row.projectId, !pinned)}
+              className={cn(
+                "absolute top-0.5 right-1 text-muted-foreground",
+                !pinned &&
+                  !lit &&
+                  "opacity-0 group-hover/project:opacity-100 focus-visible:opacity-100",
+              )}
+            >
+              <PinStatusIcon pinned={pinned} className="size-3.5" aria-hidden />
+            </IconButton>
+          </div>
         );
       }
       case "folder": {
@@ -1187,6 +1382,179 @@ export const NewProjectPicker = memo(function NewProjectPicker(props: NewProject
     </div>
   );
 
+  const panel = (
+    <div
+      className={cn(
+        "flex w-full min-w-0 flex-col gap-1 p-1",
+        inDock && "max-h-(--composer-dock-max-height)",
+      )}
+      data-testid="new-project-picker"
+    >
+      <div className="flex shrink-0 items-center gap-1">
+        <div
+          className={cn(
+            "flex h-8 min-w-0 flex-1 items-center gap-2 rounded-lg border border-transparent pl-3",
+            // The dock is already on the field fill, so its field is one step up.
+            inDock
+              ? "bg-[var(--color-background-elevated-secondary)] pr-3"
+              : "bg-[var(--color-background-control-opaque)] pr-1",
+            props.folderDropActive &&
+              !remote &&
+              "border-[color:var(--color-border-focus)] bg-foreground/6",
+          )}
+        >
+          <SearchIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+          <input
+            ref={inputRef}
+            autoFocus
+            value={query}
+            spellCheck={false}
+            autoComplete="off"
+            aria-label={t("workspace:newProject_search")}
+            placeholder={t("workspace:newProject_search")}
+            data-testid="new-project-search"
+            className="font-system-ui h-full min-w-0 flex-1 bg-transparent text-ui outline-none placeholder:text-[var(--color-text-foreground-tertiary)]"
+            onChange={(event) => {
+              setQuery(event.target.value);
+              setLitIndex(0);
+              setLitTouched(false);
+              setEditingCloneName(false);
+            }}
+            onKeyDown={handleKeyDown}
+          />
+          {inDock ? null : computerChip}
+        </div>
+        {inDock ? computerChip : null}
+      </div>
+      <div
+        ref={listRef}
+        // Presses in the list keep the caret in the search field.
+        onMouseDown={(event) => {
+          if (inDock && !(event.target instanceof HTMLInputElement)) event.preventDefault();
+        }}
+        className={cn(
+          "flex flex-col overflow-y-auto",
+          // About five rows, then it scrolls; fewer when the window has no room.
+          inDock ? "max-h-40 min-h-7" : "max-h-72",
+        )}
+        role="listbox"
+      >
+        {listedRows.map((row, index) => (
+          <div key={row.key} className="contents">
+            {index === 0 && projectRowCount > 0 ? (
+              <div className={GROUP_LABEL_CLASS_NAME}>
+                {t("workspace:newProject_groupProjects")}
+              </div>
+            ) : null}
+            {index === firstHistoryIndex && historyRowCount > 0 ? (
+              <div className={GROUP_LABEL_CLASS_NAME}>{t("workspace:newProject_groupHistory")}</div>
+            ) : null}
+            {renderRow(row, index)}
+          </div>
+        ))}
+        {missingFolder ? (
+          <div
+            data-testid="new-project-missing"
+            className="px-2 py-1 text-ui text-muted-foreground"
+          >
+            {t("workspace:newProject_noFolderAtPath")}
+          </div>
+        ) : null}
+        {nothingListed && !missingFolder && trimmedQuery.length > 0 ? (
+          <div className="px-2 py-1 text-ui text-muted-foreground">
+            {t("workspace:newProject_noMatches")}
+          </div>
+        ) : null}
+      </div>
+      <div className="flex shrink-0 flex-col pt-1">
+        {actionRows.map((row, index) => renderRow(row, firstActionIndex + index))}
+        {errorMessage ? (
+          <div role="alert" className="px-2 py-1 text-ui-sm text-destructive">
+            {errorMessage}
+          </div>
+        ) : null}
+      </div>
+    </div>
+  );
+  const strip =
+    pendingEnabled && (pendingProject || remoteCreation.cloneProgress !== null) ? (
+      <PendingProjectStrip
+        cloneProgress={remoteCreation.cloneProgress ?? props.cloneProgress ?? null}
+        onCancelClone={
+          remoteCreation.cloneProgress !== null ? remoteCreation.cancelClone : props.onCancelClone
+        }
+        onClear={onClearPendingProject ?? noop}
+        detailClassName={inDock ? "ml-auto" : undefined}
+      />
+    ) : null;
+  const isCloning = (remoteCreation.cloneProgress ?? props.cloneProgress ?? null) !== null;
+  const dropZone = remote ? {} : { [FOLDER_DROP_ZONE_ATTRIBUTE]: props.folderDropZoneId ?? "" };
+
+  if (inDock) {
+    return (
+      <>
+        {pendingProject ? null : (
+          <div
+            ref={dockTriggerRef}
+            className={cn("relative inline-flex", COMPOSER_TILE_NAME_CLASS_NAME)}
+            onPointerDownCapture={markPressInside}
+            onKeyDown={closeOnEscape}
+          >
+            <PickerTriggerButton
+              data-testid={
+                isProjectSelectionMode ? "project-picker-trigger" : "workspace-picker-trigger"
+              }
+              icon={<FolderIcon className="size-3.5" />}
+              label={triggerLabel}
+              variant="tile"
+              aria-expanded={open}
+              onClick={() => setOpen(!open)}
+              className={cn(
+                COMPOSER_TILE_LABEL_CLASS_NAME,
+                "w-full max-w-none shrink text-[var(--color-text-foreground)] sm:max-w-none",
+              )}
+            />
+          </div>
+        )}
+        {props.dockSlot
+          ? createPortal(
+              <div
+                ref={dockPanelRef}
+                onPointerDownCapture={markPressInside}
+                onKeyDown={closeOnEscape}
+                {...(open ? dropZone : {})}
+              >
+                {strip && (!open || isCloning) ? (
+                  <div
+                    data-testid="new-project-picked"
+                    className="flex min-w-0 items-center gap-2 p-1"
+                  >
+                    {pendingProject ? (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        data-testid="project-picker-trigger"
+                        aria-label={t("workspace:newProject_changeProject")}
+                        aria-expanded={false}
+                        onClick={() => setOpen(true)}
+                        className="min-w-0 max-w-64 gap-1.5 px-2 text-[var(--color-text-foreground)]"
+                      >
+                        <FolderIcon className="size-4 shrink-0" aria-hidden />
+                        <span className="min-w-0 truncate font-medium">{pendingName}</span>
+                      </Button>
+                    ) : null}
+                    {strip}
+                  </div>
+                ) : null}
+                {panelMounted && (open || !strip) ? panel : null}
+              </div>,
+              props.dockSlot,
+            )
+          : null}
+      </>
+    );
+  }
+
   return (
     <>
       <Popover open={open} onOpenChange={setOpen}>
@@ -1195,88 +1563,12 @@ export const NewProjectPicker = memo(function NewProjectPicker(props: NewProject
           align={props.align ?? "start"}
           side={props.side ?? "bottom"}
           className="w-[440px] max-w-[calc(100vw-1rem)] [&>[data-slot=popover-viewport]]:p-0"
-          {...(remote ? {} : { [FOLDER_DROP_ZONE_ATTRIBUTE]: props.folderDropZoneId ?? "" })}
+          {...dropZone}
         >
-          <div className="flex w-full min-w-0 flex-col gap-1 p-1" data-testid="new-project-picker">
-            <div
-              className={cn(
-                "flex h-8 items-center gap-2 rounded-lg border border-transparent bg-[var(--color-background-control-opaque)] pr-1 pl-3",
-                props.folderDropActive &&
-                  !remote &&
-                  "border-[color:var(--color-border-focus)] bg-foreground/6",
-              )}
-            >
-              <SearchIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden />
-              <input
-                ref={inputRef}
-                autoFocus
-                value={query}
-                spellCheck={false}
-                autoComplete="off"
-                aria-label={t("workspace:newProject_search")}
-                placeholder={t("workspace:newProject_search")}
-                data-testid="new-project-search"
-                className="font-system-ui h-full min-w-0 flex-1 bg-transparent text-ui outline-none placeholder:text-[var(--color-text-foreground-tertiary)]"
-                onChange={(event) => {
-                  setQuery(event.target.value);
-                  setLitIndex(0);
-                  setLitTouched(false);
-                  setEditingCloneName(false);
-                }}
-                onKeyDown={handleKeyDown}
-              />
-              {computerChip}
-            </div>
-            <div className="flex max-h-72 flex-col overflow-y-auto" role="listbox">
-              {listedRows.map((row, index) => (
-                <div key={row.key} className="contents">
-                  {index === 0 && projectRowCount > 0 ? (
-                    <div className={GROUP_LABEL_CLASS_NAME}>
-                      {t("workspace:newProject_groupProjects")}
-                    </div>
-                  ) : null}
-                  {index === firstHistoryIndex && historyRowCount > 0 ? (
-                    <div className={GROUP_LABEL_CLASS_NAME}>
-                      {t("workspace:newProject_groupHistory")}
-                    </div>
-                  ) : null}
-                  {renderRow(row, index)}
-                </div>
-              ))}
-              {missingFolder ? (
-                <div
-                  data-testid="new-project-missing"
-                  className="px-2 py-1 text-ui text-muted-foreground"
-                >
-                  {t("workspace:newProject_noFolderAtPath")}
-                </div>
-              ) : null}
-              {nothingListed && !missingFolder && trimmedQuery.length > 0 ? (
-                <div className="px-2 py-1 text-ui text-muted-foreground">
-                  {t("workspace:newProject_noMatches")}
-                </div>
-              ) : null}
-            </div>
-            <div className="flex flex-col pt-1">
-              {actionRows.map((row, index) => renderRow(row, firstActionIndex + index))}
-              {errorMessage ? (
-                <div role="alert" className="px-2 py-1 text-ui-sm text-destructive">
-                  {errorMessage}
-                </div>
-              ) : null}
-            </div>
-          </div>
+          {panel}
         </PopoverPopup>
       </Popover>
-      {pendingEnabled && (pendingProject || remoteCreation.cloneProgress !== null) ? (
-        <PendingProjectStrip
-          cloneProgress={remoteCreation.cloneProgress ?? props.cloneProgress ?? null}
-          onCancelClone={
-            remoteCreation.cloneProgress !== null ? remoteCreation.cancelClone : props.onCancelClone
-          }
-          onClear={onClearPendingProject ?? noop}
-        />
-      ) : null}
+      {strip}
     </>
   );
 });
@@ -1289,6 +1581,8 @@ export const PendingProjectStrip = memo(function PendingProjectStrip(props: {
   cloneProgress: string | null;
   onCancelClone?: (() => void) | undefined;
   onClear: () => void;
+  /** Where the detail sits; the dock row pushes it to the far end. */
+  detailClassName?: string | undefined;
 }) {
   const { t } = useTranslation();
   const cloning = props.cloneProgress !== null;
@@ -1306,7 +1600,10 @@ export const PendingProjectStrip = memo(function PendingProjectStrip(props: {
           <span
             role="status"
             data-testid="new-project-clone-progress"
-            className="min-w-0 truncate text-ui-xs text-muted-foreground"
+            className={cn(
+              "min-w-0 truncate text-ui-xs text-muted-foreground",
+              props.detailClassName,
+            )}
           >
             {props.cloneProgress}
           </span>
@@ -1323,7 +1620,9 @@ export const PendingProjectStrip = memo(function PendingProjectStrip(props: {
           ) : null}
         </>
       ) : (
-        <span className="min-w-0 truncate text-ui-xs text-muted-foreground">
+        <span
+          className={cn("min-w-0 truncate text-ui-xs text-muted-foreground", props.detailClassName)}
+        >
           {t("workspace:newProject_createdOnSend")}
         </span>
       )}

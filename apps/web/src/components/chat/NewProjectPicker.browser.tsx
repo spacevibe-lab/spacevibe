@@ -7,9 +7,11 @@ import "../../index.css";
 
 import { ProjectId, type NativeApi } from "@spacevibe/contracts";
 import { page, userEvent } from "vitest/browser";
+import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { render } from "vitest-browser-react";
 
+import { usePinnedProjectsStore } from "../../pinnedProjectsStore";
 import type { ProjectSuggestion } from "../../lib/newProjectPicker";
 import { useStore } from "../../store";
 import { initialState } from "../../storeState";
@@ -90,6 +92,81 @@ afterEach(() => {
   Reflect.deleteProperty(window, "nativeApi");
   vi.restoreAllMocks();
   useStore.setState(initialState);
+});
+
+/** The list opened in a dock slot inside a form, as the composer mounts it. */
+function DockedPickerInForm(props: { onSubmit: () => void; cloning?: boolean }) {
+  const [slot, setSlot] = useState<HTMLDivElement | null>(null);
+  return (
+    <form
+      onSubmit={(event) => {
+        event.preventDefault();
+        props.onSubmit();
+      }}
+    >
+      <div ref={setSlot} />
+      <button type="submit">Send</button>
+      <ProjectPicker
+        newProjectFlow={flow({
+          dockSlot: slot,
+          open: true,
+          cloneProgress: props.cloning === false ? null : "Cloning…",
+          pendingProject:
+            props.cloning === false ? null : { root: `${HOME}/work/notes`, createFolder: false },
+        })}
+      />
+    </form>
+  );
+}
+
+describe("the picker in a composer dock", () => {
+  it("never submits the form on Enter, even with no row to pick", async () => {
+    const onSubmit = vi.fn();
+    const screen = await render(<DockedPickerInForm onSubmit={onSubmit} />);
+    try {
+      // A running clone locks every row, so nothing is lit.
+      await page.getByTestId("new-project-search").click();
+      await userEvent.keyboard("{Enter}");
+      expect(onSubmit).not.toHaveBeenCalled();
+    } finally {
+      await screen.unmount();
+    }
+  });
+
+  it("keeps the clone's progress on screen while the list is open", async () => {
+    const screen = await render(<DockedPickerInForm onSubmit={noop} />);
+    try {
+      await expect.element(page.getByTestId("new-project-picker")).toBeVisible();
+      await expect.element(page.getByTestId("new-project-clone-progress")).toBeVisible();
+    } finally {
+      await screen.unmount();
+    }
+  });
+
+  it("keeps the highlight and the caret when a pin reorders the list", async () => {
+    Object.assign(installNativeApi({}), {
+      orchestration: { dispatchCommand: vi.fn(async () => undefined) },
+    });
+    const second = {
+      ...existingProject,
+      id: ProjectId.makeUnsafe("project-second"),
+      folderName: "zeta",
+      cwd: `${HOME}/zeta`,
+    };
+    useStore.setState({ projects: [existingProject, second] });
+    const screen = await render(<DockedPickerInForm onSubmit={noop} cloning={false} />);
+    try {
+      await page.getByTestId("new-project-row").filter({ hasText: "zeta" }).hover();
+      await page.getByTestId("new-project-pin").nth(1).click();
+      const first = page.getByTestId("new-project-row").first();
+      await expect.element(first).toHaveTextContent("zeta");
+      await expect.element(first).toHaveAttribute("aria-selected", "true");
+      await expect.element(page.getByTestId("new-project-search")).toHaveFocus();
+    } finally {
+      await screen.unmount();
+      usePinnedProjectsStore.setState({ pinnedProjectIds: [] });
+    }
+  });
 });
 
 describe("ProjectSuggestionList", () => {
@@ -203,7 +280,7 @@ describe("ProjectSuggestionList", () => {
     }
   });
 
-  it("hides while the picker is open but keeps its space", async () => {
+  it("closes while the picker is open and cannot be reached", async () => {
     const screen = await render(
       <ProjectSuggestionList
         suggestions={[suggestion("billing-worker")]}
@@ -215,8 +292,9 @@ describe("ProjectSuggestionList", () => {
     );
     try {
       const list = page.getByTestId("project-suggestion-list").element() as HTMLElement;
-      expect(getComputedStyle(list).visibility).toBe("hidden");
-      expect(list.getBoundingClientRect().height).toBeGreaterThan(50);
+      const region = list.closest<HTMLElement>("[data-landing-suggestions]")!;
+      await vi.waitFor(() => expect(region.getBoundingClientRect().height).toBe(0));
+      expect(list.closest("[inert]")).not.toBeNull();
     } finally {
       await screen.unmount();
     }

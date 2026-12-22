@@ -62,6 +62,7 @@ import {
 import { render } from "vitest-browser-react";
 
 import { type ComposerImageAttachment, useComposerDraftStore } from "../composerDraftStore";
+import { usePinnedProjectsStore } from "../pinnedProjectsStore";
 import { useNewProjectPickerRequestStore } from "../newProjectPickerRequestStore";
 import {
   AUTO_SCROLL_BOTTOM_THRESHOLD_PX,
@@ -4638,6 +4639,73 @@ describe("ChatView transcript geometry (full app)", () => {
       restoreFolderApi();
       await mounted.cleanup();
       useNewProjectPickerRequestStore.setState({ request: null });
+    }
+  });
+
+  it.each([
+    ["a tall window", 900],
+    ["a short window", 560],
+  ])(
+    "opens the project list in the composer dock without moving the input, in %s",
+    async (_name, height) => {
+      useComposerDraftStore.getState().setProjectDraftThreadId(PROJECT_ID, THREAD_ID);
+      const mounted = await mountChatView({
+        viewport: { ...DEFAULT_VIEWPORT, height },
+        snapshot: createDraftOnlySnapshot(),
+      });
+      try {
+        const trigger = page.getByTestId("project-picker-trigger");
+        await expect.element(trigger).toBeInTheDocument();
+        const editorTop = () =>
+          document.querySelector('[contenteditable="true"]')!.getBoundingClientRect().top;
+        const before = editorTop();
+
+        await trigger.click();
+        const picker = page.getByTestId("new-project-picker");
+        await expect.element(picker).toBeVisible();
+        expect(picker.element().closest("[data-composer-dock]")).not.toBeNull();
+        await vi.waitFor(() => expect(Math.abs(editorTop() - before)).toBeLessThanOrEqual(1));
+        const heading = page.getByTestId("empty-landing-heading").element();
+        await vi.waitFor(() => {
+          expect(heading.getBoundingClientRect().top).toBeGreaterThanOrEqual(0);
+          expect(picker.element().getBoundingClientRect().top).toBeGreaterThan(
+            heading.getBoundingClientRect().bottom,
+          );
+        });
+
+        await userEvent.keyboard("{Escape}");
+        await expect.poll(() => picker.elements().length).toBe(0);
+        await expect.element(trigger).toHaveFocus();
+        await vi.waitFor(() => expect(Math.abs(editorTop() - before)).toBeLessThanOrEqual(1));
+
+        // A press outside closes it, as it closed the popup.
+        await trigger.click();
+        await expect.element(picker).toBeVisible();
+        await page.getByTestId("empty-landing-heading").click();
+        await expect.poll(() => picker.elements().length).toBe(0);
+      } finally {
+        await mounted.cleanup();
+      }
+    },
+  );
+
+  it("pins a project from the dock list", async () => {
+    useComposerDraftStore.getState().setProjectDraftThreadId(PROJECT_ID, THREAD_ID);
+    const mounted = await mountChatView({
+      viewport: DEFAULT_VIEWPORT,
+      snapshot: createDraftOnlySnapshot(),
+    });
+    try {
+      await page.getByTestId("project-picker-trigger").click();
+      const pin = page.getByTestId("new-project-pin").first();
+      await expect.element(pin).toHaveAttribute("aria-pressed", "false");
+      await pin.click();
+      await vi.waitFor(() => expect(hasDispatchedCommandType("project.meta.update")).toBe(true));
+      await expect.element(pin).toHaveAttribute("aria-pressed", "true");
+      await expect.element(page.getByTestId("new-project-picker")).toBeVisible();
+    } finally {
+      await mounted.cleanup();
+      usePinnedProjectsStore.setState({ pinnedProjectIds: [] });
     }
   });
 
