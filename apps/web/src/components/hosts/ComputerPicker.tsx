@@ -242,7 +242,7 @@ export function ComputerPicker({
 export function WorkspaceSurfaceComputerPicker({
   path,
 }: {
-  path: "/canvas" | "/tasks" | "/kanban" | "/inbox" | "/pull-requests";
+  path: "/canvas" | "/tasks" | "/kanban" | "/inbox" | "/pull-requests" | "/usage";
 }) {
   const { computers, localId, currentId, navigate, reconnect } = useWorkspaceComputers();
   const frame = readWorkspaceFrame();

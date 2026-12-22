@@ -1,20 +1,16 @@
 import { localizedProviderUsageNeedsAuthDetail } from "~/lib/providerUsageDisplay";
 // FILE: ProviderUsageSettingsPanel.tsx
-// Purpose: Settings → Usage panel. One card per supported provider account showing live remaining
-// quota/credits with linear progress meters, the provider brand icon, and plan or status.
-// Usage is fetched read-only from each CLI's stored credentials by the server.
+// Purpose: Settings → Usage display options (sidebar rings, popovers), and the usage card of
+// one account that its detail view shows.
 
 import {
   DEFAULT_SERVER_SETTINGS_VIEW,
   type ServerProviderUsageSnapshot,
 } from "@spacevibe/contracts";
 import { deriveProviderInstances } from "@spacevibe/shared/providerInstances";
-import {
-  providerUsageDisplayName,
-  selectVisibleProviderUsageSnapshots,
-} from "@spacevibe/shared/providerUsage";
+import { providerUsageDisplayName } from "@spacevibe/shared/providerUsage";
 import { useMemo } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 
 import { useAppSettings, type RailUsageWindow } from "~/appSettings";
 import {
@@ -32,25 +28,17 @@ import {
   SettingsCard,
   SettingsListRow,
   SettingsSection,
-  SettingsSectionShell,
 } from "~/components/settings/SettingsPanelPrimitives";
 import { SettingsSegmentedControl } from "~/components/settings/SettingControls";
-import { Button } from "~/components/ui/button";
 import { Switch } from "~/components/ui/switch";
 import { useProviderUsageSummary } from "~/hooks/useProviderUsageSummary";
 import { readWorkspaceFrame } from "~/lib/hosts/workspaceFrame";
-import { RefreshCwIcon, TriangleAlertIcon } from "~/lib/icons";
+import { TriangleAlertIcon } from "~/lib/icons";
 import { deriveProviderUsageDisplayRows } from "~/lib/providerUsageDisplay";
-import {
-  fetchAllProviderUsage,
-  serverAllProviderUsageQueryOptions,
-  serverSettingsQueryOptions,
-  setProviderUsageQueryData,
-} from "~/lib/serverReactQuery";
+import { serverSettingsQueryOptions } from "~/lib/serverReactQuery";
 import { cn } from "~/lib/utils";
 import {
   ACCOUNT_STATUS_DOT_CLASS_NAME,
-  SETTINGS_CARD_ROW_CLASS_NAME,
   SETTINGS_CARD_ROW_TITLE_CLASS_NAME,
 } from "~/settingsPanelStyles";
 import type { ProviderAccountStatusTone } from "~/lib/providerSetupStatus";
@@ -199,7 +187,6 @@ export function ProviderUsageCard({
 export function ProviderUsageSettingsPanel() {
   const { t } = useTranslation();
 
-  const queryClient = useQueryClient();
   const { settings, updateSettings } = useAppSettings();
   const serverSettingsQuery = useQuery(serverSettingsQueryOptions());
   const providerInstances = useMemo(
@@ -225,35 +212,6 @@ export function ProviderUsageSettingsPanel() {
     railUsageAccounts,
   ).map((account) => account.instance.instanceId);
   const railUsageFull = railUsageInstanceIds.length >= MAX_RAIL_USAGE_ACCOUNTS;
-  const usageQuery = useQuery(serverAllProviderUsageQueryOptions());
-  const refreshMutation = useMutation({
-    mutationFn: () => fetchAllProviderUsage({ forceRefresh: true }),
-    onSuccess: (data) => {
-      // The batch owns account membership. Keeping omitted previous snapshots
-      // would restore accounts that were removed or disabled since the last fetch.
-      setProviderUsageQueryData(queryClient, data);
-    },
-  });
-
-  // Use the live payload only. Inventing error placeholders for omitted providers
-  // would count as "connected" and hide unsigned cards.
-  // Loaded settings remove stale cached accounts immediately while a fresh
-  // batch is still in flight. Keep cached usage visible until settings arrive.
-  const activeSnapshots = serverSettingsQuery.data
-    ? (usageQuery.data ?? []).filter((snapshot) => {
-        const instance = providerInstances.get(snapshot.instanceId ?? snapshot.provider);
-        return instance?.enabled === true && instance.driver === snapshot.provider;
-      })
-    : (usageQuery.data ?? []);
-  const disabledProviders = new Set(settings.disabledProviders);
-  const cards = selectVisibleProviderUsageSnapshots(
-    activeSnapshots.filter((snapshot) => !disabledProviders.has(snapshot.provider)),
-  );
-
-  const showInitialLoading = usageQuery.isPending && !usageQuery.data;
-
-  const isRefreshing = usageQuery.isFetching || refreshMutation.isPending;
-
   const appUsageSettings = (
     <>
       <SettingsSection
@@ -358,56 +316,6 @@ export function ProviderUsageSettingsPanel() {
     </>
   );
 
-  return (
-    <>
-      {/* Presentation preferences belong to the controlling app, not the selected host. */}
-      {!readWorkspaceFrame() ? appUsageSettings : null}
-      <SettingsSectionShell
-        title="settings:providerUsage"
-        action={
-          <Button
-            size="sm"
-            variant="secondary"
-            className="shrink-0"
-            disabled={isRefreshing}
-            onClick={() => refreshMutation.mutate()}
-          >
-            <RefreshCwIcon className={cn("size-3.5", isRefreshing && "animate-spin")} />
-            {t("chat:list_refreshAriaLabel")}
-          </Button>
-        }
-      >
-        {showInitialLoading ? (
-          <SettingsCard divided={false}>
-            <p className={cn(SETTINGS_CARD_ROW_CLASS_NAME, "text-ui text-muted-foreground")}>
-              {t("settings:loadingProviderUsage")}
-            </p>
-          </SettingsCard>
-        ) : (
-          <div className="flex flex-col gap-2">
-            {cards.map((snapshot) => {
-              const instanceId = snapshot.instanceId ?? snapshot.provider;
-              const instance = providerInstances.get(instanceId);
-              const accountLabel = providerUsageAccountLabel(
-                snapshot,
-                { label: instance?.displayName, customName: instance?.raw.displayName },
-                t,
-              );
-              return (
-                <ProviderUsageCard
-                  key={instanceId}
-                  snapshot={snapshot}
-                  accountLabel={accountLabel}
-                />
-              );
-            })}
-          </div>
-        )}
-
-        <p className="px-2 text-ui-sm leading-relaxed text-muted-foreground">
-          {t("settings:usageIsReadLocallyFromEachProviderCLIS")}
-        </p>
-      </SettingsSectionShell>
-    </>
-  );
+  // Presentation preferences belong to the controlling app, not the selected host.
+  return readWorkspaceFrame() ? null : appUsageSettings;
 }

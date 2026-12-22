@@ -31,8 +31,8 @@ const actions: SidebarSearchAction[] = [
   },
   {
     id: "usage-settings",
-    label: "Usage settings",
-    description: "Open provider usage and remaining credits.",
+    label: "Open usage",
+    description: "Limits, cost and tokens for every account.",
     keywords: ["usage", "limits", "credits", "quota", "providers"],
     shortcutLabel: "⇧⌘U",
   },

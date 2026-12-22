@@ -340,7 +340,7 @@ describe("AppRailUsage", () => {
       { window: "5h", usedPercent: 100 },
     ]);
     const button = page.getByRole("button", {
-      name: "Codex usage: 5h 0% remaining, Weekly 100% remaining. Open usage settings",
+      name: "Codex usage: 5h 0% remaining, Weekly 100% remaining. Open usage",
     });
     await expect.element(button).toBeVisible();
     expect(button.element().querySelectorAll("circle")).toHaveLength(3);
@@ -361,7 +361,7 @@ describe("AppRailUsage", () => {
   it("keeps the unavailable provider visible without a quota arc", async () => {
     await renderUsage([], "error");
     const button = page.getByRole("button", {
-      name: "Codex usage: Unavailable. Open usage settings",
+      name: "Codex usage: Unavailable. Open usage",
     });
     await expect.element(button).toBeVisible();
     expect(button.element().querySelectorAll("circle")).toHaveLength(1);

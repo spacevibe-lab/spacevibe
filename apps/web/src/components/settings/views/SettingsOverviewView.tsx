@@ -5,6 +5,7 @@
 // Layer: Settings view
 // Exports: SettingsOverviewView
 
+import { useNavigate } from "@tanstack/react-router";
 import {
   DEFAULT_SERVER_SETTINGS_VIEW,
   type ProviderKind,
@@ -68,6 +69,7 @@ export function SettingsOverviewView(props: {
   onOpenPage: (page: SettingsPageId) => void;
 }) {
   const { t } = useTranslation();
+  const navigate = useNavigate();
   const remoteConnections =
     readExecutionContext()?.controller.capabilities.remoteConnections === true;
 
@@ -80,7 +82,7 @@ export function SettingsOverviewView(props: {
             <OverviewCard page="agents" onOpenPage={props.onOpenPage}>
               <AgentsFigures settings={props.settings} />
             </OverviewCard>
-            <OverviewCard page="usage" onOpenPage={props.onOpenPage}>
+            <OverviewCard page="usage" onOpenPage={() => void navigate({ to: "/usage" })}>
               <UsageFigures settings={props.settings} />
             </OverviewCard>
             <OverviewCard page="devices" onOpenPage={props.onOpenPage}>

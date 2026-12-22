@@ -191,8 +191,8 @@ const AVAILABLE_NOW_DEFINITIONS: readonly ShortcutDefinition[] = [
   },
   {
     command: "settings.usage",
-    label: "Open usage settings",
-    description: "Open Settings → Usage for provider quota and token totals.",
+    label: "Open usage",
+    description: "Open the Usage page for limits, cost and tokens.",
   },
   {
     command: "composer.focus.toggle",

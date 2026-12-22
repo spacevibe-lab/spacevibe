@@ -51,6 +51,7 @@ export const serverQueryKeys = {
     ["server", "profileTokenStats", utcOffsetMinutes] as const,
   recap: (input: StatsGetRecapInput) =>
     ["server", "recap", input.from, input.to, input.slotBoundaries.join(",")] as const,
+  usageAnalyticsRoot: () => ["server", "usageAnalytics"] as const,
   usageAnalytics: (input: StatsGetUsageAnalyticsInput) =>
     ["server", "usageAnalytics", input.from, input.to, input.scope ?? "spacevibe"] as const,
   studioThreadOutputs: (threadId: ThreadId | null) =>
