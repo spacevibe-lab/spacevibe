@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   buildUsageAnalyticsView,
+  busiestTimeLabel,
   localDayKey,
   percentChange,
   usageAnalyticsDeviceScopeLabels,
@@ -184,5 +185,21 @@ describe("usageAnalyticsDeviceScopeLabels", () => {
       pickerLabel: "This Device",
       inlineLabel: "this device",
     });
+  });
+});
+
+describe("busiestTimeLabel", () => {
+  const rhythm = (weekday: number, hour: number) =>
+    Array.from({ length: 7 }, (_, day) =>
+      Array.from({ length: 24 }, (_, at) => (day === weekday && at === hour ? 10 : 0)),
+    );
+
+  it("names the busiest weekday and hour on a 12-hour clock", () => {
+    expect(busiestTimeLabel(rhythm(2, 22))).toBe("Busiest on Wednesdays around 10 pm");
+    expect(busiestTimeLabel(rhythm(6, 0))).toBe("Busiest on Sundays around 12 am");
+  });
+
+  it("says nothing when nothing was used", () => {
+    expect(busiestTimeLabel(rhythm(7, 0))).toBeNull();
   });
 });

@@ -1,6 +1,7 @@
 // FILE: UsageAnalyticsPanel.tsx
-// Purpose: The Usage page's period view: This period (figures and the daily chart), Where it
-//          went (agents, models, projects, who started the turn), When you work, and how the
+// Purpose: The Usage page's period view: This period (figures that pick the daily chart's
+//          measure), Where it
+//          went (a share bar by agent, model, project or starter), When you work, and how the
 //          numbers are counted. "In SpaceVibe" uses SpaceVibe's own records; "This Mac" /
 //          "This Device" also reads Claude Code and Codex session files. Cost is at API
 //          rates: the provider's own figure when it reports one, else API list prices.
@@ -10,6 +11,7 @@
 import type { StatsUsageAnalyticsScope } from "@spacevibe/contracts";
 import { formatCompact, formatNumber } from "~/lib/usageFormatting";
 import { useQuery } from "@tanstack/react-query";
+import { useRadioGroupKeyboardNav } from "~/hooks/useRadioGroupKeyboardNav";
 import { type ReactNode, useMemo, useState } from "react";
 
 import { ChatBubbleIcon, ChevronDownIcon, FolderIcon } from "~/lib/icons";
@@ -28,6 +30,7 @@ import { Skeleton } from "../ui/skeleton";
 import { ChartLegend, DailyBarChart, RhythmChart } from "./UsageAnalyticsCharts";
 import {
   buildUsageAnalyticsView,
+  busiestTimeLabel,
   localDayKey,
   percentChange,
   PROVIDER_SERIES_COLOR,
@@ -79,27 +82,18 @@ function formatTokens(value: number): string {
   return formatCompact(value);
 }
 
-/** A share of the total, hidden where the row has no room; the percent stays. */
-function ShareBar(props: { share: number }) {
-  return (
-    <span className="hidden h-1 w-30 shrink-0 overflow-hidden rounded-full bg-foreground/10 @lg/usage:block">
-      <span
-        className="block h-full bg-muted-foreground"
-        style={{ width: `${Math.max(0, Math.min(100, props.share))}%` }}
-      />
-    </span>
-  );
+const SHADE_STEPS = [100, 72, 52, 38, 28, 20, 14, 10];
+
+/** Steps of one colour, so entries without a colour of their own can still be told apart. */
+function shadeOf(color: string, index: number): string {
+  return `color-mix(in srgb, ${color} ${SHADE_STEPS[index % SHADE_STEPS.length]}%, transparent)`;
 }
 
 /** The provider's icon; a neutral dot when the provider is unknown. */
 function ProviderMark(props: { provider: UsageAnalyticsProvider }) {
-  return props.provider === "unknown" ? (
-    <span
-      className="size-2 shrink-0 rounded-full"
-      style={{ background: PROVIDER_SERIES_COLOR.unknown }}
-    />
-  ) : (
-    <ProviderIcon provider={props.provider} className="size-5 shrink-0" />
+  // The unknown provider's colour dot is already beside it.
+  return props.provider === "unknown" ? null : (
+    <ProviderIcon provider={props.provider} className="size-3.5 shrink-0" />
   );
 }
 
@@ -150,21 +144,9 @@ export function UsageAnalyticsPanel({
 
   const [by, setBy] = useState<Breakdown>("agents");
 
-  const metricControl = (
-    <SettingsSegmentedControl<UsageAnalyticsMetric>
-      ariaLabel="Metric"
-      value={metric}
-      onValueChange={setMetricChoice}
-      options={[
-        { value: "cost", label: "Cost" },
-        { value: "tokens", label: "Tokens" },
-      ]}
-    />
-  );
   const scopeLabel = scope === "mac" ? deviceScope.pickerLabel : "In SpaceVibe";
   const controls = (
     <div className="flex flex-wrap items-center justify-end gap-x-4 gap-y-2 pb-1">
-      {metricControl}
       <SettingsSegmentedControl<UsageAnalyticsRange>
         ariaLabel="Period"
         value={range}
@@ -254,6 +236,7 @@ export function UsageAnalyticsPanel({
         metric={metric}
         rangeDays={dataWindow.days.length}
         deviceScopeInlineLabel={deviceScope.inlineLabel}
+        onMetricChange={setMetricChoice}
         by={by}
         onByChange={setBy}
         period={period}
@@ -267,6 +250,7 @@ function UsageAnalyticsBody(props: {
   metric: UsageAnalyticsMetric;
   rangeDays: number;
   deviceScopeInlineLabel: string;
+  onMetricChange: (metric: UsageAnalyticsMetric) => void;
   by: Breakdown;
   onByChange: (by: Breakdown) => void;
   period: (content: ReactNode) => ReactNode;
@@ -275,6 +259,11 @@ function UsageAnalyticsBody(props: {
   const [hidden, setHidden] = useState<ReadonlySet<UsageAnalyticsProvider>>(() => new Set());
   const { t } = useTranslation();
   const [howOpen, setHowOpen] = useState(false);
+  const metricItemProps = useRadioGroupKeyboardNav<UsageAnalyticsMetric>({
+    values: ["cost", "tokens"],
+    value: metric,
+    onValueChange: props.onMetricChange,
+  });
   const format = metric === "cost" ? formatUsdShort : formatTokens;
   const valueOf = (amount: { tokens: number; costUsd: number }) =>
     metric === "cost" ? amount.costUsd : amount.tokens;
@@ -289,8 +278,13 @@ function UsageAnalyticsBody(props: {
       else next.add(provider);
       return next;
     });
+  const shownValue = (day: (typeof view.days)[number]) =>
+    seriesProviders.reduce((sum, provider) => {
+      const amount = day.byProvider[provider];
+      return sum + (amount ? valueOf(amount) : 0);
+    }, 0);
   const peakDay = view.days.reduce<(typeof view.days)[number] | null>(
-    (best, day) => (!best || valueOf(day) > valueOf(best) ? day : best),
+    (best, day) => (!best || shownValue(day) > shownValue(best) ? day : best),
     null,
   );
   const providerNames = (source: UsageAnalyticsProviderTotal["costSource"]) =>
@@ -329,11 +323,15 @@ function UsageAnalyticsBody(props: {
   const models = view.models.toSorted(byMetric);
   const projects = view.projects.filter((project) => valueOf(project) > 0).toSorted(byMetric);
   const originTotalShown = originTotal > 0;
+  const busiest = busiestTimeLabel(view.rhythm);
+  // Per day of the period, over the providers the chart shows.
+  const average =
+    view.days.reduce((sum, day) => sum + shownValue(day), 0) / Math.max(1, view.days.length);
   // Never an empty card: without origins the tab is not offered.
   const by = props.by === "started" && !originTotalShown ? "agents" : props.by;
   const peak =
-    peakDay && valueOf(peakDay) > 0
-      ? `Peak day ${peakDay.date.toLocaleDateString(undefined, { month: "short", day: "numeric" })}, ${format(valueOf(peakDay))}${metric === "tokens" ? " tokens" : ""}.`
+    peakDay && shownValue(peakDay) > 0
+      ? `Peak day ${peakDay.date.toLocaleDateString(undefined, { month: "short", day: "numeric" })}, ${format(shownValue(peakDay))}${metric === "tokens" ? " tokens" : ""}.`
       : null;
   // Claude Code deletes old session files, so an earlier period on this Mac can look
   // emptier than it was.
@@ -342,6 +340,7 @@ function UsageAnalyticsBody(props: {
       ? null
       : percentChange(total, view.previous ? valueOf(view.previous) : null);
   const cost = {
+    metric: "cost" as const,
     value: formatUsd(view.totals.costUsd),
     label: "API cost",
     detail:
@@ -350,18 +349,26 @@ function UsageAnalyticsBody(props: {
         : "No turns",
   };
   const tokens = {
+    metric: "tokens" as const,
     value: formatTokens(view.totals.tokens),
     label: "tokens",
     detail: `${formatTokens(view.activeDays ? view.totals.tokens / view.activeDays : 0)} per active day`,
   };
   const figures = [
-    ...(metric === "cost" ? [cost, tokens] : [tokens, cost]),
+    cost,
+    tokens,
     {
+      metric: null,
       value: formatNumber(view.totals.turns),
       label: "turns",
       detail: `${formatNumber(view.totals.failedTurns)} ended in error`,
     },
-    { value: `${view.activeDays} of ${props.rangeDays}`, label: "active days", detail: null },
+    {
+      metric: null,
+      value: `${view.activeDays} of ${props.rangeDays}`,
+      label: "active days",
+      detail: null,
+    },
   ];
 
   const rows: ReadonlyArray<BreakdownRow> =
@@ -369,23 +376,30 @@ function UsageAnalyticsBody(props: {
       ? providers.toSorted(byMetric).map((provider) => ({
           key: provider.provider,
           icon: <ProviderMark provider={provider.provider} />,
+          color: PROVIDER_SERIES_COLOR[provider.provider],
           name: providerLabel(provider.provider),
           turns: provider.turns,
           tokens: provider.tokens,
           costUsd: provider.costUsd,
         }))
       : by === "models"
-        ? models.slice(0, 12).map((model) => ({
+        ? models.slice(0, 12).map((model, index, listed) => ({
             key: `${model.provider}-${model.model}`,
             icon: <ProviderMark provider={model.provider} />,
+            // A provider's second model steps down from its colour, its third further.
+            color: shadeOf(
+              PROVIDER_SERIES_COLOR[model.provider],
+              listed.slice(0, index).filter((other) => other.provider === model.provider).length,
+            ),
             name: model.model,
             turns: model.turns,
             tokens: model.tokens,
             costUsd: model.costUsd,
           }))
         : by === "projects"
-          ? projects.slice(0, 8).map((project) => ({
+          ? projects.slice(0, 8).map((project, index) => ({
               key: project.projectId ?? "chats",
+              color: shadeOf("var(--foreground)", index),
               icon: project.projectId ? (
                 <FolderIcon className="size-4 shrink-0 text-muted-foreground" />
               ) : (
@@ -402,8 +416,9 @@ function UsageAnalyticsBody(props: {
                 ["agent", "Other agents"],
                 ["automation", "Automations"],
               ] as const
-            ).map(([origin, label]) => ({
+            ).map(([origin, label], index) => ({
               key: origin,
+              color: shadeOf("var(--foreground)", index),
               icon: null,
               name: label,
               turns: null,
@@ -422,31 +437,76 @@ function UsageAnalyticsBody(props: {
           ? projects.reduce((sum, project) => sum + valueOf(project), 0)
           : originTotal;
 
+  // Rows past the listed few still take their part of the bar.
+  const unlisted = percentOf(
+    rowTotal - rows.reduce((sum, row) => sum + rowValue(row), 0),
+    rowTotal,
+  );
+
+  const figureTile = (figure: (typeof figures)[number]) => {
+    const choice = figure.metric;
+    const content = (
+      <>
+        <span className={HINT_CLASS_NAME}>{figure.label}</span>
+        <span className="max-w-full truncate text-ui-xl font-medium tabular-nums text-foreground">
+          {figure.value}
+        </span>
+        <span className={cn(HINT_CLASS_NAME, "max-w-full truncate")}>{figure.detail}</span>
+      </>
+    );
+    const className = "flex min-w-0 flex-col items-start rounded-lg p-2 text-left";
+    return choice ? (
+      <button
+        key={figure.label}
+        type="button"
+        role="radio"
+        aria-checked={metric === choice}
+        className={cn(
+          className,
+          "cursor-pointer outline-hidden transition-colors focus-visible:ring-2 focus-visible:ring-ring",
+          metric === choice ? "bg-foreground/[0.07]" : "hover:bg-foreground/[0.04]",
+        )}
+        onClick={() => props.onMetricChange(choice)}
+        {...metricItemProps(choice)}
+      >
+        {content}
+      </button>
+    ) : (
+      <div key={figure.label} className={className}>
+        {content}
+      </div>
+    );
+  };
+
   return (
     <div className="flex flex-col gap-6">
       {props.period(
         <>
-          <dl className="grid grid-cols-2 gap-3 @lg/usage:grid-cols-4">
-            {figures.map((figure) => (
-              <div key={figure.label} className="flex min-w-0 flex-col-reverse justify-end">
-                {figure.detail ? (
-                  <dd className={cn(HINT_CLASS_NAME, "order-first truncate")}>{figure.detail}</dd>
-                ) : null}
-                <dt className={HINT_CLASS_NAME}>{figure.label}</dt>
-                <dd className="truncate text-ui-lg font-medium tabular-nums text-foreground">
-                  {figure.value}
-                </dd>
-              </div>
-            ))}
-          </dl>
+          {/* Cost and tokens pick what the chart and Where it went measure. */}
+          <div className="grid grid-cols-2 gap-1 @lg/usage:grid-cols-4">
+            {/* `contents` keeps the two choices in the grid while grouping only them. */}
+            <div role="radiogroup" aria-label="Metric" className="contents">
+              {figures.filter((figure) => figure.metric !== null).map(figureTile)}
+            </div>
+            {figures.filter((figure) => figure.metric === null).map(figureTile)}
+          </div>
           <DailyBarChart
             days={view.days}
             providers={seriesProviders}
             metric={metric}
             format={format}
-            height={160}
+            height={210}
+            average={average}
           />
-          <ChartLegend providers={legendProviders} hidden={hidden} onToggle={toggleProvider} />
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <ChartLegend providers={legendProviders} hidden={hidden} onToggle={toggleProvider} />
+            {average > 0 ? (
+              <span className={cn(HINT_CLASS_NAME, "flex items-center gap-2 tabular-nums")}>
+                <span aria-hidden className="w-4 border-t border-dashed border-muted-foreground" />
+                avg {format(average)} a day
+              </span>
+            ) : null}
+          </div>
           <p className={HINT_CLASS_NAME}>
             {[
               metric === "cost" ? "At API rates, not what plans bill." : null,
@@ -484,31 +544,57 @@ function UsageAnalyticsBody(props: {
       >
         <SettingsCard divided={false}>
           <div className={CARD_BODY_CLASS_NAME}>
-            {rows.map((row) => {
-              const share = percentOf(rowValue(row), rowTotal);
-              return (
-                <div key={row.key} className="flex items-center gap-3">
-                  {row.icon}
-                  <div className="flex min-w-0 flex-1 flex-col">
-                    <span className="truncate text-ui text-foreground" title={row.name}>
-                      {row.name}
-                    </span>
-                    {row.turns === null ? null : (
-                      <span className={cn(HINT_CLASS_NAME, "truncate tabular-nums")}>
-                        {formatNumber(row.turns)} turns ·{" "}
-                        {byTokens
-                          ? formatRowCost(row.costUsd)
-                          : `${formatTokens(row.tokens)} tokens`}
+            <div aria-hidden className="flex h-7 gap-0.5 overflow-hidden rounded-lg">
+              {rows
+                .filter((row) => rowValue(row) > 0)
+                .map((row) => (
+                  // Grown by share, not by amount: flex only fills the bar once grow sums past 1.
+                  <span
+                    key={row.key}
+                    className="min-w-0.5 basis-0"
+                    style={{ flexGrow: percentOf(rowValue(row), rowTotal), background: row.color }}
+                  />
+                ))}
+              {unlisted > 0 ? (
+                <span className="basis-0 bg-foreground/[0.06]" style={{ flexGrow: unlisted }} />
+              ) : null}
+            </div>
+            <ul className="grid grid-cols-1 gap-3 @sm/usage:grid-cols-2 @lg/usage:grid-cols-3">
+              {rows.map((row) => {
+                const share = percentOf(rowValue(row), rowTotal);
+                return (
+                  <li key={row.key} className="flex min-w-0 flex-col">
+                    <span className="flex min-w-0 items-center gap-2">
+                      <span
+                        aria-hidden
+                        className="size-2.5 shrink-0 rounded-full"
+                        style={{ background: row.color }}
+                      />
+                      {row.icon}
+                      <span className="truncate text-ui text-foreground" title={row.name}>
+                        {row.name}
                       </span>
-                    )}
-                  </div>
-                  <ShareBar share={share} />
-                  <span className="w-32 shrink-0 text-right text-ui tabular-nums text-foreground">
-                    {byTokens ? formatTokens(row.tokens) : formatRowCost(row.costUsd)} · {share}%
-                  </span>
-                </div>
-              );
-            })}
+                    </span>
+                    <span className="truncate text-ui-lg font-medium tabular-nums text-foreground">
+                      {byTokens ? formatTokens(row.tokens) : formatRowCost(row.costUsd)}
+                    </span>
+                    <span className={cn(HINT_CLASS_NAME, "tabular-nums")}>
+                      {[
+                        `${share}%`,
+                        row.turns === null ? null : `${formatNumber(row.turns)} turns`,
+                        row.turns === null
+                          ? null
+                          : byTokens
+                            ? formatRowCost(row.costUsd)
+                            : `${formatTokens(row.tokens)} tokens`,
+                      ]
+                        .filter(Boolean)
+                        .join(" · ")}
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
             {by === "started" ? (
               <p className={HINT_CLASS_NAME}>
                 Tokens only: cost and turns are not split by who started the turn.
@@ -522,6 +608,7 @@ function UsageAnalyticsBody(props: {
       <SettingsSectionShell title="settings:usagePage_whenYouWork">
         <SettingsCard divided={false}>
           <div className={CARD_BODY_CLASS_NAME}>
+            {busiest ? <p className="text-ui-lg font-medium text-foreground">{busiest}</p> : null}
             <RhythmChart rhythm={view.rhythm} format={formatTokens} />
             <p className={HINT_CLASS_NAME}>Tokens by weekday and hour, in your time.</p>
           </div>
@@ -600,6 +687,7 @@ function UsageAnalyticsBody(props: {
 interface BreakdownRow {
   readonly key: string;
   readonly icon: ReactNode;
+  readonly color: string;
   readonly name: string;
   readonly turns: number | null;
   readonly tokens: number;
