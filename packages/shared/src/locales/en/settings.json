@@ -1531,5 +1531,7 @@
   "usagePage_open": "Open usage",
   "usagePage_openDescription": "Every account’s limits, cost and tokens.",
   "usagePage_limitsSource": "Limits are read locally from each agent CLI’s stored credentials and fetched directly from the provider.",
-  "usagePage_settingsRow": "Limits and spending"
+  "usagePage_settingsRow": "Limits and spending",
+  "usagePage_low": "Low",
+  "usagePage_details": "Details"
 }

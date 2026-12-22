@@ -28,7 +28,7 @@ export const USAGE_ANALYTICS_RANGE_DAYS: Record<UsageAnalyticsRange, number> = {
 /** One series color per provider, the same in every chart. */
 export const PROVIDER_SERIES_COLOR: Record<UsageAnalyticsProvider, string> = {
   claudeAgent: "#D97757",
-  codex: "var(--foreground)",
+  codex: "var(--muted-foreground)",
   cursor: "#7C93C9",
   antigravity: "#4F9D8C",
   grok: "#9B8BD0",
@@ -37,7 +37,7 @@ export const PROVIDER_SERIES_COLOR: Record<UsageAnalyticsProvider, string> = {
   pi: "#C77DA6",
   devin: "#5E9BD6",
   omp: "#B0855A",
-  unknown: "#A3A3A3",
+  unknown: "color-mix(in srgb, var(--foreground) 25%, transparent)",
 };
 
 export function providerLabel(provider: UsageAnalyticsProvider): string {
@@ -364,4 +364,32 @@ export function buildUsageAnalyticsView(
 export function percentChange(current: number, previous: number | null | undefined): number | null {
   if (previous === null || previous === undefined || previous <= 0) return null;
   return Math.round(((current - previous) / previous) * 100);
+}
+
+const WEEKDAY_PLURALS = [
+  "Mondays",
+  "Tuesdays",
+  "Wednesdays",
+  "Thursdays",
+  "Fridays",
+  "Saturdays",
+  "Sundays",
+];
+
+/** An hour of the day on the 12-hour clock the grid labels use. */
+export function clockLabel(hour: number): string {
+  const wrapped = hour % 24;
+  return `${wrapped % 12 || 12} ${wrapped < 12 ? "am" : "pm"}`;
+}
+
+/** The weekday and hour with the most tokens, in words; null when nothing was used. */
+export function busiestTimeLabel(rhythm: ReadonlyArray<ReadonlyArray<number>>): string | null {
+  let best = { weekday: 0, hour: 0, tokens: 0 };
+  rhythm.forEach((hours, weekday) =>
+    hours.forEach((tokens, hour) => {
+      if (tokens > best.tokens) best = { weekday, hour, tokens };
+    }),
+  );
+  if (best.tokens === 0) return null;
+  return `Busiest on ${WEEKDAY_PLURALS[best.weekday]} around ${clockLabel(best.hour)}`;
 }

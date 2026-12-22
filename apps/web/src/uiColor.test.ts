@@ -40,7 +40,7 @@ const ALLOWED_LEGACY_COLOUR_VALUES: Readonly<Record<string, number>> = {
   "components/providerIconGlyphs.tsx": 17,
   "components/SafariAccessOnboarding.tsx": 1,
   "components/settings/PairingQrCode.tsx": 1,
-  "components/usage/usageAnalytics.logic.ts": 10,
+  "components/usage/usageAnalytics.logic.ts": 9,
   "components/terminal/terminalRuntimeAppearance.ts": 50,
   "components/TerminalSearch.tsx": 6,
   "components/ThemePackEditor.tsx": 6,

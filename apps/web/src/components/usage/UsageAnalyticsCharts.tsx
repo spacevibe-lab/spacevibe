@@ -10,6 +10,7 @@ import { type ReactNode, useState } from "react";
 import { useContainerSize } from "~/hooks/useContainerSize";
 import { cn } from "~/lib/utils";
 import {
+  clockLabel,
   PROVIDER_SERIES_COLOR,
   providerLabel,
   type UsageAnalyticsDay,
@@ -277,6 +278,8 @@ interface DayChartProps {
   width?: number;
   /** Drawing height in pixels. */
   height?: number;
+  /** Draws a dashed line at this value, in the chart's own units. */
+  average?: number;
 }
 
 export function DailyBarChart(props: DayChartProps) {
@@ -292,7 +295,7 @@ export function DailyBarChart(props: DayChartProps) {
     );
   const max = niceCeiling(Math.max(0, ...props.days.map(dayTotal)));
   const step = (width - 4 - PLOT_LEFT) / Math.max(1, props.days.length);
-  const barWidth = Math.max(1, step * 0.64);
+  const barWidth = Math.max(1, step * 0.78);
   const hoveredDay = hovered === null ? null : props.days[hovered];
 
   return (
@@ -329,6 +332,18 @@ export function DailyBarChart(props: DayChartProps) {
             </g>
           );
         })}
+        {props.average !== undefined && props.average > 0 ? (
+          <line
+            x1={PLOT_LEFT}
+            x2={width - 4}
+            y1={bottom - (Math.min(props.average, max) / max) * plotHeight}
+            y2={bottom - (Math.min(props.average, max) / max) * plotHeight}
+            className="stroke-muted-foreground"
+            strokeDasharray="4 3"
+            strokeWidth={1}
+            pointerEvents="none"
+          />
+        ) : null}
         <HoverColumns
           count={props.days.length}
           left={(index) => PLOT_LEFT + index * step}
@@ -352,15 +367,10 @@ export function DailyBarChart(props: DayChartProps) {
 
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const HOURS = Array.from({ length: 24 }, (_, hour) => hour);
-const RHYTHM_ROW_PX = 20;
+const RHYTHM_ROW_PX = 22;
 const HOUR_LABELS = ["12 am", "6 am", "12 pm", "6 pm"];
 /** Cell shades by share of the busiest hour. */
-const RHYTHM_SHADES = [
-  "bg-foreground/[0.04]",
-  "bg-foreground/[0.12]",
-  "bg-foreground/[0.28]",
-  "bg-foreground/[0.52]",
-] as const;
+const RHYTHM_SHADES = ["bg-foreground/[0.05]", "bg-info/30", "bg-info/55", "bg-info"] as const;
 
 function rhythmShade(share: number): string {
   if (share <= 0) return RHYTHM_SHADES[0];
@@ -369,11 +379,10 @@ function rhythmShade(share: number): string {
 }
 
 function hourRange(weekday: number, hour: number): string {
-  const pad = (value: number) => String(value % 24).padStart(2, "0");
-  return `${WEEKDAYS[weekday]} ${pad(hour)}:00–${pad(hour + 1)}:00`;
+  return `${WEEKDAYS[weekday]} ${clockLabel(hour)}–${clockLabel(hour + 1)}`;
 }
 
-/** Tokens by local weekday and hour, as a grid of shaded cells. */
+/** Tokens by local weekday and hour, as a grid of cells tinted with the accent. */
 export function RhythmChart(props: {
   rhythm: ReadonlyArray<ReadonlyArray<number>>;
   format: Format;
@@ -402,7 +411,7 @@ export function RhythmChart(props: {
                         }
                       : {})}
                     className={cn(
-                      "h-3 rounded-xs",
+                      "h-[18px] rounded-sm",
                       rhythmShade(max > 0 ? value / max : 0),
                       hovered?.weekday === weekday &&
                         hovered.hour === hour &&
@@ -423,6 +432,16 @@ export function RhythmChart(props: {
             <span key={label}>{label}</span>
           ))}
         </div>
+      </div>
+      <div
+        aria-hidden
+        className="flex items-center justify-end gap-1 pt-1 text-ui-2xs text-muted-foreground"
+      >
+        Less
+        {RHYTHM_SHADES.map((shade) => (
+          <span key={shade} className={cn("size-2.5 rounded-xs", shade)} />
+        ))}
+        More
       </div>
       {hovered ? (
         <ChartTooltip
