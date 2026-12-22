@@ -418,6 +418,7 @@ import {
 import { NewChatComputerPicker } from "./hosts/ComputerPicker";
 import { ProjectPicker } from "./chat/ProjectPicker";
 import { PendingProjectStrip } from "./chat/NewProjectPicker";
+import { useLandingDockAnchorRef } from "./chat/landingDockAnchor";
 import { PENDING_PICK_LOCKED_REASON } from "../lib/pendingDraftProject";
 import { ProjectSuggestionList } from "./chat/ProjectSuggestionList";
 import { useProjectSuggestions } from "../hooks/useProjectSuggestions";
@@ -5426,6 +5427,9 @@ export default function ChatView({
   const newProjectFlowEnabled = isCenteredEmptyLanding && isLocalDraftThread && !isGroupContainer;
   const projectSuggestions = useProjectSuggestions(newProjectFlowEnabled);
   const [projectPickerOpen, setProjectPickerOpen] = useState(false);
+  // Where the picker draws its list and the picked folder's row, inside the composer dock.
+  const [projectDockSlot, setProjectDockSlot] = useState<HTMLDivElement | null>(null);
+  const landingDockAnchorRef = useLandingDockAnchorRef();
   // An entry point (sidebar "+", ⌘K, a keybinding) asked for this page's picker to be open.
   const consumePickerRequest = useNewProjectPickerRequestStore((store) => store.consume);
   useEffect(() => {
@@ -5474,6 +5478,7 @@ export default function ChatView({
         folderDropActive: isFolderDropTarget,
         resolveSpaceId: resolvePickSpaceId,
         folderDropZoneId,
+        dockSlot: projectDockSlot,
         requestedComputer: openedPickerRequest
           ? { id: openedPickerRequest.id, computerId: openedPickerRequest.computerId }
           : null,
@@ -6654,7 +6659,12 @@ export default function ChatView({
       : composerDockNeedsYou
         ? "notice"
         : "status";
+  // A remote clone closes the list; its progress row stays in the dock until it ends.
+  const projectDockOpen =
+    pendingProjectStripInContextRow &&
+    (projectPickerOpen || draftPendingProject !== null || remoteCloneRunning);
   const composerDockOpen =
+    projectDockOpen ||
     composerDockNeedsYou !== null ||
     composerDockStatusHasContent(composerDockStatus) ||
     showQueuePausedNotice ||
@@ -6861,6 +6871,7 @@ export default function ChatView({
                 }
               />
               <ComposerDock open={composerDockOpen} contentKey={composerDockContentKey}>
+                {newProjectFlowEnabled ? <div ref={setProjectDockSlot} /> : null}
                 {composerDockNeedsYou}
                 {/* Stays mounted behind a prompt, so the open tab is still open after the answer. */}
                 <div className={composerDockNeedsYou ? "hidden" : "contents"}>
@@ -7360,15 +7371,19 @@ export default function ChatView({
           >
             {shouldRenderChatPaneContent && isCenteredEmptyLanding ? (
               <div
+                ref={landingDockAnchorRef}
                 className={cn(
-                  "chat-pane-enter relative flex min-h-0 flex-1 flex-col items-center justify-center",
+                  "chat-pane-enter relative flex min-h-0 flex-1 flex-col items-center [justify-content:safe_center]",
                   CHAT_COLUMN_GUTTER_CLASS_NAME,
                 )}
               >
                 {/* One question and one card, centred as a block; the card sits right under the
                     heading and its context row follows it. Starting a chat moves the composer
                     to the bottom of the thread view. */}
-                <div className={COMPOSER_LANDING_COLUMN_CLASS_NAME}>
+                <div
+                  data-landing-column=""
+                  className={cn(COMPOSER_LANDING_COLUMN_CLASS_NAME, "shrink-0")}
+                >
                   <h2
                     data-testid="empty-landing-heading"
                     className="text-center text-[26px] font-normal leading-[1.15] tracking-[-0.015em] text-foreground select-none sm:text-[30px]"
@@ -7390,6 +7405,8 @@ export default function ChatView({
                     {composerSection}
                   </div>
                 </div>
+                {/* As tall as the dock, so the input stays put while it grows. */}
+                <div aria-hidden data-landing-dock-spacer="" className="min-h-0 w-full" />
               </div>
             ) : null}
 

@@ -41,6 +41,7 @@ export type NewProjectFlowProps = Pick<
   | "requestedComputer"
   | "folderDropActive"
   | "folderDropZoneId"
+  | "dockSlot"
   | "open"
   | "onOpenChange"
 >;

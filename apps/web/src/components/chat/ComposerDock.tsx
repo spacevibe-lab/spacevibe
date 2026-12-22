@@ -6,18 +6,19 @@
 // Layer: Chat composer layout primitive
 // Exports: ComposerDock
 
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useLayoutEffect, useRef, type ReactNode } from "react";
 
 import { DisclosureRegion } from "../ui/DisclosureRegion";
-import { DISCLOSURE_CLEANUP_BUFFER_MS, DISCLOSURE_TRANSITION_MS } from "~/lib/disclosureMotion";
+import { useMountedThroughDisclosure } from "~/hooks/useMountedThroughDisclosure";
 
 /** Inset block: field fill, 8px radius, 8px from the card's top and sides. At most half the
  *  chat column (`useChatColumnHeightVar`; the window without one) and never over 504px, so the
  *  conversation stays readable above it; past that it scrolls. The 240px floor keeps a
- *  command and its four approval choices in view together in a very short column. The gap to the input is the editor's own top padding, so it
+ *  command and its four approval choices in view together in a very short column. The landing
+ *  lowers the cap to the room above the card (`useLandingDockAnchorRef`). The gap to the input is the editor's own top padding, so it
  *  follows the density setting. */
 const COMPOSER_DOCK_BLOCK_CLASS_NAME =
-  "mx-2 mt-2 @container scroll-pb-10 [--composer-dock-max-height:clamp(240px,calc(var(--chat-column-height,100dvh)*0.5),504px)] max-h-(--composer-dock-max-height) overflow-y-auto overscroll-contain rounded-md bg-[var(--color-background-control-opaque)]";
+  "mx-2 mt-2 @container scroll-pb-10 [--composer-dock-max-height:min(clamp(240px,calc(var(--chat-column-height,100dvh)*0.5),504px),var(--composer-dock-landing-max,504px))] max-h-(--composer-dock-max-height) overflow-y-auto overscroll-contain rounded-md bg-[var(--color-background-control-opaque)]";
 
 interface ComposerDockProps {
   open: boolean;
@@ -28,29 +29,17 @@ interface ComposerDockProps {
 }
 
 export function ComposerDock({ open, contentKey, children }: ComposerDockProps) {
-  const [keepChildrenMounted, setKeepChildrenMounted] = useState(open);
-
-  // Opening mounts the content at once; only the unmount after closing waits for the motion.
-  if (open && !keepChildrenMounted) setKeepChildrenMounted(true);
+  const childrenMounted = useMountedThroughDisclosure(open);
 
   const blockRef = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     if (blockRef.current) blockRef.current.scrollTop = 0;
   }, [contentKey]);
 
-  useEffect(() => {
-    if (open || !keepChildrenMounted) return;
-    const cleanup = window.setTimeout(
-      () => setKeepChildrenMounted(false),
-      DISCLOSURE_TRANSITION_MS + DISCLOSURE_CLEANUP_BUFFER_MS,
-    );
-    return () => window.clearTimeout(cleanup);
-  }, [keepChildrenMounted, open]);
-
   return (
     <div data-composer-dock="" data-state={open ? "open" : "closed"}>
       <DisclosureRegion open={open}>
-        {open || keepChildrenMounted ? (
+        {childrenMounted ? (
           <div ref={blockRef} className={COMPOSER_DOCK_BLOCK_CLASS_NAME}>
             {children}
           </div>
