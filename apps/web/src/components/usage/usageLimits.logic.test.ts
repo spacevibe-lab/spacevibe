@@ -9,6 +9,7 @@ import { describe, expect, it } from "vitest";
 import {
   buildUsageLimitRows,
   selectUsageLimitSnapshots,
+  splitLimitColumns,
   summarizeUsageLimits,
 } from "./usageLimits.logic";
 
@@ -137,5 +138,27 @@ describe("selectUsageLimitSnapshots", () => {
         ["grok"],
       ),
     ).toEqual(["claudeAgent"]);
+  });
+});
+
+describe("splitLimitColumns", () => {
+  it("keeps reading order and ends both columns near each other", () => {
+    // A short card under a tall neighbour: the left column takes two, the right the rest.
+    expect(splitLimitColumns([2, 5, 3, 3])).toBe(2);
+    expect(splitLimitColumns([1, 1, 10])).toBe(2);
+  });
+
+  it("puts one card on each side when there are two", () => {
+    expect(splitLimitColumns([5, 1])).toBe(1);
+    expect(splitLimitColumns([1, 5])).toBe(1);
+  });
+
+  it("lets the left column be the taller one on a tie", () => {
+    expect(splitLimitColumns([2, 2, 2])).toBe(2);
+  });
+
+  it("handles one card and none", () => {
+    expect(splitLimitColumns([3])).toBe(1);
+    expect(splitLimitColumns([])).toBe(0);
   });
 });
