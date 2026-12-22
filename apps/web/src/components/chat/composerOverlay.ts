@@ -2,7 +2,7 @@
 // Purpose: Geometry for the floating composer — the transcript scrolls *under* the
 //   frosted composer, so its measured height becomes the transcript's bottom content inset.
 // Layer: Chat composer layout helper
-// Exports: useComposerOverlayHeight (measure), composerTranscriptBottomInsetPx (derive inset),
+// Exports: useComposerOverlayHeight (measure), useChatColumnHeightVar (caps the composer dock), composerTranscriptBottomInsetPx (derive inset),
 //   composerOverlayScrollFadeVars (transcript edge fade)
 //
 // The composer is absolutely positioned at `bottom-full` of the in-flow block that
@@ -136,6 +136,29 @@ export function useStageComposerRef(): (node: HTMLElement | null) => void {
   return useCallback((node: HTMLElement | null) => {
     unregisterRef.current?.();
     unregisterRef.current = node ? registerComposerElement(node, { centred: true }) : null;
+  }, []);
+}
+
+/** Height of the chat column a composer sits in; the composer dock caps itself at half of it. */
+const CHAT_COLUMN_HEIGHT_VAR = "--chat-column-height";
+
+/**
+ * Ref callback that publishes the chat column's height on the column itself, so split panes and
+ * an open terminal strip each get their own cap. The column is sized by its flex parent, never by
+ * the composer, so the dock cannot feed back into it. Written straight to the DOM: no re-render.
+ */
+export function useChatColumnHeightVar(): (node: HTMLElement | null) => void {
+  const observerRef = useRef<ResizeObserver | null>(null);
+  return useCallback((node: HTMLElement | null) => {
+    observerRef.current?.disconnect();
+    observerRef.current = null;
+    if (!node) return;
+    const publish = () =>
+      node.style.setProperty(CHAT_COLUMN_HEIGHT_VAR, `${Math.round(node.clientHeight)}px`);
+    publish();
+    if (typeof ResizeObserver === "undefined") return;
+    observerRef.current = new ResizeObserver(publish);
+    observerRef.current.observe(node);
   }, []);
 }
 

@@ -2,10 +2,11 @@ import type { PendingClaudeCacheReview } from "@spacevibe/contracts";
 import { assessClaudeCache } from "@spacevibe/shared/claudeCache";
 import { useRef, useState } from "react";
 import { formatContextWindowTokens } from "~/lib/contextWindow";
+import { AwaitingInputStatusIcon } from "~/lib/icons";
 import { cn } from "~/lib/utils";
 import { formatCacheDuration } from "./ClaudeCacheDetails";
 import { ComposerChoiceRow } from "./ComposerChoiceRow";
-import { COMPOSER_INPUT_SURFACE_CLASS_NAME } from "./composerPickerStyles";
+import { type ComposerPromptSurface, composerPromptSurfaceClassName } from "./composerPickerStyles";
 import { useTranslation } from "~/i18n";
 
 // "never" continues like "continue" and turns the review off, as Claude Code's
@@ -23,6 +24,7 @@ export function ComposerClaudeCacheReviewPanel({
   compactDisabledReason,
   isCompactionRequest = false,
   onRespond,
+  surface,
 }: {
   review: PendingClaudeCacheReview;
   compactDisabledReason: string | null;
@@ -31,6 +33,7 @@ export function ComposerClaudeCacheReviewPanel({
     review: PendingClaudeCacheReview,
     decision: ClaudeCacheReviewDecision,
   ) => Promise<void>;
+  surface?: ComposerPromptSurface;
 }) {
   const { t } = useTranslation();
 
@@ -80,9 +83,20 @@ export function ComposerClaudeCacheReviewPanel({
     <section
       aria-label={t("chat:claudeCacheReview")}
       aria-busy={submittedReview === review}
-      className={cn(COMPOSER_INPUT_SURFACE_CLASS_NAME, "overflow-hidden px-3.5 py-3")}
+      className={cn(
+        composerPromptSurfaceClassName(surface),
+        surface === "dock" ? "px-3 py-2.5" : "px-3.5 py-3",
+      )}
     >
-      <p className="text-ui-lg font-medium leading-snug text-foreground">{title}</p>
+      <p className="text-ui-lg font-medium leading-snug text-foreground">
+        {surface === "dock" ? (
+          <AwaitingInputStatusIcon
+            aria-hidden
+            className="me-2 inline size-3.5 align-[-2px] text-thread-status-needs-you"
+          />
+        ) : null}
+        {title}
+      </p>
       <p className="mt-1.5 text-ui leading-relaxed text-muted-foreground">
         {review.status === "uncertain"
           ? t("chat:claudeMayHaveAcceptedTheRequestSendingIsPaused")

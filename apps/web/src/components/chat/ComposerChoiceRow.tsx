@@ -8,6 +8,7 @@
 
 import { type ReactNode } from "react";
 import { cn } from "~/lib/utils";
+import type { ComposerPromptSurface } from "./composerPickerStyles";
 
 /** Semantic accent for a choice row. `neutral` reads like a plain list control;
  *  `primary` nudges the recommended action; `destructive` marks a rejecting action. */
@@ -31,6 +32,8 @@ interface ComposerChoiceRowProps {
   layout?: "inline" | "stacked";
   /** Provider-authored question options can set their own reading direction. */
   dir?: "auto";
+  /** `dock` draws the number as a square chip on the card fill, accent only when selected. */
+  surface?: ComposerPromptSurface;
   onSelect: () => void;
 }
 
@@ -61,6 +64,7 @@ export function ComposerChoiceRow({
   badge,
   layout: layoutProp,
   dir,
+  surface,
   onSelect,
 }: ComposerChoiceRowProps) {
   const selected = selectedProp ?? false;
@@ -72,10 +76,20 @@ export function ComposerChoiceRow({
     shortcut !== null ? (
       <span
         className={cn(
-          "flex size-[18px] shrink-0 items-center justify-center rounded-full text-ui-sm font-medium tabular-nums transition-colors duration-150",
-          selected
-            ? "bg-[var(--color-text-foreground)] text-[var(--color-background-surface)]"
-            : CHIP_TONE_CLASS_NAME[tone],
+          "flex shrink-0 items-center justify-center text-ui-sm font-medium tabular-nums transition-colors duration-150",
+          surface === "dock"
+            ? cn(
+                "size-5 rounded-sm",
+                selected
+                  ? "bg-primary text-primary-foreground"
+                  : "bg-card text-muted-foreground group-hover:text-foreground",
+              )
+            : cn(
+                "size-[18px] rounded-full",
+                selected
+                  ? "bg-[var(--color-text-foreground)] text-[var(--color-background-surface)]"
+                  : CHIP_TONE_CLASS_NAME[tone],
+              ),
         )}
       >
         {shortcut}

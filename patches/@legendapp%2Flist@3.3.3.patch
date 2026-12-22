@@ -1,5 +1,5 @@
 diff --git a/react.d.ts b/react.d.ts
-index db7841d8cf328b46f70f5b4b4754bc58d1a33335..c8d798060784298730b00108a51f305bfb55cd28 100644
+index db7841d..c8d7980 100644
 --- a/react.d.ts
 +++ b/react.d.ts
 @@ -222,6 +222,11 @@ interface LegendListSpecificProps<ItemT, TItemType extends string | undefined> {
@@ -15,7 +15,7 @@ index db7841d8cf328b46f70f5b4b4754bc58d1a33335..c8d798060784298730b00108a51f305b
       * Returns a stable item type used for pooling and size estimation.
       */
 diff --git a/react.js b/react.js
-index 544cca82136ab14cbeec0a01499f554bd4eca75f..0647af3f35d3440651e7b75cf3d08a5156a08b8a 100644
+index 544cca8..d7b40d2 100644
 --- a/react.js
 +++ b/react.js
 @@ -1145,7 +1145,7 @@ function getItemSize(ctx, key, index, data, useAverageSize, preferCachedSize, no
@@ -251,7 +251,16 @@ index 544cca82136ab14cbeec0a01499f554bd4eca75f..0647af3f35d3440651e7b75cf3d08a51
      getFixedItemSize: useWrapIfItem(getFixedItemSize),
      getItemType: useWrapIfItem(getItemType),
      horizontal: !!horizontal,
-@@ -8113,6 +8220,9 @@ var LegendListInner = typedForwardRef(function LegendListInner2(props, forwarded
+@@ -7976,6 +8083,8 @@ var LegendListInner = typedForwardRef(function LegendListInner2(props, forwarded
+     anchoredEndSpace == null ? void 0 : anchoredEndSpace.anchorMaxSize,
+     anchoredEndSpace == null ? void 0 : anchoredEndSpace.anchorOffset,
+     didAnchoredEndSpaceAnchorIndexChange,
++    // The reserve subtracts the bottom padding, so a padding change must resize it too.
++    stylePaddingBottomState,
+     numColumnsProp
+   ]);
+   React3.useLayoutEffect(() => {
+@@ -8113,6 +8222,9 @@ var LegendListInner = typedForwardRef(function LegendListInner2(props, forwarded
          clearTimeout(timeout);
        }
        state.timeouts.clear();
@@ -262,7 +271,7 @@ index 544cca82136ab14cbeec0a01499f554bd4eca75f..0647af3f35d3440651e7b75cf3d08a51
    }, [state]);
    React3.useLayoutEffect(() => {
 diff --git a/react.mjs b/react.mjs
-index 6b2d9011f6c5e85664eca195de538617fe7d9dee..99110bcf405961456705b5c4ef1d997313e5d353 100644
+index 6b2d901..cd79b01 100644
 --- a/react.mjs
 +++ b/react.mjs
 @@ -1124,7 +1124,7 @@ function getItemSize(ctx, key, index, data, useAverageSize, preferCachedSize, no
@@ -498,7 +507,16 @@ index 6b2d9011f6c5e85664eca195de538617fe7d9dee..99110bcf405961456705b5c4ef1d9973
      getFixedItemSize: useWrapIfItem(getFixedItemSize),
      getItemType: useWrapIfItem(getItemType),
      horizontal: !!horizontal,
-@@ -8092,6 +8199,9 @@ var LegendListInner = typedForwardRef(function LegendListInner2(props, forwarded
+@@ -7955,6 +8062,8 @@ var LegendListInner = typedForwardRef(function LegendListInner2(props, forwarded
+     anchoredEndSpace == null ? void 0 : anchoredEndSpace.anchorMaxSize,
+     anchoredEndSpace == null ? void 0 : anchoredEndSpace.anchorOffset,
+     didAnchoredEndSpaceAnchorIndexChange,
++    // The reserve subtracts the bottom padding, so a padding change must resize it too.
++    stylePaddingBottomState,
+     numColumnsProp
+   ]);
+   useLayoutEffect(() => {
+@@ -8092,6 +8201,9 @@ var LegendListInner = typedForwardRef(function LegendListInner2(props, forwarded
          clearTimeout(timeout);
        }
        state.timeouts.clear();

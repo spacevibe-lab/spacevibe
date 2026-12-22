@@ -225,7 +225,12 @@ export function ComposerDockStatus(props: ComposerDockStatusProps) {
       <div
         ref={scrollRegionRef}
         data-testid="composer-dock-scroll-region"
-        className={cn("px-1 pb-1", COMPOSER_STACKED_PANEL_SCROLL_REGION_CLASS_NAME)}
+        className={cn(
+          "px-1 pb-1",
+          COMPOSER_STACKED_PANEL_SCROLL_REGION_CLASS_NAME,
+          // The 32px header stays put: only this list scrolls when the dock is capped lower.
+          "max-h-[min(14rem,calc(var(--composer-dock-max-height,100dvh)-2rem))]",
+        )}
       >
         {activeTab === "tasks" && props.tasks ? <TasksTab {...props.tasks} /> : null}
         {activeTab === "changes" && props.changes ? <ChangesTab {...props.changes} /> : null}

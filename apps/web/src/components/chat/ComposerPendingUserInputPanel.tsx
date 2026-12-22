@@ -1,5 +1,6 @@
 import type { PendingUserInput } from "../../session-logic";
 import type { PendingUserInputDraftAnswer } from "../../pendingUserInput";
+import type { ComposerPromptSurface } from "./composerPickerStyles";
 import { UserInputQuestionForm } from "./UserInputQuestionForm";
 
 interface PendingUserInputPanelProps {
@@ -12,6 +13,7 @@ interface PendingUserInputPanelProps {
   onAdvance: (answerOverrides?: Record<string, PendingUserInputDraftAnswer>) => void;
   onPrevious: () => void;
   onCancel: () => void;
+  surface?: ComposerPromptSurface;
 }
 
 // Keep pending-input choices neutral so they read like Codex list controls instead of accent buttons.
@@ -25,6 +27,7 @@ export function ComposerPendingUserInputPanel({
   onAdvance,
   onPrevious,
   onCancel,
+  surface,
 }: PendingUserInputPanelProps) {
   if (pendingUserInputs.length === 0) return null;
   const activePrompt = pendingUserInputs[0];
@@ -42,6 +45,7 @@ export function ComposerPendingUserInputPanel({
       onAdvance={onAdvance}
       onPrevious={onPrevious}
       onCancel={onCancel}
+      {...(surface ? { surface } : {})}
     />
   );
 }

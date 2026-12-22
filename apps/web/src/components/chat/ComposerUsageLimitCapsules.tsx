@@ -13,7 +13,7 @@ import {
   type ProviderKind,
 } from "@spacevibe/contracts";
 import { useQuery } from "@tanstack/react-query";
-import type { ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 
 import { type TimestampFormat, useAppSettings } from "~/appSettings";
 import { useNowMs } from "~/hooks/useNowMs";
@@ -44,7 +44,7 @@ import { toastManager } from "../ui/toast";
 import { COMPOSER_CAPSULE_ACTION_CLASS_NAME, ComposerCapsule } from "./ComposerCapsule";
 import { ComposerChoiceRow } from "./ComposerChoiceRow";
 import { ComposerTipRow } from "./ComposerTipRow";
-import { COMPOSER_INPUT_SURFACE_CLASS_NAME } from "./composerPickerStyles";
+import { type ComposerPromptSurface, composerPromptSurfaceClassName } from "./composerPickerStyles";
 import { COMPOSER_STACKED_PANEL_ICON_CLASS_NAME } from "./composerStackedPanelStyles";
 
 type UsageLimitRecovery = NonNullable<OrchestrationThread["usageLimitRecovery"]>;
@@ -114,6 +114,30 @@ function useUsageLimitView({ rateLimitStatus, recovery }: UsageLimitInputs): Usa
       : null,
     countdown: resetAt && resetPending ? formatRateLimitResetCountdown(resetAt, t) : "",
   };
+}
+
+/**
+ * Whether the reached-limit card has something to show: false once an armed wait is due or
+ * resuming, when only the capsule reports progress. Re-renders the caller once, at the reset,
+ * instead of on every countdown tick.
+ */
+export function useUsageLimitCardAvailable({
+  rateLimitStatus,
+  recovery,
+}: UsageLimitInputs): boolean {
+  const [nowMs, setNowMs] = useState(() => Date.now());
+  const waitUntilMs =
+    recovery && recovery.state !== "resuming" ? Date.parse(recovery.resetAt) : Number.NaN;
+  useEffect(() => {
+    if (!Number.isFinite(waitUntilMs)) return;
+    const timer = window.setTimeout(
+      () => setNowMs(Date.now()),
+      Math.max(0, waitUntilMs - Date.now()),
+    );
+    return () => window.clearTimeout(timer);
+  }, [waitUntilMs]);
+  if (recovery) return waitUntilMs > nowMs;
+  return rateLimitStatus?.status === "rejected";
 }
 
 /** Identity of one limit episode for the card's collapsed state: a new wait or a new
@@ -336,6 +360,7 @@ interface ComposerUsageLimitCardProps extends UsageLimitInputs {
   onCollapse: () => void;
   onCancelRecovery: () => void;
   onChangeModel?: (() => void) | undefined;
+  surface?: ComposerPromptSurface;
 }
 
 /** The reached-limit card: opens on its own, collapses into the capsule row. */
@@ -347,6 +372,7 @@ export function ComposerUsageLimitCard({
   onCollapse,
   onCancelRecovery,
   onChangeModel,
+  surface,
 }: ComposerUsageLimitCardProps) {
   const { t } = useTranslation();
   const recoverySetting = useUsageLimitRecoverySetting();
@@ -373,10 +399,19 @@ export function ComposerUsageLimitCard({
     <section
       aria-label={title}
       data-testid="composer-usage-limit-card"
-      className={cn(COMPOSER_INPUT_SURFACE_CLASS_NAME, "overflow-hidden px-3.5 py-3")}
+      className={cn(
+        composerPromptSurfaceClassName(surface),
+        surface === "dock" ? "px-3 py-2.5" : "px-3.5 py-3",
+      )}
     >
       <div className="flex items-start gap-2.5">
-        <UsageGaugeIcon aria-hidden className="mt-0.5 size-4 shrink-0 text-warning" />
+        <UsageGaugeIcon
+          aria-hidden
+          className={cn(
+            "mt-0.5 size-4 shrink-0",
+            surface === "dock" ? "text-thread-status-needs-you" : "text-warning",
+          )}
+        />
         <div className="min-w-0 flex-1">
           <p className="text-ui-lg font-medium leading-snug text-foreground">{title}</p>
           <p className="mt-1 text-ui leading-relaxed text-muted-foreground">

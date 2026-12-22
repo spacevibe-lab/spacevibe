@@ -29,6 +29,7 @@ import {
   ComposerUsageLimitCapsules,
   ComposerUsageLimitCard,
   usageLimitCardKey,
+  useUsageLimitCardAvailable,
 } from "./ComposerUsageLimitCapsules";
 
 type Recovery = ReturnType<typeof makeUsageLimitRecovery>;
@@ -55,7 +56,8 @@ function Scene({
   const inputs = { rateLimitStatus, recovery };
   const [collapsedKey, setCollapsedKey] = useState<string | null>(null);
   const key = usageLimitCardKey("thread-1", inputs);
-  const cardOpen = key !== null && key !== collapsedKey;
+  const available = useUsageLimitCardAvailable(inputs);
+  const cardOpen = available && key !== null && key !== collapsedKey;
   return (
     <ComposerColumnFrame>
       <ComposerCapsuleRow>
@@ -68,6 +70,7 @@ function Scene({
           onCancelRecovery={onCancelRecovery}
         />
       </ComposerCapsuleRow>
+      <span data-testid="card-open">{String(cardOpen)}</span>
       {cardOpen ? (
         <ComposerUsageLimitCard
           {...inputs}
@@ -177,6 +180,8 @@ describe("usage-limit card", () => {
         onCancelRecovery,
       });
       await expect.element(card()).not.toBeInTheDocument();
+      // Nothing to show, so the caller must not hand the dock to an empty card.
+      await expect.element(page.getByTestId("card-open")).toHaveTextContent("false");
       await expect
         .element(limitCapsule())
         .toHaveTextContent(
@@ -188,6 +193,19 @@ describe("usage-limit card", () => {
         .not.toBeInTheDocument();
     },
   );
+
+  it("releases the card when the armed wait reaches its reset", async () => {
+    await mount({
+      recovery: makeUsageLimitRecovery({
+        state: "waiting",
+        resetAt: new Date(Date.now() + 1_500).toISOString(),
+      }),
+    });
+    await expect.element(page.getByTestId("card-open")).toHaveTextContent("true");
+    await expect
+      .element(page.getByTestId("card-open"), { timeout: 4_000 })
+      .toHaveTextContent("false");
+  });
 
   it("turns the policy on from the card without claiming this task is armed", async () => {
     harness.update.mockImplementation(async (patch) => ({

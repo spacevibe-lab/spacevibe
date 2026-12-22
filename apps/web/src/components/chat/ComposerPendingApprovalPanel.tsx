@@ -1,5 +1,6 @@
 // FILE: ComposerPendingApprovalPanel.tsx
-// Purpose: Detached card, floating just above the composer, that surfaces a pending
+// Purpose: The pending tool approval: in the composer dock (`surface="dock"`, where it takes
+// the whole dock) or as its own card (coordinator hub lists). It surfaces a pending
 // tool approval — the command / file context plus approve / decline / cancel actions
 // rendered as list-style choice rows. Mirrors ComposerPendingUserInputPanel (same
 // surface, spacing, chips, and scoped keyboard shortcuts) so approvals and AskUserQuestion
@@ -13,7 +14,12 @@ import { type KeyboardEvent, useRef } from "react";
 import { type PendingApproval } from "../../session-logic";
 import { cn } from "~/lib/utils";
 import { ComposerChoiceRow, type ComposerChoiceTone } from "./ComposerChoiceRow";
-import { COMPOSER_INPUT_SURFACE_CLASS_NAME } from "./composerPickerStyles";
+import { PendingApprovalStatusIcon } from "~/lib/icons";
+import {
+  COMPOSER_DOCK_PINNED_CLASS_NAME,
+  type ComposerPromptSurface,
+  composerPromptSurfaceClassName,
+} from "./composerPickerStyles";
 import { useTranslation } from "~/i18n";
 
 interface ComposerPendingApprovalPanelProps {
@@ -26,6 +32,7 @@ interface ComposerPendingApprovalPanelProps {
     lifecycleGeneration?: string,
     requestKind?: PendingApproval["requestKind"],
   ) => Promise<void>;
+  surface?: ComposerPromptSurface;
 }
 
 type ParsedApproval = {
@@ -158,8 +165,10 @@ export const ComposerPendingApprovalPanel = function ComposerPendingApprovalPane
   pendingCount,
   isResponding,
   onRespond,
+  surface,
 }: ComposerPendingApprovalPanelProps) {
   const { t } = useTranslation();
+  const inDock = surface === "dock";
   const parsed = parseApprovalDetail(approval.detail);
   const requestId = approval.requestId;
   const requestKey = pendingRequestInstanceKey(requestId, approval.lifecycleGeneration);
@@ -213,10 +222,19 @@ export const ComposerPendingApprovalPanel = function ComposerPendingApprovalPane
   return (
     <div
       onKeyDown={handleKeyDown}
-      className={cn(COMPOSER_INPUT_SURFACE_CLASS_NAME, "overflow-hidden px-3.5 py-3")}
+      className={cn(
+        composerPromptSurfaceClassName(surface),
+        inDock ? "px-3 pt-2.5" : "px-3.5 py-3",
+      )}
     >
       <div className="flex items-start justify-between gap-3">
         <p className="min-w-0 text-ui-lg font-medium leading-snug text-foreground">
+          {inDock ? (
+            <PendingApprovalStatusIcon
+              aria-hidden
+              className="me-2 inline size-3.5 align-[-2px] text-thread-status-needs-you"
+            />
+          ) : null}
           {t(computerScope?.promptKey ?? KIND_PROMPT[approval.requestKind])}
           {!computerScope && (approval.toolName ?? parsed.tool) ? (
             <span className="ml-1.5 text-ui-sm font-normal text-[var(--color-text-foreground-tertiary)]">
@@ -232,11 +250,14 @@ export const ComposerPendingApprovalPanel = function ComposerPendingApprovalPane
       </div>
       <ApprovalDetail
         parsed={parsed}
+        fillClassName={inDock ? "bg-card" : "bg-[var(--color-background-elevated-secondary)]"}
         {...(approval.permissionProfile ? { permissionProfile: approval.permissionProfile } : {})}
         {...(approval.toolName ? { toolName: approval.toolName } : {})}
         {...(approval.toolParamsDisplay ? { toolParamsDisplay: approval.toolParamsDisplay } : {})}
       />
-      <div className="mt-2.5 space-y-0.5">
+      <div
+        className={cn("mt-2.5 space-y-0.5", inDock && cn(COMPOSER_DOCK_PINNED_CLASS_NAME, "pb-2"))}
+      >
         {actions.map((action, index) => (
           <ComposerChoiceRow
             key={action.decision}
@@ -244,6 +265,7 @@ export const ComposerPendingApprovalPanel = function ComposerPendingApprovalPane
             label={t(action.labelKey)}
             description={t(action.descriptionKey)}
             tone={action.tone}
+            {...(surface ? { surface } : {})}
             disabled={isResponding}
             onSelect={() => respondOnce(action)}
           />
@@ -255,11 +277,14 @@ export const ComposerPendingApprovalPanel = function ComposerPendingApprovalPane
 
 function ApprovalDetail({
   parsed,
+  fillClassName,
   permissionProfile,
   toolName,
   toolParamsDisplay,
 }: {
   parsed: ParsedApproval;
+  /** Fill of the command and parameter blocks: one step off the surface they sit on. */
+  fillClassName: string;
   permissionProfile?: Record<string, unknown>;
   toolName?: string;
   toolParamsDisplay?: PendingApproval["toolParamsDisplay"];
@@ -275,7 +300,10 @@ function ApprovalDetail({
           </p>
         ) : null}
         <pre
-          className="max-h-36 overflow-auto whitespace-pre-wrap break-words rounded-md bg-[var(--color-background-elevated-secondary)] px-2.5 py-2 font-mono text-ui-sm leading-relaxed text-foreground"
+          className={cn(
+            "max-h-36 overflow-auto whitespace-pre-wrap break-words rounded-md px-2.5 py-2 font-mono text-ui-sm leading-relaxed text-foreground",
+            fillClassName,
+          )}
           title={t("chat:requestedPermissionProfile")}
         >
           <code>{JSON.stringify(permissionProfile, null, 2)}</code>
@@ -293,7 +321,12 @@ function ApprovalDetail({
           </p>
         ) : null}
         {toolParamsDisplay && toolParamsDisplay.length > 0 ? (
-          <dl className="mt-2 space-y-1 rounded-md bg-[var(--color-background-elevated-secondary)] px-2.5 py-2 text-ui-xs leading-snug">
+          <dl
+            className={cn(
+              "mt-2 space-y-1 rounded-md px-2.5 py-2 text-ui-xs leading-snug",
+              fillClassName,
+            )}
+          >
             {toolParamsDisplay.map((parameter) => (
               <div className="grid grid-cols-[auto_1fr] gap-x-2" key={parameter.name}>
                 <dt className="font-medium text-[var(--color-text-foreground-tertiary)]">
@@ -339,7 +372,10 @@ function ApprovalDetail({
   if (code) {
     return (
       <pre
-        className="mt-2 overflow-hidden rounded-md bg-[var(--color-background-elevated-secondary)] px-2.5 py-1.5 font-mono text-ui-sm leading-snug text-foreground"
+        className={cn(
+          "mt-2 overflow-hidden rounded-md px-2.5 py-1.5 font-mono text-ui-sm leading-snug text-foreground",
+          fillClassName,
+        )}
         title={code}
       >
         <code className="block truncate">{code}</code>

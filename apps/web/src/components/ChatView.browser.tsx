@@ -17054,6 +17054,81 @@ describe("ChatView transcript geometry (full app)", () => {
     }
   });
 
+  it("gives a pending approval the whole composer dock", async () => {
+    const requestId = ApprovalRequestId.makeUnsafe("approval-dock-takeover");
+    const snapshot = createSnapshotWithActiveInlinePlan();
+    const thread = snapshot.threads[0]!;
+    const pendingThread = {
+      ...thread,
+      activities: [
+        ...thread.activities,
+        {
+          id: EventId.makeUnsafe("approval-dock-takeover-request"),
+          createdAt: NOW_ISO,
+          kind: "approval.requested",
+          summary: "Command approval requested",
+          tone: "approval" as const,
+          turnId: null,
+          sequence: 1,
+          payload: { requestId, requestKind: "command", detail: "Command: git status" },
+        },
+      ],
+      pendingInteractions: [
+        {
+          interactionKind: "approval" as const,
+          requestId,
+          threadId: thread.id,
+          turnId: null,
+          lifecycleGeneration: null,
+          status: "pending" as const,
+          decision: null,
+          responseCommandId: null,
+          responseRequestedAt: null,
+          createdAt: NOW_ISO,
+          resolvedAt: null,
+        },
+      ],
+    };
+    await using mounted = await mountChatView({
+      viewport: DEFAULT_VIEWPORT,
+      snapshot,
+    });
+    void mounted;
+    const dockRow = await waitForElement(
+      () => document.querySelector<HTMLElement>('[data-testid="composer-dock-collapsed"]'),
+      "Unable to find the collapsed composer dock.",
+    );
+    dockRow.click();
+    await expect.element(page.getByTestId("composer-dock-status")).toBeVisible();
+    useStore.getState().syncServerReadModel({
+      ...snapshot,
+      snapshotSequence: snapshot.snapshotSequence + 1,
+      threads: [{ ...pendingThread, updatedAt: isoAt(1_000) }],
+    });
+
+    const approve = page.getByRole("button", { name: /Approve once/u });
+    await expect.element(approve).toBeVisible();
+    // The approval sits in the dock inside the composer card, and nothing else shares it.
+    const dock = approve.element().closest("[data-composer-dock]");
+    expect(dock).not.toBeNull();
+    expect(dock!.closest("[data-chat-composer-surface]")).not.toBeNull();
+    await expect.element(page.getByTestId("composer-dock-status")).not.toBeVisible();
+    expect((dock as HTMLElement).innerText).not.toContain("Inspecting ChatView boundaries");
+    // The chat column publishes its height, so the dock can never take more than half of it.
+    const column = dock!.closest<HTMLElement>('[style*="--chat-column-height"]')!;
+    expect(column.style.getPropertyValue("--chat-column-height")).toBe(`${column.clientHeight}px`);
+    expect(dock!.getBoundingClientRect().height).toBeLessThanOrEqual(column.clientHeight / 2 + 8);
+
+    // Once it is answered, the tab the reader had open is still open.
+    useStore.getState().syncServerReadModel({
+      ...snapshot,
+      snapshotSequence: snapshot.snapshotSequence + 2,
+      threads: [{ ...thread, updatedAt: isoAt(2_000) }],
+    });
+    await expect.element(approve).not.toBeInTheDocument();
+    await expect.element(page.getByTestId("composer-dock-status")).toBeVisible();
+  });
+
   it("hides an unfinished task list once the latest turn is settled", async () => {
     const mounted = await mountChatView({
       viewport: DEFAULT_VIEWPORT,

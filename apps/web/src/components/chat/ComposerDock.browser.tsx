@@ -1,10 +1,13 @@
 import "../../index.css";
 
-import { describe, expect, it } from "vitest";
+import { page } from "vitest/browser";
+import { beforeEach, describe, expect, it } from "vitest";
 import { render } from "vitest-browser-react";
 
 import { ComposerColumnFrame } from "./ComposerColumnFrame";
+import { ApprovalRequestId } from "@spacevibe/contracts";
 import { ComposerDock } from "./ComposerDock";
+import { ComposerPendingApprovalPanel } from "./ComposerPendingApprovalPanel";
 import {
   COMPOSER_EDITOR_PADDING_CLASS_NAME,
   COMPOSER_INPUT_SHELL_CLASS_NAME,
@@ -36,6 +39,10 @@ async function waitForDockMotion() {
 }
 
 describe("ComposerDock", () => {
+  beforeEach(async () => {
+    await page.viewport(1000, 900);
+  });
+
   it("adds no height to the card while nothing is docked", async () => {
     const screen = await render(<ComposerCard open={false} />);
     const surface = screen.getByTestId("surface").element();
@@ -96,4 +103,108 @@ describe("ComposerDock", () => {
     expect(screen.container.textContent).not.toContain("Docked row");
     expect(rect(dock).height).toBe(0);
   });
+
+  it.each([
+    { column: 1400, cap: 504 },
+    { column: 600, cap: 300 },
+    { column: 300, cap: 240 },
+  ])("caps a tall dock at $cap px in a $column px chat column", async ({ column, cap }) => {
+    const screen = await render(
+      <div style={{ "--chat-column-height": `${column}px` } as React.CSSProperties}>
+        <ComposerCard open>
+          <div style={{ height: 900 }}>Tall content</div>
+        </ComposerCard>
+      </div>,
+    );
+    await waitForDockMotion();
+    const block = screen.getByText("Tall content").element().parentElement!;
+    expect(rect(block).height).toBe(cap);
+    expect(block.scrollHeight).toBeGreaterThan(block.clientHeight);
+  });
+
+  it("keeps every approval choice in view while a long request scrolls", async () => {
+    const screen = await render(
+      <div style={{ "--chat-column-height": "400px" } as React.CSSProperties}>
+        <ComposerCard open>
+          <ComposerPendingApprovalPanel
+            surface="dock"
+            approval={{
+              requestId: ApprovalRequestId.makeUnsafe("approval-long"),
+              requestKind: "command",
+              createdAt: "2026-12-22T00:00:00.000Z",
+              toolName: "deploy",
+              toolParamsDisplay: Array.from({ length: 30 }, (_, index) => ({
+                name: `param-${index}`,
+                value: `value ${index}`,
+              })),
+            }}
+            pendingCount={1}
+            isResponding={false}
+            onRespond={async () => {}}
+          />
+        </ComposerCard>
+      </div>,
+    );
+    await waitForDockMotion();
+    const dock = screen.getByTestId("surface").element().querySelector("[data-composer-dock]")!;
+    const block = dock.querySelector<HTMLElement>(".overflow-y-auto")!;
+    expect(rect(block).height).toBe(240);
+    expect(block.scrollHeight).toBeGreaterThan(block.clientHeight);
+    const choices = [...dock.querySelectorAll("button")];
+    expect(choices.length).toBeGreaterThanOrEqual(3);
+    for (const scrollTop of [0, block.scrollHeight]) {
+      block.scrollTop = scrollTop;
+      for (const choice of choices) {
+        expect(rect(choice).top).toBeGreaterThanOrEqual(rect(block).top);
+        expect(rect(choice).bottom).toBeLessThanOrEqual(rect(block).bottom);
+      }
+    }
+  });
+
+  it("opens the next prompt at its top after the last one was scrolled", async () => {
+    const dock = (key: string) => (
+      <div style={{ "--chat-column-height": "400px" } as React.CSSProperties}>
+        <ComposerDock open contentKey={key}>
+          <div style={{ height: 900 }}>{key}</div>
+        </ComposerDock>
+      </div>
+    );
+    const screen = await render(dock("first"));
+    await waitForDockMotion();
+    const block = screen.getByText("first").element().parentElement!;
+    block.scrollTop = 500;
+    expect(block.scrollTop).toBe(500);
+    await screen.rerender(dock("second"));
+    expect(screen.getByText("second").element().parentElement).toBe(block);
+    expect(block.scrollTop).toBe(0);
+  });
+
+  it.each([1000, 340])(
+    "never hides the command behind its choices in a short column, %s px wide",
+    async (width) => {
+      await page.viewport(width, 900);
+      const screen = await render(
+        <div style={{ "--chat-column-height": "300px" } as React.CSSProperties}>
+          <ComposerCard open>
+            <ComposerPendingApprovalPanel
+              surface="dock"
+              approval={{
+                requestId: ApprovalRequestId.makeUnsafe("approval-short"),
+                requestKind: "command",
+                createdAt: "2026-12-22T00:00:00.000Z",
+                detail: 'Bash: {"command":"git status"}',
+              }}
+              pendingCount={1}
+              isResponding={false}
+              onRespond={async () => {}}
+            />
+          </ComposerCard>
+        </div>,
+      );
+      await waitForDockMotion();
+      const command = screen.getByText("git status").element();
+      const firstChoice = screen.getByRole("button", { name: /Approve once/u }).element();
+      expect(rect(command).bottom).toBeLessThanOrEqual(rect(firstChoice).top);
+    },
+  );
 });
