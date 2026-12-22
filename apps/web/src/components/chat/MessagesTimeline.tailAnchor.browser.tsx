@@ -71,6 +71,7 @@ interface HarnessHandle {
   showWorkingHeader: () => void;
   finishTurn: () => void;
   clearAnchor: () => void;
+  setComposerInset: (px: number) => void;
   listRef: React.RefObject<LegendListRef | null>;
 }
 
@@ -80,6 +81,7 @@ function TailAnchorTimeline({ handleRef }: { handleRef: { current: HarnessHandle
   const [tailAnchorMessageId, setTailAnchorMessageId] = useState<MessageId | null>(null);
   const [followLiveOutput, setFollowLiveOutput] = useState(false);
   const [isWorking, setIsWorking] = useState(false);
+  const [contentInsetBottomPx, setContentInsetBottomPx] = useState(0);
   const [activeTurnStartedAt, setActiveTurnStartedAt] = useState<string | null>(null);
 
   // Published after commit: a test drives the harness only once it has rendered.
@@ -127,6 +129,7 @@ function TailAnchorTimeline({ handleRef }: { handleRef: { current: HarnessHandle
       clearAnchor: () => {
         setTailAnchorMessageId(null);
       },
+      setComposerInset: setContentInsetBottomPx,
     };
   });
 
@@ -140,6 +143,7 @@ function TailAnchorTimeline({ handleRef }: { handleRef: { current: HarnessHandle
         listRef={listRef}
         tailAnchorMessageId={tailAnchorMessageId}
         followLiveOutput={followLiveOutput}
+        contentInsetBottomPx={contentInsetBottomPx}
         timelineEntries={entries}
         turnDiffSummaryByAssistantMessageId={new Map()}
         nowIso="2026-03-17T19:12:30.000Z"
@@ -504,6 +508,48 @@ describe("MessagesTimeline tail anchor", () => {
       expect(offsets.length).toBeGreaterThan(0);
       expect(Math.max(...offsets) - Math.min(...offsets)).toBeLessThanOrEqual(2);
       expect(Math.abs(offsets.at(-1)! - topGapPx)).toBeLessThanOrEqual(8);
+    } finally {
+      await screen.unmount();
+    }
+  });
+
+  it("keeps the sent message in view when a prompt opens in the composer dock", async () => {
+    const handleRef: { current: HarnessHandle | null } = { current: null };
+    const screen = await render(<TailAnchorTimeline handleRef={handleRef} />);
+
+    try {
+      const handle = () => {
+        if (!handleRef.current) throw new Error("harness not mounted");
+        return handleRef.current;
+      };
+      await expect.poll(() => handle().listRef.current?.getScrollableNode?.() != null).toBe(true);
+      handle().setComposerInset(60);
+      await settleFrames(3);
+      void handle().listRef.current?.scrollToEnd?.({ animated: false });
+      await settleFrames(3);
+      handle().send(FIRST_SENT_MESSAGE_ID);
+      handle().growStream(FIRST_STREAMING_MESSAGE_ID, 1);
+      const topGapPx =
+        Number.parseFloat(getComputedStyle(getScrollContainer(handle())).paddingTop) || 0;
+      const anchorDriftPx = () => {
+        const offset = anchorTopOffsetPx(handle(), FIRST_SENT_MESSAGE_ID);
+        return offset === null ? Number.POSITIVE_INFINITY : Math.abs(offset - topGapPx);
+      };
+      await expect.poll(anchorDriftPx, { timeout: 5_000 }).toBeLessThanOrEqual(8);
+      const reserveBefore = reservePx();
+      expect(reserveBefore).toBeGreaterThan(100);
+
+      // The taller composer comes out of the empty reserve, not out of the conversation.
+      handle().setComposerInset(160);
+      await expect.poll(reservePx, { timeout: 2_000 }).toBe(reserveBefore - 100);
+      await settleFrames(12);
+      expect(anchorDriftPx()).toBeLessThanOrEqual(8);
+
+      // Answering the prompt gives the room back without moving the message.
+      handle().setComposerInset(60);
+      await expect.poll(reservePx, { timeout: 2_000 }).toBe(reserveBefore);
+      await settleFrames(12);
+      expect(anchorDriftPx()).toBeLessThanOrEqual(8);
     } finally {
       await screen.unmount();
     }

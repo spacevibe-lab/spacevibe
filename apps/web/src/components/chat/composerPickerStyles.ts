@@ -179,6 +179,23 @@ export const RAISED_SURFACE_CHROME_CLASS_NAME = `border ${RAISED_SURFACE_BORDER_
  *  dark mode (via `--surface-border`) instead of dropping to shadow-only separation. */
 export const COMPOSER_INPUT_SURFACE_CLASS_NAME = `chat-composer-surface squircle border ${RAISED_SURFACE_BORDER_CLASS_NAME} ${COMPOSER_SURFACE_SHADOW_CLASS_NAME} transition-colors duration-200`;
 
+/** Where a needs-you prompt (approval, question, usage limit, cache review) sits: its own
+ *  card, or the composer dock, which already supplies the field fill and the inset. */
+export type ComposerPromptSurface = "card" | "dock";
+
+export function composerPromptSurfaceClassName(surface: ComposerPromptSurface | undefined): string {
+  // The dock block scrolls past its cap; a clip here would stop the pinned choices sticking to it.
+  return (surface ?? "card") === "card"
+    ? `${COMPOSER_INPUT_SURFACE_CLASS_NAME} overflow-hidden`
+    : "";
+}
+
+/** Keeps a prompt's choices in view at the dock's bottom edge while a long body scrolls. Only
+ *  in a dock wide enough for one-line choices: wrapped ones could cover the request itself, so
+ *  a narrow dock scrolls as a whole and shows the request first. */
+export const COMPOSER_DOCK_PINNED_CLASS_NAME =
+  "@xl:sticky @xl:bottom-0 bg-[var(--color-background-control-opaque)]";
+
 /** Shell for floating menus, pickers, and popovers: the shared floating surface (see
  *  FLOATING_OVERLAY_SURFACE_CLASS_NAME), clipped to the radius the caller sets. */
 export const APP_POPUP_SURFACE_BASE_CLASS_NAME = `${FLOATING_OVERLAY_SURFACE_CLASS_NAME} relative overflow-hidden`;

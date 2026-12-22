@@ -361,6 +361,7 @@ import {
   ComposerUsageLimitCapsules,
   ComposerUsageLimitCard,
   usageLimitCardKey,
+  useUsageLimitCardAvailable,
 } from "./chat/ComposerUsageLimitCapsules";
 import { ComposerInputBanners } from "./chat/ComposerInputBanners";
 import { ComposerTransportNotice } from "./chat/ComposerTransportNotice";
@@ -473,6 +474,7 @@ import {
 } from "./chat/chatHeaderControls";
 import type { LateComposerSendHandlers } from "./chat/chatSendTypes";
 import {
+  useChatColumnHeightVar,
   composerTranscriptBottomInsetPx,
   useComposerOverlayHeight,
   useStageComposerRef,
@@ -733,6 +735,7 @@ export default function ChatView({
     overlayBottomClearancePx: composerOverlayBottomClearancePx,
   } = useComposerOverlayHeight();
   const landingComposerRef = useStageComposerRef();
+  const chatColumnRef = useChatColumnHeightVar();
   const composerTranscriptInsetPx = composerTranscriptBottomInsetPx(composerOverlayHeightPx);
   const navigate = useNavigate();
   // Without SpaceVibe Pro the header's Canvas button opens the locked view instead.
@@ -1651,8 +1654,11 @@ export default function ChatView({
   const activeUsageLimitCardKey = activeThread
     ? usageLimitCardKey(activeThread.id, usageLimitInputs)
     : null;
+  const usageLimitCardAvailable = useUsageLimitCardAvailable(usageLimitInputs);
   const usageLimitCardOpen =
-    activeUsageLimitCardKey !== null && activeUsageLimitCardKey !== collapsedUsageLimitCardKey;
+    usageLimitCardAvailable &&
+    activeUsageLimitCardKey !== null &&
+    activeUsageLimitCardKey !== collapsedUsageLimitCardKey;
   const isConnecting = phase === "connecting";
   const providerDisplayName =
     PROVIDER_DISPLAY_NAMES[activeThread?.session?.provider ?? selectedProvider];
@@ -6589,7 +6595,67 @@ export default function ChatView({
   };
   const showComposerGoal = activeThreadGoalText.length > 0 && Boolean(activeThread);
   const showQueuePausedNotice = queuePause != null && queuedComposerTurns.length > 0;
+  // Needs you takes the whole dock, one prompt at a time: an approval, then the agent's
+  // question, then a reached usage limit, then a cache review.
+  const composerDockNeedsYou = activePendingApproval ? (
+    <ComposerPendingApprovalPanel
+      surface="dock"
+      approval={activePendingApproval}
+      pendingCount={pendingApprovals.length}
+      isResponding={respondingRequestKeys.includes(
+        pendingRequestInstanceKey(
+          activePendingApproval.requestId,
+          activePendingApproval.lifecycleGeneration,
+        ),
+      )}
+      onRespond={onRespondToApproval}
+    />
+  ) : pendingUserInputs.length > 0 ? (
+    <ComposerPendingUserInputPanel
+      surface="dock"
+      pendingUserInputs={pendingUserInputs}
+      submissionVersion={userInputSubmissionVersion}
+      isResponding={activePendingIsResponding}
+      answers={activePendingDraftAnswers}
+      questionIndex={activePendingQuestionIndex}
+      onToggleOption={onToggleActivePendingUserInputOption}
+      onAdvance={onAdvanceActivePendingUserInput}
+      onPrevious={onPreviousActivePendingUserInputQuestion}
+      onCancel={onCancelActivePendingUserInput}
+    />
+  ) : usageLimitCardOpen ? (
+    <ComposerUsageLimitCard
+      surface="dock"
+      {...usageLimitInputs}
+      provider={threadProvider}
+      instanceId={quotaInstanceId}
+      onCollapse={() => setCollapsedUsageLimitCardKey(activeUsageLimitCardKey)}
+      onCancelRecovery={onInterruptFromStopControl}
+      onChangeModel={() => handleModelPickerOpenChange(true)}
+    />
+  ) : activeThread?.claudeCacheReview &&
+    isClaudeCacheReviewPanelVisible(activeThread.claudeCacheReview) ? (
+    <ComposerClaudeCacheReviewPanel
+      key={`${threadId}:${activeThread.claudeCacheReview.reviewId}`}
+      surface="dock"
+      review={activeThread.claudeCacheReview}
+      compactDisabledReason={claudeCompactDisabledReason}
+      isCompactionRequest={cacheReviewIsCompactionRequest}
+      onRespond={onRespondToClaudeCacheReview}
+    />
+  ) : null;
+  const composerDockContentKey = activePendingApproval
+    ? pendingRequestInstanceKey(
+        activePendingApproval.requestId,
+        activePendingApproval.lifecycleGeneration,
+      )
+    : pendingUserInputs[0]
+      ? `${pendingUserInputs[0].requestId}:${activePendingQuestionIndex}`
+      : composerDockNeedsYou
+        ? "notice"
+        : "status";
   const composerDockOpen =
+    composerDockNeedsYou !== null ||
     composerDockStatusHasContent(composerDockStatus) ||
     showQueuePausedNotice ||
     workflowRunState != null ||
@@ -6650,7 +6716,11 @@ export default function ChatView({
                 {...usageLimitInputs}
                 // Environment → Usage carries the approaching-limit warning when it is shown.
                 showWarning={!environmentEnabled && visibleActiveRateLimitStatus !== null}
-                cardOpen={usageLimitCardOpen}
+                // A pending approval or question holds the dock first; the capsule keeps the limit
+                // visible until the card gets its turn.
+                cardOpen={
+                  usageLimitCardOpen && !activePendingApproval && pendingUserInputs.length === 0
+                }
                 onOpenCard={() => setCollapsedUsageLimitCardKey(null)}
                 onDismissWarning={dismissActiveRateLimitBanner}
                 onCancelRecovery={onInterruptFromStopControl}
@@ -6701,10 +6771,8 @@ export default function ChatView({
                 <ComposerBranchMismatchBanner {...settledThreadBranchMismatch} />
               </div>
             ) : null}
-            {/* Pending approvals and AskUserQuestion prompts both render as a detached
-                  card floating just above the composer (padding gives the measured gap),
-                  instead of a banner fused into the composer surface. An approval takes
-                  precedence and suppresses the question card while one is active. */}
+            {/* Coordinator threads list their workers' pending approvals above the composer;
+                the thread's own needs-you prompt takes the composer dock instead. */}
             {isCoordinatorConversation && activeThread ? (
               <HubPendingApprovals
                 threadIds={hubApprovalThreadIds}
@@ -6712,59 +6780,6 @@ export default function ChatView({
                 coordinatorThreadId={activeThread.id}
                 onOpenThread={onNavigateToThread}
               />
-            ) : null}
-            {activePendingApproval ? (
-              <div className="pb-2">
-                <ComposerPendingApprovalPanel
-                  approval={activePendingApproval}
-                  pendingCount={pendingApprovals.length}
-                  isResponding={respondingRequestKeys.includes(
-                    pendingRequestInstanceKey(
-                      activePendingApproval.requestId,
-                      activePendingApproval.lifecycleGeneration,
-                    ),
-                  )}
-                  onRespond={onRespondToApproval}
-                />
-              </div>
-            ) : pendingUserInputs.length > 0 ? (
-              <div className="pb-2">
-                <ComposerPendingUserInputPanel
-                  pendingUserInputs={pendingUserInputs}
-                  submissionVersion={userInputSubmissionVersion}
-                  isResponding={activePendingIsResponding}
-                  answers={activePendingDraftAnswers}
-                  questionIndex={activePendingQuestionIndex}
-                  onToggleOption={onToggleActivePendingUserInputOption}
-                  onAdvance={onAdvanceActivePendingUserInput}
-                  onPrevious={onPreviousActivePendingUserInputQuestion}
-                  onCancel={onCancelActivePendingUserInput}
-                />
-              </div>
-            ) : null}
-            {usageLimitCardOpen ? (
-              <div className="pb-2">
-                <ComposerUsageLimitCard
-                  {...usageLimitInputs}
-                  provider={threadProvider}
-                  instanceId={quotaInstanceId}
-                  onCollapse={() => setCollapsedUsageLimitCardKey(activeUsageLimitCardKey)}
-                  onCancelRecovery={onInterruptFromStopControl}
-                  onChangeModel={() => handleModelPickerOpenChange(true)}
-                />
-              </div>
-            ) : null}
-            {activeThread?.claudeCacheReview &&
-            isClaudeCacheReviewPanelVisible(activeThread.claudeCacheReview) ? (
-              <div className="pb-2">
-                <ComposerClaudeCacheReviewPanel
-                  key={`${threadId}:${activeThread.claudeCacheReview.reviewId}`}
-                  review={activeThread.claudeCacheReview}
-                  compactDisabledReason={claudeCompactDisabledReason}
-                  isCompactionRequest={cacheReviewIsCompactionRequest}
-                  onRespond={onRespondToClaudeCacheReview}
-                />
-              </div>
             ) : null}
             {visibleBlockedProviderHandoff ? (
               <ComposerBlockedHandoffNotice
@@ -6845,46 +6860,50 @@ export default function ChatView({
                     : null
                 }
               />
-              <ComposerDock open={composerDockOpen}>
-                {showQueuePausedNotice && queuePause ? (
-                  <QueuedComposerPausedNotice
-                    pause={queuePause}
-                    onResume={onResumeQueuedComposerTurns}
-                    onEdit={onEditPausedQueuedComposerTurn}
-                    resumeDisabled={queueResumeDisabled}
-                  />
-                ) : null}
-                {/* Goal and Workflow hold for the whole thread: one fixed line above the tabs. */}
-                {workflowRunState || showComposerGoal ? (
-                  <div className="flex min-w-0 gap-1" data-testid="composer-dock-fixed-line">
-                    {workflowRunState ? (
-                      <WorkflowRunCapsule
-                        variant="line"
-                        workflowRun={workflowRunState}
-                        onOpenThread={onNavigateToThread}
-                        onStop={onStopWorkflowRun}
-                        onPause={onPauseWorkflowRun}
-                        onResume={onResumeWorkflowRun}
-                        onDismiss={onDismissWorkflowRun}
-                      />
-                    ) : null}
-                    {showComposerGoal && activeThread ? (
-                      <ComposerGoalHeader
-                        variant="line"
-                        goal={activeThreadGoalText}
-                        goalStartedAt={activeThread.goalStartedAt}
-                        goalPausedAt={activeThread.goalPausedAt}
-                        canPause={isServerThread}
-                        onEdit={editThreadGoalInComposer}
-                        onSetPaused={async (paused) => {
-                          await setThreadGoalPaused(paused);
-                        }}
-                        onClear={clearThreadGoal}
-                      />
-                    ) : null}
-                  </div>
-                ) : null}
-                <ComposerDockStatus key={threadId} {...composerDockStatus} />
+              <ComposerDock open={composerDockOpen} contentKey={composerDockContentKey}>
+                {composerDockNeedsYou}
+                {/* Stays mounted behind a prompt, so the open tab is still open after the answer. */}
+                <div className={composerDockNeedsYou ? "hidden" : "contents"}>
+                  {showQueuePausedNotice && queuePause ? (
+                    <QueuedComposerPausedNotice
+                      pause={queuePause}
+                      onResume={onResumeQueuedComposerTurns}
+                      onEdit={onEditPausedQueuedComposerTurn}
+                      resumeDisabled={queueResumeDisabled}
+                    />
+                  ) : null}
+                  {/* Goal and Workflow hold for the whole thread: one fixed line above the tabs. */}
+                  {workflowRunState || showComposerGoal ? (
+                    <div className="flex min-w-0 gap-1" data-testid="composer-dock-fixed-line">
+                      {workflowRunState ? (
+                        <WorkflowRunCapsule
+                          variant="line"
+                          workflowRun={workflowRunState}
+                          onOpenThread={onNavigateToThread}
+                          onStop={onStopWorkflowRun}
+                          onPause={onPauseWorkflowRun}
+                          onResume={onResumeWorkflowRun}
+                          onDismiss={onDismissWorkflowRun}
+                        />
+                      ) : null}
+                      {showComposerGoal && activeThread ? (
+                        <ComposerGoalHeader
+                          variant="line"
+                          goal={activeThreadGoalText}
+                          goalStartedAt={activeThread.goalStartedAt}
+                          goalPausedAt={activeThread.goalPausedAt}
+                          canPause={isServerThread}
+                          onEdit={editThreadGoalInComposer}
+                          onSetPaused={async (paused) => {
+                            await setThreadGoalPaused(paused);
+                          }}
+                          onClear={clearThreadGoal}
+                        />
+                      ) : null}
+                    </div>
+                  ) : null}
+                  <ComposerDockStatus key={threadId} {...composerDockStatus} />
+                </div>
               </ComposerDock>
               <div
                 className={cn(
@@ -7040,7 +7059,7 @@ export default function ChatView({
                 />
               </div>
               {/* Bottom toolbar — hidden while an approval takes over the composer,
-                    since the approve/decline actions live in the detached approval card
+                    since the approve/decline actions live in the approval in the composer dock
                     floating above (see ComposerPendingApprovalPanel). */}
               {activePendingApproval ? null : (
                 <ChatComposerFooter
@@ -7330,6 +7349,7 @@ export default function ChatView({
         {/* Chat column */}
         <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
           <div
+            ref={chatColumnRef}
             // `inert`, not aria-hidden: hiding a subtree that still holds focus (the composer
             // or the terminal) is blocked by the browser; inert also releases that focus.
             inert={terminalMaximized}

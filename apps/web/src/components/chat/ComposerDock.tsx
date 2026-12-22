@@ -6,26 +6,37 @@
 // Layer: Chat composer layout primitive
 // Exports: ComposerDock
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 
 import { DisclosureRegion } from "../ui/DisclosureRegion";
 import { DISCLOSURE_CLEANUP_BUFFER_MS, DISCLOSURE_TRANSITION_MS } from "~/lib/disclosureMotion";
 
-/** Inset block: field fill, 8px radius, 8px from the card's top and sides. The gap to the
- *  input is the editor's own top padding, so it follows the density setting. */
+/** Inset block: field fill, 8px radius, 8px from the card's top and sides. At most half the
+ *  chat column (`useChatColumnHeightVar`; the window without one) and never over 504px, so the
+ *  conversation stays readable above it; past that it scrolls. The 240px floor keeps a
+ *  command and its four approval choices in view together in a very short column. The gap to the input is the editor's own top padding, so it
+ *  follows the density setting. */
 const COMPOSER_DOCK_BLOCK_CLASS_NAME =
-  "mx-2 mt-2 overflow-hidden rounded-md bg-[var(--color-background-control-opaque)]";
+  "mx-2 mt-2 @container scroll-pb-10 [--composer-dock-max-height:clamp(240px,calc(var(--chat-column-height,100dvh)*0.5),504px)] max-h-(--composer-dock-max-height) overflow-y-auto overscroll-contain rounded-md bg-[var(--color-background-control-opaque)]";
 
 interface ComposerDockProps {
   open: boolean;
+  /** Identity of what is docked. A new prompt always opens at its top, never where the last
+   *  one was scrolled to, so its request is on screen before its choices. */
+  contentKey?: string;
   children?: ReactNode;
 }
 
-export function ComposerDock({ open, children }: ComposerDockProps) {
+export function ComposerDock({ open, contentKey, children }: ComposerDockProps) {
   const [keepChildrenMounted, setKeepChildrenMounted] = useState(open);
 
   // Opening mounts the content at once; only the unmount after closing waits for the motion.
   if (open && !keepChildrenMounted) setKeepChildrenMounted(true);
+
+  const blockRef = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (blockRef.current) blockRef.current.scrollTop = 0;
+  }, [contentKey]);
 
   useEffect(() => {
     if (open || !keepChildrenMounted) return;
@@ -40,7 +51,9 @@ export function ComposerDock({ open, children }: ComposerDockProps) {
     <div data-composer-dock="" data-state={open ? "open" : "closed"}>
       <DisclosureRegion open={open}>
         {open || keepChildrenMounted ? (
-          <div className={COMPOSER_DOCK_BLOCK_CLASS_NAME}>{children}</div>
+          <div ref={blockRef} className={COMPOSER_DOCK_BLOCK_CLASS_NAME}>
+            {children}
+          </div>
         ) : null}
       </DisclosureRegion>
     </div>

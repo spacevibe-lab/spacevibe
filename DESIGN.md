@@ -546,7 +546,7 @@ The dark column of the first five roles shipped (Color Palette, Workspace roles)
 
 ### Composer Dock
 
-Approved by the owner on 2026-12-18 from Stitch mocks. Built so far: the frame (`ComposerDock.tsx`), the Tasks, Changes, Agents and Queue tabs with the collapsed row (`ComposerDockStatus.tsx`), the Goal and Workflow line, and the Queue paused notice; needs you and the other notices still use their old surfaces. Queueing a message opens the Queue tab, so Steer, Edit and Delete stay one click away. It replaces the floating capsule row and the separate panels above the composer (`ComposerCapsule.tsx`), and is SpaceVibe's signature for quick looks.
+Approved by the owner on 2026-12-18 from Stitch mocks. Built so far: the frame (`ComposerDock.tsx`), the Tasks, Changes, Agents and Queue tabs with the collapsed row (`ComposerDockStatus.tsx`), the Goal and Workflow line, the Queue paused notice, and needs you (approval, question, usage limit, cache review), which takes the whole dock; the other notices still use their old surfaces. Queueing a message opens the Queue tab, so Steer, Edit and Delete stay one click away. It replaces the floating capsule row and the separate panels above the composer (`ComposerCapsule.tsx`), and is SpaceVibe's signature for quick looks.
 
 **The Dock Rule.** What is about the message you are about to send, or about what the agent is doing now, opens in the dock. Anything else keeps its surface:
 
@@ -567,7 +567,7 @@ Approved by the owner on 2026-12-18 from Stitch mocks. Built so far: the frame (
 - **Task rows.** Status is the glyph alone: a muted check for done, the working colour spinner for running, a hollow circle for pending. No step numbers, no strikethrough, no status words, no square checkboxes (the agent sets the state, not the user). The running row is 500 weight on the open-item fill.
 - **Colour.** The accent marks only the primary action, the selected option and focus; "Recommended" and the running state do not take it. Send stays neutral while the input is empty.
 - **Scroll.** Opening, growing or closing the dock follows the transcript rules: a reader at the bottom stays there, a reader scrolled up is not pulled down.
-- **Height.** At most 504px. Open, and settled before the project picker moves into the dock: where the dock sits on the landing, and where the heading would be covered.
+- **Height.** At most half the chat column and never over 504px, with a 240px floor (a command and its four choices), so the conversation stays readable above it in a short window or with the terminal open (owner, 2026-12-22). Longer content scrolls inside the dock; approval choices and a question's Cancel row stay pinned at its bottom edge. Open, and settled before the project picker moves into the dock: where the dock sits on the landing, and where the heading would be covered.
 
 ### States
 
@@ -576,8 +576,8 @@ Each state restyles a component the app already has; none removes one. Drawn in 
 | State                 | Main column                                                                                                                                                                   | Sidebar row                                 |
 | --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------- |
 | Running               | "Working for 1m 12s" with a spinner, then work rows; Stop replaces send in place; Commit disabled                                                                             | Spinner                                     |
-| Waiting for approval  | The approval card takes the composer's place: prompt and tool name, `1/N` counter, the command, four stacked choices with a description and keys 1–4                          | Shield, needs-you colour                    |
-| Waiting for an answer | The question card docks above the composer: options with number chips, "Recommended", `‹ 1 of 2 ›`, key hints, Cancel; the composer stays with "Type your answer to continue" | `message-circle-question`, needs-you colour |
+| Waiting for approval  | The approval takes the whole composer dock: prompt and tool name, `1/N` counter, the command, four stacked choices with a description and keys 1–4                            | Shield, needs-you colour                    |
+| Waiting for an answer | The question takes the whole composer dock: options with number chips, "Recommended", `‹ 1 of 2 ›`, key hints, Cancel; the composer stays with "Type your answer to continue" | `message-circle-question`, needs-you colour |
 | Interrupted           | Inline error banner "Task interrupted" with Show details, copy, Continue task, Change model and dismiss                                                                       | No glyph                                    |
 
 ### Open before building

@@ -5,12 +5,16 @@ import {
   splitRecommendedOptionLabel,
   type PendingUserInputDraftAnswer,
 } from "../../pendingUserInput";
-import { CheckIcon, ChevronLeftIcon, ChevronRightIcon } from "~/lib/icons";
+import { AwaitingInputStatusIcon, CheckIcon, ChevronLeftIcon, ChevronRightIcon } from "~/lib/icons";
 import { cn } from "~/lib/utils";
 import { Badge } from "../ui/badge";
 import { Kbd } from "../ui/kbd";
 import { ComposerChoiceRow } from "./ComposerChoiceRow";
-import { COMPOSER_INPUT_SURFACE_CLASS_NAME } from "./composerPickerStyles";
+import {
+  COMPOSER_DOCK_PINNED_CLASS_NAME,
+  type ComposerPromptSurface,
+  composerPromptSurfaceClassName,
+} from "./composerPickerStyles";
 import { useTranslation } from "~/i18n";
 
 /** Key hint chip in the card footer, sized to the hint text beside it. */
@@ -31,6 +35,7 @@ export function UserInputQuestionForm({
   onCancel,
   autoAdvance = true,
   keyboardShortcuts = "global",
+  surface,
   children,
 }: {
   questions: ReadonlyArray<UserInputQuestion>;
@@ -44,9 +49,11 @@ export function UserInputQuestionForm({
   onCancel?: () => void;
   autoAdvance?: boolean;
   keyboardShortcuts?: "global" | "local";
+  surface?: ComposerPromptSurface;
   children?: ReactNode;
 }) {
   const { t } = useTranslation();
+  const inDock = surface === "dock";
 
   const progress = derivePendingUserInputProgress(questions, answers, questionIndex);
   const activeQuestion = progress.activeQuestion;
@@ -139,13 +146,22 @@ export function UserInputQuestionForm({
     <div
       // Card padding plus each row's own px-2.5 put the question, number chips, footer and the
       // composer's text on one left edge.
-      className={cn(COMPOSER_INPUT_SURFACE_CLASS_NAME, "overflow-hidden px-1.5 pt-3 pb-1.5")}
+      className={cn(
+        composerPromptSurfaceClassName(surface),
+        inDock ? "px-1 pt-2.5" : "px-1.5 pt-3 pb-1.5",
+      )}
       onKeyDown={keyboardShortcuts === "local" ? handleShortcut : undefined}
     >
       {/* Questions are provider-authored content, so the browser's first-strong
           rule owns the direction of each row instead of the app's LTR surface. */}
       <div className="flex items-start justify-between gap-3 px-2.5" dir="auto">
         <p className="min-w-0 text-ui-lg font-medium leading-snug text-foreground">
+          {inDock ? (
+            <AwaitingInputStatusIcon
+              aria-hidden
+              className="me-2 inline size-3.5 align-[-2px] text-thread-status-needs-you"
+            />
+          ) : null}
           {activeQuestion.question}
         </p>
         {showNavigation ? (
@@ -201,13 +217,14 @@ export function UserInputQuestionForm({
                 description={option.description}
                 badge={
                   display.recommended ? (
-                    <Badge variant="info" size="sm">
+                    <Badge variant={inDock ? "secondary" : "info"} size="sm">
                       {t("chat:recommended")}
                     </Badge>
                   ) : null
                 }
                 selected={isSelected}
                 disabled={isResponding}
+                {...(surface ? { surface } : {})}
                 onSelect={() => handleOptionSelection(activeQuestion.id, optionValue)}
                 trailing={
                   <span className="flex h-5 w-3.5 shrink-0 items-center">
@@ -222,7 +239,12 @@ export function UserInputQuestionForm({
         </div>
       ) : null}
       {showKeyHints || onCancel ? (
-        <div className="mt-1.5 flex min-h-7 items-center gap-3 ps-2.5">
+        <div
+          className={cn(
+            "mt-1.5 flex min-h-7 items-center gap-3 ps-2.5",
+            inDock && cn(COMPOSER_DOCK_PINNED_CLASS_NAME, "pb-1"),
+          )}
+        >
           {showKeyHints ? (
             <div
               aria-hidden="true"
