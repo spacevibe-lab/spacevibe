@@ -2,6 +2,7 @@
 // Purpose: The Usage page's Limits group: a card per account with a full-width meter per
 //          window, the card of a low account edged in the warning colour. Pace, usage lines
 //          and banked resets open inside the card. Accounts that could not be read share one card.
+//          Two columns fill independently, so card heights never have to match.
 // Layer: Web UI
 // Exports: UsageLimits
 
@@ -25,9 +26,9 @@ import {
 import { rateLimitWindowDisplayLabel } from "~/lib/rateLimits";
 import { cn } from "~/lib/utils";
 import { useTranslation } from "~/i18n";
-import { type ReactNode, useState } from "react";
+import { Fragment, type ReactNode, useState } from "react";
 
-import type { UsageLimitRow } from "./usageLimits.logic";
+import { splitLimitColumns, type UsageLimitRow } from "./usageLimits.logic";
 
 const GRID_CLASS_NAME = "grid grid-cols-1 items-start gap-3 @lg/usage:grid-cols-2";
 
@@ -42,6 +43,14 @@ export function UsageLimits(props: {
   onSignIn: (account: ProviderInstanceOption) => void;
 }) {
   const { t } = useTranslation();
+  // Held here because a card that changes column remounts.
+  const [openIds, setOpenIds] = useState<ReadonlySet<string>>(new Set());
+  const toggle = (id: string) =>
+    setOpenIds((current) => {
+      const next = new Set(current);
+      if (!next.delete(id)) next.add(id);
+      return next;
+    });
   const accounts = props.rows.filter((row) => row.status === "ok");
   const others = props.rows.filter((row) => row.status !== "ok");
   const message = (content: ReactNode) => (
@@ -49,6 +58,50 @@ export function UsageLimits(props: {
       <div className="flex items-center justify-between gap-3 p-3">{content}</div>
     </SettingsCard>
   );
+  const cards = accounts.map((row) => ({
+    key: row.instanceId as string,
+    // In units of one window meter; the card's head and Details button count as one.
+    height: row.windows.length + 1,
+    node: (
+      <AccountCard
+        row={row}
+        open={openIds.has(row.instanceId)}
+        onToggle={() => toggle(row.instanceId)}
+      />
+    ),
+  }));
+  if (others.length > 0) {
+    cards.push({
+      key: "unread",
+      height: others.length,
+      node: (
+        <SettingsCard divided={false}>
+          <div className="flex flex-col gap-3 p-3">
+            {others.map((row) => {
+              const account = props.signInAccount(row);
+              return (
+                <UnreadRow
+                  key={row.instanceId}
+                  row={row}
+                  signingIn={props.signingIn}
+                  onSignIn={
+                    row.status === "needs-auth" && account
+                      ? () => props.onSignIn(account)
+                      : undefined
+                  }
+                />
+              );
+            })}
+          </div>
+        </SettingsCard>
+      ),
+    });
+  }
+  const leftCount = splitLimitColumns(cards.map((card) => card.height));
+  const columns = [
+    { side: "left", cards: cards.slice(0, leftCount) },
+    { side: "right", cards: cards.slice(leftCount) },
+  ];
   return (
     <SettingsSectionShell title="settings:usagePage_limits">
       {props.loading ? (
@@ -72,30 +125,17 @@ export function UsageLimits(props: {
         )
       ) : (
         <div className={GRID_CLASS_NAME}>
-          {accounts.map((row) => (
-            <AccountCard key={row.instanceId} row={row} />
+          {columns.map((column) => (
+            // One column on a narrow lane: the wrappers vanish and the cards keep their order.
+            <div
+              key={column.side}
+              className="contents @lg/usage:flex @lg/usage:min-w-0 @lg/usage:flex-col @lg/usage:gap-3"
+            >
+              {column.cards.map((card) => (
+                <Fragment key={card.key}>{card.node}</Fragment>
+              ))}
+            </div>
           ))}
-          {others.length > 0 ? (
-            <SettingsCard divided={false}>
-              <div className="flex flex-col gap-3 p-3">
-                {others.map((row) => {
-                  const account = props.signInAccount(row);
-                  return (
-                    <UnreadRow
-                      key={row.instanceId}
-                      row={row}
-                      signingIn={props.signingIn}
-                      onSignIn={
-                        row.status === "needs-auth" && account
-                          ? () => props.onSignIn(account)
-                          : undefined
-                      }
-                    />
-                  );
-                })}
-              </div>
-            </SettingsCard>
-          ) : null}
         </div>
       )}
     </SettingsSectionShell>
@@ -168,9 +208,16 @@ function UnreadRow({
   );
 }
 
-function AccountCard({ row }: { row: UsageLimitRow }) {
+function AccountCard({
+  row,
+  open,
+  onToggle,
+}: {
+  row: UsageLimitRow;
+  open: boolean;
+  onToggle: () => void;
+}) {
   const { t } = useTranslation();
-  const [open, setOpen] = useState(false);
   const low = row.windows.some((window) => window.remainingTone !== "healthy");
   const paced = row.windows.filter((window) => providerUsagePaceDetails(window));
   const hasDetails = paced.length > 0 || row.usageLines.length > 0 || Boolean(row.resetCredits);
@@ -243,7 +290,7 @@ function AccountCard({ row }: { row: UsageLimitRow }) {
                 open ? "settings:usagePage_hideDetails" : "settings:usagePage_showDetails",
                 { account: row.label },
               )}
-              onClick={() => setOpen((value) => !value)}
+              onClick={onToggle}
             >
               <DisclosureChevron open={open} />
               {t("settings:usagePage_details")}

@@ -2,7 +2,8 @@
 // Purpose: The Usage page's Limits rows: one per account with usage, lowest window first,
 //          and the line under the page title that names the account closest to a limit.
 // Layer: Web logic
-// Exports: selectUsageLimitSnapshots, buildUsageLimitRows, summarizeUsageLimits, UsageLimitRow
+// Exports: selectUsageLimitSnapshots, buildUsageLimitRows, splitLimitColumns,
+//          summarizeUsageLimits, UsageLimitRow
 
 import type {
   ProviderInstanceId,
@@ -102,6 +103,22 @@ export function buildUsageLimitRows(input: {
       };
     })
     .toSorted((left, right) => sortKey(left) - sortKey(right));
+}
+
+/**
+ * How many cards, in reading order, fill the left of two columns so both end near each other.
+ * The columns are independent, so a tall card leaves no hole beside a short one.
+ */
+export function splitLimitColumns(heights: ReadonlyArray<number>): number {
+  const total = heights.reduce((sum, height) => sum + height, 0);
+  let best = { count: heights.length, tallest: total };
+  let left = 0;
+  heights.forEach((height, index) => {
+    left += height;
+    const tallest = Math.max(left, total - left);
+    if (tallest <= best.tallest) best = { count: index + 1, tallest };
+  });
+  return best.count;
 }
 
 export type UsageLimitsSummary =
