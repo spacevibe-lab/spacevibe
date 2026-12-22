@@ -917,6 +917,8 @@ export function createWsNativeApi(): NativeApi {
         executionRequest(WS_METHODS.statsGetProfileTokenStats, input),
       getRecap: (input) => executionRequest(WS_METHODS.statsGetRecap, input),
       getUsageAnalytics: (input) => executionRequest(WS_METHODS.statsGetUsageAnalytics, input),
+      recordAttention: (input) => executionRequest(WS_METHODS.statsRecordAttention, input),
+      getAttention: (input) => executionRequest(WS_METHODS.statsGetAttention, input),
     },
     provider: {
       getComposerCapabilities: (input) =>

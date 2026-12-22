@@ -240,6 +240,7 @@ import { consumeCodexResetCreditEffect, listProviderUsage } from "./providerUsag
 import { getProviderUsageSnapshot } from "./providerUsageSnapshot";
 import { ProfileStatsQuery } from "./profileStats";
 import { RecapStatsQuery } from "./recapStats";
+import { AttentionStats } from "./attentionStats";
 import { UsageAnalyticsQuery } from "./usageAnalyticsStats";
 import { ThreadSearchQuery } from "./threadSearch";
 import { redactSensitiveProcessArgs } from "./processArgumentRedaction";
@@ -597,6 +598,7 @@ const makeWsRpcHandlersLayer = () =>
       const githubInbox = yield* GitHubInboxService;
       const profileStatsQuery = yield* ProfileStatsQuery;
       const recapStatsQuery = yield* RecapStatsQuery;
+      const attentionStats = yield* AttentionStats;
       const usageAnalyticsQuery = yield* UsageAnalyticsQuery;
       const threadSearchQuery = yield* ThreadSearchQuery;
       const projectionReadModelQuery = yield* ProjectionSnapshotQuery;
@@ -2820,6 +2822,10 @@ const makeWsRpcHandlersLayer = () =>
               ),
             ),
           ),
+        [WS_METHODS.statsRecordAttention]: (input) =>
+          rpcEffect(attentionStats.recordAttention(input), "Failed to record alerts"),
+        [WS_METHODS.statsGetAttention]: (input) =>
+          rpcEffect(attentionStats.getAttention(input), "Failed to load attention stats"),
         [WS_METHODS.serverGetProviderUsageSnapshot]: (input) =>
           rpcEffect(getProviderUsageSnapshot(input), "Failed to load provider usage"),
         [WS_METHODS.serverListProviderUsage]: (input) =>

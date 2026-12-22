@@ -47,6 +47,7 @@ import { ServerSecretStoreLive } from "./auth/Layers/ServerSecretStore";
 import { SessionCredentialServiceLive } from "./auth/Layers/SessionCredentialService";
 import { ProfileStatsQueryLive } from "./profileStats";
 import { RecapStatsQueryLive } from "./recapStats";
+import { AttentionStatsLive } from "./attentionStats";
 import { UsageAnalyticsQueryLive } from "./usageAnalyticsStats";
 import { ThreadSearchQueryLive } from "./threadSearch";
 import { ProfileStatsArchiveLive } from "./profileStatsArchive";
@@ -144,6 +145,7 @@ export function makeServerRuntimeServicesLayer(
     ProfileStatsQueryLive,
     RecapStatsQueryLive,
     UsageAnalyticsQueryLive,
+    AttentionStatsLive,
     ThreadSearchQueryLive,
     OrchestrationLayerLive,
     RuntimeReceiptBusLive,

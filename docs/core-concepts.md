@@ -364,6 +364,17 @@ When due, the thread returns to recent activity and SpaceVibe shows a reminder u
 your notification settings. If SpaceVibe and its server are closed, the overdue
 reminder is recovered when they start again.
 
+Every alert SpaceVibe raises (a chat or terminal finished or needs you, a snooze reminder)
+goes through one attention policy and is written to an attention log on the computer that
+runs the chats: its time, kind, project, whether it reached a toast or was handed to the
+system as a notification, and whether SpaceVibe was in front. A one-way hash of the event
+lets the log count an alert once when several windows or devices show it within 30 seconds;
+a device that catches up later counts as another alert. The log holds no
+chat text, titles, or thread IDs, keeps 180 days, and is never uploaded. Logging is best
+effort: a lost record never delays the alert. Together with the approval and question history, `stats.getAttention` reads how
+often SpaceVibe interrupted you and how long agents waited for your answer; deleting a chat
+removes its approvals and questions from those waits. No screen shows these numbers yet.
+
 In Stable and Beta, **Auto-fix CI** in the Environment panel's pull request menu watches open PRs
 for this chat, including other PRs in its stack. One chat can own the active watch for a
 PR. A paused watch releases ownership; resuming it requires that no other chat owns it.

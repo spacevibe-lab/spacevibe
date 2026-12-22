@@ -4,7 +4,7 @@ import { canvasDockHostId } from "~/rightDockStore.logic";
 // Layer: Notification runtime
 // Exports: TaskCompletionNotifications and browser permission helpers
 
-import { ThreadId } from "@spacevibe/contracts";
+import { ThreadId, type AttentionDelivery, type AttentionEventKind } from "@spacevibe/contracts";
 import { useNavigate, useParams } from "@tanstack/react-router";
 import { useMemo, useEffect, useRef, useState } from "react";
 import { toastManager } from "../components/ui/toast";
@@ -35,9 +35,10 @@ import {
   collectTerminalAttentionCandidates,
   collectSnoozeReminderCandidates,
   isNotificationRuntimeFreshTimestamp,
-  shouldAttemptSystemTaskNotification,
-  shouldShowThreadNotificationToast,
 } from "./taskCompletion.logic";
+import { decideAttentionDelivery, type AttentionContext } from "./attentionPolicy.logic";
+import { recordAttentionDeliveries } from "./attentionLog";
+import { terminalAlertEventKey } from "./terminalAlertKeys";
 import { claimSnoozeReminder } from "./snoozeReminderReceipts";
 import { t } from "~/i18n";
 
@@ -158,6 +159,49 @@ function showThreadToast(
   });
 }
 
+interface PendingAlert {
+  kind: AttentionEventKind;
+  /** The same on every client that raises this alert, so the log counts it once. */
+  eventKey: string;
+  threadId: Thread["id"];
+  copy: ThreadNotificationCopy;
+}
+
+// Every alert goes through the attention policy, in order, and lands in the attention log
+// once its system notification settles (the app can still suppress one).
+function deliverAlerts(
+  alerts: readonly PendingAlert[],
+  context: AttentionContext,
+  projectIdByThreadId: ReadonlyMap<Thread["id"], Thread["projectId"]>,
+  navigate: ReturnType<typeof useNavigate>,
+): void {
+  const deliveries = alerts.map(async (alert): Promise<AttentionDelivery> => {
+    const deliveredAt = new Date().toISOString();
+    const decision = decideAttentionDelivery(alert, context);
+    if (decision.toast) {
+      showThreadToast(alert.copy, alert.threadId, decision.toast, navigate);
+    }
+    const system = decision.system
+      ? await showSystemThreadNotification(alert.copy, alert.threadId, navigate).catch(() => false)
+      : false;
+    return {
+      kind: alert.kind,
+      eventKey: alert.eventKey,
+      deliveredAt,
+      projectId: projectIdByThreadId.get(alert.threadId) ?? null,
+      toast: decision.toast !== null,
+      system,
+      windowForeground: context.windowForeground,
+    };
+  });
+  // One alert that throws must not drop the records of the others.
+  void Promise.allSettled(deliveries).then((results) =>
+    recordAttentionDeliveries(
+      results.flatMap((result) => (result.status === "fulfilled" ? [result.value] : [])),
+    ),
+  );
+}
+
 export function TaskCompletionNotifications() {
   const { settings } = useAppSettings();
   const navigate = useNavigate();
@@ -188,6 +232,10 @@ export function TaskCompletionNotifications() {
     const snoozed = collectSnoozedThreadIds(sidebarSummaries);
     return hiddenHubThreadIds.size === 0 ? snoozed : new Set([...snoozed, ...hiddenHubThreadIds]);
   }, [hiddenHubThreadIds, sidebarSummaries]);
+  const projectIdByThreadId = useMemo(
+    () => new Map(sidebarSummaries.map((summary) => [summary.id, summary.projectId] as const)),
+    [sidebarSummaries],
+  );
   const threadsHydrated = useStore((store) => store.threadsHydrated);
   const terminalStateByThreadId = useTerminalStateStore((store) => store.terminalStateByThreadId);
   const visibleThreadIds = resolveVisibleToastThreadIds({
@@ -241,32 +289,42 @@ export function TaskCompletionNotifications() {
       } catch {
         // In-memory receipts keep this runtime usable with storage blocked.
       }
-      const systemEnabled = shouldAttemptSystemTaskNotification({
-        enabled: settings.enableSystemTaskCompletionNotifications,
-        isWindowForeground: isWindowForeground(),
-      });
+      const reminders: PendingAlert[] = [];
       for (const reminder of collectSnoozeReminderCandidates(sidebarSummaries)) {
         const key = `${reminder.threadId}:${reminder.reminderAt}`;
         if (notifiedSnoozeKeysRef.current.has(key)) continue;
         notifiedSnoozeKeysRef.current.add(key);
         if (!claimSnoozeReminder(reminder.threadId, reminder.reminderAt, storage)) continue;
-        const copy = {
-          title: reminder.title.trim() || t("workspace:searchPalette_untitledThread"),
-          body: t("common:readyToPickThisThreadBackUp"),
-        };
-        if (settings.enableTaskCompletionToasts) {
-          showThreadToast(copy, reminder.threadId, "success", navigate);
-        }
-        if (systemEnabled) {
-          void showSystemThreadNotification(copy, reminder.threadId, navigate);
-        }
+        reminders.push({
+          kind: "snooze-reminder",
+          eventKey: key,
+          threadId: reminder.threadId,
+          copy: {
+            title: reminder.title.trim() || t("workspace:searchPalette_untitledThread"),
+            body: t("common:readyToPickThisThreadBackUp"),
+          },
+        });
       }
+      if (reminders.length === 0) return;
+      deliverAlerts(
+        reminders,
+        {
+          toastsEnabled: settings.enableTaskCompletionToasts,
+          systemNotificationsEnabled: settings.enableSystemTaskCompletionNotifications,
+          windowForeground: isWindowForeground(),
+          // Reminders toast over any thread, so visibility does not matter here.
+          visibleThreadIds: new Set(),
+        },
+        projectIdByThreadId,
+        navigate,
+      );
     });
     return () => {
       cancelled = true;
     };
   }, [
     navigate,
+    projectIdByThreadId,
     settings.enableSystemTaskCompletionNotifications,
     settings.enableTaskCompletionToasts,
     sidebarSummaries,
@@ -321,81 +379,49 @@ export function TaskCompletionNotifications() {
       return;
     }
 
-    const shouldAttemptSystemNotification = shouldAttemptSystemTaskNotification({
-      enabled: settings.enableSystemTaskCompletionNotifications,
-      isWindowForeground: isWindowForeground(),
-    });
-
     for (const completion of completions) {
       notifiedCompletionKeysRef.current.add(completedThreadNotificationKey(completion));
-      const copy = buildTaskCompletionCopy(completion);
-      if (
-        settings.enableTaskCompletionToasts &&
-        shouldShowThreadNotificationToast({
-          threadId: completion.threadId,
-          visibleThreadIds,
-        })
-      ) {
-        showThreadToast(copy, completion.threadId, "success", navigate);
-      }
-
-      if (shouldAttemptSystemNotification) {
-        void showSystemThreadNotification(copy, completion.threadId, navigate);
-      }
     }
-
-    for (const candidate of inputNeededCandidates) {
-      const copy = buildInputNeededCopy(candidate);
-      if (
-        settings.enableTaskCompletionToasts &&
-        shouldShowThreadNotificationToast({
-          threadId: candidate.threadId,
-          visibleThreadIds,
-        })
-      ) {
-        showThreadToast(copy, candidate.threadId, "warning", navigate);
-      }
-
-      if (shouldAttemptSystemNotification) {
-        void showSystemThreadNotification(copy, candidate.threadId, navigate);
-      }
-    }
-
-    for (const completion of terminalCompletions) {
-      const copy = buildTerminalCompletionCopy(completion);
-      if (
-        settings.enableTaskCompletionToasts &&
-        shouldShowThreadNotificationToast({
-          threadId: completion.threadId,
-          visibleThreadIds,
-        })
-      ) {
-        showThreadToast(copy, completion.threadId, "success", navigate);
-      }
-
-      if (shouldAttemptSystemNotification) {
-        void showSystemThreadNotification(copy, completion.threadId, navigate);
-      }
-    }
-
-    for (const candidate of terminalAttentionCandidates) {
-      const copy = buildTerminalAttentionCopy(candidate);
-      if (
-        settings.enableTaskCompletionToasts &&
-        shouldShowThreadNotificationToast({
-          threadId: candidate.threadId,
-          visibleThreadIds,
-        })
-      ) {
-        showThreadToast(copy, candidate.threadId, "warning", navigate);
-      }
-
-      if (shouldAttemptSystemNotification) {
-        void showSystemThreadNotification(copy, candidate.threadId, navigate);
-      }
-    }
+    const alerts: PendingAlert[] = [
+      ...completions.map((completion) => ({
+        kind: "thread-completed" as const,
+        eventKey: completedThreadNotificationKey(completion),
+        threadId: completion.threadId,
+        copy: buildTaskCompletionCopy(completion),
+      })),
+      ...inputNeededCandidates.map((candidate) => ({
+        kind: "thread-input-needed" as const,
+        eventKey: `${candidate.threadId}:${candidate.requestId}`,
+        threadId: candidate.threadId,
+        copy: buildInputNeededCopy(candidate),
+      })),
+      ...terminalCompletions.map((completion) => ({
+        kind: "terminal-completed" as const,
+        eventKey: terminalAlertEventKey(completion, "review"),
+        threadId: completion.threadId,
+        copy: buildTerminalCompletionCopy(completion),
+      })),
+      ...terminalAttentionCandidates.map((candidate) => ({
+        kind: "terminal-attention" as const,
+        eventKey: terminalAlertEventKey(candidate, "attention"),
+        threadId: candidate.threadId,
+        copy: buildTerminalAttentionCopy(candidate),
+      })),
+    ];
+    deliverAlerts(
+      alerts,
+      {
+        toastsEnabled: settings.enableTaskCompletionToasts,
+        systemNotificationsEnabled: settings.enableSystemTaskCompletionNotifications,
+        windowForeground: isWindowForeground(),
+        visibleThreadIds,
+      },
+      projectIdByThreadId,
+      navigate,
+    );
   }, [
     navigate,
+    projectIdByThreadId,
     settings.enableSystemTaskCompletionNotifications,
     settings.enableTaskCompletionToasts,
     settings.notifyAfterSubagentsFinish,

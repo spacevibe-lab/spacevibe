@@ -249,6 +249,7 @@ import {
   StatsGetRecapInput,
   StatsGetUsageAnalyticsInput,
 } from "./stats";
+import { StatsGetAttentionInput, StatsRecordAttentionInput } from "./attention";
 import {
   ProviderListCommandsInput,
   ProviderGetComposerCapabilitiesInput,
@@ -430,6 +431,8 @@ export const WS_METHODS = {
   statsGetProfileTokenStats: "stats.getProfileTokenStats",
   statsGetRecap: "stats.getRecap",
   statsGetUsageAnalytics: "stats.getUsageAnalytics",
+  statsRecordAttention: "stats.recordAttention",
+  statsGetAttention: "stats.getAttention",
   serverGetDiagnostics: "server.getDiagnostics",
   serverReadThreadDiagnostics: "server.readThreadDiagnostics",
   serverPrewarmVoice: "server.prewarmVoice",
@@ -808,6 +811,8 @@ const WebSocketRequestBody = Schema.Union([
   tagRequestBody(WS_METHODS.statsGetProfileTokenStats, StatsGetProfileTokenStatsInput),
   tagRequestBody(WS_METHODS.statsGetRecap, StatsGetRecapInput),
   tagRequestBody(WS_METHODS.statsGetUsageAnalytics, StatsGetUsageAnalyticsInput),
+  tagRequestBody(WS_METHODS.statsRecordAttention, StatsRecordAttentionInput),
+  tagRequestBody(WS_METHODS.statsGetAttention, StatsGetAttentionInput),
   tagRequestBody(WS_METHODS.serverGetDiagnostics, Schema.Struct({})),
   tagRequestBody(WS_METHODS.serverReadThreadDiagnostics, ServerReadThreadDiagnosticsInput),
   tagRequestBody(WS_METHODS.serverPrewarmVoice, ServerVoicePrewarmInput),

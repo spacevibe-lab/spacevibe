@@ -468,6 +468,11 @@ import {
   StatsGetUsageAnalyticsResult,
 } from "./stats";
 import {
+  StatsGetAttentionInput,
+  StatsGetAttentionResult,
+  StatsRecordAttentionInput,
+} from "./attention";
+import {
   HostsEnrollmentResult,
   HostsHostInput,
   HostsRevokeDeviceInput,
@@ -1714,6 +1719,18 @@ export const WsStatsGetUsageAnalyticsRpc = Rpc.make(WS_METHODS.statsGetUsageAnal
   error: WsRpcError,
 });
 
+export const WsStatsRecordAttentionRpc = Rpc.make(WS_METHODS.statsRecordAttention, {
+  payload: StatsRecordAttentionInput,
+  success: Schema.Void,
+  error: WsRpcError,
+});
+
+export const WsStatsGetAttentionRpc = Rpc.make(WS_METHODS.statsGetAttention, {
+  payload: StatsGetAttentionInput,
+  success: StatsGetAttentionResult,
+  error: WsRpcError,
+});
+
 export const WsServerGetDiagnosticsRpc = Rpc.make(WS_METHODS.serverGetDiagnostics, {
   payload: Schema.Struct({}),
   success: ServerDiagnosticsResult,
@@ -2667,6 +2684,8 @@ export type WsFeatureRpc =
   | typeof WsStatsGetProfileTokenStatsRpc
   | typeof WsStatsGetRecapRpc
   | typeof WsStatsGetUsageAnalyticsRpc
+  | typeof WsStatsRecordAttentionRpc
+  | typeof WsStatsGetAttentionRpc
   | typeof WsServerGetDiagnosticsRpc
   | typeof WsServerReadThreadDiagnosticsRpc
   | typeof WsServerPrewarmVoiceRpc
@@ -2901,6 +2920,8 @@ const wsApplicationRpcGroup = RpcGroup.make(
   WsStatsGetProfileTokenStatsRpc,
   WsStatsGetRecapRpc,
   WsStatsGetUsageAnalyticsRpc,
+  WsStatsRecordAttentionRpc,
+  WsStatsGetAttentionRpc,
   WsServerGetDiagnosticsRpc,
   WsServerReadThreadDiagnosticsRpc,
   WsServerPrewarmVoiceRpc,

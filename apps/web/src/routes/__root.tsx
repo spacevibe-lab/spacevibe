@@ -106,6 +106,7 @@ import {
 import { useProjectRunStore } from "../projectRunStore";
 import { dockTerminalThreadId } from "../lib/dockTerminalScope";
 import { TaskCompletionNotifications } from "../notifications/taskCompletion";
+import { noteTerminalAlertEvent } from "../notifications/terminalAlertKeys";
 import { CanvasEventBridge } from "../components/canvas/useCanvasLibrary";
 import { useWorkspacePathsStore } from "../workspacePathsStore";
 import {
@@ -2544,6 +2545,14 @@ function EventRouter() {
       const activity = terminalActivityFromEvent(event);
       if (activity === null) {
         return;
+      }
+      if (activity.agentState === "attention" || activity.agentState === "review") {
+        noteTerminalAlertEvent({
+          threadId: terminalThreadId,
+          terminalId: event.terminalId,
+          state: activity.agentState,
+          createdAt: event.createdAt,
+        });
       }
       useTerminalStateStore.getState().setTerminalActivity(terminalThreadId, event.terminalId, {
         hasRunningSubprocess: activity.hasRunningSubprocess,
