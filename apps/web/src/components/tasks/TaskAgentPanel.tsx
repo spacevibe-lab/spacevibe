@@ -136,14 +136,28 @@ export function TaskAgentPanel({
           pendingCount={pendingApprovals.length}
           isResponding={respondingKey === approval.requestId}
           onRespond={respondToApproval}
+          runtimeMode={thread?.runtimeMode ?? "approval-required"}
         />
       ) : approval ? (
         <>
           <TaskWell>
             {headline(t(APPROVAL_ASK_KEYS[approval.requestKind], { agent: agentName }))}
-            {approval.detail ? (
-              <span className="line-clamp-3 font-mono text-ui-xs break-all text-muted-foreground">
-                {approval.detail}
+            {(approval.command ?? approval.detail) ? (
+              // Scrolls instead of clamping: Allow is right below, so the end must be reachable.
+              <span className="max-h-36 overflow-y-auto font-mono text-ui-xs break-words whitespace-pre-wrap text-muted-foreground">
+                {approval.command ?? approval.detail}
+              </span>
+            ) : null}
+            {approval.requestKind === "command" && !approval.command ? (
+              <span className="text-ui-xs text-foreground">
+                {t("chat:approvalCommandIncomplete")}
+              </span>
+            ) : null}
+            {approval.commandOmittedChars ? (
+              <span className="text-ui-xs text-foreground">
+                {t("chat:approvalCommandOmitted", {
+                  value0: approval.commandOmittedChars.toLocaleString(),
+                })}
               </span>
             ) : null}
           </TaskWell>

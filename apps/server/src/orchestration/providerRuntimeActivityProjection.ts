@@ -8,6 +8,7 @@ import {
   ThreadId,
   TurnId,
 } from "@spacevibe/contracts";
+import { approvalSessionGrantScope } from "@spacevibe/shared/approvalSessionGrant";
 import { CODEX_STDERR_NATIVE_EVENT_TYPE } from "@spacevibe/shared/codexStderr";
 import { nonEmptyTrimmed } from "@spacevibe/shared/text";
 import { sanitizeUserFacingErrorMessage } from "@spacevibe/shared/errorMessages";
@@ -25,6 +26,9 @@ import {
 
 const MAX_ACTIVITY_DATA_JSON_CHARS = 16_000;
 const MAX_ACTIVITY_DATA_STRING_CHARS = 2_000;
+// An approval card must show the command it approves, so this is far above any detail line;
+// past it the card says how many characters are missing.
+const MAX_APPROVAL_COMMAND_CHARS = 16_000;
 const MAX_REASONING_DETAIL_CHARS = 8_000;
 const MAX_ACTIVITY_DATA_ARRAY_ITEMS = 24;
 const MAX_ACTIVITY_DATA_OBJECT_KEYS = 64;
@@ -561,6 +565,19 @@ function requestedPermissionProfile(
     : undefined;
 }
 
+function approvalCommandFields(command: string | undefined): {
+  readonly command?: string;
+  readonly commandOmittedChars?: number;
+} {
+  if (!command) {
+    return {};
+  }
+  const omitted = command.length - MAX_APPROVAL_COMMAND_CHARS;
+  return omitted > 0
+    ? { command: command.slice(0, MAX_APPROVAL_COMMAND_CHARS), commandOmittedChars: omitted }
+    : { command };
+}
+
 function sessionApprovalAvailable(
   event: Extract<ProviderRuntimeEvent, { type: "request.opened" }>,
 ): boolean | undefined {
@@ -800,10 +817,16 @@ export function projectProviderRuntimeActivities(
             ...(event.type === "request.opened" && event.payload.detail
               ? { detail: truncateDetail(event.payload.detail, MAX_ACTIVITY_DATA_STRING_CHARS) }
               : {}),
+            ...(event.type === "request.opened"
+              ? approvalCommandFields(event.payload.command)
+              : {}),
             ...(permissionProfile ? { permissionProfile } : {}),
             ...toolCallPresentation,
             ...(canApproveForSession !== undefined
               ? { sessionApprovalAvailable: canApproveForSession }
+              : {}),
+            ...(event.type === "request.opened" && requestKind
+              ? { sessionGrantScope: approvalSessionGrantScope(event.provider, requestKind) }
               : {}),
             ...(event.type === "request.resolved" && event.payload.decision
               ? { decision: event.payload.decision }

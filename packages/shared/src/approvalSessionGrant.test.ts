@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 
-import { approvalSessionGrantWidensSessionPolicy } from "./approvalSessionGrant";
+import {
+  approvalSessionGrantScope,
+  approvalSessionGrantWidensSessionPolicy,
+} from "./approvalSessionGrant";
 
 describe("approvalSessionGrantWidensSessionPolicy", () => {
   it("widens the session only for command and file prompts", () => {
@@ -13,5 +16,17 @@ describe("approvalSessionGrantWidensSessionPolicy", () => {
   it("keeps tool and permission-profile grants scoped to what was asked", () => {
     expect(approvalSessionGrantWidensSessionPolicy("tool")).toBe(false);
     expect(approvalSessionGrantWidensSessionPolicy("permissions")).toBe(false);
+  });
+});
+
+describe("approvalSessionGrantScope", () => {
+  it.each([
+    ["codex", "command", "session"],
+    ["codex", "tool", "similar"],
+    ["claudeAgent", "command", "similar"],
+    ["cursor", "command", "agent"],
+    ["opencode", "tool", "agent"],
+  ] as const)("%s %s", (provider, requestKind, scope) => {
+    expect(approvalSessionGrantScope(provider, requestKind)).toBe(scope);
   });
 });

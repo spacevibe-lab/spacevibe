@@ -8689,7 +8689,7 @@ await agent("Draft the spec", { label: "delta-agent", phase: "Two" });
             {
               type: "setMode",
               mode: "default",
-              destination: "session",
+              destination: "localSettings",
             },
           ],
           toolUseID: "tool-use-1",
@@ -8756,9 +8756,10 @@ await agent("Draft the spec", { label: "delta-agent", phase: "Two" });
         },
       ]);
 
+      const longCommand = `git status &&\n  ${"x".repeat(900)} && rm -rf build`;
       const secondPermissionPromise = canUseTool(
         "Bash",
-        { command: "git status" },
+        { command: longCommand },
         {
           signal: new AbortController().signal,
           toolUseID: "tool-use-2",
@@ -8770,7 +8771,8 @@ await agent("Draft the spec", { label: "delta-agent", phase: "Two" });
       if (secondRequested._tag !== "Some" || secondRequested.value.type !== "request.opened") {
         return;
       }
-      assert.equal(secondRequested.value.payload.detail, "Bash: git status");
+      // The detail line stays short; the approval card reads the whole command.
+      assert.equal(secondRequested.value.payload.command, longCommand);
       const secondRuntimeRequestId = secondRequested.value.requestId;
       if (secondRuntimeRequestId === undefined) {
         return;

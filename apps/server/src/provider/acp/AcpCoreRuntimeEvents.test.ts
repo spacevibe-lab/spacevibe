@@ -119,6 +119,8 @@ describe("AcpCoreRuntimeEvents", () => {
         requestId: RuntimeRequestId.makeUnsafe("request-1"),
         permissionRequest,
         detail: "cat package.json",
+        runtimeMode: "approval-required",
+        options: [],
         args: { command: ["cat", "package.json"] },
         source: "acp.jsonrpc",
         method: "session/request_permission",
@@ -129,6 +131,7 @@ describe("AcpCoreRuntimeEvents", () => {
       payload: {
         requestType: "exec_command_approval",
         detail: "cat package.json",
+        command: "cat package.json",
       },
     });
 
@@ -178,6 +181,8 @@ describe("AcpCoreRuntimeEvents", () => {
           requestId: RuntimeRequestId.makeUnsafe("request-kind"),
           permissionRequest,
           detail: "run the tool",
+          runtimeMode: "approval-required",
+          options: [],
           args: {},
           source: "acp.jsonrpc",
           method: "session/request_permission",
@@ -196,6 +201,36 @@ describe("AcpCoreRuntimeEvents", () => {
           decision: "accept",
         }),
       ).toMatchObject({ payload: { requestType: "tool_approval" } });
+    },
+  );
+
+  it.each([
+    ["approval-required", "execute", [], undefined],
+    ["auto", "execute", [], false],
+    ["approval-required", "other", [], false],
+    ["auto", "other", [{ kind: "allow_always", optionId: "always" }], undefined],
+  ] as const)(
+    "offers a session grant only when something remembers it: %s, %s",
+    (runtimeMode, kind, options, expected) => {
+      const event = makeAcpRequestOpenedEvent({
+        stamp: { eventId: "event-grant" as never, createdAt: "2026-03-27T00:00:00.000Z" },
+        provider: "cursor",
+        threadId: "thread-grant" as never,
+        turnId: TurnId.makeUnsafe("turn-grant"),
+        requestId: RuntimeRequestId.makeUnsafe("request-grant"),
+        permissionRequest: { kind },
+        detail: "run it",
+        runtimeMode,
+        options,
+        args: {},
+        source: "acp.jsonrpc",
+        method: "session/request_permission",
+        rawPayload: {},
+      });
+      if (event.type !== "request.opened") throw new Error("Expected request.opened");
+      expect((event.payload.args as Record<string, unknown>).sessionApprovalAvailable).toBe(
+        expected,
+      );
     },
   );
 

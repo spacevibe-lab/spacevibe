@@ -6,6 +6,7 @@ import {
   type ProviderApprovalDecision,
   type ProviderKind,
   type ProviderRuntimeEvent,
+  type RuntimeMode,
   type RuntimeContentStreamKind,
   type RuntimeRequestId,
   type ThreadTokenUsageSnapshot,
@@ -13,7 +14,13 @@ import {
   type TurnId,
 } from "@spacevibe/contracts";
 
-import { canonicalItemTypeFromAcpToolKind } from "./AcpAdapterSupport.ts";
+import { approvalRequestKindFromRequestType } from "@spacevibe/shared/threadSummary";
+
+import {
+  type AcpPermissionOptionLike,
+  canonicalItemTypeFromAcpToolKind,
+  isAcpSessionApprovalAvailable,
+} from "./AcpAdapterSupport.ts";
 import type { AcpPermissionRequest, AcpPlanUpdate, AcpToolCallState } from "./AcpRuntimeModel.ts";
 
 type AcpTextStreamKind = Extract<RuntimeContentStreamKind, "assistant_text" | "reasoning_text">;
@@ -98,11 +105,26 @@ export function makeAcpRequestOpenedEvent(input: {
   readonly requestId: RuntimeRequestId;
   readonly permissionRequest: AcpPermissionRequest;
   readonly detail: string;
-  readonly args: unknown;
+  /** The tracked tool call's command, when it knows more than the permission request. */
+  readonly command?: string | undefined;
+  readonly runtimeMode: RuntimeMode;
+  readonly options: ReadonlyArray<AcpPermissionOptionLike>;
+  /** The adapter remembers a session grant itself, whatever options the agent offers. */
+  readonly adapterRemembersGrant?: boolean;
+  readonly args: Record<string, unknown>;
   readonly source: AcpAdapterRawSource;
   readonly method: string;
   readonly rawPayload: unknown;
 }): ProviderRuntimeEvent {
+  const requestType = canonicalRequestTypeFromAcpKind(input.permissionRequest.kind);
+  const command = input.command ?? input.permissionRequest.toolCall?.command;
+  const sessionApprovalAvailable =
+    input.adapterRemembersGrant === true ||
+    isAcpSessionApprovalAvailable({
+      runtimeMode: input.runtimeMode,
+      requestKind: approvalRequestKindFromRequestType(requestType) ?? undefined,
+      options: input.options,
+    });
   return {
     type: "request.opened",
     ...input.stamp,
@@ -112,9 +134,17 @@ export function makeAcpRequestOpenedEvent(input: {
     ...(input.providerRefs ? { providerRefs: input.providerRefs } : {}),
     requestId: input.requestId,
     payload: {
-      requestType: canonicalRequestTypeFromAcpKind(input.permissionRequest.kind),
+      requestType,
       detail: input.detail,
-      args: input.args,
+      // A kind-less request can still be a terminal call. On a kind the agent calls "other",
+      // `command` may be just one parameter of a tool.
+      ...(command &&
+      (requestType === "exec_command_approval" || input.permissionRequest.kind === "unknown")
+        ? { command }
+        : {}),
+      args: sessionApprovalAvailable
+        ? input.args
+        : { ...input.args, sessionApprovalAvailable: false },
     },
     raw: {
       source: input.source,

@@ -2475,6 +2475,62 @@ lifecycleLayer("CodexAdapterLive lifecycle", (it) => {
     }),
   );
 
+  it.effect("carries the command of a command approval on its own field", () =>
+    Effect.gen(function* () {
+      const adapter = yield* CodexAdapter;
+      const firstEventFiber = yield* Stream.runHead(adapter.streamEvents).pipe(Effect.forkChild);
+      const command = `curl -H "Accept: json" https://example.test && rm -rf build`;
+
+      lifecycleManager.emit("event", {
+        id: asEventId("evt-command-request"),
+        kind: "request",
+        provider: "codex",
+        threadId: asThreadId("thread-1"),
+        createdAt: new Date().toISOString(),
+        method: "item/commandExecution/requestApproval",
+        requestId: ApprovalRequestId.makeUnsafe("req-command"),
+        requestKind: "command",
+        payload: { command, reason: "needs network" },
+      } satisfies ProviderEvent);
+      const firstEvent = yield* Fiber.join(firstEventFiber);
+
+      assert.equal(firstEvent._tag, "Some");
+      if (firstEvent._tag !== "Some" || firstEvent.value.type !== "request.opened") {
+        assert.fail("expected request.opened");
+        return;
+      }
+      assert.equal(firstEvent.value.payload.command, command);
+    }),
+  );
+
+  it.effect("does not present terminal input as a command", () =>
+    Effect.gen(function* () {
+      const adapter = yield* CodexAdapter;
+      const firstEventFiber = yield* Stream.runHead(adapter.streamEvents).pipe(Effect.forkChild);
+
+      lifecycleManager.emit("event", {
+        id: asEventId("evt-stdin-request"),
+        kind: "request",
+        provider: "codex",
+        threadId: asThreadId("thread-1"),
+        createdAt: new Date().toISOString(),
+        method: "item/commandExecution/requestApproval",
+        requestId: ApprovalRequestId.makeUnsafe("req-stdin"),
+        requestKind: "command",
+        payload: { command: "yes", kind: "writeStdin" },
+      } satisfies ProviderEvent);
+      const firstEvent = yield* Fiber.join(firstEventFiber);
+
+      assert.equal(firstEvent._tag, "Some");
+      if (firstEvent._tag !== "Some" || firstEvent.value.type !== "request.opened") {
+        assert.fail("expected request.opened");
+        return;
+      }
+      assert.equal(firstEvent.value.payload.command, undefined);
+      assert.equal(firstEvent.value.payload.detail, "yes");
+    }),
+  );
+
   it.effect("maps permission-profile approval requests to the canonical permission kind", () =>
     Effect.gen(function* () {
       const adapter = yield* CodexAdapter;

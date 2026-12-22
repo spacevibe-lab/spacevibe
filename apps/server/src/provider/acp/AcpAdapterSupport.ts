@@ -7,10 +7,12 @@ import {
   type ProviderApprovalDecision,
   type ProviderInteractionMode,
   type ProviderKind,
+  type ProviderRequestKind,
   type RuntimeMode,
   type ThreadId,
   type ToolLifecycleItemType,
 } from "@spacevibe/contracts";
+import { approvalSessionGrantWidensSessionPolicy } from "@spacevibe/shared/approvalSessionGrant";
 import { Schema } from "effect";
 import * as AcpErrors from "./AcpErrors.ts";
 
@@ -94,7 +96,7 @@ export function mapAcpToAdapterError(
   });
 }
 
-type AcpPermissionOptionLike = {
+export type AcpPermissionOptionLike = {
   readonly kind: "allow_once" | "allow_always" | "reject_once" | "reject_always";
   readonly optionId: string;
 };
@@ -125,6 +127,22 @@ export function selectAcpPermissionOptionId(
     }
   }
   return undefined;
+}
+
+/**
+ * Whether "Always allow this session" does more than approve once: the agent offers a
+ * remembered option, or the grant turns a supervised thread to full access.
+ */
+export function isAcpSessionApprovalAvailable(input: {
+  readonly runtimeMode: RuntimeMode;
+  readonly requestKind: ProviderRequestKind | undefined;
+  readonly options: ReadonlyArray<AcpPermissionOptionLike>;
+}): boolean {
+  return (
+    input.options.some((option) => option.kind === "allow_always") ||
+    (input.runtimeMode === "approval-required" &&
+      approvalSessionGrantWidensSessionPolicy(input.requestKind))
+  );
 }
 
 export function selectAcpFullAccessPermissionOptionId(

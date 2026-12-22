@@ -585,6 +585,11 @@ describe("OpenCode V2 client boundary", () => {
     expect(recovered.map((entry) => entry.info.id)).toEqual(["msg_user", "msg_reply"]);
     expect(recovered[1]?.parts[0]).toMatchObject({ id: "msg_reply:text:0", text: "Hello back" });
     expect(server.calls.at(-1)?.url.searchParams.has("order")).toBe(false);
+    const single = await server.client.session.message({
+      sessionID: session.id,
+      messageID: recovered[0]!.info.id,
+    });
+    expect(single.data).toEqual(recovered[0]);
     server.outcome = "failed";
     expect(
       await openCodeV2ExecutionOutcome(server.client, session.id, new AbortController().signal),

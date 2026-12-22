@@ -236,28 +236,42 @@ function normalizeCommandValue(value: unknown): string | undefined {
   if (!Array.isArray(value)) {
     return undefined;
   }
-  const parts = value
-    .map((entry) => (typeof entry === "string" && entry.trim().length > 0 ? entry.trim() : null))
-    .filter((entry): entry is string => entry !== null);
-  return parts.length > 0 ? parts.join(" ") : undefined;
+  return value.length > 0 ? value.map(quoteCommandArgument).join(" ") : undefined;
+}
+
+/** Joins an argument list without changing what it means: `my dir` stays one argument. */
+function quoteCommandArgument(entry: unknown): string {
+  const text = typeof entry === "string" ? entry : (JSON.stringify(entry) ?? String(entry));
+  return /^[\w@%+=:,./-]+$/.test(text) ? text : `'${text.replaceAll("'", `'\\''`)}'`;
 }
 
 function extractCommandFromTitle(title: string | undefined): string | undefined {
   if (!title) {
     return undefined;
   }
-  const match = /`([^`]+)`/.exec(title);
-  return match?.[1]?.trim() || undefined;
+  // Only a title that is one code span ("`ls`", "Run `ls`") names the whole command. Backticks
+  // inside it arrive escaped; stopping at the first would hide everything after it.
+  const match = /^\s*(?:(?:run|running|execute|executing)\s+)?`((?:\\`|[^`])+)`\s*$/i.exec(title);
+  return match?.[1]?.replaceAll("\\`", "`").trim() || undefined;
 }
 
 function extractToolCallCommand(rawInput: unknown, title: string | undefined): string | undefined {
   if (isRecord(rawInput)) {
     const directCommand = normalizeCommandValue(rawInput.command);
-    if (directCommand) {
-      return directCommand;
-    }
-    const executable = typeof rawInput.executable === "string" ? rawInput.executable.trim() : "";
+    // `args` beside a command is part of what runs; dropping it would show "bash" for
+    // `bash -c "rm -rf build"`.
     const args = normalizeCommandValue(rawInput.args);
+    if (args === undefined && isRecord(rawInput.args)) {
+      // Arguments in a shape nobody can read as a command line: do not present the rest as whole.
+      return undefined;
+    }
+    if (directCommand) {
+      return args ? `${directCommand} ${args}` : directCommand;
+    }
+    const executable =
+      typeof rawInput.executable === "string" && rawInput.executable.trim().length > 0
+        ? quoteCommandArgument(rawInput.executable.trim())
+        : "";
     if (executable && args) {
       return `${executable} ${args}`;
     }
