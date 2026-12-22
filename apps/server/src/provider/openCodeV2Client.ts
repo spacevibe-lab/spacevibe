@@ -398,6 +398,15 @@ export function withOpenCodeV2Client(
     legacy.session.messages.bind(legacy.session),
     async (params, options) => result(await messages(params.sessionID, requestOptions(options))),
   );
+  legacy.session.message = route(
+    legacy.session.message.bind(legacy.session),
+    async (params, options) => {
+      const transcript = await messages(params.sessionID, requestOptions(options));
+      const message = transcript.find((entry) => entry.info.id === params.messageID);
+      if (!message) throw new Error("OpenCode message not found.");
+      return result(message);
+    },
+  );
   legacy.session.status = route(
     legacy.session.status.bind(legacy.session),
     async (_params, options) =>

@@ -180,6 +180,7 @@ function createMockOpenCodeRuntime(options?: {
     data?: Record<string, { type: string }>;
   }>;
   readonly session?: Record<string, unknown>;
+  readonly messageParts?: ReadonlyArray<Part>;
   readonly childrenBySessionId?: Readonly<Record<string, ReadonlyArray<{ id: string }>>>;
   readonly children?: (input: { sessionID: string }) => Promise<unknown>;
   readonly pendingPermissions?: ReadonlyArray<PermissionRequest>;
@@ -273,6 +274,7 @@ function createMockOpenCodeRuntime(options?: {
           ? options.children(input)
           : { data: options?.childrenBySessionId?.[input.sessionID] ?? [] },
       get: async () => ({ data: { directory: process.cwd(), ...(options?.session ?? {}) } }),
+      message: async () => ({ data: { info: {}, parts: options?.messageParts ?? [] } }),
       revert: async () => ({ data: null }),
       summarize: async () => ({ data: null }),
       fork: async (input: { sessionID: string }) => {
@@ -6304,6 +6306,64 @@ describe("OpenCode background subagent tasks", () => {
       payload: { delta: "Resuming work" },
     });
   });
+
+  it.each(["event", "fetch", "missing"] as const)(
+    "takes the command from the tool call, not from the parsed patterns: %s",
+    async (source) => {
+      const eventQueue = createSubscribedEventQueue();
+      const command = "cd src && rm -rf *";
+      const toolPart = {
+        id: "part-bash",
+        messageID: "assistant-message-bash",
+        sessionID: "opencode-session-1",
+        type: "tool",
+        tool: "bash",
+        callID: "call-bash",
+        state: { status: "running", input: { command }, time: { start: 1 } },
+      } as unknown as Part;
+      const runtime = createMockOpenCodeRuntime({
+        messageParts: source === "fetch" ? [toolPart] : [],
+      });
+
+      const opened = await runWithAdapter(runtime, eventQueue, (adapter, threadId) =>
+        Effect.gen(function* () {
+          const openedFiber = yield* adapter.streamEvents.pipe(
+            Stream.filter((event) => event.type === "request.opened"),
+            Stream.runHead,
+            Effect.forkChild,
+          );
+          yield* adapter.startSession({
+            provider: "opencode",
+            threadId,
+            runtimeMode: "approval-required",
+          });
+          yield* sendTestTurn(adapter, threadId, "clean up");
+          if (source === "event") pushOpenCodePart(eventQueue, toolPart);
+          eventQueue.push({
+            type: "permission.asked",
+            properties: {
+              id: "permission-bash",
+              sessionID: "opencode-session-1",
+              permission: "bash",
+              patterns: ["rm -rf *"],
+              metadata: {},
+              always: [],
+              tool: { messageID: "assistant-message-bash", callID: "call-bash" },
+            },
+          });
+          const event = yield* Fiber.join(openedFiber);
+          eventQueue.close();
+          return event;
+        }),
+      );
+
+      if (opened._tag !== "Some" || opened.value.type !== "request.opened") {
+        throw new Error("Expected request.opened");
+      }
+      expect(opened.value.payload.command).toBe(source === "missing" ? undefined : command);
+      expect(opened.value.payload.detail).toBe("rm -rf *");
+    },
+  );
 
   it("confirms a child permission on its own turn when permission.list acknowledges the reply", async () => {
     const eventQueue = createSubscribedEventQueue();

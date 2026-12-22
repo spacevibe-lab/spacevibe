@@ -1282,8 +1282,9 @@ function mapToRuntimeEvents(
       ];
     }
 
+    const command = asString(payload?.command);
     const detail =
-      asString(payload?.command) ??
+      command ??
       asString(payload?.reason) ??
       asString(payload?.prompt) ??
       asString(payload?.message);
@@ -1294,6 +1295,8 @@ function mapToRuntimeEvents(
         payload: {
           requestType: toRequestTypeFromMethod(event.method),
           ...(detail ? { detail } : {}),
+          // Input typed into a running terminal is not a command of its own.
+          ...(command && payload?.kind !== "writeStdin" ? { command } : {}),
           ...(event.payload !== undefined ? { args: event.payload } : {}),
         },
       },

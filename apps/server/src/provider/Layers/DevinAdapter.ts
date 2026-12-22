@@ -2796,6 +2796,11 @@ export function makeDevinAdapter(
                       (typeof params.sessionId === "string"
                         ? `Session ${params.sessionId}`
                         : JSON.stringify(params).slice(0, 2000)),
+                    command: toolCall?.command,
+                    runtimeMode: input.runtimeMode,
+                    options: params.options,
+                    adapterRemembersGrant:
+                      sessionApprovalKey !== undefined && input.runtimeMode !== "auto",
                     args: {
                       ...params,
                       ...(toolSummary.toolName !== undefined

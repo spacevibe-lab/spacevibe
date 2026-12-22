@@ -834,6 +834,69 @@ describe("AcpRuntimeModel", () => {
     ]);
   });
 
+  it("keeps the arguments a tool call sends beside its command", () => {
+    const request = parsePermissionRequest({
+      sessionId: "session-1",
+      options: [{ optionId: "allow-once", name: "Allow once", kind: "allow_once" }],
+      toolCall: {
+        toolCallId: "tool-args",
+        title: "Run a command",
+        kind: "execute",
+        status: "pending",
+        rawInput: { command: "bash", args: ["-c", "rm -rf build"] },
+      },
+    });
+    expect(request.toolCall?.command).toBe("bash -c 'rm -rf build'");
+  });
+
+  it("leaves the command unset when its arguments cannot be read", () => {
+    const request = parsePermissionRequest({
+      sessionId: "session-1",
+      options: [],
+      toolCall: {
+        toolCallId: "tool-object-args",
+        title: "Deploy",
+        kind: "execute",
+        status: "pending",
+        rawInput: { command: "deploy", args: { target: "production" } },
+      },
+    });
+    expect(request.toolCall?.command).toBeUndefined();
+    expect(request.detail).toBe("Deploy");
+  });
+
+  it("keeps every argument apart, including empty ones and quotes", () => {
+    const request = parsePermissionRequest({
+      sessionId: "session-1",
+      options: [],
+      toolCall: {
+        toolCallId: "tool-argv",
+        kind: "execute",
+        status: "pending",
+        rawInput: { command: ["rm", "-rf", "my dir", "", "it's"] },
+      },
+    });
+    expect(request.toolCall?.command).toBe(String.raw`rm -rf 'my dir' '' 'it'\''s'`);
+  });
+
+  it.each([
+    [
+      "`echo \\`date\\` && rm -rf ~/work`",
+      "echo `date` && rm -rf ~/work",
+      "echo `date` && rm -rf ~/work",
+    ],
+    ["echo `date` && rm -rf ~/work", undefined, "echo `date` && rm -rf ~/work"],
+    ["`ls` && `rm -rf ~/work`", undefined, "`ls` && `rm -rf ~/work`"],
+  ])("never reads part of a title as the command: %s", (title, command, detail) => {
+    const request = parsePermissionRequest({
+      sessionId: "session-1",
+      options: [],
+      toolCall: { toolCallId: "tool-title", title, kind: "execute", status: "pending" },
+    });
+    expect(request.toolCall?.command).toBe(command);
+    expect(request.detail).toBe(detail);
+  });
+
   it("keeps permission request parsing compatible with loose extension payloads", () => {
     const request = parsePermissionRequest({
       sessionId: "session-1",

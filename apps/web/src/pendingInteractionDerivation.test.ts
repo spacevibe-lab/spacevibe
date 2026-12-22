@@ -59,6 +59,18 @@ describe("derivePendingApprovals", () => {
       sessionApprovalAvailable: false,
     });
   });
+  it("keeps the exact command and how much of it is missing", () => {
+    const command = "echo start\n  && rm -rf build";
+    const approvals = derivePendingApprovals([
+      makeActivity({
+        kind: "approval.requested",
+        summary: "Command approval requested",
+        tone: "approval",
+        payload: { requestId: "cmd", requestKind: "command", command, commandOmittedChars: 12 },
+      }),
+    ]);
+    expect(approvals[0]).toMatchObject({ command, commandOmittedChars: 12 });
+  });
   it("preserves the visible-use scope of a gateway Computer approval", () => {
     const approvals = derivePendingApprovals([
       makeActivity({

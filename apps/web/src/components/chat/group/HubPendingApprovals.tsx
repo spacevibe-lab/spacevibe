@@ -132,8 +132,13 @@ function HubApprovalCard({ thread, approval }: { thread: Thread; approval: Pendi
   const { t } = useTranslation();
 
   const [responding, setResponding] = useState(false);
+  // The same mode the answer below is sent with, so the card describes what it will do.
+  const runtimeMode = useComposerDraftStore(
+    (state) => state.draftsByThreadId[thread.id]?.runtimeMode ?? thread.runtimeMode,
+  );
   return (
     <ComposerPendingApprovalPanel
+      runtimeMode={runtimeMode}
       approval={approval}
       pendingCount={1}
       isResponding={responding}
@@ -147,9 +152,7 @@ function HubApprovalCard({ thread, approval }: { thread: Thread; approval: Pendi
               decision,
               lifecycleGeneration,
               requestKind,
-              runtimeMode:
-                useComposerDraftStore.getState().draftsByThreadId[thread.id]?.runtimeMode ??
-                thread.runtimeMode,
+              runtimeMode,
             }),
           (error) =>
             toastManager.add({

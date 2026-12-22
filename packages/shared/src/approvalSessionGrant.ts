@@ -1,6 +1,28 @@
 import type { ProviderRequestKind } from "@spacevibe/contracts";
 
 /**
+ * What "Always allow this session" covers while the thread's runtime mode stays the same:
+ * - `session`: every later command and file change until the session ends;
+ * - `similar`: requests like this one, until the session ends;
+ * - `agent`: requests like this one, remembered by the agent itself, possibly for longer.
+ */
+export type ApprovalSessionGrantScope = "session" | "similar" | "agent";
+
+export function approvalSessionGrantScope(
+  provider: string,
+  requestKind: ProviderRequestKind,
+): ApprovalSessionGrantScope {
+  switch (provider) {
+    case "codex":
+      return approvalSessionGrantWidensSessionPolicy(requestKind) ? "session" : "similar";
+    case "claudeAgent":
+      return "similar";
+    default:
+      return "agent";
+  }
+}
+
+/**
  * Whether "Always allow this session" (`acceptForSession`) on a request of this
  * kind widens the whole session, so later command and file prompts are
  * auto-approved. Server adapters enforce it and the web client mirrors it in

@@ -6614,6 +6614,7 @@ export default function ChatView({
         ),
       )}
       onRespond={onRespondToApproval}
+      runtimeMode={runtimeMode}
     />
   ) : pendingUserInputs.length > 0 ? (
     <ComposerPendingUserInputPanel

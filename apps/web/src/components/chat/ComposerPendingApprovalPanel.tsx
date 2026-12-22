@@ -8,7 +8,12 @@
 // Layer: Chat composer UI
 // Exports: ComposerPendingApprovalPanel
 
-import { type ApprovalRequestId, type ProviderApprovalDecision } from "@spacevibe/contracts";
+import {
+  type ApprovalRequestId,
+  type ProviderApprovalDecision,
+  type RuntimeMode,
+} from "@spacevibe/contracts";
+import { approvalSessionGrantWidensSessionPolicy } from "@spacevibe/shared/approvalSessionGrant";
 import { pendingRequestInstanceKey } from "@spacevibe/shared/threadSummary";
 import { type KeyboardEvent, useRef } from "react";
 import { type PendingApproval } from "../../session-logic";
@@ -21,6 +26,7 @@ import {
   composerPromptSurfaceClassName,
 } from "./composerPickerStyles";
 import { useTranslation } from "~/i18n";
+import { resolveRuntimeModeAfterApprovalDecision } from "../ChatView.logic";
 
 interface ComposerPendingApprovalPanelProps {
   approval: PendingApproval;
@@ -32,6 +38,8 @@ interface ComposerPendingApprovalPanelProps {
     lifecycleGeneration?: string,
     requestKind?: PendingApproval["requestKind"],
   ) => Promise<void>;
+  /** The thread's current mode: it decides what "Always allow this session" really grants. */
+  runtimeMode: RuntimeMode;
   surface?: ComposerPromptSurface;
 }
 
@@ -160,16 +168,41 @@ const KIND_PROMPT: Record<PendingApproval["requestKind"], string> = {
   tool: "chat:approveThisToolCall",
 };
 
+/**
+ * What "Always allow this session" does, in the words the card shows. On a supervised thread
+ * a command or file grant turns the whole thread to full access
+ * (`resolveRuntimeModeAfterApprovalDecision`), so the card must say that and not less.
+ */
+function sessionGrantDescriptionKey(approval: PendingApproval, runtimeMode: RuntimeMode): string {
+  const { requestKind, sessionGrantScope } = approval;
+  if (
+    resolveRuntimeModeAfterApprovalDecision(runtimeMode, "acceptForSession", requestKind) ===
+    "full-access"
+  ) {
+    return "chat:approvalActions_alwaysAllowFullAccessDesc";
+  }
+  if (requestKind === "permissions") return "chat:approvalActions_alwaysAllowPermissionsDesc";
+  if (sessionGrantScope === "agent") return "chat:approvalActions_alwaysAllowAgentDesc";
+  if (!approvalSessionGrantWidensSessionPolicy(requestKind)) {
+    return "chat:approvalActions_alwaysAllowToolDesc";
+  }
+  // Without a recorded scope (an older request) the card states the widest grant.
+  return sessionGrantScope === "similar"
+    ? "chat:approvalActions_alwaysAllowSimilarDesc"
+    : "chat:approvalActions_alwaysAllowDesc";
+}
+
 export const ComposerPendingApprovalPanel = function ComposerPendingApprovalPanel({
   approval,
   pendingCount,
   isResponding,
   onRespond,
+  runtimeMode,
   surface,
 }: ComposerPendingApprovalPanelProps) {
   const { t } = useTranslation();
   const inDock = surface === "dock";
-  const parsed = parseApprovalDetail(approval.detail);
+  const parsed = parseApprovalDetail(approval.detail, approval.requestKind);
   const requestId = approval.requestId;
   const requestKey = pendingRequestInstanceKey(requestId, approval.lifecycleGeneration);
   const submissionKey = JSON.stringify([requestKey, approval.responseAttemptKey ?? null]);
@@ -205,9 +238,10 @@ export const ComposerPendingApprovalPanel = function ComposerPendingApprovalPane
     if (isResponding || event.metaKey || event.ctrlKey || event.altKey) return;
     const target = event.target;
     if (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement) return;
+    // Scrolling the command focuses it; a digit there is not an answer.
     if (
       target instanceof HTMLElement &&
-      target.closest('[contenteditable]:not([contenteditable="false"])')
+      target.closest('pre, [contenteditable]:not([contenteditable="false"])')
     ) {
       return;
     }
@@ -250,6 +284,11 @@ export const ComposerPendingApprovalPanel = function ComposerPendingApprovalPane
       </div>
       <ApprovalDetail
         parsed={parsed}
+        requestKind={approval.requestKind}
+        {...(approval.command ? { command: approval.command } : {})}
+        {...(approval.commandOmittedChars
+          ? { commandOmittedChars: approval.commandOmittedChars }
+          : {})}
         fillClassName={inDock ? "bg-card" : "bg-[var(--color-background-elevated-secondary)]"}
         {...(approval.permissionProfile ? { permissionProfile: approval.permissionProfile } : {})}
         {...(approval.toolName ? { toolName: approval.toolName } : {})}
@@ -263,7 +302,11 @@ export const ComposerPendingApprovalPanel = function ComposerPendingApprovalPane
             key={action.decision}
             shortcut={index + 1}
             label={t(action.labelKey)}
-            description={t(action.descriptionKey)}
+            description={t(
+              action.decision === "acceptForSession"
+                ? sessionGrantDescriptionKey(approval, runtimeMode)
+                : action.descriptionKey,
+            )}
             tone={action.tone}
             {...(surface ? { surface } : {})}
             disabled={isResponding}
@@ -275,14 +318,24 @@ export const ComposerPendingApprovalPanel = function ComposerPendingApprovalPane
   );
 };
 
+/** The request itself, wrapped and scrollable: what the user approves is never cut to a line. */
+const REQUEST_BLOCK_CLASS_NAME =
+  "max-h-36 overflow-auto whitespace-pre-wrap break-words rounded-md px-2.5 font-mono text-ui-sm text-foreground";
+
 function ApprovalDetail({
   parsed,
+  requestKind,
+  command,
+  commandOmittedChars,
   fillClassName,
   permissionProfile,
   toolName,
   toolParamsDisplay,
 }: {
   parsed: ParsedApproval;
+  requestKind: PendingApproval["requestKind"];
+  command?: string;
+  commandOmittedChars?: number;
   /** Fill of the command and parameter blocks: one step off the surface they sit on. */
   fillClassName: string;
   permissionProfile?: Record<string, unknown>;
@@ -290,6 +343,24 @@ function ApprovalDetail({
   toolParamsDisplay?: PendingApproval["toolParamsDisplay"];
 }) {
   const { t } = useTranslation();
+
+  if (command) {
+    // A tool that runs a command keeps its other parameters beside it.
+    const otherParameters = toolParamsDisplay?.filter((parameter) => parameter.name !== "command");
+    return (
+      <>
+        <pre className={cn("mt-2 py-1.5 leading-snug", REQUEST_BLOCK_CLASS_NAME, fillClassName)}>
+          <code>{command}</code>
+        </pre>
+        {commandOmittedChars ? (
+          <p className="mt-1 text-ui-sm text-foreground">
+            {t("chat:approvalCommandOmitted", { value0: commandOmittedChars.toLocaleString() })}
+          </p>
+        ) : null}
+        <ToolParameters parameters={otherParameters} fillClassName={fillClassName} />
+      </>
+    );
+  }
 
   if (permissionProfile) {
     return (
@@ -300,10 +371,7 @@ function ApprovalDetail({
           </p>
         ) : null}
         <pre
-          className={cn(
-            "max-h-36 overflow-auto whitespace-pre-wrap break-words rounded-md px-2.5 py-2 font-mono text-ui-sm leading-relaxed text-foreground",
-            fillClassName,
-          )}
+          className={cn("py-2 leading-relaxed", REQUEST_BLOCK_CLASS_NAME, fillClassName)}
           title={t("chat:requestedPermissionProfile")}
         >
           <code>{JSON.stringify(permissionProfile, null, 2)}</code>
@@ -320,25 +388,7 @@ function ApprovalDetail({
             {parsed.fallback}
           </p>
         ) : null}
-        {toolParamsDisplay && toolParamsDisplay.length > 0 ? (
-          <dl
-            className={cn(
-              "mt-2 space-y-1 rounded-md px-2.5 py-2 text-ui-xs leading-snug",
-              fillClassName,
-            )}
-          >
-            {toolParamsDisplay.map((parameter) => (
-              <div className="grid grid-cols-[auto_1fr] gap-x-2" key={parameter.name}>
-                <dt className="font-medium text-[var(--color-text-foreground-tertiary)]">
-                  {parameter.displayName ?? parameter.name}
-                </dt>
-                <dd className="min-w-0 break-words font-mono text-muted-foreground">
-                  {formatToolParameterValue(parameter.value)}
-                </dd>
-              </div>
-            ))}
-          </dl>
-        ) : null}
+        <ToolParameters parameters={toolParamsDisplay} fillClassName={fillClassName} />
       </div>
     );
   }
@@ -371,15 +421,14 @@ function ApprovalDetail({
   const code = parsed.command ?? parsed.fallback;
   if (code) {
     return (
-      <pre
-        className={cn(
-          "mt-2 overflow-hidden rounded-md px-2.5 py-1.5 font-mono text-ui-sm leading-snug text-foreground",
-          fillClassName,
-        )}
-        title={code}
-      >
-        <code className="block truncate">{code}</code>
-      </pre>
+      <>
+        <pre className={cn("mt-2 py-1.5 leading-snug", REQUEST_BLOCK_CLASS_NAME, fillClassName)}>
+          <code>{code}</code>
+        </pre>
+        {requestKind === "command" ? (
+          <p className="mt-1 text-ui-sm text-foreground">{t("chat:approvalCommandIncomplete")}</p>
+        ) : null}
+      </>
     );
   }
 
@@ -387,6 +436,32 @@ function ApprovalDetail({
     <p className="mt-2 text-ui text-[var(--color-text-foreground-tertiary)]">
       {t("chat:approvalActions_reviewRequest")}
     </p>
+  );
+}
+
+function ToolParameters({
+  parameters,
+  fillClassName,
+}: {
+  parameters: PendingApproval["toolParamsDisplay"] | undefined;
+  fillClassName: string;
+}) {
+  if (!parameters || parameters.length === 0) return null;
+  return (
+    <dl
+      className={cn("mt-2 space-y-1 rounded-md px-2.5 py-2 text-ui-xs leading-snug", fillClassName)}
+    >
+      {parameters.map((parameter) => (
+        <div className="grid grid-cols-[auto_1fr] gap-x-2" key={parameter.name}>
+          <dt className="font-medium text-[var(--color-text-foreground-tertiary)]">
+            {parameter.displayName ?? parameter.name}
+          </dt>
+          <dd className="min-w-0 break-words font-mono text-muted-foreground">
+            {formatToolParameterValue(parameter.value)}
+          </dd>
+        </div>
+      ))}
+    </dl>
   );
 }
 
@@ -413,8 +488,15 @@ function formatToolParameterValue(value: unknown): string {
  * `{"file_path":"/long/path","old_string":" .fo...`. We therefore try JSON
  * first and fall back to targeted regex extraction so we can still surface the
  * file path / command even from a chopped-off string.
+ *
+ * Only a payload that is JSON is searched for keys. A shell command can contain
+ * `{"path": "..."}` itself, and reading a field out of it would show that file
+ * in place of the command being approved.
  */
-function parseApprovalDetail(detail: string | undefined): ParsedApproval {
+function parseApprovalDetail(
+  detail: string | undefined,
+  requestKind: PendingApproval["requestKind"],
+): ParsedApproval {
   const empty: ParsedApproval = {
     tool: null,
     fileName: null,
@@ -424,10 +506,19 @@ function parseApprovalDetail(detail: string | undefined): ParsedApproval {
   };
   if (!detail || detail.length === 0) return empty;
 
-  const colonIdx = detail.indexOf(": ");
-  const tool = colonIdx === -1 ? null : detail.slice(0, colonIdx).trim() || null;
-  const rawPayload = colonIdx === -1 ? detail : detail.slice(colonIdx + 2);
+  // A tool prefix is one word ("Bash: ..."); any other text before a colon is part of the request.
+  const prefix = /^([\w.-]+): /.exec(detail);
+  const tool = prefix?.[1] ?? null;
+  const rawPayload = prefix ? detail.slice(prefix[0].length) : detail;
+  if (!/^\s*[{[]/.test(rawPayload)) {
+    const text = requestKind === "command" ? rawPayload : collapseWhitespace(rawPayload);
+    return { ...empty, tool, fallback: text.trim().length > 0 ? text : null };
+  }
   const payload = stripTrailingEllipsis(rawPayload);
+  if (requestKind === "command") {
+    const command = extractJsonString(payload, ["command", "cmd"]);
+    return { ...empty, tool, command, fallback: command === null ? rawPayload : null };
+  }
 
   const filePath =
     extractJsonString(payload, ["file_path", "path", "notebook_path", "filepath"]) ?? null;

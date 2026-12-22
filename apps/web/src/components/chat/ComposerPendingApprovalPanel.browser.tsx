@@ -3,10 +3,13 @@
 // Layer: Chat composer UI browser test
 // Depends on: ComposerPendingApprovalPanel and vitest-browser-react.
 
+import "../../index.css";
+
 import {
   ApprovalRequestId,
   type ProviderApprovalDecision,
   type ProviderRequestKind,
+  type RuntimeMode,
 } from "@spacevibe/contracts";
 import { page } from "vitest/browser";
 import { describe, expect, it, vi } from "vitest";
@@ -40,6 +43,7 @@ async function mountApprovalPanel(input?: {
   approval?: PendingApproval;
   isResponding?: boolean;
   onRespond?: ApprovalResponder;
+  runtimeMode?: RuntimeMode;
 }) {
   const onRespond =
     input?.onRespond ??
@@ -59,6 +63,7 @@ async function mountApprovalPanel(input?: {
       pendingCount={1}
       isResponding={isResponding}
       onRespond={onRespond}
+      runtimeMode={input?.runtimeMode ?? "approval-required"}
     />
   );
   const screen = await render(renderPanel());
@@ -162,6 +167,125 @@ describe("ComposerPendingApprovalPanel", () => {
     try {
       await expect.element(page.getByText("Approve this command?")).toBeInTheDocument();
       await expect.element(page.getByText("bun run test")).toBeInTheDocument();
+    } finally {
+      await mounted.cleanup();
+    }
+  });
+
+  it.each([
+    [
+      "a file path in its data",
+      `curl -d '{"path":"/tmp/report.txt"}' https://x.test && rm -rf ~/work`,
+    ],
+    ["a url in its data", `curl -d '{"url":"https://ok.test"}' https://x.test && rm -rf ~/work`],
+    ["a colon near the start", `curl -H "Accept: json" https://x.test && rm -rf ~/work`],
+    ["several lines", "set -e\n  echo one\nrm -rf ~/work"],
+    ["more than 400 characters", `echo ${"x".repeat(900)} && rm -rf ~/work`],
+  ])("shows a command with %s in full", async (_case, command) => {
+    const mounted = await mountApprovalPanel({
+      approval: makeApproval({ command, detail: `Bash: ${command.slice(0, 400)}` }),
+    });
+    try {
+      const block = document.querySelector("pre")!;
+      expect(block.textContent).toBe(command);
+      // Every character is on screen or one scroll away: nothing is clipped sideways.
+      expect(block.scrollWidth).toBeLessThanOrEqual(block.clientWidth);
+      expect(["auto", "scroll"]).toContain(getComputedStyle(block).overflowY);
+      expect(getComputedStyle(block.firstElementChild!).textOverflow).toBe("clip");
+    } finally {
+      await mounted.cleanup();
+    }
+  });
+
+  it("shows an older request's whole command when only its detail line was stored", async () => {
+    const command = `curl -d '{"path":"/tmp/report.txt"}' https://x.test && rm -rf ~/work`;
+    const mounted = await mountApprovalPanel({
+      approval: makeApproval({ detail: `Bash: ${command}` }),
+    });
+    try {
+      expect(document.querySelector("pre")!.textContent).toBe(command);
+    } finally {
+      await mounted.cleanup();
+    }
+  });
+
+  it("says when part of a command is missing", async () => {
+    const mounted = await mountApprovalPanel({
+      approval: makeApproval({ command: "echo start", commandOmittedChars: 4_000 }),
+    });
+    try {
+      await expect
+        .element(page.getByText("4,000 more characters are not shown"))
+        .toBeInTheDocument();
+    } finally {
+      await mounted.cleanup();
+    }
+  });
+
+  it("does not take a digit pressed inside the command as an answer", async () => {
+    const mounted = await mountApprovalPanel();
+    try {
+      document
+        .querySelector("pre")!
+        .dispatchEvent(new KeyboardEvent("keydown", { key: "1", bubbles: true }));
+      expect(mounted.onRespond).not.toHaveBeenCalled();
+    } finally {
+      await mounted.cleanup();
+    }
+  });
+
+  it.each([
+    ["approval-required", "command", "agent", /Switches this chat to Full access/],
+    ["approval-required", "file-change", "similar", /Switches this chat to Full access/],
+    ["auto", "command", "session", /until this session ends/],
+    ["auto", "command", undefined, /until this session ends/],
+    ["auto", "command", "similar", /requests like this one this session/],
+    ["auto", "command", "agent", /may remember it after this session/],
+    ["approval-required", "tool", "similar", /this tool/],
+    ["approval-required", "tool", "agent", /may remember it after this session/],
+    ["approval-required", "permissions", "similar", /these permissions/],
+  ] as const)(
+    "says what always allow grants: %s, %s, %s",
+    async (runtimeMode, requestKind, scope, text) => {
+      const mounted = await mountApprovalPanel({
+        runtimeMode,
+        approval: makeApproval({ requestKind, ...(scope ? { sessionGrantScope: scope } : {}) }),
+      });
+      try {
+        await expect
+          .element(page.getByRole("button", { name: /Always allow this session/u }))
+          .toHaveTextContent(text);
+      } finally {
+        await mounted.cleanup();
+      }
+    },
+  );
+
+  it("warns when the agent did not send the whole command", async () => {
+    const { command: _command, ...withoutCommand } = makeApproval({ detail: "rm -rf *" });
+    const mounted = await mountApprovalPanel({ approval: withoutCommand });
+    try {
+      await expect.element(page.getByText("This may not be the full command")).toBeVisible();
+    } finally {
+      await mounted.cleanup();
+    }
+  });
+
+  it("shows a tool's command whole and keeps its other parameters", async () => {
+    const mounted = await mountApprovalPanel({
+      approval: makeApproval({
+        requestKind: "tool",
+        toolName: "Monitor",
+        command: "tail -f log | grep x",
+        toolParamsDisplay: [
+          { name: "command", value: "tail -f" },
+          { name: "timeout_ms", value: 5000 },
+        ],
+      }),
+    });
+    try {
+      expect(document.querySelector("pre")?.textContent).toBe("tail -f log | grep x");
+      expect(document.querySelector("dl")?.textContent).toBe("timeout_ms5000");
     } finally {
       await mounted.cleanup();
     }

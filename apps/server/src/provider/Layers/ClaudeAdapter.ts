@@ -1556,14 +1556,34 @@ function classifyRequestType(toolName: string): CanonicalRequestType {
       : "tool_approval";
 }
 
+function readToolCommand(input: Record<string, unknown>): string | undefined {
+  const command = input.command ?? input.cmd;
+  return typeof command === "string" && command.trim().length > 0 ? command : undefined;
+}
+
+/**
+ * What "Always allow this session" applies. A suggestion can target a settings file, which would
+ * outlive the session the button names; one that removes or replaces rules is not a grant.
+ */
+function sessionPermissionGrants(
+  suggestions: ReadonlyArray<PermissionUpdate> | undefined,
+): ReadonlyArray<PermissionUpdate> {
+  return (suggestions ?? []).flatMap((suggestion) =>
+    suggestion.type === "addRules" ||
+    suggestion.type === "addDirectories" ||
+    suggestion.type === "setMode"
+      ? [{ ...suggestion, destination: "session" as const }]
+      : [],
+  );
+}
+
 function summarizeToolRequest(
   toolName: string,
   input: Record<string, unknown>,
   serializedInput = JSON.stringify(input),
 ): string {
-  const commandValue = input.command ?? input.cmd;
-  const command = typeof commandValue === "string" ? commandValue : undefined;
-  if (command && command.trim().length > 0) {
+  const command = readToolCommand(input);
+  if (command !== undefined) {
     // Truncation can land on a space or newline even after trimming the full
     // command. Runtime-event display metadata must itself end trimmed.
     return `${toolName}: ${command.trim().slice(0, 400).trimEnd()}`;
@@ -7664,6 +7684,8 @@ function makeClaudeAdapter(options?: ClaudeAdapterLiveOptions) {
                 toolInput,
                 JSON.stringify(toolInput, redactSensitiveJsonFields),
               );
+              const command = readToolCommand(toolInput);
+              const suggestions = sessionPermissionGrants(callbackOptions.suggestions);
               const decisionDeferred = yield* Deferred.make<ProviderApprovalDecision>();
               const settledDeferred = yield* Deferred.make<ProviderApprovalDecision>();
               const pendingApproval: PendingApproval = {
@@ -7677,9 +7699,7 @@ function makeClaudeAdapter(options?: ClaudeAdapterLiveOptions) {
                   ? { agentId: callbackOptions.agentID }
                   : {}),
                 settlementStarted: false,
-                ...(callbackOptions.suggestions && callbackOptions.suggestions.length > 0
-                  ? { suggestions: callbackOptions.suggestions }
-                  : {}),
+                ...(suggestions.length > 0 ? { suggestions } : {}),
               };
 
               const requestedStamp = yield* makeEventStamp();
@@ -7696,12 +7716,17 @@ function makeClaudeAdapter(options?: ClaudeAdapterLiveOptions) {
                 payload: {
                   requestType,
                   detail,
+                  // Built-in tools that run a command (Monitor) are tool approvals; an MCP
+                  // tool's `command` argument is only one of its parameters.
+                  ...(command !== undefined &&
+                  (requestType === "command_execution_approval" ||
+                    (requestType === "tool_approval" && !toolName.startsWith("mcp__")))
+                    ? { command }
+                    : {}),
                   args: {
                     toolName,
                     input: toolInput,
-                    sessionApprovalAvailable:
-                      callbackOptions.suggestions !== undefined &&
-                      callbackOptions.suggestions.length > 0,
+                    sessionApprovalAvailable: suggestions.length > 0,
                     ...(callbackOptions.toolUseID ? { toolUseId: callbackOptions.toolUseID } : {}),
                   },
                 },

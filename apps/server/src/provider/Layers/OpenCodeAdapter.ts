@@ -514,6 +514,12 @@ function mapPermissionToRequestType(
   }
 }
 
+function openCodeToolCommand(parts: ReadonlyArray<Part>, callID: string): string | undefined {
+  const part = parts.find((entry) => entry.type === "tool" && entry.callID === callID);
+  const command = part?.type === "tool" ? part.state.input?.command : undefined;
+  return typeof command === "string" && command.trim().length > 0 ? command : undefined;
+}
+
 function mapPermissionDecision(reply: "once" | "always" | "reject"): string {
   switch (reply) {
     case "once":
@@ -2668,6 +2674,41 @@ export function makeOpenCodeAdapterLive(options?: OpenCodeAdapterLiveOptions) {
         });
       });
 
+      // The permission's patterns are fragments OpenCode parsed out of the call (`cd` steps are
+      // dropped, operators split), so the command comes from the tool call that asked. Without
+      // it the field stays unset and the card says the command may be incomplete.
+      const resolveOpenCodePermissionCommand = Effect.fn("resolveOpenCodePermissionCommand")(
+        function* (context: OpenCodeSessionContext, request: PermissionRequest) {
+          if (mapPermissionToRequestType(request.permission) !== "command_execution_approval") {
+            return undefined;
+          }
+          const sent = request.metadata?.command;
+          if (typeof sent === "string" && sent.trim().length > 0) {
+            return sent;
+          }
+          const tool = request.tool;
+          if (!tool) {
+            return undefined;
+          }
+          const known = openCodeToolCommand(
+            context.partById.partsForMessage(tool.messageID),
+            tool.callID,
+          );
+          if (known !== undefined) {
+            return known;
+          }
+          const fetched = yield* runOpenCodeSdk("session.message", (signal) =>
+            context.client.session.message(
+              { sessionID: request.sessionID, messageID: tool.messageID },
+              { signal },
+            ),
+          ).pipe(Effect.timeout("2 seconds"), Effect.exit);
+          return Exit.isSuccess(fetched)
+            ? openCodeToolCommand(fetched.value.data?.parts ?? [], tool.callID)
+            : undefined;
+        },
+      );
+
       const handleSubscribedEvent = Effect.fn("handleSubscribedEvent")(function* (
         rootContext: OpenCodeSessionContext,
         event: OpenCodeSubscribedEvent,
@@ -3254,6 +3295,18 @@ export function makeOpenCodeAdapterLive(options?: OpenCodeAdapterLiveOptions) {
             }
             context.pendingPermissions.set(event.properties.id, event.properties);
             context.pendingPermissionOwners.set(event.properties.id, context);
+            const askingTurnId = context.activeTurnId;
+            const command = yield* resolveOpenCodePermissionCommand(context, event.properties);
+            if (
+              !context.pendingPermissions.has(event.properties.id) ||
+              context.activeTurnId !== askingTurnId
+            ) {
+              // Settled, or its turn stopped, while the command was being looked up. A card opened
+              // now would wait forever on an idle thread.
+              context.pendingPermissions.delete(event.properties.id);
+              context.pendingPermissionOwners.delete(event.properties.id);
+              break;
+            }
             yield* emit(context, {
               ...buildEventBase({
                 threadId: context.session.threadId,
@@ -3264,6 +3317,7 @@ export function makeOpenCodeAdapterLive(options?: OpenCodeAdapterLiveOptions) {
               type: "request.opened",
               payload: {
                 requestType: mapPermissionToRequestType(event.properties.permission),
+                ...(command !== undefined ? { command } : {}),
                 detail:
                   event.properties.patterns.length > 0
                     ? event.properties.patterns.join("\n")

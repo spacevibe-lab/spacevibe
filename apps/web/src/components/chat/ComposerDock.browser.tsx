@@ -127,6 +127,7 @@ describe("ComposerDock", () => {
       <div style={{ "--chat-column-height": "400px" } as React.CSSProperties}>
         <ComposerCard open>
           <ComposerPendingApprovalPanel
+            runtimeMode="approval-required"
             surface="dock"
             approval={{
               requestId: ApprovalRequestId.makeUnsafe("approval-long"),
@@ -187,6 +188,7 @@ describe("ComposerDock", () => {
         <div style={{ "--chat-column-height": "300px" } as React.CSSProperties}>
           <ComposerCard open>
             <ComposerPendingApprovalPanel
+              runtimeMode="approval-required"
               surface="dock"
               approval={{
                 requestId: ApprovalRequestId.makeUnsafe("approval-short"),

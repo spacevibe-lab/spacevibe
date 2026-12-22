@@ -487,6 +487,33 @@ it.each([
   expect(() => decodeActivityAppendCommand(activity!)).not.toThrow();
 });
 
+describe("the command on an approval request", () => {
+  const openedPayload = (command: string) =>
+    projectProviderRuntimeActivities(
+      runtimeEvent({
+        type: "request.opened",
+        eventId: "approval-command",
+        requestId: "approval-command",
+        turnId: TURN_ID,
+        payload: { requestType: "command_execution_approval", detail: "Bash: short", command },
+      }),
+    )[0]?.payload as Record<string, unknown>;
+
+  it("stores it whole, past the length a detail line is cut to", () => {
+    const command = `echo start\n  ${"x".repeat(5_000)}\nrm -rf build`;
+    const payload = openedPayload(command);
+    expect(payload.command).toBe(command);
+    expect(payload).not.toHaveProperty("commandOmittedChars");
+  });
+
+  it("says how much is missing when it is too large to store", () => {
+    const payload = openedPayload("y".repeat(20_000));
+    const kept = payload.command as string;
+    expect(kept.length).toBeGreaterThan(10_000);
+    expect(payload.commandOmittedChars).toBe(20_000 - kept.length);
+  });
+});
+
 describe("projected activities satisfy the orchestration command schema", () => {
   it("omits an absent approval request id instead of emitting an explicit undefined", () => {
     expectSchemaValidActivities(

@@ -5,6 +5,7 @@ import {
   type TurnId,
   type UserInputQuestion,
 } from "@spacevibe/contracts";
+import type { ApprovalSessionGrantScope } from "@spacevibe/shared/approvalSessionGrant";
 import {
   createStalePendingInteractionMatcher,
   isPendingInteractionResponseClaimable,
@@ -23,9 +24,16 @@ export interface PendingApproval {
   responseAttemptKey?: string;
   requestKind: "command" | "file-read" | "file-change" | "permissions" | "tool";
   createdAt: string;
+  /** A display summary: may be shortened. Show `command` when there is one. */
   detail?: string;
+  /** The exact command a command approval would run. */
+  command?: string;
+  /** Characters cut off the end of `command` because it was too large to store. */
+  commandOmittedChars?: number;
   permissionProfile?: Record<string, unknown>;
   sessionApprovalAvailable?: boolean;
+  /** What a session grant covers when it does not change the thread's runtime mode. */
+  sessionGrantScope?: ApprovalSessionGrantScope;
   approvalScope?: "computer-task" | "computer-foreground" | "device-task";
   toolName?: string;
   toolParamsDisplay?: ReadonlyArray<PendingToolParamDisplay>;
@@ -276,6 +284,11 @@ export function derivePendingApprovals(
           return null;
         }
         const detail = typeof payload?.detail === "string" ? payload.detail : undefined;
+        const command = typeof payload?.command === "string" ? payload.command : undefined;
+        const commandOmittedChars =
+          typeof payload?.commandOmittedChars === "number" && payload.commandOmittedChars > 0
+            ? payload.commandOmittedChars
+            : undefined;
         const permissionProfile =
           payload?.permissionProfile !== null &&
           typeof payload?.permissionProfile === "object" &&
@@ -286,6 +299,12 @@ export function derivePendingApprovals(
           typeof payload?.sessionApprovalAvailable === "boolean"
             ? payload.sessionApprovalAvailable
             : undefined;
+        const sessionGrantScope =
+          payload?.sessionGrantScope === "session" ||
+          payload?.sessionGrantScope === "similar" ||
+          payload?.sessionGrantScope === "agent"
+            ? (payload.sessionGrantScope as ApprovalSessionGrantScope)
+            : undefined;
         const toolName = typeof payload?.toolName === "string" ? payload.toolName : undefined;
         const toolParamsDisplay = parseToolParamsDisplay(payload?.toolParamsDisplay);
         return {
@@ -294,8 +313,11 @@ export function derivePendingApprovals(
           requestKind,
           createdAt: activity.createdAt,
           ...(detail ? { detail } : {}),
+          ...(command ? { command } : {}),
+          ...(commandOmittedChars !== undefined ? { commandOmittedChars } : {}),
           ...(permissionProfile ? { permissionProfile } : {}),
           ...(sessionApprovalAvailable !== undefined ? { sessionApprovalAvailable } : {}),
+          ...(sessionGrantScope !== undefined ? { sessionGrantScope } : {}),
           ...(payload?.approvalScope === "computer-task" || payload?.approvalScope === "device-task"
             ? { approvalScope: payload.approvalScope as "computer-task" | "device-task" }
             : payload?.approvalScope === "computer-foreground"

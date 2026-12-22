@@ -484,6 +484,11 @@ export type ContentDeltaPayload = typeof ContentDeltaPayload.Type;
 const RequestOpenedPayload = Schema.Struct({
   requestType: CanonicalRequestType,
   detail: Schema.optional(TrimmedNonEmptyStringSchema),
+  /**
+   * The whole command this approval would run, never shortened. An argument list is shell-quoted.
+   * Unset when the provider did not send it: `detail` is a display summary and may be partial.
+   */
+  command: Schema.optional(Schema.String),
   args: Schema.optional(Schema.Unknown),
 });
 export type RequestOpenedPayload = typeof RequestOpenedPayload.Type;
