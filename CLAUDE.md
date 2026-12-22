@@ -7,5 +7,3 @@
 This file stays for Claude Code versions older than v2.1.277, which do not read `AGENTS.md` on their own. The Claude Agent SDK that SpaceVibe embeds now bundles a newer version, so this only matters for older local installs.
 
 One rule from that policy is broken often enough to repeat here: reuse the components, hooks, and functions that already exist instead of writing new ones from scratch. Visual rules, including UI text sizes, live in [DESIGN.md](DESIGN.md).
-
-Keep replies TL;DR: result first, few words, more information. Use tables for numbers and comparisons; do not drop them to save space.

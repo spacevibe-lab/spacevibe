@@ -1,6 +1,6 @@
 ---
 name: verify
-description: Run an isolated SpaceVibe instance and verify UI behavior with real provider sessions.
+description: Launch an isolated SpaceVibe instance (server and web, scratch data) to check UI behavior, real provider sessions, hub threads and the Library panel. Also holds the mock kit, which gives an HTML mock the app's real tokens, icons and Before screenshots and measures the result. Use for runtime checks of a UI change and when building or reviewing a mock. It does not by itself authorize starting a server.
 ---
 
 # Verify: run SpaceVibe locally for runtime verification

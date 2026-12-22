@@ -65,7 +65,7 @@ For browser development, an inherited `SPACEVIBE_AUTH_TOKEN` must match the clie
 
 ## Reporting style
 
-Write replies and completion reports as a TL;DR: the result first, then only what the reader needs to act. Prefer dense information over prose: use tables for measurements, comparisons, and per-case results, and short bullets for findings and open decisions. Cut narration of steps taken, restated requests, and closing recaps. Keep failures, unverified behavior, and required decisions; shorten the wording, never the facts.
+Write replies and completion reports result first, then only what the reader needs to act. Keep them short by leaving out what does not change the reader's next step, not by compressing sentences. Use tables for measurements, comparisons, and per-case results, and short bullets for findings and open decisions. In a completion report, leave out the steps taken, the restated request, and a closing recap. Keep failures, unverified behavior, and required decisions in full.
 
 ## Verification and completion
 
