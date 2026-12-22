@@ -29,9 +29,10 @@ function runAttentionTest<A, E>(effect: Effect.Effect<A, E, AttentionStats | Sql
 const delivery = (
   kind: "thread-completed" | "thread-input-needed" | "snooze-reminder",
   deliveredAt: string,
-  channels: { toast?: boolean; system?: boolean } = {},
+  channels: { toast?: boolean; system?: boolean; eventKey?: string } = {},
 ) => ({
   kind,
+  eventKey: channels.eventKey ?? `${kind}:${deliveredAt}`,
   deliveredAt,
   projectId: "project-app",
   toast: channels.toast ?? false,
@@ -87,6 +88,12 @@ describe("summarizeAttention", () => {
           responseRequestedAt: "2026-12-18T09:40:00.000Z",
           status: "uncertain",
         },
+        // The answer failed to reach the agent, so it is waiting on the user again.
+        {
+          createdAt: "2026-12-18T09:00:00.000Z",
+          responseRequestedAt: "2026-12-18T09:50:00.000Z",
+          status: "retryable",
+        },
         { createdAt: "2026-12-18T09:00:00.000Z", responseRequestedAt: null, status: "confirmed" },
         { createdAt: "2026-12-18T09:00:00.000Z", responseRequestedAt: null, status: "pending" },
       ],
@@ -97,7 +104,7 @@ describe("summarizeAttention", () => {
       p90Ms: 40 * 60_000,
       totalMs: 51 * 60_000,
       settledWithoutAnswer: 1,
-      open: 1,
+      open: 2,
     });
   });
 
@@ -129,6 +136,63 @@ describe("AttentionStats", () => {
     expect(result.interruptions).toEqual({ blocked: 1, result: 1, reminder: 0 });
     expect(result.systemNotifications).toEqual({ blocked: 1, result: 0, reminder: 0 });
     expect(result.medianMsBetweenInterruptions).toBe(20 * 60_000);
+  });
+
+  it("logs one alert once when several windows or devices report it", async () => {
+    const { result, rows } = await runAttentionTest(
+      Effect.gen(function* () {
+        const stats = yield* AttentionStats;
+        const sql = yield* SqlClient.SqlClient;
+        const eventKey = "turn:thread-a:turn-1";
+        yield* stats.recordAttention({
+          deliveries: [
+            delivery("thread-completed", "2026-12-18T09:00:01.000Z", { toast: true, eventKey }),
+          ],
+        });
+        yield* stats.recordAttention({
+          deliveries: [
+            delivery("thread-completed", "2026-12-18T09:00:00.000Z", { system: true, eventKey }),
+          ],
+        });
+        return {
+          result: yield* stats.getAttention(DAY),
+          rows: yield* sql<Record<string, unknown>>`SELECT * FROM attention_deliveries`,
+        };
+      }),
+    );
+    expect(result.alerts.result).toBe(1);
+    expect(result.interruptions.result).toBe(1);
+    expect(result.systemNotifications.result).toBe(1);
+    expect(result.medianMsBetweenInterruptions).toBeNull();
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({
+      delivered_at: "2026-12-18T09:00:00.000Z",
+      toast: 1,
+      system: 1,
+      window_foreground: 1,
+    });
+    // Only a fingerprint of the event is kept, never the ids it was made from.
+    expect(JSON.stringify(rows)).not.toContain("thread-a");
+    expect(JSON.stringify(rows)).not.toContain("turn-1");
+  });
+
+  it("keeps different alerts, and the same source alerting again later, apart", async () => {
+    const result = await runAttentionTest(
+      Effect.gen(function* () {
+        const stats = yield* AttentionStats;
+        const eventKey = "terminal:thread-a:terminal-1";
+        yield* stats.recordAttention({
+          deliveries: [
+            delivery("thread-completed", "2026-12-18T09:00:00.000Z", { toast: true, eventKey }),
+            delivery("thread-input-needed", "2026-12-18T09:00:00.000Z", { toast: true, eventKey }),
+            delivery("thread-completed", "2026-12-18T09:00:00.000Z", { toast: true }),
+            delivery("thread-completed", "2026-12-18T09:05:00.000Z", { toast: true, eventKey }),
+          ],
+        });
+        return yield* stats.getAttention(DAY);
+      }),
+    );
+    expect(result.alerts).toEqual({ blocked: 1, result: 3, reminder: 0 });
   });
 
   it("prunes rows past the retention window when recording", async () => {

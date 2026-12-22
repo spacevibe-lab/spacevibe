@@ -40,10 +40,13 @@ const AttentionDateTime = Schema.String.check(
   }),
 );
 
-// One alert as the client handled it. `toast` and `system` say which channels it
-// reached; an alert that reached neither still counts as an alert, not an interruption.
+// One alert as the client handled it. `toast` and `system` say which channels it was
+// handed to; an alert handed to neither still counts as an alert, not an interruption.
+// `eventKey` names the event behind the alert, so the server can log it once when several
+// windows or devices report it. It may hold ids: the server keeps only a hash of it.
 export const AttentionDelivery = Schema.Struct({
   kind: AttentionEventKind,
+  eventKey: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(2_048)),
   deliveredAt: AttentionDateTime,
   projectId: Schema.NullOr(boundedTrimmedNonEmptyString(256)),
   toast: Schema.Boolean,
@@ -93,9 +96,9 @@ export type AttentionWaitStats = typeof AttentionWaitStats.Type;
 export const StatsGetAttentionResult = Schema.Struct({
   /** Every alert the app raised. */
   alerts: AttentionUrgencyCounts,
-  /** Alerts that reached a toast or a system notification. */
+  /** Alerts handed to a toast or a system notification. */
   interruptions: AttentionUrgencyCounts,
-  /** Alerts that reached the operating system, so they found the user in another app. */
+  /** Alerts handed to the operating system, which can still silence them (Do Not Disturb). */
   systemNotifications: AttentionUrgencyCounts,
   /** Median time between consecutive interruptions; null below two. */
   medianMsBetweenInterruptions: Schema.NullOr(NonNegativeInt),

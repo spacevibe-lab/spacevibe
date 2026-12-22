@@ -19,6 +19,7 @@ import { recordAttentionDeliveries } from "./attentionLog";
 
 const delivery: AttentionDelivery = {
   kind: "thread-completed",
+  eventKey: "thread-app:turn-1",
   deliveredAt: "2026-12-18T09:00:00.000Z",
   projectId: "project-app",
   toast: true,

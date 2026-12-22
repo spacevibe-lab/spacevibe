@@ -34,8 +34,8 @@ it.effect("adds the attention log and keeps its rows through a replay", () =>
 
     yield* sql`
       INSERT INTO attention_deliveries (
-        delivered_at, kind, project_id, toast, system, window_foreground
-      ) VALUES ('2026-12-18T09:00:00.000Z', 'thread-completed', 'project-app', 1, 0, 1)
+        delivered_at, kind, event_hash, project_id, toast, system, window_foreground
+      ) VALUES ('2026-12-18T09:00:00.000Z', 'thread-completed', 'hash-1', 'project-app', 1, 0, 1)
     `;
     const deliveries = sql`SELECT * FROM attention_deliveries`;
     const recorded = yield* deliveries;
@@ -44,8 +44,8 @@ it.effect("adds the attention log and keeps its rows through a replay", () =>
 
     const invalidFlag = yield* sql`
       INSERT INTO attention_deliveries (
-        delivered_at, kind, project_id, toast, system, window_foreground
-      ) VALUES ('2026-12-18T09:00:00.000Z', 'thread-completed', NULL, 2, 0, 1)
+        delivered_at, kind, event_hash, project_id, toast, system, window_foreground
+      ) VALUES ('2026-12-18T09:00:00.000Z', 'thread-completed', 'hash-2', NULL, 2, 0, 1)
     `.pipe(Effect.flip);
     assert.include(String(invalidFlag.cause), "CHECK constraint failed");
     assert.deepEqual(yield* deliveries, recorded);

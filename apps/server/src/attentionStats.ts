@@ -5,6 +5,8 @@
 // measured from the user's own history. Local only; nothing leaves the machine.
 // Layer: server stats service (SqlClient). Available in Stable and Beta.
 
+import { createHash } from "node:crypto";
+
 import {
   ATTENTION_EVENT_URGENCY,
   ATTENTION_LOG_RETENTION_DAYS,
@@ -21,6 +23,12 @@ import * as SqlClient from "effect/unstable/sql/SqlClient";
 
 /** Rows older than this are pruned whenever new ones are recorded. */
 export const ATTENTION_LOG_RETENTION_MS = ATTENTION_LOG_RETENTION_DAYS * 24 * 3_600_000;
+
+/**
+ * Reports of one event this close together are one alert seen by several windows or
+ * devices. A later one interrupted the user again, so it gets its own row.
+ */
+export const ATTENTION_SAME_ALERT_MS = 30_000;
 
 export interface AttentionDeliveryRow {
   readonly deliveredAt: string;
@@ -91,7 +99,10 @@ export function summarizeAttention(input: {
   let settledWithoutAnswer = 0;
   let open = 0;
   for (const row of input.interactions) {
-    if (row.responseRequestedAt !== null) {
+    // The answer never reached the agent, so the request waits on the user again.
+    if (row.status === "retryable") {
+      open += 1;
+    } else if (row.responseRequestedAt !== null) {
       const wait = msBetween(row.createdAt, row.responseRequestedAt);
       if (wait !== null) waits.push(wait);
     } else if (row.status === "confirmed") {
@@ -161,6 +172,9 @@ export const makeAttentionStats = (options: { readonly now?: () => number } = {}
         const rows = input.deliveries.map((delivery) => ({
           delivered_at: new Date(Math.min(Date.parse(delivery.deliveredAt), nowMs)).toISOString(),
           kind: delivery.kind,
+          event_hash: createHash("sha256")
+            .update(`${delivery.kind}\n${delivery.eventKey}`)
+            .digest("hex"),
           project_id: delivery.projectId,
           toast: delivery.toast ? 1 : 0,
           system: delivery.system ? 1 : 0,
@@ -169,7 +183,28 @@ export const makeAttentionStats = (options: { readonly now?: () => number } = {}
         const cutoff = new Date(nowMs - ATTENTION_LOG_RETENTION_MS).toISOString();
         yield* sql.withTransaction(
           Effect.gen(function* () {
-            yield* sql`INSERT INTO attention_deliveries ${sql.insert(rows)}`;
+            for (const row of rows) {
+              const at = Date.parse(row.delivered_at);
+              const merged = yield* sql`
+                UPDATE attention_deliveries
+                SET
+                  delivered_at = min(delivered_at, ${row.delivered_at}),
+                  toast = max(toast, ${row.toast}),
+                  system = max(system, ${row.system}),
+                  window_foreground = max(window_foreground, ${row.window_foreground})
+                WHERE rowid = (
+                  SELECT rowid FROM attention_deliveries
+                  WHERE delivered_at >= ${new Date(at - ATTENTION_SAME_ALERT_MS).toISOString()}
+                    AND delivered_at <= ${new Date(at + ATTENTION_SAME_ALERT_MS).toISOString()}
+                    AND event_hash = ${row.event_hash}
+                  LIMIT 1
+                )
+                RETURNING rowid
+              `;
+              if (merged.length === 0) {
+                yield* sql`INSERT INTO attention_deliveries ${sql.insert(row)}`;
+              }
+            }
             yield* sql`DELETE FROM attention_deliveries WHERE delivered_at < ${cutoff}`;
           }),
         );

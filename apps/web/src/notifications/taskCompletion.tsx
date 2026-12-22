@@ -38,6 +38,7 @@ import {
 } from "./taskCompletion.logic";
 import { decideAttentionDelivery, type AttentionContext } from "./attentionPolicy.logic";
 import { recordAttentionDeliveries } from "./attentionLog";
+import { terminalAlertEventKey } from "./terminalAlertKeys";
 import { claimSnoozeReminder } from "./snoozeReminderReceipts";
 import { t } from "~/i18n";
 
@@ -160,12 +161,14 @@ function showThreadToast(
 
 interface PendingAlert {
   kind: AttentionEventKind;
+  /** The same on every client that raises this alert, so the log counts it once. */
+  eventKey: string;
   threadId: Thread["id"];
   copy: ThreadNotificationCopy;
 }
 
 // Every alert goes through the attention policy, in order, and lands in the attention log
-// once its system notification settles (the OS can still suppress one).
+// once its system notification settles (the app can still suppress one).
 function deliverAlerts(
   alerts: readonly PendingAlert[],
   context: AttentionContext,
@@ -183,6 +186,7 @@ function deliverAlerts(
       : false;
     return {
       kind: alert.kind,
+      eventKey: alert.eventKey,
       deliveredAt,
       projectId: projectIdByThreadId.get(alert.threadId) ?? null,
       toast: decision.toast !== null,
@@ -190,7 +194,12 @@ function deliverAlerts(
       windowForeground: context.windowForeground,
     };
   });
-  void Promise.all(deliveries).then(recordAttentionDeliveries);
+  // One alert that throws must not drop the records of the others.
+  void Promise.allSettled(deliveries).then((results) =>
+    recordAttentionDeliveries(
+      results.flatMap((result) => (result.status === "fulfilled" ? [result.value] : [])),
+    ),
+  );
 }
 
 export function TaskCompletionNotifications() {
@@ -288,6 +297,7 @@ export function TaskCompletionNotifications() {
         if (!claimSnoozeReminder(reminder.threadId, reminder.reminderAt, storage)) continue;
         reminders.push({
           kind: "snooze-reminder",
+          eventKey: key,
           threadId: reminder.threadId,
           copy: {
             title: reminder.title.trim() || t("workspace:searchPalette_untitledThread"),
@@ -375,21 +385,25 @@ export function TaskCompletionNotifications() {
     const alerts: PendingAlert[] = [
       ...completions.map((completion) => ({
         kind: "thread-completed" as const,
+        eventKey: completedThreadNotificationKey(completion),
         threadId: completion.threadId,
         copy: buildTaskCompletionCopy(completion),
       })),
       ...inputNeededCandidates.map((candidate) => ({
         kind: "thread-input-needed" as const,
+        eventKey: `${candidate.threadId}:${candidate.requestId}`,
         threadId: candidate.threadId,
         copy: buildInputNeededCopy(candidate),
       })),
       ...terminalCompletions.map((completion) => ({
         kind: "terminal-completed" as const,
+        eventKey: terminalAlertEventKey(completion, "review"),
         threadId: completion.threadId,
         copy: buildTerminalCompletionCopy(completion),
       })),
       ...terminalAttentionCandidates.map((candidate) => ({
         kind: "terminal-attention" as const,
+        eventKey: terminalAlertEventKey(candidate, "attention"),
         threadId: candidate.threadId,
         copy: buildTerminalAttentionCopy(candidate),
       })),

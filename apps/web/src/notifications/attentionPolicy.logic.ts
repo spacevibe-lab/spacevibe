@@ -33,7 +33,7 @@ export interface AttentionDecision {
   urgency: AttentionUrgency;
   /** The toast tone, or null when no toast is shown. */
   toast: "success" | "warning" | null;
-  /** Whether to try a system notification; the OS may still suppress it. */
+  /** Whether to try a system notification; the app or OS may still suppress it. */
   system: boolean;
 }
 
