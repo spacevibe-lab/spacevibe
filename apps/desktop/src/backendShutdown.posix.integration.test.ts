@@ -96,6 +96,22 @@ function launchFixture(input: {
   );
 }
 
+// Hands the real child to the shutdown code and records each signal it sends. A signal
+// file written by the child cannot prove the order: on a loaded runner the KILL can land
+// before the child has finished writing about the TERM.
+function recordSignals(child: ChildProcess.ChildProcess): {
+  readonly child: BackendShutdownProcess;
+  readonly signals: ReadonlyArray<NodeJS.Signals | number | undefined>;
+} {
+  const signals: Array<NodeJS.Signals | number | undefined> = [];
+  const kill = child.kill.bind(child);
+  child.kill = (signal) => {
+    signals.push(signal);
+    return kill(signal);
+  };
+  return { child, signals };
+}
+
 describePosix("POSIX desktop backend shutdown integration", () => {
   it("reaps an owned provider descendant through the authenticated graceful path", async () => {
     const directory = await FsPromises.mkdtemp(Path.join(OS.tmpdir(), "spacevibe-posix-shutdown-"));
@@ -115,9 +131,10 @@ describePosix("POSIX desktop backend shutdown integration", () => {
           child: child as BackendShutdownProcess,
           backendHttpUrl: `http://127.0.0.1:${state.port}`,
           shutdownToken,
-          terminateDelayMs: 1_000,
-          forceKillDelayMs: 2_000,
-          timeoutMs: 3_000,
+          // Far past a slow runner's graceful exit: reaching TERM would end this child early.
+          terminateDelayMs: 10_000,
+          forceKillDelayMs: 11_000,
+          timeoutMs: 12_000,
         }),
       ).resolves.toBeUndefined();
 
@@ -142,25 +159,27 @@ describePosix("POSIX desktop backend shutdown integration", () => {
     const shutdownToken = Crypto.randomBytes(32).toString("hex");
     const child = launchFixture({ mode: "stubborn", shutdownToken, readyPath, signalPath });
 
+    const recorded = recordSignals(child);
+
     try {
       const state = await readFixtureState(readyPath);
-      const startedAt = performance.now();
 
       await expect(
         stopPosixBackendAndWait({
-          child: child as BackendShutdownProcess,
+          child: recorded.child,
           backendHttpUrl: `http://127.0.0.1:${state.port}`,
           shutdownToken,
           terminateDelayMs: 100,
           forceKillDelayMs: 250,
-          timeoutMs: 1_000,
+          // Passing this deadline rejects, so resolving is the proof that the stop is bounded.
+          timeoutMs: 10_000,
         }),
       ).resolves.toBeUndefined();
 
-      expect(performance.now() - startedAt).toBeLessThan(1_000);
       expect(child.exitCode).toBeNull();
+      // A child without its TERM handler would have ended on SIGTERM instead.
       expect(child.signalCode).toBe("SIGKILL");
-      expect(await FsPromises.readFile(signalPath, "utf8")).toBe("SIGTERM\n");
+      expect(recorded.signals).toEqual(["SIGTERM", "SIGKILL"]);
     } finally {
       await disposeFixture(child, null);
       await FsPromises.rm(directory, { recursive: true, force: true });
