@@ -27,6 +27,12 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const mockAgentPath = path.join(__dirname, "../../../scripts/acp-mock-agent.ts");
 const bunExe = process.execPath;
 
+// The mock agent replays within about 25 ms of loading, but on the real clock: on a loaded
+// runner two updates can land over 100 ms apart. A quiet window close to that gap opens the
+// gate mid-replay, so these end-to-end checks leave a wide one. AcpLoadReplayGate.test.ts
+// checks the exact quiet and hard-cap timing on a test clock.
+const SETTLED_REPLAY_POLICY = { quietMs: 300, hardTimeoutMs: 3_000 } as const;
+
 describe("AcpSessionRuntime", () => {
   it.effect("merges custom initialize client capabilities into the ACP handshake", () => {
     const requestEvents: Array<AcpSessionRequestLogEvent> = [];
@@ -299,10 +305,7 @@ describe("AcpSessionRuntime", () => {
             },
             cwd: process.cwd(),
             resumeSessionId: "mock-session-1",
-            loadReplayPolicy: {
-              quietMs: 20,
-              hardTimeoutMs: 200,
-            },
+            loadReplayPolicy: SETTLED_REPLAY_POLICY,
             clientInfo: { name: "spacevibe-test", version: "0.0.0" },
             authMethodId: "test",
           }),
@@ -344,10 +347,7 @@ describe("AcpSessionRuntime", () => {
             },
             cwd: process.cwd(),
             resumeSessionId: "mock-session-1",
-            loadReplayPolicy: {
-              quietMs: 300,
-              hardTimeoutMs: 3_000,
-            },
+            loadReplayPolicy: SETTLED_REPLAY_POLICY,
             clientInfo: { name: "spacevibe-test", version: "0.0.0" },
             authMethodId: "test",
             requestLogger: (event) =>
@@ -389,10 +389,7 @@ describe("AcpSessionRuntime", () => {
             },
             cwd: process.cwd(),
             resumeSessionId: "mock-session-1",
-            loadReplayPolicy: {
-              quietMs: 20,
-              hardTimeoutMs: 200,
-            },
+            loadReplayPolicy: SETTLED_REPLAY_POLICY,
             clientInfo: { name: "spacevibe-test", version: "0.0.0" },
             authMethodId: "test",
           }),
@@ -426,10 +423,7 @@ describe("AcpSessionRuntime", () => {
             },
             cwd: process.cwd(),
             resumeSessionId: "mock-session-1",
-            loadReplayPolicy: {
-              quietMs: 20,
-              hardTimeoutMs: 200,
-            },
+            loadReplayPolicy: SETTLED_REPLAY_POLICY,
             clientInfo: { name: "spacevibe-test", version: "0.0.0" },
             authMethodId: "test",
           }),
@@ -794,10 +788,7 @@ describe("AcpSessionRuntime", () => {
             },
             cwd: process.cwd(),
             resumeSessionId: "mock-session-1",
-            loadReplayPolicy: {
-              quietMs: 20,
-              hardTimeoutMs: 200,
-            },
+            loadReplayPolicy: SETTLED_REPLAY_POLICY,
             clientInfo: { name: "spacevibe-test", version: "0.0.0" },
             authMethodId: "test",
           }),
@@ -819,7 +810,9 @@ describe("AcpSessionRuntime", () => {
           runtime,
           targetCwd: process.cwd(),
           unsupportedIssue: "fork unsupported",
-          requestTimeoutMs: 100,
+          // Shorter than the replay's hard cap, so a timeout that also counted the replay wait
+          // would expire first; long enough for a slow runner to answer the fork itself.
+          requestTimeoutMs: 750,
           timeoutError: (method) =>
             new ProviderAdapterRequestError({
               provider: "test",
@@ -844,8 +837,8 @@ describe("AcpSessionRuntime", () => {
             cwd: process.cwd(),
             resumeSessionId: "mock-session-1",
             loadReplayPolicy: {
-              quietMs: 1_000,
-              hardTimeoutMs: 200,
+              quietMs: 5_000,
+              hardTimeoutMs: 1_000,
             },
             clientInfo: { name: "spacevibe-test", version: "0.0.0" },
             authMethodId: "test",
