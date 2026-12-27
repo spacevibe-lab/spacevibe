@@ -228,9 +228,14 @@ test('removes every hook whose script is missing, and one Undo brings them back'
   expect([settings(), codexHooks()].map((f) => readFileSync(f))).toEqual(before)
 })
 
-test('removes only the hooks of the picked event when their scripts are missing', async () => {
+test('removes only the hooks the filters leave when their scripts are missing', async () => {
   await open()
   await page.getByRole('button', { name: /^Script missing/ }).click()
+  // The search narrows the removal too.
+  await expect(page.getByText('The scripts of 2 hooks are missing.')).toBeVisible()
+  await page.getByRole('textbox', { name: 'Filter hooks' }).fill('tsc-watch')
+  await expect(page.getByRole('button', { name: 'Remove 1 hook…' })).toBeVisible()
+  await page.getByRole('textbox', { name: 'Filter hooks' }).fill('')
   await page.getByRole('button', { name: 'Event', exact: true }).click()
   await page.getByRole('menuitem', { name: /^Stop\s*1$/ }).click()
   await expect(page.getByText('The script of 1 hook is missing.')).toBeVisible()

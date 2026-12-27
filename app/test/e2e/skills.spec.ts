@@ -636,6 +636,11 @@ test('says a folder could not be read instead of calling its skills missing', as
     await expect(row('tdd').getByRole('img', { name: 'Codex: not known, some of its files could not be read' })).toBeVisible()
     await expect(metric('Missing in Codex: not known, some files unreadable')).toBeDisabled()
     await expect(page.getByRole('list', { name: 'Could not be read' })).toContainText('~/.codex/skills')
+    await metric('Never ran').click()
+    await page.getByRole('button', { name: 'Where', exact: true }).click()
+    await expect(page.getByRole('menuitem', { name: /^Plugins\s*\?$/ })).toBeVisible() // not 0
+    await page.keyboard.press('Escape')
+    await metric('All skills').click()
     await expect(row('tdd').getByRole('button')).toHaveCount(1) // Claude Code's; nothing can be done for Codex
     await row('tdd').getByRole('button', { name: 'Remove tdd from Claude Code…' }).hover()
     await expect(hint().getByText('no other agent is known to have it')).toBeVisible()

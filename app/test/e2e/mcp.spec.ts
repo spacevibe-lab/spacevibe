@@ -281,6 +281,17 @@ test('shows the servers also when the page is opened while a write runs', async 
   await expect(row('linear').getByRole('button', { name: 'Remove linear from Codex' })).toBeEnabled({ timeout: 10_000 })
 })
 
+test('says in the menu what the strip says once the choice is made, also with a file unread', async () => {
+  writeFileSync(join(mcpPaths(home).bench, '.claude', 'settings.json'), '{ broken')
+  await open()
+  await page.getByRole('button', { name: /^Runs without asking: 1/ }).click()
+  await page.getByRole('button', { name: 'Show', exact: true }).click()
+  await expect(page.getByRole('menuitem', { name: /^Local\s*\?$/ })).toBeVisible() // the unread file can hold a rule
+  await page.getByRole('menuitem', { name: /^Remote\s*1$/ }).click() // not "1+": it can also hold the one that forbids it
+  await expect(page.getByRole('button', { name: /^Runs without asking: 1,/ })).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByRole('option')).toHaveCount(1)
+})
+
 test('keeps the rows in place under a still pointer, and the panel on a row that left the filter', async () => {
   await open()
   await page.getByRole('button', { name: 'Show', exact: true }).click()

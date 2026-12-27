@@ -50,7 +50,9 @@ export function HooksPage({ start = null, loadout, now, home }: { start?: string
     else if (seenIn.current !== view) seenIn.current = null // back in the first filter, it must not open by itself
   }, [listed, view])
   const row = (listed || seenIn.current === view ? all.find((r) => r.key === selected) : null) ?? null
-  const dead = removableDead(within) // never one of an event the list does not show
+  // Only what every filter leaves in the list: the button must not take a hook the page does not show.
+  const missing = filterHooks(within, { kind: 'scriptMissing' }, query, now)
+  const dead = removableDead(missing)
   // A row, or the last hook without a script, can go away under an open dialog; the dialog must not come back later.
   const dialogRow = all.find((r) => r.key === removing?.key) ?? null
   const askDead = removingDead && dead.length > 0
@@ -154,11 +156,11 @@ export function HooksPage({ start = null, loadout, now, home }: { start?: string
                         </DropdownMenuContent>
                       </DropdownMenu>
                     </div>
-                    {filter.kind === 'scriptMissing' && counts.scriptMissing > 0 && (
+                    {filter.kind === 'scriptMissing' && missing.length > 0 && (
                       <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border bg-card px-4 py-3">
                         <p className="min-w-0 flex-1">
-                          {counts.scriptMissing === 1 ? 'The script of 1 hook is missing.' : `The scripts of ${counts.scriptMissing} hooks are missing.`}
-                          {dead.length < counts.scriptMissing && <span className="text-muted-foreground"> {counts.scriptMissing - dead.length} read-only.</span>}
+                          {missing.length === 1 ? 'The script of 1 hook is missing.' : `The scripts of ${missing.length} hooks are missing.`}
+                          {dead.length < missing.length && <span className="text-muted-foreground"> {missing.length - dead.length} read-only.</span>}
                         </p>
                         {dead.length > 0 && (
                           <>
