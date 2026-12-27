@@ -2,6 +2,7 @@ package rules
 
 import (
 	"context"
+	"path/filepath"
 	"slices"
 	"strconv"
 
@@ -65,14 +66,15 @@ func (s *Service) ChangeMany(ctx context.Context, p ChangeManyParams) (mutate.En
 	}
 
 	count := 0
+	var files []fileEdit
 	label := func() string {
 		noun := " rules"
 		if count == 1 {
 			noun = " rule"
 		}
-		where := " (" + scopes[0].journalLabel() + ")"
-		if len(scopes) > 1 {
-			where = " in " + strconv.Itoa(len(scopes)) + " files"
+		where := " (" + files[0].scope.journalLabel() + ")"
+		if len(files) > 1 {
+			where = " in " + strconv.Itoa(len(files)) + " files"
 		}
 		if p.To == nil {
 			return "Removed " + strconv.Itoa(count) + noun + where
@@ -87,15 +89,21 @@ func (s *Service) ChangeMany(ctx context.Context, p ChangeManyParams) (mutate.En
 		if err := tx.PrepareMutation(); err != nil {
 			return err
 		}
+		many := len(p.Files) > 1 || len(p.Files[0].Rules) > 1
+		for i, f := range p.Files {
+			if files, err = store.withMoves(files, scopes[i], f.Rules); err != nil {
+				return about(scopes[i], many, s.scrubbed(store, scopes[i], err))
+			}
+		}
 		tx.Name(label)
 		var ops []mutate.Op
-		for i, f := range p.Files {
-			op, err := store.moveRules(tx, scopes[i], p.To, f.Rules, &count)
+		for _, f := range files {
+			op, err := f.move(tx, p.To, many, &count)
 			if err == nil && op == nil {
 				err = coreerr.NewStatus(nothingToChangeMessage, coreerr.StatusConflict)
 			}
 			if err != nil {
-				return tx.AfterRollback(ops, s.scrubbed(store, scopes[i], err))
+				return tx.AfterRollback(ops, about(f.scope, many, s.scrubbed(store, f.scope, err)))
 			}
 			ops = append(ops, *op)
 		}
@@ -106,8 +114,16 @@ func (s *Service) ChangeMany(ctx context.Context, p ChangeManyParams) (mutate.En
 	return resultOf(entry), err
 }
 
-// moveRules edits one settings file for ChangeMany, inside its lock.
-func (s *Store) moveRules(tx *mutate.Tx, scope Scope, to *Verdict, moves []RuleMove, count *int) (*mutate.Op, error) {
+// fileEdit is one settings file with every rule picked from it.
+type fileEdit struct {
+	scope      Scope
+	file, real string
+	moves      []RuleMove
+}
+
+// withMoves adds the picked rules of a scope. Two scopes can be one file, through a link or a project found under two
+// paths; it is edited once, or the second edit would miss the rule the first one moved.
+func (s *Store) withMoves(files []fileEdit, scope Scope, moves []RuleMove) ([]fileEdit, error) {
 	file, err := s.File(scope)
 	if err != nil {
 		return nil, err
@@ -115,11 +131,40 @@ func (s *Store) moveRules(tx *mutate.Tx, scope Scope, to *Verdict, moves []RuleM
 	if err := requireInsideProject(file, scope); err != nil {
 		return nil, err
 	}
-	return tx.ApplyJSON(file, nil, func(doc *ojson.Document) (*ojson.Document, error) {
+	real := file
+	if path, err := filepath.EvalSymlinks(file); err == nil {
+		real = path
+	}
+	if i := slices.IndexFunc(files, func(f fileEdit) bool { return f.real == real }); i >= 0 {
+		files[i].moves = append(slices.Clone(files[i].moves), moves...)
+		return files, nil
+	}
+	return append(files, fileEdit{scope, file, real, moves}), nil
+}
+
+// about says which file a refusal of a batch is about: with several rules picked, the bare sentence leaves that open.
+func about(scope Scope, many bool, err error) error {
+	e, ok := coreerr.As(err)
+	if !ok || !many {
+		return err
+	}
+	where := "In the global file"
+	if scope.Kind != KindGlobal {
+		where = "In " + filepath.Base(scope.Dir) + " (" + string(scope.Kind) + ")"
+	}
+	return coreerr.NewStatus(where+": "+e.Message, e.Status)
+}
+
+// move edits the file for ChangeMany, inside its lock.
+func (f fileEdit) move(tx *mutate.Tx, to *Verdict, many bool, count *int) (*mutate.Op, error) {
+	return tx.ApplyJSON(f.file, nil, func(doc *ojson.Document) (*ojson.Document, error) {
 		var remove, add []VerdictRule
-		for _, m := range moves {
-			raw, err := resolveRule(m.Rule, m.From, doc, file)
+		for _, m := range f.moves {
+			raw, err := resolveRule(m.Rule, m.From, doc, f.file)
 			if err != nil {
+				if e, ok := coreerr.As(err); ok && many {
+					return nil, coreerr.NewStatus(MaskRule(m.Rule)+": "+e.Message, e.Status)
+				}
 				return nil, err
 			}
 			// Two moves may name one rule, raw and masked.
@@ -132,6 +177,6 @@ func (s *Store) moveRules(tx *mutate.Tx, scope Scope, to *Verdict, moves []RuleM
 		}
 		// Before the write, because the note of the change in progress carries the label.
 		*count += len(remove)
-		return editRules(doc, file, remove, add)
+		return editRules(doc, f.file, remove, add)
 	})
 }

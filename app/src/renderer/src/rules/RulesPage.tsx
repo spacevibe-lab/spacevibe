@@ -97,7 +97,7 @@ export function RulesPage({ start = null, loadout, home }: { start?: Selection |
     setRemovingMany(false)
     const own = [...new Set(rows.map((r) => r.file))]
     const about = own.length > 1 ? rowNames(own) : own[0].name.includes('/') ? short(own[0].path) : undefined
-    if (await loadout.write('rules.changeMany', { to, files: fileMoves(rows) }, about)) selection.clear()
+    if (await loadout.write('rules.changeMany', { to, files: fileMoves(rows) }, about)) selection.drop(rows)
   }
 
   // Closing the panel gives the focus back to the list it was opened from.
@@ -132,7 +132,7 @@ export function RulesPage({ start = null, loadout, home }: { start?: Selection |
       showAdd(false)
       setFilter({ kind: 'all' })
       setQuery('')
-      setSelected({ file: target.key, rule, verdict })
+      if (!selection.on) setSelected({ file: target.key, rule, verdict })
     })
   }
 
@@ -156,8 +156,8 @@ export function RulesPage({ start = null, loadout, home }: { start?: Selection |
     <>
       <PageHeader page="rules" />
       <div ref={content} className="@container relative flex min-h-0 flex-1">
-        <div className="min-w-0 flex-1 overflow-y-auto px-6 pt-6 pb-8">
-          <div className="mx-auto w-full max-w-260">
+        <div className="flex min-w-0 flex-1 flex-col overflow-y-auto px-6 pt-6 pb-8">
+          <div className="mx-auto flex w-full max-w-260 flex-[1_0_auto] flex-col">
             {!rules.snapshots ? (
               rules.error ? (
                 <Note title="Rules could not be read" text={rules.error} action={{ label: 'Try Again', run: () => void rules.reload() }} />
@@ -170,7 +170,7 @@ export function RulesPage({ start = null, loadout, home }: { start?: Selection |
                 {codexCard}
               </div>
             ) : (
-              <div className="flex flex-col gap-5">
+              <div className="flex flex-1 flex-col gap-5">
                 <div className="flex items-start justify-between gap-6">
                   {counts.all === 0 ? (
                     <Note

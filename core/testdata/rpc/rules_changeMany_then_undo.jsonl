@@ -9,7 +9,7 @@
 {"dir":"send","json":{"id":4,"jsonrpc":"2.0","method":"rules.changeMany","params":{"files":[{"dir":null,"rules":[{"from":"allow","rule":"Bash(sv-one)"},{"from":"allow","rule":"Bash(sv-two:*)"}],"scope":"global"}],"to":"allow"}}}
 {"dir":"recv","json":{"error":{"code":-32000,"data":{"message":"The rule already has that verdict.","status":400},"message":"The rule already has that verdict."},"id":4,"jsonrpc":"2.0"}}
 {"dir":"send","json":{"id":5,"jsonrpc":"2.0","method":"rules.changeMany","params":{"files":[{"dir":null,"rules":[{"from":"allow","rule":"Bash(sv-one)"},{"from":"deny","rule":"Bash(sv-two:*)"}],"scope":"global"}],"to":"ask"}}}
-{"dir":"recv","json":{"error":{"code":-32000,"data":{"message":"This rule has already changed. Refresh the list.","status":409},"message":"This rule has already changed. Refresh the list."},"id":5,"jsonrpc":"2.0"}}
+{"dir":"recv","json":{"error":{"code":-32000,"data":{"message":"In the global file: Bash(sv-two:*): This rule has already changed. Refresh the list.","status":409},"message":"In the global file: Bash(sv-two:*): This rule has already changed. Refresh the list."},"id":5,"jsonrpc":"2.0"}}
 {"dir":"send","json":{"id":6,"jsonrpc":"2.0","method":"rules.changeMany","params":{"files":[{"dir":null,"rules":[{"from":"allow","rule":"Bash(sv-one)"},{"from":"allow","rule":"Bash(sv-two:*)"}],"scope":"global"}],"to":"ask"}}}
 {"dir":"recv","json":{"id":6,"jsonrpc":"2.0","result":{"entry":{"at":"$TIME","count":1,"id":"$ENTRY_ID_1","label":"Changed 2 rules to ask (global)","undone":false}}}}
 {"dir":"send","json":{"id":7,"jsonrpc":"2.0","method":"journal.undo","params":{"id":"$ENTRY_ID_1"}}}

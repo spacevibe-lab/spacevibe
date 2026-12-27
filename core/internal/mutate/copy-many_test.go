@@ -129,3 +129,22 @@ func TestRemoveManyRefusesWhatWasNotShown(t *testing.T) {
 	must(Undo(r, res.Entry.ID))
 	wantSameTree(t, before, tree(t, h.root))
 }
+
+func TestCopyManyRefusesWhatOneCopyWould(t *testing.T) {
+	h, r := copyManyHome(t)
+	h.write(".codex/skills/uno/SKILL.md", skillMd("one", "the same name"))
+	before := tree(t, h.root)
+	_, err := CopyMany(r, []string{memberID(t, r, h.path(".codex/skills/one")), memberID(t, r, h.path(".codex/skills/uno"))}, "claude")
+	wantErr(t, err, coreerr.StatusConflict)
+	wantSameTree(t, before, tree(t, h.root))
+}
+
+// A project's hook copied into the global file would run in every project.
+func TestCopyManyRefusesAHookOfTheTargetItself(t *testing.T) {
+	h := newCopy(t)
+	h.write("work/spacevibe-bench/.claude/settings.json", `{"hooks":{"Stop":[{"hooks":[{"type":"command","command":"echo project"}]}]}}`)
+	before := h.tree()
+	_, err := CopyMany(h.r, []string{hookID(t, h.r, inventory.Claude, "echo project")}, "claude")
+	wantErr(t, err, coreerr.StatusConflict)
+	wantSameTree(t, before, h.tree())
+}

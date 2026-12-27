@@ -16,7 +16,8 @@ export interface AddChoice {
   agent: RegistryAgent
   ids: string[]
   rows: { name: string }[]
-  drops: boolean
+  drops: string | null // examples of the fields
+  note?: string // why it can be given none
   also: string[]
 }
 
@@ -27,7 +28,8 @@ export function addChoices(picked: ItemRow[], agents: RegistryAgent[]): AddChoic
       agent,
       ids: slots.map(({ row }) => row.writeId!),
       rows: slots.map(({ row }) => row),
-      drops: slots.some(({ slot }) => slot.copyDrops !== null),
+      drops: slots.find(({ slot }) => slot.copyDrops)?.slot.copyDrops ?? null,
+      note: picked.every((row) => row.slots.some((s) => s.agent.id === agent.id && holds(s))) ? 'Already has them' : 'None of them can be added',
       also: [...new Set(slots.flatMap(({ slot }) => slot.alsoReads))],
     }
   })
@@ -49,7 +51,8 @@ export function planBatch(picked: ItemRow[], copies: Copies, agentIds: string[],
   for (const row of picked) {
     const asked = row.slots.filter((s) => holds(s) && agentIds.includes(s.agent.id)).map((s) => s.agent.id)
     if (asked.length === 0) {
-      stays.push({ row, why: `not in ${names.format(agentIds.map(agentName))}` })
+      const unread = row.slots.filter((s) => s.state === 'unknown' && agentIds.includes(s.agent.id)).map((s) => agentName(s.agent.id))
+      stays.push({ row, why: unread.length > 0 ? `some files of ${names.format(unread)} could not be read` : `not in ${names.format(agentIds.map(agentName))}` })
       continue
     }
     const plan = planRemoval(row, copies, asked)
@@ -73,6 +76,6 @@ export function planBatch(picked: ItemRow[], copies: Copies, agentIds: string[],
       const { id, name } = plan.going.find((m) => m.key === row.key)!
       return { id, name, stillHave: plan.stillHave }
     }),
-    nowhere: going.filter(({ plan }) => plan.stillHave.length === 0 && plan.unsure.length === 0).length,
+    nowhere: going.filter(({ row, plan }) => plan.stillHave.length === 0 && plan.unsure.length === 0 && !row.slots.some((s) => s.state === 'unknown')).length,
   }
 }

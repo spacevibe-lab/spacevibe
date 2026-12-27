@@ -15,7 +15,7 @@ export const ROW = `group/row ${BASE}`
 // The same row while rows are being picked: a tick says which are, so only the row the keys are on has a frame, and no
 // logo offers a click of its own.
 export const pickRow = (cursor: boolean) =>
-  cn(BASE, 'scroll-mb-20 select-none aria-disabled:hover:bg-transparent aria-selected:ring-0 group-focus-visible/listbox:aria-selected:ring-0', cursor && 'group-focus-visible/listbox:ring-2 group-focus-visible/listbox:ring-ring group-focus-visible/listbox:aria-selected:ring-2')
+  cn(BASE, 'scroll-mb-20 select-none hover:bg-card/50 aria-selected:hover:bg-card aria-disabled:hover:bg-transparent aria-selected:ring-0 group-focus-visible/listbox:aria-selected:ring-0', cursor && 'group-focus-visible/listbox:ring-2 group-focus-visible/listbox:ring-ring group-focus-visible/listbox:aria-selected:ring-2')
 
 export const COLUMN = { sessions: 'w-20 shrink-0', used: 'hidden w-24 shrink-0 @[520px]/list:block' }
 // The name of a group of rows: one size above the names under it, so that it never reads as one of them.

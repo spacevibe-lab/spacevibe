@@ -33,9 +33,11 @@ export function RemoveRulesDialog({ rows, busy, short, onClose, onRemove }: {
   const some = (n: number) => (n === rows.length ? them : `${n} of them`)
   const masked = rows.filter((r) => r.masked).length
   const invalid = rows.filter((r) => !r.masked && !r.valid).length
-  const after = masked
-    ? `After that, you need the hidden value to write ${some(masked)} again. Winch keeps a copy of the old ${files.length > 1 ? 'files' : 'file'}, with that value, for up to 30 days.`
-    : invalid ? `After that, you can write ${some(invalid)} again only in the file itself.` : `After that, you can write ${them} again with Add Rule.`
+  const after = [
+    masked > 0 && `After that, you need the hidden value to write ${some(masked)} again. Winch keeps a copy of the old ${files.length > 1 ? 'files' : 'file'}, with that value, for up to 30 days.`,
+    invalid > 0 && `After that, you can write ${some(invalid)} again only in the file itself.`,
+    masked + invalid === 0 && `After that, you can write ${them} again with Add Rule.`,
+  ].filter(Boolean).join(' ')
   return (
     <AlertDialog open onOpenChange={(open) => !open && onClose()}>
       <AlertDialogContent>

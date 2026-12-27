@@ -128,7 +128,7 @@ export function ItemPage({ kind, start, loadout, now, home }: { kind: ItemKind; 
   }
   const removeMany = async ({ ids, expect, going }: BatchRemoval) => {
     setRemovingMany(false)
-    if (await loadout.write('loadout.removeMany', { ids, expect }, rowNames(going.map((g) => g.row)))) selection.clear()
+    if (await loadout.write('loadout.removeMany', { ids, expect }, rowNames(going.map((g) => g.row)))) selection.drop(going.map((g) => g.row))
   }
   const toggle = (r: ItemRow, { agent, toggle }: Slot) => {
     if (toggle.does === 'copy') void loadout.write('loadout.copyTo', { id: r.writeId, targets: [agent.id] })
@@ -140,8 +140,8 @@ export function ItemPage({ kind, start, loadout, now, home }: { kind: ItemKind; 
     <>
       <PageHeader page={words.page} />
       <div className="@container relative flex min-h-0 flex-1">
-        <div className="min-w-0 flex-1 overflow-y-auto px-6 pt-6 pb-8">
-          <div className="mx-auto w-full max-w-260">
+        <div className="flex min-w-0 flex-1 flex-col overflow-y-auto px-6 pt-6 pb-8">
+          <div className="mx-auto flex w-full max-w-260 flex-[1_0_auto] flex-col">
             {!loadout.rows ? (
               loadout.loadError ? (
                 <Note title={`${words.column}s could not be read`} text={loadout.loadError} action={{ label: 'Try Again', run: () => void loadout.reload() }} />
@@ -149,7 +149,7 @@ export function ItemPage({ kind, start, loadout, now, home }: { kind: ItemKind; 
                 <Note title={`Reading ${words.many}…`} />
               )
             ) : (
-              <div className="flex flex-col gap-5">
+              <div className="flex flex-1 flex-col gap-5">
                 {all.length === 0 ? (
                   problems.length > 0 ? <Note title={`No ${words.many} found`} /> : <Note title={`No ${words.many} yet`} text={words.empty} />
                 ) : (
@@ -223,7 +223,7 @@ export function ItemPage({ kind, start, loadout, now, home }: { kind: ItemKind; 
                             choices={adds}
                             all={selection.rows.length}
                             busy={loadout.busy}
-                            onAdd={async (to) => (await loadout.write('loadout.copyMany', { ids: to.ids, to: to.agent.id }, rowNames(to.rows))) && selection.clear()}
+                            onAdd={async (to) => (await loadout.write('loadout.copyMany', { ids: to.ids, to: to.agent.id }, rowNames(to.rows))) && selection.drop(selection.rows.filter((r) => to.ids.includes(r.writeId!)))}
                           />
                         )}
                         <RemoveButton count={removable.length} all={selection.rows.length} busy={loadout.busy} onClick={() => setRemovingMany(true)} />
@@ -252,7 +252,7 @@ export function ItemPage({ kind, start, loadout, now, home }: { kind: ItemKind; 
             />
           </>
         )}
-        {askMany && <RemoveManyDialog rows={removable} copies={copies} words={words} busy={loadout.busy} short={short} onClose={() => setRemovingMany(false)} onRemove={(batch) => void removeMany(batch)} />}
+        {askMany && <RemoveManyDialog rows={selection.rows} copies={copies} words={words} busy={loadout.busy} short={short} onClose={() => setRemovingMany(false)} onRemove={(batch) => void removeMany(batch)} />}
         {dialogRow && (
           <RemoveDialog
             row={dialogRow}

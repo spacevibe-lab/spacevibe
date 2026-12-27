@@ -184,6 +184,10 @@ func requireHookCopy(all []inventory.Hook, hook inventory.Hook, target usage.CLI
 	if err := need(slices.Contains(events(target), hook.Event), label(target)+" has no "+hook.Event+" event."); err != nil {
 		return err
 	}
+	// A plugin's or a project's hook of the target itself: a copy would run it twice, or in every project.
+	if hook.CLI == target {
+		return fail(label(target)+" already has this hook.", coreerr.StatusConflict)
+	}
 	for _, h := range all {
 		if h.CLI == target && h.Removable && h.Hash == hook.Hash && deref(h.Matcher) == deref(hook.Matcher) {
 			return fail(label(target)+" already has this hook.", coreerr.StatusConflict)

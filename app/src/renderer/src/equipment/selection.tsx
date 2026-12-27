@@ -20,6 +20,8 @@ export interface Selection<R> {
   start: () => void
   stop: () => void
   clear: () => void
+  drop: (rows: R[]) => void // unticks the rows a write took; the others stay ticked
+  any: boolean // the page shows a row that can be ticked
   onClick: (row: R, e: MouseEvent) => void
   onKeyDown: (e: KeyboardEvent<HTMLElement>) => void
 }
@@ -71,6 +73,8 @@ export function useSelection<R extends { key: string }>(shown: R[], all: R[], ca
     },
     stop,
     clear: () => setTicked(new Set()),
+    drop: (rows) => set(rows.map((r) => r.key), false),
+    any: pickable.length > 0,
     onClick: (row, e) => {
       setAt(row.key)
       const start = shown.findIndex((r) => r.key === from.current)
@@ -130,13 +134,19 @@ export function SelectionBar<R>({ selection, noun, children }: { selection: Sele
     selection.stop()
     document.querySelector<HTMLElement>('[data-select]')?.focus()
   }
+  // Clear goes away too: on to the list, where the next tick is set.
+  const clear = () => {
+    selection.clear()
+    const to = document.querySelector<HTMLElement>('main [role="listbox"]') ?? document.querySelector<HTMLElement>('[data-select]')
+    to?.focus({ preventScroll: true })
+  }
   return (
-    <section aria-label="Selection" className="sticky -bottom-4 z-10 -mb-4 flex min-h-12 flex-wrap items-center gap-2 rounded-xl border bg-float px-3 py-2 shadow-2xl backdrop-blur-md">
+    <section aria-label="Selection" className="sticky -bottom-4 z-10 mt-auto -mb-4 flex min-h-12 flex-wrap items-center gap-2 rounded-xl border bg-float px-3 py-2 shadow-2xl backdrop-blur-md">
       <p className="flex min-w-0 flex-1 items-center gap-2 whitespace-nowrap tabular-nums" role="status">
-        {rows.length > 0 ? `${rows.length} selected` : <span className="text-muted-foreground">Click a {noun} to select it</span>}
+        {rows.length > 0 ? `${rows.length} selected` : <span className="text-muted-foreground">{selection.any ? `Click a ${noun} to select it` : `No ${noun} here to select`}</span>}
         {hidden > 0 && <span className="truncate text-muted-foreground">{hidden} more hidden by the filter</span>}
       </p>
-      {rows.length + hidden > 0 && <Button variant="ghost" onClick={selection.clear}>Clear</Button>}
+      {rows.length + hidden > 0 && <Button variant="ghost" onClick={clear}>Clear</Button>}
       {children}
       <Button variant="ghost" onClick={done}>Done</Button>
     </section>
@@ -148,14 +158,16 @@ const list = new Intl.ListFormat('en', { type: 'conjunction' })
 // "3 of 5" where some of the ticked rows cannot take part.
 export const ofTicked = (n: number, all: number) => (n === all ? String(n) : `${n} of ${all}`)
 
-const noteOf = ({ also, drops }: AddChoice) => [also.length > 0 && `${list.format(also)} ${also.length === 1 ? 'reads' : 'read'} it too`, drops && 'some fields are dropped'].filter(Boolean).join(' · ')
+const noteOf = ({ ids, also, drops, note }: AddChoice) =>
+  ids.length === 0 ? note : [also.length > 0 && `${list.format(also)} ${also.length === 1 ? 'reads' : 'read'} it too`, drops && `Drops some fields, such as ${drops}`].filter(Boolean).join(' · ')
 
-// Gives the ticked rows to an agent at once, as the "+" on a logo does. One button where only one agent can be given any.
+// Gives the ticked rows to an agent at once, as the "+" on a logo does. One button where there is one agent and nothing to say
+// about it; the menu opens also when nothing can be added, because it says why.
 export function AddMenu({ choices, all, busy, onAdd }: { choices: AddChoice[]; all: number; busy: boolean; onAdd: (choice: AddChoice) => void }) {
-  if (choices.length === 1) {
+  if (choices.length === 1 && (all === 0 || !noteOf(choices[0]))) {
     const [only] = choices
     return (
-      <Button variant="outline" title={noteOf(only) || undefined} disabled={busy || only.ids.length === 0} onClick={(e) => e.detail < 2 && onAdd(only)}>
+      <Button variant="outline" focusableWhenDisabled disabled={busy || only.ids.length === 0} onClick={(e) => e.detail < 2 && onAdd(only)}>
         <Plus className="size-3.5" strokeWidth={1.75} />
         {['Add', only.ids.length > 0 && only.ids.length < all && ofTicked(only.ids.length, all), 'to', only.agent.name].filter(Boolean).join(' ')}
       </Button>
@@ -163,7 +175,7 @@ export function AddMenu({ choices, all, busy, onAdd }: { choices: AddChoice[]; a
   }
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger render={<Button variant="outline" disabled={busy || choices.every((c) => c.ids.length === 0)}><Plus className="size-3.5" strokeWidth={1.75} />Add to…</Button>} />
+      <DropdownMenuTrigger render={<Button variant="outline" focusableWhenDisabled disabled={busy || all === 0}><Plus className="size-3.5" strokeWidth={1.75} />Add to…</Button>} />
       <DropdownMenuContent align="end" side="top" className="w-auto min-w-52">
         {choices.map((choice) => {
           const { agent, ids } = choice
@@ -175,7 +187,7 @@ export function AddMenu({ choices, all, busy, onAdd }: { choices: AddChoice[]; a
                 {agent.name}
                 {note && <span className="text-xs text-muted-foreground">{note}</span>}
               </span>
-              <span className="ml-auto pl-4 text-muted-foreground tabular-nums">{ofTicked(ids.length, all)}</span>
+              {ids.length > 0 && <span className="ml-auto pl-4 text-muted-foreground tabular-nums">{ofTicked(ids.length, all)}</span>}
             </DropdownMenuItem>
           )
         })}
@@ -186,7 +198,7 @@ export function AddMenu({ choices, all, busy, onAdd }: { choices: AddChoice[]; a
 
 export function RemoveButton({ count, all, busy, onClick }: { count: number; all: number; busy: boolean; onClick: () => void }) {
   return (
-    <Button variant="outline" disabled={busy || count === 0} onClick={onClick}>
+    <Button variant="outline" focusableWhenDisabled disabled={busy || count === 0} onClick={onClick}>
       <Trash2 className="size-3.5" strokeWidth={1.75} />
       Remove{count > 0 && count < all ? ` ${ofTicked(count, all)}` : ''}…
     </Button>

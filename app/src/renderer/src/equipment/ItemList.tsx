@@ -76,7 +76,7 @@ export function ItemList({ words, groups, sizes, selected, selection, sort, now,
         <span className={COLUMN.used}>
           <SortHeader label="Last used" to={{ by: 'lastUsed', dir: 'desc' }} sort={sort} onSort={onSort} />
         </span>
-        {!picking && <span className={cn(ACTIONS, 'w-14')} />}
+        <span className={cn(ACTIONS, 'w-14')} />
       </div>
       <div
         ref={listRef}
@@ -127,7 +127,7 @@ export function ItemList({ words, groups, sizes, selected, selection, sort, now,
                   </span>
                   <SessionsCell row={row} />
                   <LastUsedCell used={used} verb="used" now={now} />
-                  {!picking && (
+                  {picking ? <span className={cn(ACTIONS, 'w-14')} /> : (
                     <span className={cn(ACTIONS, 'w-14', ROW_ACTIONS)}>
                       {canRemove(row) && <RowAction label={`Remove ${row.name}…`} hint="Remove…" icon={<Trash2 />} busy={busy} onClick={() => onRemove(row)} />}
                       <ChevronRight className="size-3.5" strokeWidth={1.75} aria-hidden />

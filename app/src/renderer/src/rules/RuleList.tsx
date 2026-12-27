@@ -32,7 +32,8 @@ export function RuleList({ sections, selectedRow, selectedFile, selection, busy,
   const indexOf = new Map(rows.map((row, i) => [row.key, i]))
 
   useEffect(() => {
-    box.current?.querySelector('[aria-selected="true"], [data-current="true"]')?.scrollIntoView({ block: 'nearest' })
+    // While rows are picked, `aria-selected` says ticked, not open.
+    box.current?.querySelector(picking ? '[data-current="true"]' : '[aria-selected="true"], [data-current="true"]')?.scrollIntoView({ block: 'nearest' })
   }, [selectedRow, selectedFile])
 
   // Each file's rules are a listbox of their own; the arrow keys walk on into the next file.
@@ -58,7 +59,7 @@ export function RuleList({ sections, selectedRow, selectedFile, selection, busy,
           <span className={VERDICT}>Verdict</span>
           <span className="min-w-0 flex-1">Rule</span>
           <span className={COVERS}>Covers</span>
-          {!picking && <span className={cn(ACTIONS, 'w-22')} />}
+          <span className={cn(ACTIONS, 'w-22')} />
         </div>
       )}
       <div className="flex flex-col gap-6 pt-4">
@@ -121,7 +122,7 @@ export function RuleList({ sections, selectedRow, selectedFile, selection, busy,
                         {row.covers[0]}
                         {row.covers.length > 1 && ` +${row.covers.length - 1}`}
                       </span>
-                      {!picking && (
+                      {picking ? <span className={cn(ACTIONS, 'w-22')} /> : (
                         <span className={cn(ACTIONS, 'w-22', ROW_ACTIONS)}>
                           {row.verdict === 'allow' && <RowAction label="Change to Ask" hint="Change to Ask" icon={<MessageCircleQuestionMark />} busy={busy} onClick={() => onAsk(row)} />}
                           <RowAction label={`Remove ${row.rule}…`} hint="Remove…" icon={<Trash2 />} busy={busy} onClick={() => onRemove(row)} />

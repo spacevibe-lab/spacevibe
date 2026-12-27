@@ -93,7 +93,7 @@ export function HookList({ rows, selected, selection, now, busy, short, onSelect
           Problems<span className="hidden @[880px]/list:inline">, 7 days</span>
         </span>
         <span className={COLUMN.used}>Last run</span>
-        {!picking && <span className={ACTIONS} />}
+        <span className={ACTIONS} />
       </div>
       <div
         ref={listRef}
@@ -152,7 +152,7 @@ export function HookList({ rows, selected, selection, now, busy, short, onSelect
                   </span>
                   <ProblemsCell row={row} short={short} />
                   <LastUsedCell used={lastRun(row, now)} verb="ran" now={now} />
-                  {!picking && (
+                  {picking ? <span className={ACTIONS} /> : (
                     <span className={cn(ACTIONS, ROW_ACTIONS)}>
                       {canRemoveHook(row) && <RowAction label={`Remove ${row.name}…`} hint="Remove…" icon={<Trash2 />} busy={busy} onClick={() => onRemove(row)} />}
                       <ChevronRight className="size-3.5" strokeWidth={1.75} aria-hidden />

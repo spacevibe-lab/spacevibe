@@ -79,8 +79,8 @@ func TestChangeManyIsAllOrNothing(t *testing.T) {
 		{"that verdict already", ChangeManyParams{To: verdict(Allow), Files: []FileMoves{global}}, 400, alreadyThatVerdictText},
 		{"bad verdict", ChangeManyParams{To: verdict("maybe"), Files: []FileMoves{global}}, 400, "The to verdict must be allow, ask or deny."},
 		// The first file is written by then, and has to be put back.
-		{"a rule of the second is gone", ChangeManyParams{To: verdict(Ask), Files: []FileMoves{global, {Scope: KindLocal, Dir: dirPtr(proj), Rules: []RuleMove{{"Read", Allow}}}}}, 409, ruleChangedMessage},
-		{"the second is not known", ChangeManyParams{Files: []FileMoves{global, {Scope: KindProject, Dir: dirPtr(sb.path("nowhere")), Rules: []RuleMove{{"Read", Allow}}}}}, 404, unknownProjectMessage},
+		{"a rule of the second is gone", ChangeManyParams{To: verdict(Ask), Files: []FileMoves{global, {Scope: KindLocal, Dir: dirPtr(proj), Rules: []RuleMove{{"Read", Allow}}}}}, 409, "In proj (local): Read: " + ruleChangedMessage},
+		{"the second is not known", ChangeManyParams{Files: []FileMoves{global, {Scope: KindProject, Dir: dirPtr(sb.path("nowhere")), Rules: []RuleMove{{"Read", Allow}}}}}, 404, "In nowhere (project): " + unknownProjectMessage},
 	} {
 		_, err := s.ChangeMany(context.Background(), c.params)
 		if msg := wantErr(t, err, c.status); msg != c.says {
@@ -123,5 +123,28 @@ func TestUndoOfChangeManyRefusesWhole(t *testing.T) {
 	wantErr(t, err, 409)
 	if !bytes.Equal(sb.bytes(sb.path("proj/.claude/settings.local.json")), after) {
 		t.Fatal("a refused Undo put one file back")
+	}
+}
+
+// Two scopes that are one file: it is edited once, and counted once.
+func TestChangeManyWithTwoScopesOfOneFile(t *testing.T) {
+	sb, s, proj := manyHome(t)
+	shared := sb.path("proj/.claude/settings.json")
+	sb.write("proj/.claude/settings.json", manyGlobal)
+	if err := os.Remove(sb.settings()); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(shared, sb.settings()); err != nil {
+		t.Fatal(err)
+	}
+	res, err := s.ChangeMany(context.Background(), ChangeManyParams{Files: []FileMoves{
+		{Scope: KindGlobal, Rules: []RuleMove{{"Read", Allow}}},
+		{Scope: KindProject, Dir: dirPtr(proj), Rules: []RuleMove{{"Read", Allow}}},
+	}})
+	if err != nil || res.Entry.Label != "Removed 1 rule (global)" || res.Entry.Count != 1 {
+		t.Fatalf("%+v %v", res, err)
+	}
+	if _, err := mutate.Undo(sb.r, res.Entry.ID); err != nil || string(sb.bytes(shared)) != manyGlobal {
+		t.Fatalf("not undone: %v", err)
 	}
 }

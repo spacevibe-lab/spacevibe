@@ -67,7 +67,8 @@ func (tx *Tx) copyMany(ids []string, to string) (CopyToResult, error) {
 			return CopyToResult{}, err
 		}
 		// The folder of the target does not show what the picks before this one will put there.
-		if slices.ContainsFunc(plans, func(p createPlan) bool { return p.path == own[0].path }) {
+		if slices.ContainsFunc(plans, func(p createPlan) bool { return p.path == own[0].path }) ||
+			slices.ContainsFunc(items, func(other inventory.Item) bool { return other.Key() == item.Key() }) {
 			return CopyToResult{}, fail("Two of the picked items would both be named "+name+" in "+label(target)+", so nothing was copied.", coreerr.StatusConflict)
 		}
 		items = append(items, item)

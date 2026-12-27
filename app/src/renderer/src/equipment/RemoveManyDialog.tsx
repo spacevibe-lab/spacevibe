@@ -17,6 +17,24 @@ import type { KindWords } from './kind-words'
 
 const list = new Intl.ListFormat('en', { type: 'conjunction' })
 
+// The picked rows a removal leaves alone, by the reason.
+export function StaysList({ stays }: { stays: { row: { name: string }; why: string }[] }) {
+  if (stays.length === 0) return null
+  return (
+    <div className="flex flex-col gap-2 text-xs text-muted-foreground">
+      <span id="rows-that-stay">Not removed ({stays.length})</span>
+      <ul className="rounded-lg border" aria-labelledby="rows-that-stay">
+        {[...Map.groupBy(stays, (s) => s.why)].map(([reason, own]) => (
+          <li key={reason} className="flex flex-col gap-0.5 border-b px-3 py-2 wrap-anywhere last:border-b-0">
+            <span className="text-sm text-foreground">{rowNames(own.map((s) => s.row))}</span>
+            <span>{reason[0].toUpperCase() + reason.slice(1)}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  )
+}
+
 // Asks which agents lose the picked rows, and lists every path that goes and every row that stays. With more than one agent
 // nothing is ticked at first, as for one row (RD-R11).
 export function RemoveManyDialog({ rows, copies, words, busy, short, onClose, onRemove }: {
@@ -39,9 +57,8 @@ export function RemoveManyDialog({ rows, copies, words, busy, short, onClose, on
   const chosen = asked.length > 0
   const said = (n: number) => `${n} ${n === 1 ? words.one : words.many}`
   const them = going.length === 1 ? 'it' : 'them'
-  const loses = asked.filter((id) => going.some(({ plan }) => plan.agents.includes(id)))
   const unsure = [...new Set(going.flatMap(({ plan }) => plan.unsure))]
-  const why = [...Map.groupBy(stays, (s) => s.why)]
+  const loses = asked.filter((id) => !unsure.includes(id) && going.some(({ plan }) => plan.agents.includes(id)))
 
   return (
     <AlertDialog open onOpenChange={(open) => !open && onClose()}>
@@ -52,7 +69,7 @@ export function RemoveManyDialog({ rows, copies, words, busy, short, onClose, on
             {!chosen && 'Choose where to remove them from. '}
             {loses.length > 0 && `${list.format(loses.map(nameOf))} will no longer have ${them}. `}
             {nowhere > 0 && `${nowhere === going.length ? (nowhere === 1 ? 'It is' : 'They are') : `${nowhere} of them ${nowhere === 1 ? 'is' : 'are'}`} then in no agent. `}
-            {unsure.length > 0 && `${list.format(unsure.map(nameOf))} may still have some, because some of ${unsure.length === 1 ? 'its' : 'their'} files could not be read. `}
+            {unsure.length > 0 && `${list.format(unsure.map(nameOf))} may still have ${them}, because some of ${unsure.length === 1 ? 'its' : 'their'} files could not be read. `}
             {UNDO_TEXT}.
           </AlertDialogDescription>
         </AlertDialogHeader>
@@ -62,7 +79,7 @@ export function RemoveManyDialog({ rows, copies, words, busy, short, onClose, on
               <label key={agent.id} className="flex items-center gap-2">
                 <Checkbox checked={asked.includes(agent.id)} onCheckedChange={(on) => setTicked(on ? [...asked, agent.id] : asked.filter((id) => id !== agent.id))} />
                 {agent.name}
-                <span className="text-muted-foreground tabular-nums">{count}</span>
+                <span className="text-muted-foreground tabular-nums">has {count}</span>
               </label>
             ))}
           </div>
@@ -71,7 +88,7 @@ export function RemoveManyDialog({ rows, copies, words, busy, short, onClose, on
           <div className="scroll-fade-b flex max-h-[40vh] min-w-0 flex-col gap-3 overflow-y-auto text-xs text-muted-foreground">
             {going.length > 0 && (
               <div className="flex flex-col gap-2">
-                <span id="rows-to-remove">Removes ({going.length})</span>
+                <span id="rows-to-remove">{words.column}s to remove ({going.length})</span>
                 <ul className="rounded-lg border" aria-labelledby="rows-to-remove">
                   {going.map(({ row, plan }) => (
                     <li key={row.key} className="flex flex-col gap-0.5 border-b px-3 py-2 wrap-anywhere last:border-b-0">
@@ -84,19 +101,7 @@ export function RemoveManyDialog({ rows, copies, words, busy, short, onClose, on
                 </ul>
               </div>
             )}
-            {stays.length > 0 && (
-              <div className="flex flex-col gap-2">
-                <span id="rows-that-stay">Stays as it is ({stays.length})</span>
-                <ul className="rounded-lg border" aria-labelledby="rows-that-stay">
-                  {why.map(([reason, own]) => (
-                    <li key={reason} className="flex flex-col gap-0.5 border-b px-3 py-2 wrap-anywhere last:border-b-0">
-                      <span className="text-sm text-foreground">{rowNames(own.map((s) => s.row))}</span>
-                      <span>{reason[0].toUpperCase() + reason.slice(1)}</span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            )}
+            <StaysList stays={stays} />
           </div>
         )}
         <AlertDialogFooter>
