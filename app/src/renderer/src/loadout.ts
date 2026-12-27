@@ -47,7 +47,7 @@ export interface Loadout extends LoadoutState {
   write(method: CoreMethod, params: Record<string, unknown>, about?: string, read?: ReadResult): Promise<boolean>
   undo(entry: JournalEntryRef): Promise<void>
   // The newest change made since the window opened that is not undone, for ⌘Z. Null while a write or an Undo runs, because
-  // the newest is then not known, and after a write that may or may not have happened; Settings lists that one.
+  // the newest is then not known, and after a write that may or may not have happened; Settings lists what did.
   latest: JournalEntryRef | null
 }
 
