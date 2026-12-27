@@ -5,16 +5,6 @@ import { toast } from 'sonner'
 import type { LoginItem } from '@shared/login-item'
 import type { AppIdentity } from '@shared/methods'
 import { PageHeader } from '@/components/page-header'
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
 import { Switch } from '@/components/ui/switch'
 import { Short } from '../equipment/cells'
@@ -23,6 +13,7 @@ import { longSpan } from '../activity/activity-rows'
 import type { Loadout } from '../loadout'
 import { copyText } from './copy-text'
 import { changeRows, readingAge, removeCommand, type ChangeKind, type ChangeRow } from './settings-rows'
+import { UndoDialog } from './UndoDialog'
 import { useLoginItem, type LoginItemState } from './use-login-item'
 import { useSettings } from './use-settings'
 
@@ -134,36 +125,6 @@ function Change({ row, now, busy, onUndo }: { row: ChangeRow; now: Date; busy: b
         </span>
       )}
     </li>
-  )
-}
-
-// The core does not check an added skill, subagent or hook for later edits: its Undo takes the item away as it is now, edits and all, also when
-// no other agent has it any more. In a toast that is seconds old; here the change can be weeks old, so it asks.
-function UndoDialog({ row, onClose, onUndo }: { row: ChangeRow; onClose: () => void; onUndo: () => void }) {
-  return (
-    <AlertDialog open onOpenChange={(open) => !open && onClose()}>
-      <AlertDialogContent>
-        <AlertDialogHeader className="min-w-0">
-          <AlertDialogTitle>Undo this change?</AlertDialogTitle>
-          <AlertDialogDescription className="wrap-anywhere">
-            {row.text}, {row.age} ago. Undo takes away what was added as it is now, with every edit made since, even if no other agent has it.
-          </AlertDialogDescription>
-        </AlertDialogHeader>
-        <AlertDialogFooter>
-          <AlertDialogCancel size="lg">Cancel</AlertDialogCancel>
-          <AlertDialogAction
-            size="lg"
-            onClick={(e) => {
-              if (e.detail > 1) return
-              onClose()
-              onUndo()
-            }}
-          >
-            Undo
-          </AlertDialogAction>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
   )
 }
 

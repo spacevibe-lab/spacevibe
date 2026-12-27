@@ -41,6 +41,9 @@ export interface Loadout extends LoadoutState {
   // the whole toast of a write the journal does not hold, so it has no Undo.
   write(method: CoreMethod, params: Record<string, unknown>, about?: string, read?: ReadResult): Promise<boolean>
   undo(entry: JournalEntryRef): Promise<void>
+  // The newest change made since the window opened that is not undone, for ⌘Z. Null while a write or an Undo runs, because
+  // the newest is then not known.
+  latest: JournalEntryRef | null
 }
 
 const EMPTY: LoadoutState = { registry: [], off: [], offProblem: null, found: [], foundProblems: [], rows: null, usage: null, scannedAt: null, scanning: false, loadError: null, scanError: null, moves: 0 }
@@ -71,6 +74,7 @@ async function isUndone(id: string): Promise<boolean> {
 export function useLoadout(): Loadout {
   const [state, setState] = useState(EMPTY)
   const [busy, setBusy] = useState(false)
+  const [made, setMade] = useState<JournalEntryRef[]>([]) // what this window wrote and did not undo, oldest first
   const writing = useRef(false)
   const last = useRef<Promise<unknown>>(Promise.resolve())
   const undone = useRef(new Set<string>())
@@ -182,6 +186,7 @@ export function useLoadout(): Loadout {
         const offer = offers.current.get(entry.id)
         if (offer !== undefined) toast.dismiss(offer)
         offers.current.delete(entry.id)
+        setMade((all) => all.filter((e) => e.id !== entry.id))
         toast(`Undone: ${entry.label}`, { description: about })
       })
       if (refused !== null) undone.current.delete(entry.id) // it can still be undone once the cause is gone
@@ -215,7 +220,7 @@ export function useLoadout(): Loadout {
   const undo = useCallback(
     async (entry: JournalEntryRef) => {
       const refused = await reverse(entry)
-      if (refused !== null) toast.error(`Not undone: ${entry.label}`, { description: refused })
+      if (refused !== null) toast.error(`Not undone: ${entry.label}`, { id: `refused:${entry.id}`, description: refused })
     },
     [reverse],
   )
@@ -235,6 +240,7 @@ export function useLoadout(): Loadout {
         }
         if (!entry) throw { message: 'Nothing to change: the file already holds that.' }
         const label = coreText(entry.label)
+        setMade((all) => [...all, { ...entry, label }])
         offerUndo({ ...entry, label }, label, said?.about ?? about, undefined, said?.partial)
       })
     },
@@ -246,5 +252,6 @@ export function useLoadout(): Loadout {
   const roots = rows?.roots
   const usage = useMemo(() => scanned && usageWithout(scanned, idsOf(off), roots ?? {}), [scanned, off, roots])
 
-  return { ...state, usage, busy, reload, rescan, write, undo }
+  const latest = busy ? null : (made.at(-1) ?? null)
+  return { ...state, usage, busy, reload, rescan, write, undo, latest }
 }
