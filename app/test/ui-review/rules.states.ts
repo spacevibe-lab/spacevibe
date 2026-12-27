@@ -127,6 +127,16 @@ export const rulesStates: PageStates = {
       },
     },
     {
+      name: 'picked',
+      about: 'every whole-tool rule ticked, the Change to menu open',
+      go: async (page) => {
+        await page.getByRole('group', { name: 'Summary' }).getByRole('button', { name: /^Whole tool/ }).click()
+        await page.getByRole('button', { name: 'Select', exact: true }).click()
+        await page.getByRole('checkbox', { name: 'Select every rule shown' }).click()
+        await page.getByRole('button', { name: 'Change to…' }).click()
+      },
+    },
+    {
       name: 'empty',
       about: 'no file has a rule, and Codex has no config.toml settings',
       home: (home) => {

@@ -171,6 +171,10 @@ Many items were written for the SwiftUI shell, which was deleted on 2026-12-12 (
   - The `Sessions ▾` head looks sortable and does nothing. → Make `Sessions`, `Last ran` and `Name` sort on click. Shipped with the Electron page ([#22](https://github.com/spacevibe-lab/winch/pull/22)): Name, Agents (sessions) and Last used sort on a click.
 - [ ] **BL-SKILLS-13** Hide read-only rows under `Never ran` · `P3` `feature` · from BL13
   - Read-only plugin and project rows stand in a group of their own at the end, but still count and show under `Never ran`, and the Where menu cannot be combined with that figure. → Add an optional toggle that hides them.
+- [x] **BL-SKILLS-14** Add or remove several rows at once · `P2` `M` `feature` · from the audit of 2026-12-25
+  - 52 skills that never ran took over 100 clicks to remove. → Select on Skills, Subagents and Hooks: one write, one Undo ([selection.tsx](../app/src/renderer/src/equipment/selection.tsx)).
+- [ ] **BL-SKILLS-15** Add or remove several MCP servers at once · `P3` `feature` · from BL-SKILLS-14
+  - MCP servers have no Select: their writes (`mcp.copy`, `mcp.remove`) take one server each and edit `~/.claude.json` and `config.toml`. → Give the core one write for several, then use the shared selection.
 
 ## Hooks
 
@@ -205,8 +209,8 @@ Many items were written for the SwiftUI shell, which was deleted on 2026-12-12 (
   - The `Codex` summary in the header could not be clicked. → Codex is a row of the file list that opens its read-only summary.
 - [x] **BL-RULES-6** Project menu flags a project with a wide allow · `P2` `ui` · from BL10
   - "1 in a project" did not say which project. → Each file row shows its wide allows in amber.
-- [ ] **BL-RULES-7** Change or remove several rules at once · `P2` `M` `feature` · from BL10
-  - The core has `rules.changeVerdicts` and `rules.removeMany`, but the Rules page changes and removes one rule at a time. → Let several rules be picked: one Journal entry, one Undo.
+- [x] **BL-RULES-7** Change or remove several rules at once · `P2` `M` `feature` · from BL10
+  - The Rules page changed and removed one rule at a time. → Select picks several, also of several files: one Journal entry, one Undo (`rules.changeMany`).
 - [ ] **BL-RULES-8** Codex card shows the full settings · `P2` `ui` · from BL10
   - [codex.go](../core/internal/rules/codex.go) returns `profiles`, `granular`, `writableRoots` and `projects`; [CodexCard.tsx](../app/src/renderer/src/rules/CodexCard.tsx) shows the default profile, two counts and no writable folder. → Render them in full.
 - [x] **BL-RULES-9** `toggleAll` keeps ticks outside the search · `P4` `bug` · from housekeeping

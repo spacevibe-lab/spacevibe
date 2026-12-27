@@ -146,6 +146,68 @@ export function RemoveHookDialog({ row, asked, busy, short, onClose, onRemove }:
   )
 }
 
+// Asks which agents lose the picked hooks, as RemoveHookDialog does for one.
+export function RemoveHooksDialog({ rows, busy, short, onClose, onRemove }: {
+  rows: HookRow[]
+  busy: boolean
+  short: (path: string) => string
+  onClose: () => void
+  onRemove: (rows: HookRow[], agentIds: string[]) => void
+}) {
+  const removable = rows.flatMap((row) => row.slots.filter((s) => s.removable).map((slot) => ({ row, slot })))
+  const choices = [...Map.groupBy(removable, ({ slot }) => slot.agent.id).values()]
+  const [ticked, setTicked] = useState<string[]>(() => (choices.length === 1 ? [choices[0][0].slot.agent.id] : []))
+  const going = removable.filter(({ slot }) => ticked.includes(slot.agent.id))
+  const gone = [...new Set(going.map(({ row }) => row))]
+  const ids = [...new Set(going.map(({ slot }) => slot.agent.id))]
+  const kept = gone.flatMap((row) => row.slots.find((s) => s.keeps) ?? [])
+  const it = gone.length === 1 ? 'it' : 'them'
+  const some = (n: number) => (n === gone.length ? it : `${n} of them`)
+  const those = (own: HookSlot[]) => some(gone.filter((r) => r.slots.some((s) => own.includes(s))).length)
+  const left = rows.length - gone.length
+  const count = going.length > 0 ? gone.length : rows.length
+  return (
+    <Confirm
+      title={`Remove ${count} ${count === 1 ? 'hook' : 'hooks'}?`}
+      text={
+        going.length === 0
+          ? `Choose where to remove them from. ${UNDO_TEXT}.`
+          : sentences(
+              stopsText(going.map(({ slot }) => slot), (own) => `will no longer run ${those(own)}`, those),
+              kept.length > 0 && keepsText(kept[0], some(kept.length), short),
+              left > 0 && `${left} more ${left === 1 ? 'is' : 'are'} not in ${list.format(new Set(going.map(({ slot }) => slot.agent.name)))}, so ${left === 1 ? 'it stays' : 'they stay'}.`,
+              offText(going.map(({ slot }) => slot), it),
+              'No script is deleted.',
+              `${UNDO_TEXT}.`,
+            )
+      }
+      going={going}
+      short={short}
+      ready={going.length > 0}
+      busy={busy}
+      onClose={onClose}
+      onRemove={() => onRemove(gone, ids)}
+    >
+      {choices.length > 1 && (
+        <div className="flex flex-col gap-2">
+          {choices.map((own) => {
+            const { agent } = own[0].slot
+            // An agent that reads one of the same files loses that hook too, so the two are ticked together.
+            const both = [agent.id, ...own.flatMap(({ slot }) => slot.sameFile)]
+            return (
+              <label key={agent.id} className="flex items-center gap-2">
+                <Checkbox checked={ids.includes(agent.id)} onCheckedChange={(on) => setTicked(on ? [...ids, ...both] : ids.filter((id) => !both.includes(id)))} />
+                {agent.name}
+                <span className="text-muted-foreground tabular-nums">{own.length}</span>
+              </label>
+            )
+          })}
+        </div>
+      )}
+    </Confirm>
+  )
+}
+
 // `left`: how many hooks of the same script stay, because Winch only reads the files they stand in.
 export function RemoveDeadDialog({ rows, left = 0, busy, short, onClose, onRemove }: {
   rows: HookRow[]

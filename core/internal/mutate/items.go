@@ -167,21 +167,29 @@ func copyToOther(ctx context.Context, r roots.Roots, id string) (Entry, error) {
 		}
 		if f.hook != nil {
 			target := f.hook.CLI.Other()
-			if err := need(target == inventory.Claude, "Winch does not copy hooks into Codex."); err != nil {
+			if err := requireHookCopy(inventory.Read(tx.r).Hooks, *f.hook, target); err != nil {
 				return Entry{}, err
-			}
-			if err := need(slices.Contains(events(target), f.hook.Event), label(target)+" has no "+f.hook.Event+" event."); err != nil {
-				return Entry{}, err
-			}
-			for _, h := range inventory.Read(tx.r).Hooks {
-				if h.CLI == target && h.Removable && h.Hash == f.hook.Hash && deref(h.Matcher) == deref(f.hook.Matcher) {
-					return Entry{}, fail(label(target)+" already has this hook.", coreerr.StatusConflict)
-				}
 			}
 			return tx.addHook([]usage.CLI{target}, f.hook.Event, f.hook.Matcher, f.hook.Command, f.hook.Timeout)
 		}
 		return tx.copyItem(*f.item)
 	})
+}
+
+// requireHookCopy refuses a hook that Winch cannot write for target, or that target has already.
+func requireHookCopy(all []inventory.Hook, hook inventory.Hook, target usage.CLI) error {
+	if err := need(target == inventory.Claude, "Winch does not copy hooks into Codex."); err != nil {
+		return err
+	}
+	if err := need(slices.Contains(events(target), hook.Event), label(target)+" has no "+hook.Event+" event."); err != nil {
+		return err
+	}
+	for _, h := range all {
+		if h.CLI == target && h.Removable && h.Hash == hook.Hash && deref(h.Matcher) == deref(hook.Matcher) {
+			return fail(label(target)+" already has this hook.", coreerr.StatusConflict)
+		}
+	}
+	return nil
 }
 
 // AddSkill writes <skills>/<name>/SKILL.md in each CLI. It refuses a name that exists in any of them before writing
@@ -378,9 +386,16 @@ func (tx *Tx) agentPlan(cli usage.CLI, name, description, instructions string, c
 	return createPlan{path: file, write: func() (bool, error) { return writeNewFile(file, text) }}, nil
 }
 
-// createAll runs plan for each CLI (every check before the first write), then the writes. A failed write sends what
-// was created to the trash, so nothing is left unrecorded.
+// createAll runs plan for each CLI (every check before the first write), then the writes.
 func (tx *Tx) createAll(clis []usage.CLI, plan func(usage.CLI) (createPlan, error)) ([]Op, error) {
+	plans, err := planAll(clis, plan)
+	if err != nil {
+		return nil, err
+	}
+	return tx.create(plans)
+}
+
+func planAll(clis []usage.CLI, plan func(usage.CLI) (createPlan, error)) ([]createPlan, error) {
 	plans := make([]createPlan, 0, len(clis))
 	for _, cli := range clis {
 		p, err := plan(cli)
@@ -389,6 +404,11 @@ func (tx *Tx) createAll(clis []usage.CLI, plan func(usage.CLI) (createPlan, erro
 		}
 		plans = append(plans, p)
 	}
+	return plans, nil
+}
+
+// create does the writes of the plans. A failed write sends what was created to the trash, so nothing is left unrecorded.
+func (tx *Tx) create(plans []createPlan) ([]Op, error) {
 	planned := make([]Op, len(plans))
 	for i, p := range plans {
 		planned[i] = Created(p.path)
@@ -403,7 +423,7 @@ func (tx *Tx) createAll(clis []usage.CLI, plan func(usage.CLI) (createPlan, erro
 			ops = append(ops, Created(p.path))
 		}
 		if err != nil {
-			return nil, tx.afterRollback(ops, err)
+			return nil, tx.AfterRollback(ops, err)
 		}
 	}
 	return ops, nil

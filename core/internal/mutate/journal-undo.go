@@ -25,14 +25,14 @@ type putBack func() error
 func (tx *Tx) RecordMutation(label string, ops []Op) (Entry, error) {
 	entry, err := tx.record(label, ops)
 	if err != nil {
-		return Entry{}, tx.afterRollback(ops, err)
+		return Entry{}, tx.AfterRollback(ops, err)
 	}
 	return entry, nil
 }
 
-// afterRollback rolls the ops back and returns cause, or, when the rollback itself failed, the fixed
+// AfterRollback rolls the ops back and returns cause, or, when the rollback itself failed, the fixed
 // RollbackFailureMessage error (500) with cause kept behind it (G-fix.9; Swift dropped the original error).
-func (tx *Tx) afterRollback(ops []Op, cause error) error {
+func (tx *Tx) AfterRollback(ops []Op, cause error) error {
 	if failures := tx.rollbackMutation(ops); failures != nil {
 		tx.broken = true
 		return chain(coreerr.NewStatus(RollbackFailureMessage, coreerr.StatusInternalFailure), errors.Join(cause, failures))

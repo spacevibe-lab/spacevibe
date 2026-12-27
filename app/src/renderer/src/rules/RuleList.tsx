@@ -2,7 +2,8 @@ import { useEffect, useRef, type KeyboardEvent } from 'react'
 import { ChevronRight, MessageCircleQuestionMark, Trash2 } from 'lucide-react'
 import { cn } from 'cn'
 import { Button } from '@/components/ui/button'
-import { ACTIONS, GROUP_TITLE, ROW, ROW_ACTIONS, RowAction, Short } from '../equipment/cells'
+import { ACTIONS, GROUP_TITLE, pickRow, ROW, ROW_ACTIONS, RowAction, Short } from '../equipment/cells'
+import { AllTick, RowTick, type Selection } from '../equipment/selection'
 import { SourceIcon } from '../equipment/SourceIcon'
 import { STATE_LABEL, WHOLE_TOOL, type RuleFile, type RuleRow, type Section } from './rule-rows'
 import { VerdictTile } from './VerdictIcon'
@@ -11,10 +12,11 @@ const VERDICT = 'w-20 shrink-0'
 // What the rule is about; the panel says it where the list has no room.
 const COVERS = 'hidden w-44 shrink-0 truncate text-xs text-muted-foreground @[620px]/list:block'
 
-export function RuleList({ sections, selectedRow, selectedFile, busy, short, onSelectRow, onSelectFile, onAsk, onRemove, onEnterPanel }: {
+export function RuleList({ sections, selectedRow, selectedFile, selection, busy, short, onSelectRow, onSelectFile, onAsk, onRemove, onEnterPanel }: {
   sections: Section[]
   selectedRow: string | null
   selectedFile: string | null
+  selection: Selection<RuleRow>
   busy: boolean
   short: (path: string) => string
   onSelectRow: (row: RuleRow | null) => void
@@ -25,6 +27,8 @@ export function RuleList({ sections, selectedRow, selectedFile, busy, short, onS
 }) {
   const box = useRef<HTMLDivElement>(null)
   const rows = sections.flatMap((s) => s.rows)
+  const picking = selection.on
+  const current = picking ? selection.cursor : selectedRow
   const indexOf = new Map(rows.map((row, i) => [row.key, i]))
 
   useEffect(() => {
@@ -50,10 +54,11 @@ export function RuleList({ sections, selectedRow, selectedFile, busy, short, onS
     <div ref={box} className="@container/list">
       {rows.length > 0 && (
         <div className="flex h-9 items-center gap-4 border-b px-3 text-xs text-muted-foreground">
+          {picking && <AllTick selection={selection} noun="rule" />}
           <span className={VERDICT}>Verdict</span>
           <span className="min-w-0 flex-1">Rule</span>
           <span className={COVERS}>Covers</span>
-          <span className={cn(ACTIONS, 'w-22')} />
+          {!picking && <span className={cn(ACTIONS, 'w-22')} />}
         </div>
       )}
       <div className="flex flex-col gap-6 pt-4">
@@ -80,24 +85,27 @@ export function RuleList({ sections, selectedRow, selectedFile, busy, short, onS
                 role="listbox"
                 aria-label={`Rules in ${file.name}`}
                 data-file={file.key}
+                aria-multiselectable={picking || undefined}
                 tabIndex={0}
-                aria-activedescendant={`rule-${indexOf.get((own.find((r) => r.key === selectedRow) ?? own[0]).key)}`}
+                aria-activedescendant={`rule-${indexOf.get((own.find((r) => r.key === current) ?? own[0]).key)}`}
                 className="group/listbox flex flex-col outline-none"
-                onKeyDown={onKeyDown(own)}
+                onKeyDown={picking ? selection.onKeyDown : onKeyDown(own)}
               >
                 {own.map((row, i) => {
-                  const cursor = row.key === selectedRow || (i === 0 && !own.some((r) => r.key === selectedRow))
+                  const cursor = row.key === current || (i === 0 && !own.some((r) => r.key === current))
                   return (
                     <div
                       key={row.key}
                       id={`rule-${indexOf.get(row.key)}`}
                       role="option"
-                      aria-selected={row.key === selectedRow}
+                      aria-selected={picking ? selection.has(row) : row.key === selectedRow}
                       data-rule={row.rule}
-                      className={cn(ROW, 'h-10', cursor && 'group-focus-visible/listbox:ring-2 group-focus-visible/listbox:ring-ring')}
+                      data-row={row.key}
+                      className={cn(picking ? pickRow(cursor) : ROW, 'h-10', !picking && cursor && 'group-focus-visible/listbox:ring-2 group-focus-visible/listbox:ring-ring')}
                       // Opening the panel can move the list, so the second click of a double click may land on another row.
-                      onClick={(e) => e.detail < 2 && onSelectRow(row)}
+                      onClick={(e) => (picking ? selection.onClick(row, e) : e.detail < 2 && onSelectRow(row))}
                     >
+                      {picking && <RowTick selection={selection} row={row} />}
                       <span className={VERDICT}>
                         {row.open ? (
                           <Short icon={<VerdictTile verdict="open" />} hint={`${STATE_LABEL[row.verdict]}, ${WHOLE_TOOL}`}>{STATE_LABEL[row.verdict]}</Short>
@@ -113,11 +121,13 @@ export function RuleList({ sections, selectedRow, selectedFile, busy, short, onS
                         {row.covers[0]}
                         {row.covers.length > 1 && ` +${row.covers.length - 1}`}
                       </span>
-                      <span className={cn(ACTIONS, 'w-22', ROW_ACTIONS)}>
-                        {row.verdict === 'allow' && <RowAction label="Change to Ask" hint="Change to Ask" icon={<MessageCircleQuestionMark />} busy={busy} onClick={() => onAsk(row)} />}
-                        <RowAction label={`Remove ${row.rule}…`} hint="Remove…" icon={<Trash2 />} busy={busy} onClick={() => onRemove(row)} />
-                        <ChevronRight className="size-3.5" strokeWidth={1.75} aria-hidden />
-                      </span>
+                      {!picking && (
+                        <span className={cn(ACTIONS, 'w-22', ROW_ACTIONS)}>
+                          {row.verdict === 'allow' && <RowAction label="Change to Ask" hint="Change to Ask" icon={<MessageCircleQuestionMark />} busy={busy} onClick={() => onAsk(row)} />}
+                          <RowAction label={`Remove ${row.rule}…`} hint="Remove…" icon={<Trash2 />} busy={busy} onClick={() => onRemove(row)} />
+                          <ChevronRight className="size-3.5" strokeWidth={1.75} aria-hidden />
+                        </span>
+                      )}
                     </div>
                   )
                 })}

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Plus, Search } from 'lucide-react'
+import { ChevronDown, Plus, Search } from 'lucide-react'
 import { PageHeader } from '@/components/page-header'
 import { Button } from '@/components/ui/button'
 import { Chip } from '@/components/ui/chip'
@@ -7,18 +7,20 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { InputGroup, InputGroupAddon, InputGroupInput } from '@/components/ui/input-group'
 import type { CoreMethod } from '@shared/methods'
 import type { Verdict } from '@shared/wire'
+import { rowNames } from '../equipment/batch'
 import { shortPath } from '../equipment/item-rows'
 import { MetricTabs, type Metric } from '../equipment/MetricTabs'
 import { NoMatch, Note, Notices } from '../equipment/page-parts'
+import { ofTicked, RemoveButton, SelectChip, SelectionBar, useSelection } from '../equipment/selection'
 import { SourceIcon } from '../equipment/SourceIcon'
 import { useHands } from '../equipment/use-hands'
 import type { Loadout } from '../loadout'
 import { CodexCard } from './CodexCard'
 import { FilePanel } from './FilePanel'
-import { AddRuleDialog, RemoveRuleDialog } from './RuleDialogs'
+import { AddRuleDialog, RemoveRulesDialog } from './RuleDialogs'
 import { RuleList } from './RuleList'
 import { RulePanel } from './RulePanel'
-import { buildFiles, countRules, filterFiles, findRow, holdSections, shownFiles, type RuleFile, type RuleFilter, type RuleRow, type Section, type Selection, VERDICTS } from './rule-rows'
+import { buildFiles, countRules, fileMoves, filterFiles, findRow, holdSections, shownFiles, type RuleFile, type RuleFilter, type RuleRow, type Section, tightened, type Selection, VERDICTS } from './rule-rows'
 import { useRules } from './use-rules'
 import { VerdictIcon } from './VerdictIcon'
 
@@ -81,6 +83,22 @@ export function RulesPage({ start = null, loadout, home }: { start?: Selection |
   useEffect(() => {
     if (removing && !dialogRow) setRemoving(null)
   }, [removing, dialogRow])
+
+  const [removingMany, setRemovingMany] = useState(false)
+  const listRows = useMemo(() => sections.flatMap((s) => s.rows), [sections])
+  const everyRow = useMemo(() => files.flatMap((f) => f.rows), [files])
+  const selection = useSelection(listRows, everyRow, () => true, () => setSelected(null))
+  const askMany = removingMany && selection.rows.length > 0
+  useEffect(() => {
+    if (removingMany && !askMany) setRemovingMany(false)
+  }, [removingMany, askMany])
+  // One entry, so one Undo, however many files the rules stand in.
+  const changeMany = async (rows: RuleRow[], to: Verdict | null) => {
+    setRemovingMany(false)
+    const own = [...new Set(rows.map((r) => r.file))]
+    const about = own.length > 1 ? rowNames(own) : own[0].name.includes('/') ? short(own[0].path) : undefined
+    if (await loadout.write('rules.changeMany', { to, files: fileMoves(rows) }, about)) selection.clear()
+  }
 
   // Closing the panel gives the focus back to the list it was opened from.
   const close = () => {
@@ -202,6 +220,7 @@ export function RulesPage({ start = null, loadout, home }: { start?: Selection |
                           ))}
                         </DropdownMenuContent>
                       </DropdownMenu>
+                      <SelectChip selection={selection} />
                     </div>
                   </>
                 )}
@@ -211,6 +230,7 @@ export function RulesPage({ start = null, loadout, home }: { start?: Selection |
                       sections={sections}
                       selectedRow={row?.key ?? null}
                       selectedFile={file?.key ?? null}
+                      selection={selection}
                       busy={rules.busy}
                       short={short}
                       onSelectRow={(r) => setSelected(r && { file: r.file.key, rule: r.rule, verdict: r.verdict })}
@@ -230,6 +250,26 @@ export function RulesPage({ start = null, loadout, home }: { start?: Selection |
                   />
                 )}
                 {codexCard}
+                {selection.on && counts.all > 0 && (
+                  <SelectionBar selection={selection} noun="rule">
+                    <DropdownMenu>
+                      <DropdownMenuTrigger render={<Button variant="outline" disabled={rules.busy || tightened(selection.rows, 'deny').length === 0}>Change to…<ChevronDown className="size-3.5" strokeWidth={1.75} /></Button>} />
+                      <DropdownMenuContent align="end" side="top" className="w-auto min-w-44">
+                        {VERDICTS.filter((v) => v.value !== 'allow').map(({ value, label }) => {
+                          const rows = tightened(selection.rows, value)
+                          return (
+                            <DropdownMenuItem key={value} disabled={rows.length === 0} onClick={() => void changeMany(rows, value)}>
+                              <VerdictIcon verdict={value} />
+                              {label}
+                              <span className="ml-auto pl-4 text-muted-foreground tabular-nums">{ofTicked(rows.length, selection.rows.length)}</span>
+                            </DropdownMenuItem>
+                          )
+                        })}
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+                    <RemoveButton count={selection.rows.length} all={selection.rows.length} busy={rules.busy} onClick={() => setRemovingMany(true)} />
+                  </SelectionBar>
+                )}
               </div>
             )}
           </div>
@@ -237,7 +277,8 @@ export function RulesPage({ start = null, loadout, home }: { start?: Selection |
         {(row || file) && <div className="absolute inset-0 z-20 bg-scrim @[920px]:hidden" aria-hidden onClick={(e) => e.detail < 2 && setSelected(null)} />}
         {row && <RulePanel row={row} busy={rules.busy} short={short} onClose={close} onVerdict={(to) => change(row, to)} onRemove={() => askRemove(row)} />}
         {file && <FilePanel key={file.key} file={file} busy={rules.busy} short={short} onClose={close} onSet={(cell, verdict) => write('rules.setCapability', file, { capability: cell.capability, verdict })} />}
-        {dialogRow && <RemoveRuleDialog row={dialogRow} busy={rules.busy} short={short} onClose={() => setRemoving(null)} onRemove={() => remove(dialogRow)} />}
+        {askMany && <RemoveRulesDialog rows={selection.rows} busy={rules.busy} short={short} onClose={() => setRemovingMany(false)} onRemove={() => void changeMany(selection.rows, null)} />}
+        {dialogRow && <RemoveRulesDialog rows={[dialogRow]} busy={rules.busy} short={short} onClose={() => setRemoving(null)} onRemove={() => remove(dialogRow)} />}
         {adding && <AddRuleDialog files={targets} first={file?.key ?? row?.file.key ?? 'global:'} busy={rules.busy} short={short} onClose={() => showAdd(false)} onAdd={add} />}
       </div>
     </>

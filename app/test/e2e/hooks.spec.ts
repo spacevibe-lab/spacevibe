@@ -108,7 +108,7 @@ test('shows the keyboard where it is in the list, also before a row is selected 
   await open()
   const list = page.getByRole('listbox', { name: 'Hooks' })
   const ringed = () => page.getByRole('option').evaluateAll((all) => all.flatMap((o, i) => (/ 0px 0px 0px 2px inset/.test(getComputedStyle(o).boxShadow) ? [i] : [])))
-  await page.getByRole('button', { name: 'Event', exact: true }).focus()
+  await page.getByRole('button', { name: 'Select', exact: true }).focus() // the last stop before the list
   await page.keyboard.press('Tab')
   await expect(list).toBeFocused()
   expect(await ringed()).toEqual([0])

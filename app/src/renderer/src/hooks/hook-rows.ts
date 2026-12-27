@@ -220,12 +220,8 @@ export const removalsByFile = (going: Removal[]): [string, Removal[]][] => [...M
 export const runsText = ({ row, slot }: Removal) =>
   `Runs on ${row.event}${row.matcher ? `, for ${row.matcher}` : ''}${slot.copies > 1 ? ` · written ${slot.copies} times` : ''}`
 
-const NAME_LENGTH = 60
 // The hooks a write is about, for its toast.
-export function hookNames(rows: HookRow[]): string {
-  const names = rows.slice(0, 3).map(({ name }) => (name.length > NAME_LENGTH ? `${name.slice(0, NAME_LENGTH - 1)}…` : name))
-  return names.join(', ') + (rows.length > 3 ? ` and ${rows.length - 3} more` : '')
-}
+export { rowNames as hookNames } from '../equipment/batch'
 
 type Counted = Extract<HookCell, { state: 'counted' }>
 export const countedCell = (row: HookRow): Counted | null => row.slots.filter(holds).map((s) => s.cell).find((c) => c.state === 'counted') ?? null

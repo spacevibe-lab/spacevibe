@@ -99,7 +99,7 @@ func (tx *Tx) removePaths(paths []string) ([]Op, error) {
 	}
 	for i, op := range ops {
 		if err := removeAs(op); err != nil {
-			return nil, tx.afterRollback(ops[:i], err)
+			return nil, tx.AfterRollback(ops[:i], err)
 		}
 	}
 	return ops, nil

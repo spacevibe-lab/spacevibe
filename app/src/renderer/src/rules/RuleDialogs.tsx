@@ -19,38 +19,52 @@ import { UNDO_TEXT } from '../loadout'
 import { RuleText } from './RulePanel'
 import { skippedAllow, STATE_LABEL, VERDICTS, type RuleFile, type RuleRow } from './rule-rows'
 
-export function RemoveRuleDialog({ row, busy, short, onClose, onRemove }: {
-  row: RuleRow
+// Unlike a hook or a server, a rule goes back only with its whole file, so any later edit of the file ends its Undo.
+export function RemoveRulesDialog({ rows, busy, short, onClose, onRemove }: {
+  rows: RuleRow[]
   busy: boolean
   short: (path: string) => string
   onClose: () => void
   onRemove: () => void
 }) {
-  // Unlike a hook or a server, a rule goes back only with its whole file, so any later edit of the file ends its Undo.
-  const after = row.masked
-    ? 'After that, you need the hidden value to write it again. Winch keeps a copy of the old file, with that value, for up to 30 days.'
-    : row.valid ? 'After that, you can write it again with Add Rule.' : 'After that, you can write it again only in the file itself.'
+  const files = [...Map.groupBy(rows, (r) => r.file.key).values()]
+  const many = rows.length > 1
+  const them = many ? 'them' : 'it'
+  const some = (n: number) => (n === rows.length ? them : `${n} of them`)
+  const masked = rows.filter((r) => r.masked).length
+  const invalid = rows.filter((r) => !r.masked && !r.valid).length
+  const after = masked
+    ? `After that, you need the hidden value to write ${some(masked)} again. Winch keeps a copy of the old ${files.length > 1 ? 'files' : 'file'}, with that value, for up to 30 days.`
+    : invalid ? `After that, you can write ${some(invalid)} again only in the file itself.` : `After that, you can write ${them} again with Add Rule.`
   return (
     <AlertDialog open onOpenChange={(open) => !open && onClose()}>
       <AlertDialogContent>
         <AlertDialogHeader className="min-w-0">
-          <AlertDialogTitle className="max-w-full truncate" title={row.rule}>Remove this rule?</AlertDialogTitle>
+          <AlertDialogTitle className="max-w-full truncate" title={many ? undefined : rows[0].rule}>{many ? `Remove ${rows.length} rules?` : 'Remove this rule?'}</AlertDialogTitle>
           <AlertDialogDescription>
-            Claude Code will no longer find it in this file; its other rules and permission mode decide then. Other files stay as they are. {UNDO_TEXT}, until the file changes. {after}
+            Claude Code will no longer find {them} in {files.length > 1 ? 'these files; their' : 'this file; its'} other rules and permission mode decide then. Other files stay as they are. {UNDO_TEXT}, until {files.length > 1 ? 'one of the files' : 'the file'} changes. {after}
           </AlertDialogDescription>
         </AlertDialogHeader>
         {/* The light frame the Hooks dialogs have: what is in it goes. */}
         <div className="flex min-w-0 flex-col gap-2 text-xs text-muted-foreground">
-          <span id="rules-to-remove">Rules to remove (1)</span>
-          <div className="scroll-fade-b max-h-[40vh] overflow-y-auto" role="group" aria-labelledby="rules-to-remove">
-            <div className="flex flex-col gap-0.5 rounded-lg border px-3 py-2 wrap-anywhere">
-              <span className="font-mono whitespace-pre-wrap text-foreground"><RuleText rule={row.rule} /></span>
-              <span>{[STATE_LABEL[row.verdict], ...row.covers].join(' · ')}</span>
-            </div>
+          <span id="rules-to-remove">Rules to remove ({rows.length})</span>
+          <div className="scroll-fade-b flex max-h-[40vh] flex-col gap-3 overflow-y-auto" role="group" aria-labelledby="rules-to-remove">
+            {files.map((own) => (
+              <div key={own[0].file.key} className="flex flex-col gap-2">
+                <ul className="rounded-lg border" aria-label={`From ${short(own[0].file.path)}`}>
+                  {own.map((row) => (
+                    <li key={row.key} className="flex flex-col gap-0.5 border-b px-3 py-2 wrap-anywhere last:border-b-0">
+                      <span className="font-mono whitespace-pre-wrap text-foreground"><RuleText rule={row.rule} /></span>
+                      <span>{[STATE_LABEL[row.verdict], ...row.covers].join(' · ')}</span>
+                    </li>
+                  ))}
+                </ul>
+                <span className="wrap-anywhere">
+                  From <span className="font-mono">{short(own[0].file.path)}</span>
+                </span>
+              </div>
+            ))}
           </div>
-          <span className="wrap-anywhere">
-            From <span className="font-mono">{short(row.file.path)}</span>
-          </span>
         </div>
         <AlertDialogFooter>
           <AlertDialogCancel size="lg">Cancel</AlertDialogCancel>

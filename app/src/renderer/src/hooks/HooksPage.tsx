@@ -6,14 +6,15 @@ import { Chip } from '@/components/ui/chip'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { InputGroup, InputGroupAddon, InputGroupInput } from '@/components/ui/input-group'
 import { MetricTabs, type Metric } from '../equipment/MetricTabs'
+import { AddMenu, RemoveButton, SelectChip, SelectionBar, useSelection } from '../equipment/selection'
 import { shortPath } from '../equipment/item-rows'
 import { dayText, NoMatch, Note, Notices, problemsOf } from '../equipment/page-parts'
 import type { Loadout } from '../loadout'
 import { useHeldRows } from '../mcp/use-held-rows'
 import { HookList } from './HookList'
 import { HookPanel } from './HookPanel'
-import { RemoveDeadDialog, RemoveHookDialog } from './HookDialogs'
-import { buildHookRows, countHooks, filterHooks, hookAgents, hookNames, idsOf, knownCount, removableDead, type HookFilter, type HookRow, type HookSlot } from './hook-rows'
+import { RemoveDeadDialog, RemoveHookDialog, RemoveHooksDialog } from './HookDialogs'
+import { buildHookRows, canRemoveHook, countHooks, filterHooks, hookAgents, hookNames, idsOf, knownCount, removableDead, type HookFilter, type HookRow, type HookSlot } from './hook-rows'
 
 const hooks = (n: number) => `${n} ${n === 1 ? 'hook' : 'hooks'}`
 
@@ -55,6 +56,18 @@ export function HooksPage({ start = null, loadout, now, home }: { start?: string
     if (removingDead && !askDead) setRemovingDead(false)
   }, [removing, dialogRow, removingDead, askDead])
 
+  const [removingMany, setRemovingMany] = useState(false)
+  const adds = (r: HookRow) => r.slots.find((s) => s.toggle.does === 'copy')
+  const selection = useSelection(rows, all, (r) => canRemoveHook(r) || adds(r) !== undefined, () => setSelected(null))
+  const removable = selection.rows.filter(canRemoveHook)
+  const addable = selection.rows.filter(adds)
+  // Winch adds hooks to one agent only (HK1), and to none where no other agent can have them.
+  const target = agents.length > 1 ? agents.find((a) => a.id === 'claude') : undefined
+  const askMany = removingMany && removable.length > 0
+  useEffect(() => {
+    if (removingMany && !askMany) setRemovingMany(false)
+  }, [removingMany, askMany])
+
   const problems = problemsOf(loadout)
   const oldest = loadout.usage?.windows.claude?.oldest
   const since = oldest ? dayText(oldest) : null
@@ -79,6 +92,10 @@ export function HooksPage({ start = null, loadout, now, home }: { start?: string
   const remove = (r: HookRow, agentIds: string[]) => {
     setRemoving(null)
     void loadout.write('loadout.removeMany', { ids: idsOf(r, agentIds) }, hookNames([r]))
+  }
+  const removeMany = async (going: HookRow[], agentIds: string[]) => {
+    setRemovingMany(false)
+    if (await loadout.write('loadout.removeMany', { ids: going.flatMap((r) => idsOf(r, agentIds)) }, hookNames(going))) selection.clear()
   }
   const removeDead = () => {
     setRemovingDead(false)
@@ -142,6 +159,7 @@ export function HooksPage({ start = null, loadout, now, home }: { start?: string
                           ))}
                         </DropdownMenuContent>
                       </DropdownMenu>
+                      <SelectChip selection={selection} />
                     </div>
                     {filter.kind === 'scriptMissing' && counts.scriptMissing > 0 && (
                       <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border bg-card px-4 py-3">
@@ -161,7 +179,7 @@ export function HooksPage({ start = null, loadout, now, home }: { start?: string
                     )}
                     {rows.length > 0 ? (
                       <div ref={track}>
-                        <HookList rows={rows} selected={selected} now={now} busy={loadout.busy} short={short} onSelect={setSelected} onToggle={toggle} onRemove={(r) => setRemoving({ key: r.key, agents: [] })} />
+                        <HookList rows={rows} selected={selected} selection={selection} now={now} busy={loadout.busy} short={short} onSelect={setSelected} onToggle={toggle} onRemove={(r) => setRemoving({ key: r.key, agents: [] })} />
                       </div>
                     ) : (
                       <NoMatch
@@ -171,6 +189,19 @@ export function HooksPage({ start = null, loadout, now, home }: { start?: string
                           setQuery('')
                         }}
                       />
+                    )}
+                    {selection.on && (
+                      <SelectionBar selection={selection} noun="hook">
+                        {target && (
+                          <AddMenu
+                            choices={[{ agent: target, ids: addable.map((r) => r.members[0].id), rows: addable, drops: addable.some((r) => adds(r)!.copyDrops !== null), also: [] }]}
+                            all={selection.rows.length}
+                            busy={loadout.busy}
+                            onAdd={async (to) => (await loadout.write('loadout.copyMany', { ids: to.ids, to: to.agent.id }, hookNames(addable))) && selection.clear()}
+                          />
+                        )}
+                        <RemoveButton count={removable.length} all={selection.rows.length} busy={loadout.busy} onClick={() => setRemovingMany(true)} />
+                      </SelectionBar>
                     )}
                   </>
                 )}
@@ -202,6 +233,7 @@ export function HooksPage({ start = null, loadout, now, home }: { start?: string
             onRemove={(ids) => remove(dialogRow, ids)}
           />
         )}
+        {askMany && <RemoveHooksDialog rows={removable} busy={loadout.busy} short={short} onClose={() => setRemovingMany(false)} onRemove={(going, ids) => void removeMany(going, ids)} />}
         {askDead && <RemoveDeadDialog rows={dead} busy={loadout.busy} short={short} onClose={() => setRemovingDead(false)} onRemove={removeDead} />}
       </div>
     </>

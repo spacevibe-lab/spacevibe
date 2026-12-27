@@ -146,6 +146,12 @@ export function countRules(files: RuleFile[]) {
   }
 }
 
+// The picked rules a change to `to` takes: those with a looser verdict, so that a batch never loosens one by the way.
+export const tightened = (rows: RuleRow[], to: Verdict) => rows.filter((r) => STRICTNESS[r.verdict] < STRICTNESS[to])
+// What `rules.changeMany` takes: the rules by the file they stand in, each under the verdict it was shown with.
+export const fileMoves = (rows: RuleRow[]) =>
+  [...Map.groupBy(rows, (r) => r.file.key).values()].map((own) => ({ scope: own[0].file.scope, dir: own[0].file.dir, rules: own.map((r) => ({ rule: r.rule, from: r.verdict })) }))
+
 const some = (n: number, noun: string) => `${n} ${n === 1 ? noun : `${noun}s`}`
 
 // Claude Code skips an allow rule whose * comes before the end of the server's name (its permissions page, 2026-12-24).
