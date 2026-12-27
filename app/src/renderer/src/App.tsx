@@ -109,7 +109,7 @@ export function App() {
           ) : page === 'agents' ? (
             <AgentsPage loadout={loadout} home={core.kind === 'ready' ? core.identity.home : null} onOpen={setPage} />
           ) : page === 'how' ? (
-            <HowPage loadout={loadout} findings={inbox.open.length} onOpen={setPage} />
+            <HowPage loadout={loadout} findings={inbox.open.length} home={core.kind === 'ready' ? core.identity.home : null} onOpen={setPage} />
           ) : page === 'settings' ? (
             <SettingsPage loadout={loadout} identity={core.kind === 'ready' ? core.identity : null} now={now} />
           ) : (

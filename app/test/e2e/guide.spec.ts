@@ -2,6 +2,8 @@
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
 import { makeFixtureHome, type FixtureHome } from '../fixture'
 import { launchApp } from '../launch'
+import { chmodSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
 
 let home: FixtureHome
 let app: ElectronApplication
@@ -79,4 +81,17 @@ test('the panel lies over the list in the smallest window, and a click beside it
   await expect(panel('How hooks work')).toBeVisible()
   await page.mouse.click(300, 400)
   await expect(panel('How hooks work')).toHaveCount(0)
+})
+
+test('How Agents Work says when the core cannot be reached, and leaves the figures out', async () => {
+  await app.close()
+  const core = join(home.dir, 'dead-core')
+  writeFileSync(core, '#!/bin/sh\nexit 1\n')
+  chmodSync(core, 0o755)
+  app = await launchApp(home.env, { core })
+  page = await app.firstWindow()
+  await nav('How Agents Work').click()
+  await expect(page.locator('main').getByRole('status')).toContainText('The figures may be missing or old.', { timeout: 30_000 })
+  await expect(page.getByRole('button', { name: 'Try Again' })).toBeVisible()
+  await expect(tile('Skills')).toHaveText('SkillsHow to do one kind of task')
 })

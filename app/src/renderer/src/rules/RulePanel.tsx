@@ -8,6 +8,7 @@ import { VERDICTS, type RuleRow } from './rule-rows'
 import { ruleSentence } from './rule-sentence'
 
 export const ONE_FILE = 'This file only. Other files and managed settings can still change what Claude Code does.'
+const SHORT_CODE = 60 // characters; the sentence cuts a longer text, which the Rule field shows in full
 const FITS_THE_TITLE = 36 // characters; a longer rule is cut there
 
 // A long rule breaks at its spaces first, so an option such as --config is not split after its dashes.
@@ -34,7 +35,7 @@ export function RulePanel({ row, busy, short, onClose, onVerdict, onRemove }: {
   const sentence = ruleSentence(row)
   return (
     <PanelFrame name={row.rule} mono busy={busy} onClose={onClose} onRemove={onRemove}>
-      {sentence && <p>{sentence.map((part, i) => (typeof part === 'string' ? part : <span key={i} className={cn(LITERAL, 'font-mono text-xs wrap-anywhere')}>{part.code}</span>))}</p>}
+      {sentence && <p>{sentence.map((part, i) => (typeof part === 'string' ? part : <span key={i} className={cn(LITERAL, 'font-mono text-xs wrap-anywhere')}>{part.code.length > SHORT_CODE ? `${part.code.slice(0, SHORT_CODE - 1)}…` : part.code}</span>))}</p>}
       <dl className="flex flex-col gap-3">
         {row.rule.length > FITS_THE_TITLE && (
           <Field label="Rule">

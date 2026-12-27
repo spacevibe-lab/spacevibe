@@ -1,4 +1,4 @@
-// The figures of How Agents Work, each the number its own page shows; null where that page could not say it for sure.
+// The figures of How Agents Work, each the number its own page shows; null while it is not known, or a file could not be read.
 import type { McpRows, RegistryAgent, RulesSnapshot } from '@shared/wire'
 import { buildItemRows } from '../equipment/item-rows'
 import { buildHookRows } from '../hooks/hook-rows'
@@ -23,14 +23,14 @@ export interface HowCounts {
   hooks: Record<HookStep, number | null>
 }
 
-export function howCounts(rows: Rows | null, registry: RegistryAgent[], mcp: McpRows | null, snapshots: RulesSnapshot[] | null): HowCounts {
-  // A file that could not be read may hold what is behind a 0.
-  const known = (count: number, unread: boolean) => (count === 0 && unread ? null : count)
+export function howCounts(rows: Rows | null, registry: RegistryAgent[], mcp: McpRows | null, snapshots: RulesSnapshot[] | null, home: string | null): HowCounts {
+  // This page has no place to say which file could not be read, so it shows no figure that may be too low.
+  const known = (count: number, unread: boolean) => (unread ? null : count)
   const unread = (kind: string) => Object.values(rows?.unreadable ?? {}).some((kinds) => (kinds as string[]).includes(kind))
   const hooks = rows && buildHookRows(rows, registry)
   const step = (key: HookStep) => hooks && known(hooks.filter((h) => HOOK_STEPS[key].includes(h.event)).length, unread('hook'))
-  // The path of the global file only names it, and no name is shown here.
-  const rules = snapshots && countRules(buildFiles(snapshots, `${rows?.roots.claude ?? '~/.claude'}/settings.json`))
+  // As on the Rules page: the path tells the global file from the same file seen as a project's.
+  const rules = snapshots && countRules(buildFiles(snapshots, `${rows?.roots.claude ?? `${home ?? '~'}/.claude`}/settings.json`))
   return {
     skills: rows && known(buildItemRows(rows, registry, 'skill').length, unread('skill')),
     subagents: rows && known(buildItemRows(rows, registry, 'agent').length, unread('agent')),

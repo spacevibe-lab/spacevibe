@@ -18,6 +18,6 @@ export const howStates: PageStates = {
       await page.getByRole('button', { name: /^Skills \d/ }).last().focus()
       await page.keyboard.press('Tab')
     } },
-    { name: 'core-failed', about: 'the core cannot start: no figures', core: '#!/bin/sh\nexit 1\n', open: false },
+    { name: 'core-failed', about: 'the core cannot start: no figures, and why', core: '#!/bin/sh\nexit 1\n', open: false, go: (page) => expect(page.getByRole('button', { name: 'Try Again' })).toBeVisible({ timeout: 30_000 }) },
   ],
 }

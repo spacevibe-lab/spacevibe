@@ -25,15 +25,24 @@ describe('ruleSentence', () => {
 
   it('says how far an allow of a whole file tool surely goes', () => {
     expect(say('allow', 'Bash', true)).toBe('Lets Claude Code use the <Bash> tool without asking you.')
-    expect(say('allow', 'Edit', true)).toBe('Lets Claude Code use the <Edit> tool without asking you.')
-    expect(say('allow', 'Edit(*)', true)).toBe('Lets Claude Code use the <Edit> tool without asking you, at least in its working folders.')
+    expect(say('allow', 'Edit', true)).toBe('Lets Claude Code use the <Edit> tool without asking you, except for protected files such as those in .git and .claude.')
+    expect(say('allow', 'Edit(*)', true)).toBe('Lets Claude Code use the <Edit> tool without asking you, at least in its working folders, except for protected files such as those in .git and .claude.')
+    expect(say('allow', 'Read(*)', true)).toBe('Lets Claude Code use the <Read> tool without asking you, at least in its working folders.')
+    expect(say('allow', 'Edit(.claude/**)')).toBe('Lets Claude Code change a file that matches <.claude/**> without asking you, except for protected files such as those in .git and .claude.')
+    expect(say('ask', 'Bash', true)).toBe('Claude Code asks you before it uses the <Bash> tool, unless your sandbox settings let it run.')
     expect(say('deny', 'Edit(*)', true)).toBe('Stops Claude Code from using the <Edit> tool.')
   })
 
   it('says nothing about a rule whose effect it does not know', () => {
-    for (const rule of ['Write(docs/**)', 'Grep(docs/**)', 'Bash(command:rm *)', 'Agent(Explore)', 'WebFetch(github.com)', 'mcp__exa(x)', 'Bash()', '???']) expect(say('deny', rule), rule).toBeNull()
+    for (const rule of ['Write(docs/**)', 'Grep(docs/**)', 'Bash(command:rm *)', 'Bash(run_in_background :true)', 'Read(!sample.env)', 'Agent(Explore)', 'WebFetch(github.com)', 'mcp__exa(x)', 'Bash()', '???']) expect(say('deny', rule), rule).toBeNull()
     expect(say('deny', 'Bash(curl •••:*)', false, { masked: true })).toBeNull()
     expect(say('deny', 'Bash(ls)', false, { valid: false })).toBeNull()
+  })
+
+  it('says nothing about an allow Claude Code does not follow for all it covers', () => {
+    for (const rule of ['Bash(watch:*)', 'Bash(find *)', 'Bash(flock /tmp/a *)']) expect(say('allow', rule), rule).toBeNull()
+    expect(say('allow', 'Bash(find build -delete)')).toBe('Lets Claude Code run the command <find build -delete> without asking you.')
+    expect(say('deny', 'Bash(find *)')).toBe('Stops Claude Code from running a command that starts with <find>.')
   })
 
   it('says nothing about an MCP rule with a wildcard in a name', () => {

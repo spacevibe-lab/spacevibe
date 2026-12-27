@@ -1,6 +1,7 @@
 import { useMemo, type ReactNode } from 'react'
 import { Activity, Bot, ChartColumn, FileText, Gauge, HardDrive, Inbox, Plug, RotateCw, Scale, Webhook, Zap, type LucideIcon } from 'lucide-react'
 import { cn } from 'cn'
+import { Button } from '@/components/ui/button'
 import { PageHeader } from '@/components/page-header'
 import { GROUP_TITLE } from '../equipment/cells'
 import type { Loadout } from '../loadout'
@@ -42,11 +43,18 @@ function Step({ n, title, who, last = false, children }: { n: number; title: str
 }
 
 // How Agents Work (GD1): the way of one task through an agent, and which page of Winch acts on which step.
-export function HowPage({ loadout, findings, onOpen }: { loadout: Loadout; findings: number; onOpen: (page: PageKey) => void }) {
+export function HowPage({ loadout, findings, home, onOpen }: { loadout: Loadout; findings: number; home: string | null; onOpen: (page: PageKey) => void }) {
   const mcp = useMcp(loadout)
   const rules = useRules(loadout)
   const claudeOff = loadout.off.some((a) => a.id === 'claude')
-  const counts = useMemo(() => howCounts(loadout.rows, loadout.registry, mcp.data, claudeOff ? null : rules.snapshots), [loadout.rows, loadout.registry, mcp.data, rules.snapshots, claudeOff])
+  // With every agent off the lists are empty because Winch does not show them, which is not a 0.
+  const allOff = loadout.registry.length === 0 && loadout.off.length > 0
+  const counts = useMemo(
+    () => (allOff ? howCounts(null, [], null, null, home) : howCounts(loadout.rows, loadout.registry, mcp.data, claudeOff ? null : rules.snapshots, home)),
+    [loadout.rows, loadout.registry, mcp.data, rules.snapshots, claudeOff, allOff, home],
+  )
+  const error = loadout.loadError ?? mcp.error ?? rules.error
+  const tryAgain = () => void Promise.all([loadout.reload(), mcp.reload(), rules.reload()])
   const hooks = () => onOpen('hooks')
   return (
     <>
@@ -57,9 +65,15 @@ export function HowPage({ loadout, findings, onOpen }: { loadout: Loadout; findi
             <h1 className="text-xl font-medium">What happens when you give an agent a task</h1>
             <p className="text-muted-foreground">The model decides what to do. The agent, such as Claude Code, does it and keeps the limits you set.</p>
           </div>
+          {error && (
+            <div className="flex items-center justify-between gap-4 rounded-xl border bg-card px-4 py-3" role="status">
+              <p className="min-w-0 text-xs text-muted-foreground">The figures may be missing or old. {error}</p>
+              <Button variant="outline" onClick={tryAgain}>Try Again</Button>
+            </div>
+          )}
           <ol className="flex flex-col gap-3">
             <Step n={1} title="You send a task" who="The agent loads what applies">
-              <Tile icon={FileText} name="CLAUDE.md, AGENTS.md" text="Read in every session. Winch does not show them." />
+              <Tile icon={FileText} name="CLAUDE.md, AGENTS.md" text="Your standing instructions. Winch does not show them." />
               <Tile icon={Webhook} name="Hooks at the start" count={counts.hooks.start} text="When a session starts or you send a prompt" onOpen={hooks} />
             </Step>
             <Step n={2} title="The model picks a step" who="It decides what to use">
@@ -73,14 +87,14 @@ export function HowPage({ loadout, findings, onOpen }: { loadout: Loadout; findi
             </Step>
             <Step n={4} title="The step runs" who="The agent does it">
               <Tile icon={Webhook} name="Hooks after a tool" count={counts.hooks.after} text="Such as formatting the file" onOpen={hooks} />
-              <p className="flex min-w-40 flex-1 items-center gap-2 px-4 text-muted-foreground">
+              <p className="flex min-w-40 flex-1 items-center gap-2 border border-transparent px-4 text-muted-foreground">
                 <RotateCw className="size-3.5 shrink-0" strokeWidth={1.75} aria-hidden />
                 Back to 2 until the task is done
               </p>
             </Step>
             <Step n={5} title="You get the reply" who="The turn ends" last>
               <Tile icon={Webhook} name="Hooks at the end" count={counts.hooks.end} text="Such as a notification" onOpen={hooks} />
-              <span className="min-w-40 flex-1 px-4" aria-hidden />
+              <span className="min-w-40 flex-1 border border-transparent px-4" aria-hidden />
             </Step>
           </ol>
           <section className="flex flex-col gap-3" aria-labelledby="how-more">
@@ -89,7 +103,7 @@ export function HowPage({ loadout, findings, onOpen }: { loadout: Loadout; findi
               <Tile icon={Inbox} name="Inbox" count={findings || null} text="What needs a look" onOpen={() => onOpen('inbox')} />
               <Tile icon={Gauge} name="Limits" text="How much you have left" onOpen={() => onOpen('limits')} />
               <Tile icon={ChartColumn} name="Usage" text="Tokens and cost so far" onOpen={() => onOpen('usage')} />
-              <Tile icon={Activity} name="Activity" text="What is open now" onOpen={() => onOpen('activity')} />
+              <Tile icon={Activity} name="Activity" text="Sessions running now" onOpen={() => onOpen('activity')} />
               <Tile icon={HardDrive} name="Storage" text="Old logs and caches" onOpen={() => onOpen('storage')} />
             </div>
           </section>
