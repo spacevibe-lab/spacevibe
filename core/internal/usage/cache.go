@@ -140,23 +140,21 @@ func loadCache(dataDir string) map[string]cachedFile {
 }
 
 // recordsMu is held while records go from the archive to the cache, and while a scan reads the archive and writes the
-// cache: a scan between the two steps would see a record in neither.
+// cache: a scan between the two steps would see a record in neither. It works inside one core only.
 var recordsMu sync.Mutex
 
-// rememberInCache adds the records to the cache, except where the cache has the same reading of the log or a later one.
-// The caller holds recordsMu.
-func rememberInCache(dataDir string, records map[string]ArchivedLog) {
+// rememberInCache adds the records to the cache, except where the cache has the same reading of the log or a later one,
+// and says whether the cache holds them all now. The caller holds recordsMu.
+func rememberInCache(dataDir string, records map[string]ArchivedLog) bool {
 	cache := loadCache(dataDir)
 	changed := false
 	for path, a := range records {
-		if had, ok := cache[path]; ok && (had.Stamp == a.file.Stamp || (ArchivedLog{file: had}).Continues(a)) {
+		if had, ok := cache[path]; ok && (had.Stamp == a.file.Stamp && had.V >= a.file.V || (ArchivedLog{file: had}).Continues(a)) {
 			continue
 		}
 		cache[path], changed = a.file, true
 	}
-	if changed {
-		saveCache(cache, dataDir)
-	}
+	return !changed || saveCache(cache, dataDir)
 }
 
 // cacheInfo identifies the cache file on disk, nil when there is none. Every write makes a new file.
@@ -176,7 +174,7 @@ func addRemembered(cache map[string]cachedFile, dataDir string, before os.FileIn
 		return
 	}
 	for path, file := range loadCache(dataDir) {
-		if had, ok := cache[path]; !ok || had.Stamp != file.Stamp {
+		if had, ok := cache[path]; !ok || had.Stamp != file.Stamp || had.V < file.V {
 			cache[path] = file
 		}
 	}
@@ -196,11 +194,11 @@ func encodeCache(cache map[string]cachedFile) ([]byte, error) {
 }
 
 // saveCache is best effort: a cache that cannot be written costs the next scan its speed, and the use in logs
-// deleted since the last write (keptRecords). The folder is created 0700 and the file is 0600.
-func saveCache(cache map[string]cachedFile, dataDir string) {
+// deleted since the last write (keptRecords). It says whether it was written. The folder is created 0700 and the file is 0600.
+func saveCache(cache map[string]cachedFile, dataDir string) bool {
 	data, err := encodeCache(cache)
 	if err != nil || fsx.MkdirAll(dataDir, 0o700) != nil {
-		return
+		return false
 	}
-	_ = fsx.AtomicWrite(CachePath(dataDir), data, 0o600, fsx.AtomicWriteOptions{})
+	return fsx.AtomicWrite(CachePath(dataDir), data, 0o600, fsx.AtomicWriteOptions{}) == nil
 }

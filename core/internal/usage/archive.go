@@ -278,7 +278,8 @@ func AddToArchive(dataDir string, records map[string]ArchivedLog) error {
 // lock.
 //
 // The records it takes out go into the scan cache: their logs are in place again, but the CLI may delete one before the
-// next scan reads it, and then the cache is the only trace of its use (keptRecords).
+// next scan reads it, and then the cache is the only trace of its use (keptRecords). When the cache cannot be written, the
+// records stay in the archive and none is returned: a live log counts instead of its archived record, so that harms nothing.
 func RevertArchive(dataDir string, added map[string]string, replaced map[string]ArchivedLog) (map[string]ArchivedLog, error) {
 	recordsMu.Lock()
 	defer recordsMu.Unlock()
@@ -302,7 +303,9 @@ func RevertArchive(dataDir string, added map[string]string, replaced map[string]
 	if len(taken) == 0 {
 		return taken, nil
 	}
-	rememberInCache(dataDir, taken)
+	if !rememberInCache(dataDir, taken) {
+		return map[string]ArchivedLog{}, nil
+	}
 	return taken, writeArchive(dataDir, all)
 }
 

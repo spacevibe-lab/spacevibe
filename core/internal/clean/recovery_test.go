@@ -2,9 +2,11 @@ package clean
 
 import (
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"reflect"
+	"regexp"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -195,5 +197,77 @@ func TestUsageSurvivesALogDeletedAfterUndo(t *testing.T) {
 		if after := h.usage(); !reflect.DeepEqual(comparable(before), comparable(after)) {
 			t.Fatalf("before %+v\nafter  %+v", before.Totals, after.Totals)
 		}
+	}
+}
+
+// movedUndoneAndDeleted is what the usage says of a log that was moved and undone and that the CLI then deleted; before
+// runs just before the Undo.
+func movedUndoneAndDeleted(t *testing.T, h *home, rel string, before func()) usage.Result {
+	t.Helper()
+	res := h.move(MoveParams{Logs: []LogPick{{CLI: "claude", OlderThanDays: 90}}})
+	before()
+	if err := h.undo(res.Entry.ID); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(h.path(rel)); err != nil {
+		t.Fatal(err)
+	}
+	h.usage()
+	return h.usage()
+}
+
+const oneHookRun = `{"type":"attachment","timestamp":"2026-01-02T10:00:00.000Z","attachment":{"type":"hook_success","hookEvent":"Stop","command":"c","durationMs":1,"exitCode":0}}` + "\n"
+
+// The cache still holds the log under the project's old folder name when Undo adds it under the new one.
+func TestARenamedLogCountsOnceAfterUndo(t *testing.T) {
+	h := newHome(t)
+	h.write(".claude/projects/old/a.jsonl", oneHookRun, 100)
+	want := h.usage()
+	if len(want.Totals.Claude.Hook) != 1 {
+		t.Fatal("nothing was counted; the test proves nothing")
+	}
+	if err := os.Rename(h.path(".claude/projects/old"), h.path(".claude/projects/new")); err != nil {
+		t.Fatal(err)
+	}
+	if got := movedUndoneAndDeleted(t, h, ".claude/projects/new/a.jsonl", func() {}); !reflect.DeepEqual(comparable(want), comparable(got)) {
+		t.Errorf("want %+v\ngot  %+v", want.Totals.Claude, got.Totals.Claude)
+	}
+}
+
+// Undo works without the cache, and the record stays in the archive then.
+func TestUsageSurvivesAnUndoThatCannotWriteTheCache(t *testing.T) {
+	h := newHome(t)
+	h.write(".claude/projects/p/a.jsonl", oneHookRun, 100)
+	want := h.usage()
+	got := movedUndoneAndDeleted(t, h, ".claude/projects/p/a.jsonl", func() {
+		cache := usage.CachePath(h.r.Data)
+		if err := errors.Join(os.Remove(cache), os.Mkdir(cache, 0o700)); err != nil {
+			t.Fatal(err)
+		}
+	})
+	if !reflect.DeepEqual(comparable(want), comparable(got)) {
+		t.Errorf("want %+v\ngot  %+v", want.Totals.Claude, got.Totals.Claude)
+	}
+}
+
+// The cache holds what an older Winch read of the log, and the archive what this one did.
+func TestUndoKeepsTheRecordOfTheNewerParser(t *testing.T) {
+	h := newHome(t)
+	h.write(".claude/projects/p/a.jsonl", `{"type":"assistant","timestamp":"2026-01-02T10:00:00.000Z","message":{"model":"m","id":"m1","content":[{"type":"tool_use","name":"mcp__srv__do","input":{}}]}}`+"\n", 100)
+	h.usage()
+	cache := usage.CachePath(h.r.Data)
+	raw, err := os.ReadFile(cache)
+	if err != nil {
+		t.Fatal(err)
+	}
+	old := regexp.MustCompile(`,"mcp":\{[^}]*\}`).ReplaceAllString(strings.Replace(string(raw), `"v":5`, `"v":4`, 1), "")
+	if strings.Contains(old, "srv") || !strings.Contains(old, `"v":4`) {
+		t.Fatalf("not an old cache: %s", old)
+	}
+	if err := os.WriteFile(cache, []byte(old), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if got := movedUndoneAndDeleted(t, h, ".claude/projects/p/a.jsonl", func() {}); len(got.Totals.Claude.MCP) != 1 {
+		t.Errorf("MCP use = %v", got.Totals.Claude.MCP)
 	}
 }

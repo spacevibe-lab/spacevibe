@@ -187,7 +187,8 @@ export function buildHookRows(loadout: Rows, registry: RegistryAgent[], scanFail
 
 // The Codex hooks that stop running when these go. Codex keeps the review of a hook by its place in the file: the event,
 // the group and the handler in it. When a hook goes, those behind it move up, and Codex runs none of them until they are
-// reviewed again (seen in Codex 0.180.0). One that takes the place of its own twin keeps running.
+// reviewed again (seen in Codex 0.180.0). One that takes the place of its own twin keeps
+// running, and a hook written twice is named only when no copy of it does.
 export function stoppedBehind(going: InventoryHook[], codexHooks: InventoryHook[], realFile: Record<string, string>): InventoryHook[] {
   const fileOf = (h: InventoryHook) => realFile[h.file] ?? h.file
   const same = (a: InventoryHook, b: InventoryHook) => a.hash === b.hash && (a.matcher || null) === (b.matcher || null)
@@ -197,6 +198,7 @@ export function stoppedBehind(going: InventoryHook[], codexHooks: InventoryHook[
     const goneIn = Map.groupBy(gone, (h) => h.place!.group)
     // A group goes with its last hook.
     const emptied = [...goneIn].filter(([, hooks]) => hooks.length === hooks[0].place!.handlers).map(([group]) => group)
+    const moved = new Set<InventoryHook>()
     for (const h of own) {
       if (gone.includes(h) || h.off) continue
       const { group, handler } = h.place!
@@ -204,8 +206,10 @@ export function stoppedBehind(going: InventoryHook[], codexHooks: InventoryHook[
       if (to.group === group && to.handler === handler) continue
       const before = own.find((o) => o.place!.group === to.group && o.place!.handler === to.handler)
       if (before && !before.off && same(before, h) && before.timeout === h.timeout && before.async === h.async) continue
-      stopped.push(h)
+      moved.add(h)
     }
+    const runs = own.filter((h) => !gone.includes(h) && !h.off && !moved.has(h))
+    stopped.push(...[...moved].filter((h) => !runs.some((r) => same(r, h))))
   }
   return stopped
 }

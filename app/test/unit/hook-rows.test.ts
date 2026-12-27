@@ -108,7 +108,7 @@ describe('Codex hooks behind one that goes', () => {
     ['another event does not move', [at('a', [0, 0, 1]), at('b', [0, 0, 1], { event: 'Interrupt' })], ['a'], null],
     ['one that waits for a review does not run now', [at('a', [0, 0, 1]), at('b', [1, 0, 1], { off: waits })], ['a'], null],
     ['one that goes too is not named', [at('a', [0, 0, 1]), at('b', [1, 0, 1]), at('c', [2, 0, 1])], ['a', 'b'], 'Codex will also stop running 1 other hook until you review it again with /hooks in Codex: c.'],
-    ['one that takes the place of its twin keeps running', [at('a', [0, 0, 1]), at('b', [1, 0, 1]), at('b', [2, 0, 1])], ['a'], 'Codex will also stop running 1 other hook until you review it again with /hooks in Codex: b.'],
+    ['one that takes the place of its twin keeps running', [at('a', [0, 0, 1]), at('b', [1, 0, 1]), at('b', [2, 0, 1])], ['a'], null],
     ['nor does it move one when both are alike', [at('b', [0, 0, 1]), at('a', [1, 0, 1]), at('a', [2, 0, 1])], ['a'], null],
     ['a hook of Claude Code only moves nothing', [hook('claude', 'Stop', 'a'), at('b', [0, 0, 1]), at('c', [1, 0, 1])], ['a'], null],
   ])('%s', (_, hooks, going, text) => expect(says(hooks, ...going)).toBe(text))

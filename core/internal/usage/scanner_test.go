@@ -3,6 +3,7 @@ package usage
 import (
 	"context"
 	"errors"
+	"maps"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -587,5 +588,36 @@ func TestScanKeepsARecordRevertedMeanwhile(t *testing.T) {
 	}
 	if n := runs(nil); n != 2 {
 		t.Errorf("%d runs in the scan after it", n)
+	}
+}
+
+func TestOnceEach(t *testing.T) {
+	const id = "11111111-1111-4111-8111-111111111111"
+	h := newTempHome(t)
+	s := NewScanner(h.roots())
+	in := func(rel string) string { return filepath.Join(h.roots().Claude.Logs, rel) }
+	record := func(path, stamp string) cachedFile {
+		return cachedFile{V: ScanVersion, Stamp: stamp, CLI: Claude, Session: SessionID(path), First: ptr("2026-10-01")}
+	}
+	for name, c := range map[string]struct {
+		kept map[string]string // path to stamp
+		want []string
+	}{
+		"a renamed folder, the log grown":  {map[string]string{in("new/" + id + ".jsonl"): "9:2", in("old/" + id + ".jsonl"): "5:1"}, []string{in("new/" + id + ".jsonl")}},
+		"a name with no session id":        {map[string]string{in("a/main.jsonl"): "9:2", in("b/main.jsonl"): "5:1"}, []string{in("a/main.jsonl"), in("b/main.jsonl")}},
+		"the same file with no session id": {map[string]string{in("a/main.jsonl"): "9:2", in("b/main.jsonl"): "9:2"}, []string{in("a/main.jsonl")}},
+		"subagents in two folders of a session": {map[string]string{in("a/" + id + "/subagents/x/agent-1.jsonl"): "9:2", in("a/" + id + "/subagents/y/agent-1.jsonl"): "5:1"},
+			[]string{in("a/" + id + "/subagents/x/agent-1.jsonl"), in("a/" + id + "/subagents/y/agent-1.jsonl")}},
+		"another root": {map[string]string{in("a/" + id + ".jsonl"): "5:1", "/elsewhere/a/" + id + ".jsonl": "9:2"}, []string{"/elsewhere/a/" + id + ".jsonl", in("a/" + id + ".jsonl")}},
+	} {
+		kept := map[string]cachedFile{}
+		for path, stamp := range c.kept {
+			kept[path] = record(path, stamp)
+		}
+		got := slices.Sorted(maps.Keys(s.onceEach(kept)))
+		slices.Sort(c.want)
+		if !slices.Equal(got, c.want) {
+			t.Errorf("%s: %v", name, got)
+		}
 	}
 }

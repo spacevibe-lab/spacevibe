@@ -242,7 +242,7 @@ func (s *Service) Query(_ context.Context, p QueryParams) (QueryResult, error) {
 			add(*o.log, day, o.use)
 		}
 	}
-	res.addArchived(s.roots.Data, doc, p.Without, days, since, add)
+	res.addArchived(s.roots.Data, s.prices, doc, p.Without, days, since, add)
 
 	if at := s.lastScan(doc, found); at > 0 {
 		res.ScannedAt = &at
@@ -299,7 +299,7 @@ func onceEach(doc ledgerFile) []owned {
 
 // addArchived counts the logs Clean moved to the Trash before a scan had read them. Their archive record has tokens but
 // no times, so each is counted on the day it began.
-func (res *QueryResult) addArchived(dataDir string, doc ledgerFile, without []usage.CLI, days map[string]*tally, since func(string), add func(entry, string, use)) {
+func (res *QueryResult) addArchived(dataDir string, prices pricing.Table, doc ledgerFile, without []usage.CLI, days map[string]*tally, since func(string), add func(entry, string, use)) {
 	archived, err := usage.ArchivedUses(dataDir)
 	if err != nil {
 		res.Problems = append(res.Problems, usage.ArchiveProblem)
@@ -320,6 +320,10 @@ func (res *QueryResult) addArchived(dataDir string, doc ledgerFile, without []us
 		counted := false
 		for _, m := range a.Tokens {
 			b := use{Model: m.Model, prompt: pricing.Prompt(m.Prompt), Usage: pricing.Usage{Input: m.Input, Output: m.Output, CacheWrite: m.CacheWrite, CacheWriteLong: m.CacheWriteLong, CacheRead: m.CacheRead}}
+			// A record from before the length was kept: one no longer than a short prompt holds only short ones.
+			if b.prompt == pricing.PromptUnknown && pricing.PromptOf(b.Model, b.Usage, prices) == pricing.PromptShort {
+				b.prompt = pricing.PromptShort
+			}
 			switch {
 			case tokensOf(b.Usage) == 0:
 			case err != nil:

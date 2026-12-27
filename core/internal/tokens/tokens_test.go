@@ -673,3 +673,16 @@ func TestCostByPromptLength(t *testing.T) {
 		t.Fatalf("usd %v, %+v", *res.Total.USD, res)
 	}
 }
+
+// Two old archive records that each hold less than one long prompt have a price, in the total as in their days.
+func TestOldArchiveRecordsArePricedOneByOne(t *testing.T) {
+	h := newHome(t)
+	h.s.prices = pricing.Table{"m": {Input: 1, Long: &pricing.LongPrompt{Over: 1_000_000, Price: pricing.ModelPrice{Input: 5}}}}
+	record := func(id, day string) string {
+		return `"` + filepath.Join(h.root, claudeLog(id)) + `":{"v":5,"stamp":"1:1","cli":"claude","session":"` + id + `","first":"` + day + `","rec":{},"tokens":[{"model":"m","input":600000}]}`
+	}
+	h.write(".spacevibe/"+usage.ArchiveFileName, `{"v":1,"logs":{`+record(uuidA, "2026-12-22")+`,`+record(uuidB, "2026-12-23")+`}}`)
+	if res := h.query(7, "UTC"); res.Total.USD == nil || math.Abs(*res.Total.USD-1.2) > 1e-9 || len(res.UnpricedModels) != 0 {
+		t.Fatalf("%+v", res.Total)
+	}
+}

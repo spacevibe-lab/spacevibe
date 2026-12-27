@@ -7,6 +7,7 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -185,7 +186,7 @@ func (s *Scanner) settle(cache map[string]cachedFile, cacheBefore os.FileInfo, n
 	defer recordsMu.Unlock()
 	addRemembered(cache, s.roots.Data, cacheBefore) // an Undo during this scan
 	merged, archived, problems = withArchive(next, s.roots.Data)
-	kept = keptRecords(cache, next, merged)
+	kept = s.onceEach(keptRecords(cache, next, merged))
 	// Every entry reused and none dropped: the cache on disk already says this, so it is not rewritten.
 	if reparsed || len(next)+len(kept) != len(cache) {
 		saved := maps.Clone(next)
@@ -248,6 +249,47 @@ func keptRecords(cache, live, counted map[string]cachedFile) map[string]cachedFi
 		})
 		if !moved {
 			kept[path] = old
+		}
+	}
+	return kept
+}
+
+var sessionUUID = regexp.MustCompile(`[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$`)
+
+// onceEach leaves one record of a log that was kept under two paths, the longest: Undo can add a log to the cache under the
+// new name of its project folder while the old one is still there. It is the same log when its place below the project
+// folder, its session id and its first day are the same; without a UUID in the name only an unchanged file is, because
+// two unrelated logs can both be main.jsonl. Records of another root are not counted, so they never stand for one that is.
+func (s *Scanner) onceEach(kept map[string]cachedFile) map[string]cachedFile {
+	type identity struct {
+		cli                         CLI
+		session, tail, first, stamp string
+		counted                     bool
+	}
+	best := make(map[identity]string, len(kept))
+	for _, path := range slices.Sorted(maps.Keys(kept)) {
+		f := kept[path]
+		id := identity{cli: f.CLI, session: f.Session, tail: logs.BaseName(path), counted: s.underLogs(path, f.CLI)}
+		if at := strings.LastIndex(formless(path), "/"+f.Session+"/"); at >= 0 {
+			id.tail = formless(path)[at:] // a subagent's log
+		}
+		if !sessionUUID.MatchString(f.Session) {
+			id.stamp = f.Stamp
+		}
+		if f.First != nil {
+			id.first = *f.First
+		}
+		had, ok := best[id]
+		if !ok {
+			best[id] = path
+			continue
+		}
+		size, _, _ := parseStamp(f.Stamp)
+		if hadSize, _, _ := parseStamp(kept[had].Stamp); size > hadSize || size == hadSize && f.V > kept[had].V {
+			best[id] = path
+			delete(kept, had)
+		} else {
+			delete(kept, path)
 		}
 	}
 	return kept
