@@ -224,6 +224,13 @@ test('never shows an unreadable or broken file as one without rules', async () =
   await expect(section('spacevibe-api · shared')).toContainText('Rules not known')
   await expect(page.getByRole('list', { name: 'Could not be read' })).toContainText('spacevibe-bench/.claude/settings.json is not valid JSON')
   await expect(metric('Whole tool: not known, no prompt')).toBeVisible()
+  await metric(/^Allow/).click()
+  await button('File').click()
+  await page.getByRole('menuitem', { name: /^spacevibe-bench · shared\s*\?$/ }).click()
+  await expect(section('spacevibe-bench · shared')).toContainText('Rules not known') // not "No rule matches this filter."
+  await metric(/^All rules: not known/).click()
+  await page.getByRole('button', { name: 'spacevibe-bench · shared', exact: true }).click()
+  await page.getByRole('menuitem', { name: 'Any file' }).click()
   await button('Add Rule').click()
   await page.getByRole('button', { name: 'File: Global' }).click()
   await expect(page.getByRole('menuitem', { name: /^spacevibe-bench · shared/ })).toHaveCount(0)

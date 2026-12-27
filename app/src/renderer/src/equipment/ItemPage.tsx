@@ -40,7 +40,6 @@ export function ItemPage({ kind, start, loadout, now, home }: { kind: ItemKind; 
   const within = useMemo(() => (source ? filterRows(all, { kind: 'from', source }, '', now) : all), [all, source, now])
   const totals = useMemo(() => countFilters(all, now), [all, now])
   const counts = useMemo(() => countFilters(within, now), [within, now])
-  const places = useMemo(() => countFilters(filterRows(all, filter, '', now), now).from, [all, filter, now])
   // Until the person picks an order: the most used first, all agents together, once the logs are scanned.
   const byUse = loadout.rows?.usage === 'ready'
   const newOrder = useMemo((): Sort => sort ?? (byUse ? { by: 'sessions', dir: 'desc' } : { by: 'name', dir: 'asc' }), [sort, byUse])
@@ -90,9 +89,16 @@ export function ItemPage({ kind, start, loadout, now, home }: { kind: ItemKind; 
     ? loadout.scanError ? 'Usage is not known: the session logs could not be scanned' : 'Scanning session logs…'
     : since ? `Usage from logs since ${since} · ${sessions} ${sessions === 1 ? 'session' : 'sessions'} scanned` : 'No session logs found'
 
-  const cells = within.flatMap((r) => r.slots.filter(holds).map((s) => s.cell))
   const unread = Object.values(loadout.rows?.unreadable ?? {}).some((kinds) => kinds.includes(kind))
-  const measured = (count: number) => (within.length === 0 ? count : measuredCount(count, cells, unread))
+  const measured = (count: number, own = within) =>
+    own.length === 0 ? (unread ? null : count) : measuredCount(count, own.flatMap((r) => r.slots.filter(holds).map((s) => s.cell)), unread)
+  // What the menu says of a place: null where the picked figure would not be known there.
+  const inPlace = (source: Source) => {
+    const own = filterRows(all, { kind: 'from', source }, '', now)
+    const count = filterRows(own, filter, '', now).length
+    if (filter.kind === 'missingIn') return own.some((r) => !r.readOnly && r.slots.some((s) => s.agent.id === filter.agent && s.state === 'unknown')) ? null : count
+    return filter.kind === 'all' ? count : measured(count, own)
+  }
 
   // An agent that lacks nothing has no figure. Which ones have one does not depend on the place that is picked.
   const lacking = totals.agents.filter((c) => c.missing > 0 || c.unknown > 0 || (filter.kind === 'missingIn' && filter.agent === c.agent.id))
@@ -176,7 +182,7 @@ export function ItemPage({ kind, start, loadout, now, home }: { kind: ItemKind; 
                             <DropdownMenuItem key={source} onClick={() => setSource(source)}>
                               <SourceIcon source={source} />
                               {SOURCES[source].label}
-                              <span className="ml-auto pl-4 text-muted-foreground tabular-nums">{places[source]}</span>
+                              <span className="ml-auto pl-4 text-muted-foreground tabular-nums">{inPlace(source) ?? '?'}</span>
                             </DropdownMenuItem>
                           ))}
                         </DropdownMenuContent>

@@ -38,7 +38,6 @@ export function HooksPage({ start = null, loadout, now, home }: { start?: string
   const within = useMemo(() => (event ? filterHooks(all, { kind: 'event', event }, '', now) : all), [all, event, now])
   const totals = useMemo(() => countHooks(all, now), [all, now])
   const counts = useMemo(() => countHooks(within, now), [within, now])
-  const perEvent = useMemo(() => new Map(countHooks(filterHooks(all, filter, '', now), now).events.map((e) => [e.event, e.count])), [all, filter, now])
   const matching = useMemo(() => filterHooks(within, filter, query, now), [within, filter, query, now])
   const view = JSON.stringify([filter, event, query])
   const { rows, track } = useHeldRows(matching, all, view)
@@ -69,7 +68,14 @@ export function HooksPage({ start = null, loadout, now, home }: { start?: string
     : since ? `Runs from Claude Code logs since ${since}` : 'No Claude Code logs found'
   const subtitle = [!claudeOff && runs, agents.some((a) => a.id === 'codex') && 'Codex hooks are unmeasurable'].filter(Boolean).join(' · ')
 
-  const known = (kind: Exclude<HookFilter['kind'], 'all' | 'event'>) => knownCount(kind, counts[kind], within, loadout.rows?.unreadable)
+  const unread = Object.values(loadout.rows?.unreadable ?? {}).some((kinds) => kinds.includes('hook'))
+  const known = (kind: Exclude<HookFilter['kind'], 'all' | 'event'>, own = within, count = counts[kind]) =>
+    own.length === 0 && !unread ? 0 : knownCount(kind, count, own, loadout.rows?.unreadable)
+  // What the menu says of an event: null where the picked figure would not be known there.
+  const inEvent = (event: string) => {
+    const own = filterHooks(all, { kind: 'event', event }, '', now)
+    return filter.kind === 'all' ? own.length : known(filter.kind, own, filterHooks(own, filter, '', now).length)
+  }
   const metrics: Metric[] = [
     { key: 'all', label: 'All hooks', value: within.length, hint: event ? `of ${all.length}` : `${totals.global} global` },
     { key: 'errors', label: 'Errors', value: known('errors'), hint: 'in 7 days', icon: <TriangleAlert className="size-3.5 shrink-0 text-warn" strokeWidth={1.75} aria-hidden /> },
@@ -142,7 +148,7 @@ export function HooksPage({ start = null, loadout, now, home }: { start?: string
                           {totals.events.map(({ event }) => (
                             <DropdownMenuItem key={event} onClick={() => setEvent(event)}>
                               {event}
-                              <span className="ml-auto pl-4 text-muted-foreground tabular-nums">{perEvent.get(event) ?? 0}</span>
+                              <span className="ml-auto pl-4 text-muted-foreground tabular-nums">{inEvent(event) ?? '?'}</span>
                             </DropdownMenuItem>
                           ))}
                         </DropdownMenuContent>

@@ -33,7 +33,6 @@ export function McpPage({ loadout, now, home, onOpenRules }: { loadout: Loadout;
   // As on Skills (LB10): the strip counts in what the menu picked, and the menu in the figure that is picked.
   const within = useMemo(() => (show ? filterServers(all, show, '', now) : all), [all, show, now])
   const counts = useMemo(() => countServers(within, now), [within, now])
-  const inMenu = useMemo(() => countServers(filterServers(all, filter, '', now), now), [all, filter, now])
   const matching = useMemo(() => sortServers(filterServers(within, filter, query, now), sort, now), [within, filter, query, sort, now])
   const projects = mcp.data?.projects ?? []
   const filtered = JSON.stringify([filter, show, query])
@@ -64,18 +63,25 @@ export function McpPage({ loadout, now, home, onOpenRules }: { loadout: Loadout;
     mcp.data?.usage === 'ready' && loadout.usage
       ? oldest ? `usage since ${dayText(oldest)}` : 'no session logs found'
       : scanFailed ? 'usage not known: the session logs could not be scanned' : 'Scanning session logs…'
-  // A file Winch could not read can add to a count through either filter.
-  const more = (f: McpFilter) => mcp.data !== null && (mayBeMore(f, mcp.data) || (filter.kind !== 'all' && mayBeMore(filter, mcp.data)))
+  // What the menu says of a choice: a file Winch could not read can add to it through either filter, and "Never ran" is not
+  // known where nothing was measured.
+  const inMenu = (f: McpFilter) => {
+    if (!mcp.data) return 0
+    const own = filterServers(all, f, '', now)
+    const count = filterServers(own, filter, '', now).length
+    if (filter.kind === 'neverRan' && own.length > 0 && figure('neverRan', count, own, mcp.data).value === null) return '?'
+    return countText(count, mayBeMore(f, mcp.data) || (filter.kind !== 'all' && mayBeMore(filter, mcp.data)))
+  }
   // With Codex's file unread no server is known to be missing in it, so no figure of those is certain.
-  const read = mcp.data && show?.kind === 'missingIn' && !mcp.data.codexRead ? { ...mcp.data, rulesRead: false } : mcp.data
+  const read = mcp.data && show?.kind === 'missingIn' && show.agent === 'codex' && !mcp.data.codexRead ? { ...mcp.data, rulesRead: false } : mcp.data
   const agents = all[0]?.slots.map((s) => s.agent) ?? []
 
+  const whole = mcp.data?.claudeRead && mcp.data.codexRead
   const icon = { runs: ShieldAlert, scriptMissing: FileX, off: Power, neverRan: Clock }
   const metric = (key: keyof typeof icon, label: string, hint?: string, shortLabel?: string): Metric => {
     const Icon = icon[key]
-    return { key, label, short: shortLabel, icon: <Icon className={cn('size-3.5 shrink-0', key !== 'off' && 'text-warn')} strokeWidth={1.75} aria-hidden />, hint, ...(read && figure(key, counts[key], within, read)) } as Metric
+    return { key, label, short: shortLabel, icon: <Icon className={cn('size-3.5 shrink-0', key !== 'off' && 'text-warn')} strokeWidth={1.75} aria-hidden />, hint, ...(read && (within.length === 0 && whole ? { value: 0 } : figure(key, counts[key], within, read))) } as Metric
   }
-  const whole = mcp.data?.claudeRead && mcp.data.codexRead
   const metrics: Metric[] = [
     { key: 'all', label: 'All servers', value: within.length, ...(whole ? { hint: show ? `of ${all.length}` : `${all.filter((r) => r.server.source === 'user').length} global` } : { text: `${within.length}+`, hint: 'some files unreadable' }) },
     metric('runs', 'Runs without asking', runsWhere(within, projects, short), 'No prompt'),
@@ -85,11 +91,11 @@ export function McpPage({ loadout, now, home, onOpenRules }: { loadout: Loadout;
   ]
   // The filters that are no figure of the strip.
   const shows: { filter: McpFilter; label: string; count: number | string }[] = [
-    { filter: { kind: 'remote' }, label: 'Remote', count: countText(inMenu.remote, more({ kind: 'remote' })) },
-    { filter: { kind: 'local' }, label: 'Local', count: countText(inMenu.local, more({ kind: 'local' })) },
+    { filter: { kind: 'remote' }, label: 'Remote', count: inMenu({ kind: 'remote' }) },
+    { filter: { kind: 'local' }, label: 'Local', count: inMenu({ kind: 'local' }) },
     ...(agents.length > 1 ? agents : []).map((a) => {
       const filter: McpFilter = { kind: 'missingIn', agent: a.id }
-      return { filter, label: `Missing in ${a.name}`, count: countText(inMenu.missingIn[a.id] ?? 0, more(filter)) }
+      return { filter, label: `Missing in ${a.name}`, count: inMenu(filter) }
     }),
   ]
   const shown = shows.find((s) => JSON.stringify(s.filter) === JSON.stringify(show))

@@ -15,7 +15,7 @@ const row = (name: string) => page.locator(`[role="option"][data-name="${name}"]
 const NAME = { position: { x: 40, y: 20 } } // on the row's name: its middle can be a logo, which is a switch
 const panel = (name: string) => page.getByRole('complementary', { name })
 const toast = (text: string) => page.locator('[data-sonner-toast]').filter({ hasText: text })
-const metric = (name: string) => page.getByRole('group', { name: 'Summary' }).getByRole('button', { name, exact: true })
+const metric = (name: string | RegExp) => page.getByRole('group', { name: 'Summary' }).getByRole('button', { name, exact: true })
 const dialog = () => page.getByRole('alertdialog')
 const goingFrom = (file: string) => dialog().getByRole('list', { name: `From ${file}`, exact: true }).getByRole('listitem')
 const settings = () => join(home.dir, '.claude', 'settings.json')
@@ -248,6 +248,11 @@ test('offers no write on a plugin hook, and says when a hook file cannot be read
   await expect(page.getByRole('list', { name: 'Could not be read' })).toContainText('~/.codex/hooks.json cannot be read (permission denied), so its hooks cannot be shown.')
   await expect(metric('Script missing: 2')).toBeVisible()
   await expect(row('load-context.sh').getByRole('img', { name: /^Codex: not known/ })).toBeVisible()
+  await metric('Script missing: 2').click()
+  await page.getByRole('button', { name: 'Event', exact: true }).click()
+  await expect(page.getByRole('menuitem', { name: /^SessionStart\s*\?$/ })).toBeVisible() // the unread file can hold one
+  await page.keyboard.press('Escape')
+  await metric(/^All hooks/).click()
   await expect(row('security_reminder.py').getByRole('button')).toHaveCount(0)
   await row('security_reminder.py').click(NAME)
   await expect(panel('security_reminder.py')).toContainText('Read-only: it belongs to a plugin.')

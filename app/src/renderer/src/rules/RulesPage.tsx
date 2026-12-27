@@ -55,14 +55,16 @@ export function RulesPage({ start = null, loadout, home }: { start?: Selection |
   const view = JSON.stringify([filter, fileKey, query])
   const shown = useRef<{ view: string; sections: Section[] } | null>(null)
   const sections = useMemo(() => {
-    const fresh = filterFiles(within, filter, query)
+    // A picked file that could not be read says so, whatever else is picked: "no match" would say it was read.
+    const unread = fileKey ? within.filter((f) => !f.known) : []
+    const fresh = unread.length > 0 ? unread.map((file) => ({ file, rows: [] })) : filterFiles(within, filter, query)
     const held = shown.current?.view === view && holding() ? holdSections(shown.current.sections, files) : []
     // A rule just added is selected, so it does not wait.
     const picked = selected?.rule != null ? findRow(files, selected)?.key : undefined
     const has = (list: Section[]) => list.some((s) => s.rows.some((r) => r.key === picked))
     return held.length > 0 && (has(held) || !has(fresh)) ? held : fresh
     // `left` stands for what `holding` reads
-  }, [left, holding, view, files, within, filter, query, selected])
+  }, [left, holding, view, files, within, fileKey, filter, query, selected])
   useEffect(() => {
     shown.current = { view, sections }
   }, [view, sections])
