@@ -13,6 +13,11 @@ export const UNDO_MS = 10_000
 // keeps the entry (200 changes or 30 days).
 export const UNDO_TEXT = `You can undo this for ${UNDO_MS / 1000} seconds, and in Settings for up to 30 days`
 const SCAN_RUNNING = 409
+// The core refused with a reason, so nothing was written. Any other failure (a core that died, for one) may hide a write.
+const isRefusal = (error: unknown) => {
+  const status = (error as Partial<CoreFailure>)?.status
+  return status !== undefined && status >= 400 && status < 500
+}
 
 export interface LoadoutState {
   // `registry`, `rows` and `usage` are without the agents that are turned off, so no page but Agents has to ask.
@@ -42,7 +47,7 @@ export interface Loadout extends LoadoutState {
   write(method: CoreMethod, params: Record<string, unknown>, about?: string, read?: ReadResult): Promise<boolean>
   undo(entry: JournalEntryRef): Promise<void>
   // The newest change made since the window opened that is not undone, for ⌘Z. Null while a write or an Undo runs, because
-  // the newest is then not known.
+  // the newest is then not known, and after a write that may or may not have happened; Settings lists that one.
   latest: JournalEntryRef | null
 }
 
@@ -230,7 +235,10 @@ export function useLoadout(): Loadout {
       if (writing.current) return false
       return exclusive(async () => {
         if (method === 'clean.move' || method === 'clean.putBack') moved() // also when it fails: a part can have moved
-        const result = await window.winch.call<{ entry?: JournalEntryRef | null }>(method, params)
+        const result = await window.winch.call<{ entry?: JournalEntryRef | null }>(method, params).catch((error: unknown) => {
+          if (!isRefusal(error)) setMade([]) // this write can be the newest change, so ⌘Z must not take the one before it
+          throw error
+        })
         const { entry } = result
         const said = readResult?.(result)
         if (said?.done) {

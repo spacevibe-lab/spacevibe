@@ -1,8 +1,9 @@
 // ⌘F and ⌘Z of the built app on a synthetic home. Playwright's keys do not reach the menu bar, so the tests press its items.
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
-import { existsSync, mkdirSync, rmSync } from 'node:fs'
+import { chmodSync, existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { makeFixtureHome, type FixtureHome } from '../fixture'
+import { dyingCore } from '../dying-core'
 import { launchApp } from '../launch'
 import { addMockMcp } from '../mcp-home'
 
@@ -145,6 +146,27 @@ test('⌘Z says why when the core refuses, and works once the cause is gone', as
   await press('undo')
   await expect(toast(/^Undone: Removed skill tdd/)).toBeVisible()
   expect(existsSync(join(folder, 'SKILL.md'))).toBe(true)
+})
+
+test('⌘Z never takes an older change when the core died before it answered the newest', async () => {
+  await app.close()
+  const core = join(home.dir, 'dying-core')
+  writeFileSync(core, dyingCore('ponytail'))
+  chmodSync(core, 0o755)
+  app = await launchApp(home.env, { core })
+  page = await app.firstWindow()
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await goTo('Skills')
+  await expect(page.getByText('Logs scanned just now')).toBeVisible()
+  await addToCodex('tdd')
+  await row('ponytail').hover()
+  await page.getByRole('button', { name: 'Add ponytail to Codex' }).first().click()
+  await expect(toast('it may or may not have happened')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Remove ponytail from Codex' }).first()).toBeAttached()
+  await expect.poll(undoItem).toEqual({ label: 'Undo', enabled: false })
+  await press('undo')
+  await expect(toast(/^Undone/)).toHaveCount(0)
+  expect([inCodex('tdd'), inCodex('ponytail')]).toEqual([true, true])
 })
 
 test('⌘Z has nothing left once Settings undid the change', async () => {

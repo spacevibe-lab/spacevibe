@@ -1,5 +1,5 @@
-// The menu bar: Electron's own, except that Edit › Undo also undoes what Winch wrote and names it, and that Edit has Find.
-// Both only send the command to the page.
+// The menu bar: Electron's standard menus, with an Edit menu whose Undo also undoes what Winch wrote and names it, and
+// which has Find. Both only send the command to the page.
 import type { MenuItemConstructorOptions } from 'electron'
 import type { MenuCommand, UndoTarget } from '../shared/menu'
 
