@@ -188,7 +188,7 @@ export function buildHookRows(loadout: Rows, registry: RegistryAgent[], scanFail
 // The Codex hooks that stop running when these go. Codex keeps the review of a hook by its place in the file: the event,
 // the group and the handler in it. When a hook goes, those behind it move up, and Codex runs none of them until they are
 // reviewed again (seen in Codex 0.180.0). One that takes the place of its own twin keeps
-// running, and a hook written twice is named only when no copy of it does.
+// running, and a hook written twice is named only when no copy of it in the file does.
 export function stoppedBehind(going: InventoryHook[], codexHooks: InventoryHook[], realFile: Record<string, string>): InventoryHook[] {
   const fileOf = (h: InventoryHook) => realFile[h.file] ?? h.file
   const same = (a: InventoryHook, b: InventoryHook) => a.hash === b.hash && (a.matcher || null) === (b.matcher || null)
