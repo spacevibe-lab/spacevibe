@@ -39,7 +39,7 @@ test.afterEach(async () => {
 
 test('lists the rules of each file on its own, and Codex as a read-only summary', async () => {
   await open()
-  await expect(page.getByText('Claude Code permission rules · each file is read on its own, never merged')).toBeVisible()
+  await expect(page.getByText('What Claude Code may do alone, must ask you about, or may never do')).toBeVisible()
   await expect(metric('All rules: 21, in 5 files')).toHaveAttribute('aria-pressed', 'true')
   await expect(metric('Whole tool: 3, no prompt')).toBeVisible()
   await expect(page.locator('main h2')).toHaveText(['Global', 'spacevibe-academy · shared', 'spacevibe-academy · local', 'spacevibe-api · shared', 'spacevibe-bench · shared', 'spacevibe-bench · local', 'Codex'])

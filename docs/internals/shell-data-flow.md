@@ -45,6 +45,8 @@ Inbox is [`InboxPage.tsx`](../../app/src/renderer/src/inbox/InboxPage.tsx), the 
 
 MCP servers is a page of its own too, [`McpPage.tsx`](../../app/src/renderer/src/mcp/McpPage.tsx), on `mcp.rows` instead of `loadout.rows`. [`use-mcp.ts`](../../app/src/renderer/src/mcp/use-mcp.ts) reads it again each time the loadout's rows are (after a write, a scan, on window focus) and, as on Rules, keeps the controls off from a write until the read after it has answered; a read alone turns nothing off, so the focus stays where it is. [`mcp-rows.ts`](../../app/src/renderer/src/mcp/mcp-rows.ts) says what each logo, chip and line shows. [`use-held-rows.ts`](../../app/src/renderer/src/mcp/use-held-rows.ts) keeps every row in place while the pointer is on the list. Its writes are the `mcp.*` methods, through the same `loadout.write` and toast.
 
+How Agents Work is [`HowPage.tsx`](../../app/src/renderer/src/guide/HowPage.tsx). It keeps no state of its own: it reads `mcp.rows` and the settings files through the hooks of those pages, and [`how-counts.ts`](../../app/src/renderer/src/guide/how-counts.ts) counts with the functions the pages list with, so a figure there is the page's own.
+
 The glance widget and the update check are not built yet. Every write a page makes goes through the core and, except `clean.putBack`, its journal; the renderer never edits a file.
 
 ## Agents that are turned off
@@ -54,7 +56,7 @@ An agent a person turned off is hidden from every page but Agents, and from ever
 - **`loadout.ts` hands out what is on.** `registry`, `usage` and the `events`, `unreadable` and problems of `rows` are without the agents that are off; `off` holds those. A page that reads a method of its own (`mcp.rows`, `activity.read`, `limits.read`, `clean.scan`) passes the answer through the function for it, and Usage sends `without`. A new page or read has to do the same.
 - **`rows` keeps every item, hook and folder, and says in `rows.off` whom to leave out.** `buildItemRows` and `buildHookRows` drop the rows only an agent that is off has. They need the rest for writes: a skill whose file an agent that is off reads too cannot be removed until that agent is on, the Remove dialog of a hook names it, and `planRemoval` lists it in `stillHave`, which the core checks.
 - **An MCP server says in `offKeep` which agents that are off hold it.** Their cells are hidden, so without it `mcp.remove` would send a `stillHave` that leaves them out, and the core would refuse every removal of a server that both agents have.
-- **Rules is Claude Code's**, so with Claude Code off the page says that and shows only Codex's settings. With every agent off, each page but Agents and Settings says so and leads to Agents ([`App.tsx`](../../app/src/renderer/src/App.tsx)).
+- **Rules is Claude Code's**, so with Claude Code off the page says that and shows only Codex's settings. With every agent off, each page but Agents, How Agents Work and Settings says so and leads to Agents ([`App.tsx`](../../app/src/renderer/src/App.tsx)).
 - **Settings hides nothing:** its list of changes is what Winch wrote, for every agent.
 
 ## Verification
