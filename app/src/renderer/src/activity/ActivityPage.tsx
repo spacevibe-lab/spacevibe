@@ -23,6 +23,7 @@ import {
   sessionRows,
   shortSpan,
   type FailureFilter,
+  type FailureRow,
   type SessionFilter,
   type SessionRow,
 } from './activity-rows'
@@ -108,21 +109,26 @@ export function ActivityPage({ start = null, agents, off, hooks = NO_HOOKS, now,
   const unseen = report && missingSessions(report)
   const s = countSessions(sessions)
   const f = countFailures(failures)
+  // The strip counts in the project that is picked, as on every page with a menu beside it (LB10).
+  const sIn = countSessions(project ? filterSessions(sessions, 'all', project, '') : sessions)
+  const fIn = countFailures(project ? filterFailures(failures, 'all', project, '') : failures)
   const sessionMetrics: Metric[] = [
-    { key: 'all', label: 'Open sessions', short: 'Open', value: s.all },
-    { key: 'waiting', label: 'Waiting for you', short: 'Waiting', value: s.waiting, hint: s.longestWait === null ? undefined : shortSpan(s.longestWait), icon: icon(MessageCircleQuestion, 'text-warn') },
-    { key: 'running', label: 'Running', value: s.running, icon: icon(LoaderCircle, 'text-ok') },
-    { key: 'idle', label: 'Idle', value: s.idle, icon: icon(CirclePause) },
-    { key: 'unmeasurable', label: 'Unmeasurable', short: 'n/a', value: s.unmeasurable, icon: icon(CircleHelp) },
+    { key: 'all', label: 'Open sessions', short: 'Open', value: sIn.all, hint: project ? `of ${s.all}` : undefined },
+    { key: 'waiting', label: 'Waiting for you', short: 'Waiting', value: sIn.waiting, hint: sIn.longestWait === null ? undefined : shortSpan(sIn.longestWait), icon: icon(MessageCircleQuestion, 'text-warn') },
+    { key: 'running', label: 'Running', value: sIn.running, icon: icon(LoaderCircle, 'text-ok') },
+    { key: 'idle', label: 'Idle', value: sIn.idle, icon: icon(CirclePause) },
+    { key: 'unmeasurable', label: 'Unmeasurable', short: 'n/a', value: sIn.unmeasurable, icon: icon(CircleHelp) },
   ]
   const failureMetrics: Metric[] = [
-    { key: 'all', label: 'All failures', value: f.all },
-    { key: 'failing', label: 'Still failing', value: f.failing, icon: icon(TriangleAlert, 'text-warn') },
-    { key: 'passed', label: 'Passed since', short: 'Passed', value: f.passed, icon: icon(CircleCheck, 'text-ok') },
-    { key: 'command', label: 'Commands', value: f.command, icon: icon(SquareTerminal) },
-    ...(claudeOff ? [] : [{ key: 'hook', label: 'Hooks', value: f.hook, hint: 'Claude Code only', icon: icon(Webhook) }]),
+    { key: 'all', label: 'All failures', value: fIn.all, hint: project ? `of ${f.all}` : undefined },
+    { key: 'failing', label: 'Still failing', value: fIn.failing, icon: icon(TriangleAlert, 'text-warn') },
+    { key: 'passed', label: 'Passed since', short: 'Passed', value: fIn.passed, icon: icon(CircleCheck, 'text-ok') },
+    { key: 'command', label: 'Commands', value: fIn.command, icon: icon(SquareTerminal) },
+    ...(claudeOff ? [] : [{ key: 'hook', label: 'Hooks', value: fIn.hook, hint: 'Claude Code only', icon: icon(Webhook) }]),
   ]
-  const projects = projectsOf(view === 'sessions' ? sessions.map((r) => r.session.project) : failures.flatMap((r) => r.failure.projects))
+  const namesOf = (own: SessionRow[], failed: FailureRow[]) => projectsOf(view === 'sessions' ? own.map((r) => r.session.project) : failed.flatMap((r) => r.failure.projects))
+  const projects = namesOf(sessions, failures)
+  const perProject = new Map(namesOf(filterSessions(sessions, sessionFilter, null, ''), filterFailures(failures, failureFilter, null, '')).map((p) => [p.name, p.count]))
   const total = view === 'sessions' ? s.all : f.all
 
   const body: ReactNode =
@@ -156,10 +162,10 @@ export function ActivityPage({ start = null, agents, off, hooks = NO_HOOKS, now,
             />
             <DropdownMenuContent align="end" className="w-auto min-w-44">
               <DropdownMenuItem onClick={() => setProject(null)}>Any project</DropdownMenuItem>
-              {projects.map(({ name, count }) => (
+              {projects.map(({ name }) => (
                 <DropdownMenuItem key={name} onClick={() => setProject(name)}>
                   {name}
-                  <span className="ml-auto pl-4 text-muted-foreground tabular-nums">{count}</span>
+                  <span className="ml-auto pl-4 text-muted-foreground tabular-nums">{perProject.get(name) ?? 0}</span>
                 </DropdownMenuItem>
               ))}
             </DropdownMenuContent>

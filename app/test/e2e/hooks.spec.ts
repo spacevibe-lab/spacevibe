@@ -89,9 +89,10 @@ test('lists the hooks by event, with errors, missing scripts and what cannot be 
   await page.getByRole('button', { name: /^Errors/ }).click()
   await expect(page.getByRole('option')).toHaveCount(2)
   await page.getByRole('button', { name: 'Event', exact: true }).click()
-  await page.getByRole('menuitem', { name: /^Notification/ }).click()
+  await page.getByRole('menuitem', { name: /^Notification\s*0$/ }).click() // the errors stay picked
+  await expect(page.getByText('No hook matches this filter.')).toBeVisible()
+  await page.getByRole('button', { name: 'All hooks: 1, of 12' }).click()
   await expect(page.getByRole('option')).toHaveCount(1)
-  await page.getByRole('button', { name: /^All hooks/ }).click()
   await page.getByRole('textbox', { name: 'Filter hooks' }).fill('zzz')
   await expect(page.getByText('No hook matches this filter.')).toBeVisible()
   await page.getByRole('button', { name: 'Clear Filters' }).click()
@@ -225,6 +226,20 @@ test('removes every hook whose script is missing, and one Undo brings them back'
   await toast('Removed 3 hooks from Claude Code').getByRole('button', { name: 'Undo' }).click()
   await expect(page.getByRole('option')).toHaveCount(3)
   expect([settings(), codexHooks()].map((f) => readFileSync(f))).toEqual(before)
+})
+
+test('removes only the hooks of the picked event when their scripts are missing', async () => {
+  await open()
+  await page.getByRole('button', { name: /^Script missing/ }).click()
+  await page.getByRole('button', { name: 'Event', exact: true }).click()
+  await page.getByRole('menuitem', { name: /^Stop\s*1$/ }).click()
+  await expect(page.getByText('The script of 1 hook is missing.')).toBeVisible()
+  await page.getByRole('button', { name: 'Remove 1 hook…' }).click()
+  await expect(goingFrom('~/.claude/settings.json')).toHaveText(['notify.shRuns on Stop'])
+  await dialog().getByRole('button', { name: 'Remove' }).click()
+  await expect(toast('notify.sh')).toBeVisible()
+  expect(readFileSync(settings(), 'utf8')).toContain('tsc-watch.sh')
+  expect(readFileSync(settings(), 'utf8')).not.toContain('/notify.sh')
 })
 
 test('offers no write on a plugin hook, and says when a hook file cannot be read', async () => {

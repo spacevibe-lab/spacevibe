@@ -106,6 +106,21 @@ test('lists, filters and sorts the skills of both agents', async () => {
   await page.getByRole('button', { name: 'Plugins' }).click()
   await page.getByRole('menuitem', { name: 'Anywhere' }).click()
 
+  // The strip, the menu and the field narrow the list together, and each figure is what a click on it lists (LB10).
+  await metric('Never ran: 3').click()
+  await page.getByRole('button', { name: 'Where', exact: true }).click()
+  await page.getByRole('menuitem', { name: /^Global\s*2$/ }).click()
+  await expect(metric('Never ran: 2')).toHaveAttribute('aria-pressed', 'true')
+  await expect(metric('All skills: 9, of 11')).toBeVisible()
+  await expect(page.getByRole('option')).toHaveCount(2)
+  await shot('never-ran-global')
+  await page.getByRole('textbox', { name: 'Filter skills' }).fill('review-change')
+  await expect(page.getByRole('option')).toHaveCount(1)
+  await page.getByRole('textbox', { name: 'Filter skills' }).fill('zzz')
+  await page.getByRole('button', { name: 'Clear Filters' }).click()
+  await expect(page.getByRole('option')).toHaveCount(11)
+  await expect(page.getByRole('button', { name: 'Where', exact: true })).toBeVisible()
+
   await page.getByRole('button', { name: 'Sort by Last used' }).click()
   await expect(page.getByRole('option').last()).toContainText(/Never ran|Added recently/)
 })

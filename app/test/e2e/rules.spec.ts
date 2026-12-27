@@ -58,6 +58,9 @@ test('lists the rules of each file on its own, and Codex as a read-only summary'
   await expect(page.getByRole('option')).toHaveCount(5)
   await button('File').click()
   await page.getByRole('menuitem', { name: /^spacevibe-bench · shared/ }).click()
+  await expect(page.getByRole('option')).toHaveCount(0) // that file denies nothing, and Deny stays picked
+  await expect(metric('Deny: 0')).toHaveAttribute('aria-pressed', 'true')
+  await metric('All rules: 2, of 21').click()
   await expect(page.getByRole('option')).toHaveCount(2)
   await page.getByRole('textbox', { name: 'Filter rules' }).fill('zzz')
   await expect(page.getByText('No rule matches this filter.')).toBeVisible()
