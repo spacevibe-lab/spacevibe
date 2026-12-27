@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildHookRows, canRemoveHook, countHooks, eventOrder, filterHooks, hookName, hookNames, idsOf, isNew, knownCount, lastRun, offSlots, removableDead, removalsByFile, runsText, weekBars, whyOff } from '../../src/renderer/src/hooks/hook-rows'
+import { buildHookRows, canRemoveHook, countHooks, eventOrder, filterHooks, hookName, hookNames, idsOf, isNew, knownCount, lastRun, offSlots, removableDead, removalsByFile, runsText, stoppedText, weekBars, whyOff } from '../../src/renderer/src/hooks/hook-rows'
 import type { Folder, HookCell, InventoryHook, LoadoutRows, RegistryAgent } from '../../src/shared/wire'
 
 const NOW = new Date('2026-12-22T01:00:00Z')
@@ -89,6 +89,33 @@ describe('a hook its agent does not run', () => {
     expect(whyOff('Claude Code', all, short)).toBe('Every Claude Code hook is turned off in ~/.claude/settings.json, but not in ~/work/a')
     expect(whyOff('Codex', waits, short)).toBe('Codex does not run it until you review it with /hooks in Codex')
     expect(whyOff('Codex', { ...waits, why: 'hook' }, short)).toBe('Turned off in Codex, in ~/.codex/config.toml')
+  })
+})
+
+describe('Codex hooks behind one that goes', () => {
+  // Places as [group, handler, handlers in the group].
+  const at = (command: string, [group, handler, handlers]: number[], more: Partial<InventoryHook> = {}) => hook('codex', 'Stop', command, { place: { group, handler, handlers }, timeout: null, ...more })
+  const says = (hooks: InventoryHook[], ...names: string[]) =>
+    stoppedText(rowsOf(...hooks).filter((r) => names.includes(r.name)).flatMap((row) => row.slots.filter((s) => s.removable).map((slot) => ({ row, slot }))))
+  const waits = { why: 'untrusted' as const, file: '/h/.codex/config.toml' }
+
+  it.each<[string, InventoryHook[], string[], string | null]>([
+    ['later groups move up when a group goes', [at('a', [0, 0, 1]), at('b', [1, 0, 1]), at('c', [2, 0, 1])], ['a'], 'Codex will also stop running 2 other hooks until you review them again with /hooks in Codex: b, c.'],
+    ['one is said as one', [at('a', [0, 0, 1]), at('b', [1, 0, 1])], ['a'], 'Codex will also stop running 1 other hook until you review it again with /hooks in Codex: b.'],
+    ['later hooks of the group move, other groups stay', [at('a', [0, 0, 2]), at('b', [0, 1, 2]), at('c', [1, 0, 1])], ['a'], 'Codex will also stop running 1 other hook until you review it again with /hooks in Codex: b.'],
+    ['a group with a hook that is not listed stays', [at('a', [0, 0, 2]), at('b', [1, 0, 1])], ['a'], null],
+    ['the last one moves nothing', [at('a', [0, 0, 1]), at('b', [1, 0, 1])], ['b'], null],
+    ['another event does not move', [at('a', [0, 0, 1]), at('b', [0, 0, 1], { event: 'Interrupt' })], ['a'], null],
+    ['one that waits for a review does not run now', [at('a', [0, 0, 1]), at('b', [1, 0, 1], { off: waits })], ['a'], null],
+    ['one that goes too is not named', [at('a', [0, 0, 1]), at('b', [1, 0, 1]), at('c', [2, 0, 1])], ['a', 'b'], 'Codex will also stop running 1 other hook until you review it again with /hooks in Codex: c.'],
+    ['one that takes the place of its twin keeps running', [at('a', [0, 0, 1]), at('b', [1, 0, 1]), at('b', [2, 0, 1])], ['a'], 'Codex will also stop running 1 other hook until you review it again with /hooks in Codex: b.'],
+    ['nor does it move one when both are alike', [at('b', [0, 0, 1]), at('a', [1, 0, 1]), at('a', [2, 0, 1])], ['a'], null],
+    ['a hook of Claude Code only moves nothing', [hook('claude', 'Stop', 'a'), at('b', [0, 0, 1]), at('c', [1, 0, 1])], ['a'], null],
+  ])('%s', (_, hooks, going, text) => expect(says(hooks, ...going)).toBe(text))
+
+  it('asks before a click on the logo does it', () => {
+    const [both] = rowsOf(hook('claude', 'Stop', 'a'), at('a', [0, 0, 1]), at('b', [1, 0, 1]))
+    expect(both.slots.map((s) => s.toggle)).toEqual([{ does: 'remove' }, { does: 'ask', agents: ['codex'], why: 'Codex will stop running other hooks too' }])
   })
 })
 

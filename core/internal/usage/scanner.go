@@ -92,6 +92,7 @@ func (s *Scanner) scan(ctx context.Context, progress func(Progress)) (Result, er
 	if maxLine <= 0 {
 		maxLine = DefaultMaxLineBytes
 	}
+	cacheBefore := cacheInfo(s.roots.Data)
 	cache := loadCache(s.roots.Data)
 	var targets []target
 	var unreadable []CLI
@@ -139,14 +140,7 @@ func (s *Scanner) scan(ctx context.Context, progress func(Progress)) (Result, er
 	}
 	// CL-R3: the logs Clean moved still count, from their archived records; a parsed live log at the same path, or a
 	// twin of it (same folder and base name), wins.
-	merged, archived, problems := withArchive(next, s.roots.Data)
-	kept := keptRecords(cache, next, merged)
-	// Every entry reused and none dropped: the cache on disk already says this, so it is not rewritten.
-	if reparsed || len(next)+len(kept) != len(cache) {
-		saved := maps.Clone(next)
-		maps.Copy(saved, kept)
-		saveCache(saved, s.roots.Data)
-	}
+	merged, archived, problems, kept := s.settle(cache, cacheBefore, next, reparsed)
 	found := len(targets) + archived
 	listed := make(map[string]bool, len(targets)+archived)
 	for _, t := range targets {
@@ -183,6 +177,22 @@ func (s *Scanner) scan(ctx context.Context, progress func(Progress)) (Result, er
 		}
 	}
 	return result, nil
+}
+
+// settle adds the archive and the kept records to what a scan read, and saves the cache when it changed.
+func (s *Scanner) settle(cache map[string]cachedFile, cacheBefore os.FileInfo, next map[string]cachedFile, reparsed bool) (merged map[string]cachedFile, archived int, problems []string, kept map[string]cachedFile) {
+	recordsMu.Lock()
+	defer recordsMu.Unlock()
+	addRemembered(cache, s.roots.Data, cacheBefore) // an Undo during this scan
+	merged, archived, problems = withArchive(next, s.roots.Data)
+	kept = keptRecords(cache, next, merged)
+	// Every entry reused and none dropped: the cache on disk already says this, so it is not rewritten.
+	if reparsed || len(next)+len(kept) != len(cache) {
+		saved := maps.Clone(next)
+		maps.Copy(saved, kept)
+		saveCache(saved, s.roots.Data)
+	}
+	return merged, archived, problems, kept
 }
 
 // unreadLogs is the problem line of the logs under root that could not be read to the end.

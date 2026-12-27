@@ -1,6 +1,7 @@
 package tokens
 
 import (
+	"cmp"
 	"context"
 	"math"
 	"slices"
@@ -89,8 +90,9 @@ type QueryResult struct {
 }
 
 type cellKey struct {
-	cli   usage.CLI
-	model string
+	cli    usage.CLI
+	model  string
+	prompt pricing.Prompt
 }
 
 // tally adds up one row.
@@ -106,7 +108,7 @@ func newTally() *tally {
 }
 
 func (t *tally) add(cli usage.CLI, session string, b use) {
-	key := cellKey{cli, b.Model}
+	key := cellKey{cli, b.Model, b.prompt}
 	u := t.used[key]
 	u.Input += b.Usage.Input
 	u.Output += b.Usage.Output
@@ -131,17 +133,19 @@ func (t *tally) row(key string, prices pricing.Table) Row {
 			continue
 		}
 		part := Amount{Sessions: len(t.sessions[cli])}
-		models := []string{}
+		cells := []cellKey{}
 		for k := range t.used {
 			if k.cli == cli {
-				models = append(models, k.model)
+				cells = append(cells, k)
 			}
 		}
-		sort.Strings(models) // adding floats in one order gives one sum
-		for _, model := range models {
-			u := t.used[cellKey{cli, model}]
+		slices.SortFunc(cells, func(a, b cellKey) int { // adding floats in one order gives one sum
+			return cmp.Or(strings.Compare(a.model, b.model), strings.Compare(string(a.prompt), string(b.prompt)))
+		})
+		for _, k := range cells {
+			u := t.used[k]
 			part.Tokens += tokensOf(u)
-			if cost := pricing.EstimateCost([]pricing.ModelUsage{{Model: model, Usage: u}}, prices); cost.HasUSD {
+			if cost := pricing.EstimateCost([]pricing.ModelUsage{{Model: k.model, Usage: u, Prompt: k.prompt}}, prices); cost.HasUSD {
 				part.USD = plus(part.USD, &cost.USD)
 			} else {
 				part.UnpricedTokens += tokensOf(u)
@@ -232,6 +236,9 @@ func (s *Service) Query(_ context.Context, p QueryParams) (QueryResult, error) {
 		}
 		since(day)
 		if days[day] != nil {
+			if o.log.CLI == usage.Claude { // a Codex row is not known to be one request
+				o.prompt = pricing.PromptOf(o.Model, o.Usage, s.prices)
+			}
 			add(*o.log, day, o.use)
 		}
 	}
@@ -312,7 +319,7 @@ func (res *QueryResult) addArchived(dataDir string, doc ledgerFile, without []us
 		start, err := time.Parse(dayLayout, a.First)
 		counted := false
 		for _, m := range a.Tokens {
-			b := use{Model: m.Model, Usage: pricing.Usage{Input: m.Input, Output: m.Output, CacheWrite: m.CacheWrite, CacheWriteLong: m.CacheWriteLong, CacheRead: m.CacheRead}}
+			b := use{Model: m.Model, prompt: pricing.Prompt(m.Prompt), Usage: pricing.Usage{Input: m.Input, Output: m.Output, CacheWrite: m.CacheWrite, CacheWriteLong: m.CacheWriteLong, CacheRead: m.CacheRead}}
 			switch {
 			case tokensOf(b.Usage) == 0:
 			case err != nil:

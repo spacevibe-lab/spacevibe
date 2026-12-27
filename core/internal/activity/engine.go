@@ -257,23 +257,16 @@ func costFor(entries []*cacheEntry) (*Cost, *string) {
 			return nil, strPtr(noCostEstimate)
 		}
 	}
-	var merged textjs.OrderedMap[usage]
+	var merged textjs.OrderedMap[pricing.ModelUsage]
 	for _, e := range entries {
-		for _, m := range e.state.metrics.Entries() {
-			o, _ := merged.Get(m.Key)
-			o.Input += m.Value.Input
-			o.Output += m.Value.Output
-			o.CacheWrite += m.Value.CacheWrite
-			o.CacheWriteLong += m.Value.CacheWriteLong
-			o.CacheRead += m.Value.CacheRead
-			merged.Set(m.Key, o)
+		for _, m := range e.state.byPrompt() {
+			key := m.Model + "\x00" + string(m.Prompt)
+			o, _ := merged.Get(key)
+			m.Usage = addUsage(o.Usage, m.Usage)
+			merged.Set(key, m)
 		}
 	}
-	var list []pricing.ModelUsage
-	for _, m := range merged.Entries() {
-		list = append(list, pricing.ModelUsage{Model: m.Key, Usage: m.Value})
-	}
-	estimate := pricing.EstimateCost(list, pricing.Models())
+	estimate := pricing.EstimateCost(merged.Values(), pricing.Models())
 	if estimate.HasUSD {
 		return &Cost{USD: estimate.USD, Estimated: true}, nil
 	}

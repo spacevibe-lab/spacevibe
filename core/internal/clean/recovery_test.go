@@ -6,6 +6,8 @@ import (
 	"path/filepath"
 	"reflect"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
 
 	"winch.spacevibe.dev/core/internal/mutate"
@@ -148,5 +150,50 @@ func TestCrashAfterTheTrashRename(t *testing.T) {
 	}
 	if got := h.usage(); !reflect.DeepEqual(before, got) {
 		t.Fatalf("usage changed: %+v", got.Totals.Claude.Skill)
+	}
+}
+
+// Inbox and Storage scan at the same time, and each has to hear of the interrupted move.
+func TestScansAtOnceBothNameTheInterruptedMove(t *testing.T) {
+	h := newHome(t)
+	h.write(".claude/projects/p/a.jsonl", claudeLog("x"), 100)
+	h.crashAfterStaging("claude")
+	var wg sync.WaitGroup
+	var missed atomic.Int32
+	for range 8 {
+		wg.Go(func() {
+			for range 50 {
+				if len(mutate.InterruptedStaging(h.r)) != 1 {
+					missed.Add(1)
+				}
+			}
+		})
+	}
+	wg.Wait()
+	if n := missed.Load(); n > 0 {
+		t.Fatalf("%d of 400 looks missed the interrupted move", n)
+	}
+}
+
+// The CLI may delete a log between its Undo and the next scan. Its use was counted before and still counts.
+func TestUsageSurvivesALogDeletedAfterUndo(t *testing.T) {
+	h := newHome(t)
+	h.write(".claude/projects/p/a.jsonl", claudeLog("x"), 100)
+	before := h.usage()
+	if len(before.Totals.Claude.Skill) == 0 {
+		t.Fatal("nothing was counted; the test proves nothing")
+	}
+	res := h.move(MoveParams{Logs: []LogPick{{CLI: "claude", OlderThanDays: 90}}})
+	h.usage() // the archive stands for the log now, so the cache drops it
+	if err := h.undo(res.Entry.ID); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(h.path(".claude/projects/p/a.jsonl")); err != nil {
+		t.Fatal(err)
+	}
+	for range 2 {
+		if after := h.usage(); !reflect.DeepEqual(comparable(before), comparable(after)) {
+			t.Fatalf("before %+v\nafter  %+v", before.Totals, after.Totals)
+		}
 	}
 }

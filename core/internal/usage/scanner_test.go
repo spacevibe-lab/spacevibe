@@ -544,3 +544,48 @@ func TestDeletedLogBeatsItsOlderArchive(t *testing.T) {
 		}
 	}
 }
+
+// An Undo takes a record out of the archive while a scan runs, and its log is gone again: the scan that is about to write
+// the cache must not lose the record, and neither may the next one.
+func TestScanKeepsARecordRevertedMeanwhile(t *testing.T) {
+	h := newTempHome(t)
+	h.write(".claude/projects/p/s1.jsonl", lines(attach("2026-10-01", map[string]any{"type": "hook_success", "hookEvent": "Stop", "command": "c", "durationMs": 1, "exitCode": 0})))
+	other := h.write(".claude/projects/p/s2.jsonl", lines(attach("2026-10-02", map[string]any{"type": "hook_success", "hookEvent": "Stop", "command": "c", "durationMs": 1, "exitCode": 0})))
+	r := h.roots()
+	s := NewScanner(r)
+	path := filepath.Join(r.Claude.Logs, "p", "s1.jsonl")
+	noTokens := func(context.Context, string, CLI) ([]ModelTokens, bool, error) { return nil, true, nil }
+	records, err := s.ArchiveRecords(context.Background(), []LogRef{{path, Claude}}, noTokens, nil)
+	if err != nil || len(records) != 1 {
+		t.Fatalf("records %v %v", records, err)
+	}
+	if err := errors.Join(AddToArchive(r.Data, records), os.Remove(path)); err != nil {
+		t.Fatal(err)
+	}
+	runs := func(progress func(Progress)) int {
+		result, err := s.Scan(context.Background(), progress)
+		if err != nil {
+			t.Fatal(err)
+		}
+		hook, _ := hookOf(result, "Stop", "c")
+		return hook.Runs
+	}
+	if n := runs(nil); n != 2 {
+		t.Fatalf("%d runs with the record archived", n)
+	}
+	// The scan has a changed log to write to the cache.
+	if err := os.Chtimes(other, time.Now(), time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	n := runs(func(Progress) {
+		if _, err := RevertArchive(r.Data, map[string]string{path: records[path].Stamp()}, nil); err != nil {
+			t.Error(err)
+		}
+	})
+	if n != 2 {
+		t.Errorf("%d runs in the scan during the Undo", n)
+	}
+	if n := runs(nil); n != 2 {
+		t.Errorf("%d runs in the scan after it", n)
+	}
+}

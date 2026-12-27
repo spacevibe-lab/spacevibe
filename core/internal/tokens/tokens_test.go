@@ -649,3 +649,27 @@ func TestASecondScanIsRefused(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+// Each reply is priced by the length of its own prompt; an archived log says how much was long, or cannot be priced.
+func TestCostByPromptLength(t *testing.T) {
+	h := newHome(t)
+	h.s.prices = pricing.Table{"m": {Input: 1, Long: &pricing.LongPrompt{Over: 1_000_000, Price: pricing.ModelPrice{Input: 5}}}}
+	h.write(claudeLog(uuidA), said("2026-12-22T10:00:00Z", "a", "m", 1_000_000)+said("2026-12-22T10:00:01Z", "b", "m", 1_000_000)+said("2026-12-22T10:00:02Z", "c", "m", 2_000_000))
+	h.scan()
+	res := h.query(7, "UTC")
+	if *res.Total.USD != 12 || res.Total.Tokens != 4_000_000 || len(res.UnpricedModels) != 0 || len(res.Models) != 1 {
+		t.Fatalf("usd %v, %+v", *res.Total.USD, res)
+	}
+
+	archive := func(tokens string) {
+		h.write(".spacevibe/"+usage.ArchiveFileName, `{"v":1,"logs":{"`+filepath.Join(h.root, claudeLog(uuidB))+`":{"v":5,"stamp":"1:1","cli":"claude","session":"`+uuidB+`","first":"2026-12-22","rec":{},"tokens":[`+tokens+`]}}}`)
+	}
+	archive(`{"model":"m","input":2000000,"prompt":"short"},{"model":"m","input":3000000,"prompt":"long"}`)
+	if res = h.query(7, "UTC"); *res.Total.USD != 12+2+15 || res.Total.UnpricedTokens != 0 {
+		t.Fatalf("usd %v, %+v", *res.Total.USD, res.Total)
+	}
+	archive(`{"model":"m","input":2000000}`) // from before the length was kept
+	if res = h.query(7, "UTC"); *res.Total.USD != 12 || res.Total.UnpricedTokens != 2_000_000 || fmt.Sprint(res.UnpricedModels) != "[m]" {
+		t.Fatalf("usd %v, %+v", *res.Total.USD, res)
+	}
+}

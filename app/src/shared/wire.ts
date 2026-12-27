@@ -50,6 +50,13 @@ export interface HookOff {
   runsIn?: string[] // projects that turn hooks on again
 }
 
+// Where a hook stands in its event: Codex keeps a review by it. `handlers` counts all in the group, the unlisted too.
+export interface HookPlace {
+  group: number
+  handler: number
+  handlers: number
+}
+
 export interface InventoryHook {
   id: string // a hook written twice in one file has one id
   cli: string
@@ -58,6 +65,8 @@ export interface InventoryHook {
   command: string // credentials masked, characters that do not show written as ⟨U+…⟩
   hides?: ('code' | 'chars')[] // something that may run was masked too; there are such characters
   off?: HookOff
+  place?: HookPlace // a Codex hook in the file Winch changes
+  timeout?: number | null
   async: boolean
   owner: string // "user" or a plugin name
   removable: boolean

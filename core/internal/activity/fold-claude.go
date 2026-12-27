@@ -4,6 +4,7 @@ import (
 	"math"
 	"strconv"
 
+	"winch.spacevibe.dev/core/internal/pricing"
 	"winch.spacevibe.dev/core/internal/redact"
 	"winch.spacevibe.dev/core/internal/textjs"
 )
@@ -125,10 +126,17 @@ func claudeAssistant(st *logState, r jv) {
 		}
 		st.metrics.Set(st.model, addUsage(metric, added))
 		st.used(st.model, id, at, added)
-		st.claudeUsageSeen[key] = usage{
+		whole := usage{
 			Input: math.Max(values.Input, prev.Input), Output: math.Max(values.Output, prev.Output),
 			CacheWrite: math.Max(values.CacheWrite, prev.CacheWrite), CacheWriteLong: math.Max(values.CacheWriteLong, prev.CacheWriteLong),
 			CacheRead: math.Max(values.CacheRead, prev.CacheRead),
+		}
+		st.claudeUsageSeen[key] = whole
+		if pricing.PromptOf(st.model, whole, pricing.Models()) == pricing.PromptLong {
+			if pricing.PromptOf(st.model, prev, pricing.Models()) != pricing.PromptLong {
+				added = whole // an earlier block of this reply said less, and stood with the short ones
+			}
+			st.longPrompts[st.model] = addUsage(st.longPrompts[st.model], added)
 		}
 	}
 	if st.tokensOnly && st.cwd != "" { // see foldClaude

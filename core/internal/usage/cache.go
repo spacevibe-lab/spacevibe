@@ -4,9 +4,11 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync"
 
 	"winch.spacevibe.dev/core/internal/fsx"
 	"winch.spacevibe.dev/core/internal/logs"
@@ -135,6 +137,49 @@ func loadCache(dataDir string) map[string]cachedFile {
 		}
 	}
 	return out
+}
+
+// recordsMu is held while records go from the archive to the cache, and while a scan reads the archive and writes the
+// cache: a scan between the two steps would see a record in neither.
+var recordsMu sync.Mutex
+
+// rememberInCache adds the records to the cache, except where the cache has the same reading of the log or a later one.
+// The caller holds recordsMu.
+func rememberInCache(dataDir string, records map[string]ArchivedLog) {
+	cache := loadCache(dataDir)
+	changed := false
+	for path, a := range records {
+		if had, ok := cache[path]; ok && (had.Stamp == a.file.Stamp || (ArchivedLog{file: had}).Continues(a)) {
+			continue
+		}
+		cache[path], changed = a.file, true
+	}
+	if changed {
+		saveCache(cache, dataDir)
+	}
+}
+
+// cacheInfo identifies the cache file on disk, nil when there is none. Every write makes a new file.
+func cacheInfo(dataDir string) os.FileInfo {
+	info, err := os.Lstat(CachePath(dataDir))
+	if err != nil {
+		return nil
+	}
+	return info
+}
+
+// addRemembered adds to cache, read when the file was before, what was written to the file since. The caller holds
+// recordsMu.
+func addRemembered(cache map[string]cachedFile, dataDir string, before os.FileInfo) {
+	now := cacheInfo(dataDir)
+	if now == nil || (before != nil && os.SameFile(before, now) && before.ModTime().Equal(now.ModTime())) {
+		return
+	}
+	for path, file := range loadCache(dataDir) {
+		if had, ok := cache[path]; !ok || had.Stamp != file.Stamp {
+			cache[path] = file
+		}
+	}
 }
 
 // encodeCache writes the cache the way Swift's JSONEncoder does: compact, no HTML escaping, and "/" written
