@@ -253,7 +253,7 @@ export function RulesPage({ start = null, loadout, home }: { start?: Selection |
                 {selection.on && counts.all > 0 && (
                   <SelectionBar selection={selection} noun="rule">
                     <DropdownMenu>
-                      <DropdownMenuTrigger render={<Button variant="outline" disabled={rules.busy || tightened(selection.rows, 'deny').length === 0}>Change to…<ChevronDown className="size-3.5" strokeWidth={1.75} /></Button>} />
+                      <DropdownMenuTrigger render={<Button variant="outline" focusableWhenDisabled disabled={rules.busy || tightened(selection.rows, 'deny').length === 0}>Change to…<ChevronDown className="size-3.5" strokeWidth={1.75} /></Button>} />
                       <DropdownMenuContent align="end" side="top" className="w-auto min-w-44">
                         {VERDICTS.filter((v) => v.value !== 'allow').map(({ value, label }) => {
                           const rows = tightened(selection.rows, value)

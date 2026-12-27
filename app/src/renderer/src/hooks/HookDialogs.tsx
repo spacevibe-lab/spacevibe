@@ -151,8 +151,7 @@ export function RemoveHookDialog({ row, asked, busy, short, onClose, onRemove }:
 
 // Why a picked hook stays when these agents lose the others.
 function whyStays(row: HookRow, agents: HookSlot['agent'][]): string {
-  if (row.readOnly === 'config') return CONFIG_READ_ONLY
-  if (row.readOnly) return `Read-only: it belongs to a ${row.readOnly}`
+  if (row.readOnly === 'plugin' || row.readOnly === 'project') return `Read-only: it belongs to a ${row.readOnly}`
   const own = row.slots.filter((s) => agents.some((a) => a.id === s.agent.id))
   if (own.some((s) => s.state === 'has')) return CONFIG_READ_ONLY
   const unread = own.filter((s) => s.state === 'unknown').map((s) => s.agent.name)
@@ -179,7 +178,7 @@ export function RemoveHooksDialog({ rows, busy, short, onClose, onRemove }: {
   const some = (n: number) => (n === gone.length ? it : `${n} of them`)
   const those = (own: HookSlot[]) => some(gone.filter((r) => r.slots.some((s) => own.includes(s))).length)
   const stays = going.length > 0 ? rows.filter((r) => !gone.includes(r)).map((row) => ({ row, why: whyStays(row, going.map(({ slot }) => slot.agent)) })) : []
-  const count = going.length > 0 ? gone.length : rows.length
+  const count = going.length > 0 ? gone.length : new Set(removable.map(({ row }) => row)).size
   return (
     <Confirm
       title={`Remove ${count} ${count === 1 ? 'hook' : 'hooks'}?`}
@@ -212,7 +211,7 @@ export function RemoveHooksDialog({ rows, busy, short, onClose, onRemove }: {
               <label key={agent.id} className="flex items-center gap-2">
                 <Checkbox checked={ids.includes(agent.id)} onCheckedChange={(on) => setTicked(on ? [...ids, ...both] : ids.filter((id) => !both.includes(id)))} />
                 {agent.name}
-                <span className="text-muted-foreground tabular-nums">has {own.length}</span>
+                <span className="text-muted-foreground tabular-nums">has {rows.filter((r) => r.slots.some((s) => s.agent.id === agent.id && s.state === 'has')).length}</span>
               </label>
             )
           })}

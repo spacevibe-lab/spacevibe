@@ -12,7 +12,7 @@ import {
 import { Checkbox } from '@/components/ui/checkbox'
 import { UNDO_TEXT } from '../loadout'
 import { planBatch, rowNames, type BatchRemoval } from './batch'
-import { holds, type Copies, type ItemRow } from './item-rows'
+import { canRemove, holds, type Copies, type ItemRow } from './item-rows'
 import type { KindWords } from './kind-words'
 
 const list = new Intl.ListFormat('en', { type: 'conjunction' })
@@ -48,7 +48,8 @@ export function RemoveManyDialog({ rows, copies, words, busy, short, onClose, on
 }) {
   const agents = (rows[0]?.slots ?? []).map((s) => s.agent)
   const nameOf = (id: string) => agents.find((a) => a.id === id)?.name ?? id
-  const choices = agents.map((agent) => ({ agent, count: rows.filter((r) => r.slots.some((s) => s.agent.id === agent.id && holds(s))).length })).filter((c) => c.count > 0)
+  const removable = rows.filter(canRemove)
+  const choices = agents.map((agent) => ({ agent, count: rows.filter((r) => r.slots.some((s) => s.agent.id === agent.id && holds(s))).length })).filter((c) => removable.some((r) => r.slots.some((s) => s.agent.id === c.agent.id && holds(s))))
   const [ticked, setTicked] = useState<string[]>(() => (choices.length === 1 ? [choices[0].agent.id] : []))
   // The list can refresh under the open dialog, so a tick counts only while its agent still has one of the rows.
   const asked = choices.map((c) => c.agent.id).filter((id) => ticked.includes(id))
@@ -64,7 +65,7 @@ export function RemoveManyDialog({ rows, copies, words, busy, short, onClose, on
     <AlertDialog open onOpenChange={(open) => !open && onClose()}>
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>Remove {said(going.length || rows.length)}?</AlertDialogTitle>
+          <AlertDialogTitle>Remove {said(going.length || removable.length)}?</AlertDialogTitle>
           <AlertDialogDescription>
             {!chosen && 'Choose where to remove them from. '}
             {loses.length > 0 && `${list.format(loses.map(nameOf))} will no longer have ${them}. `}

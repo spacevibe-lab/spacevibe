@@ -161,18 +161,9 @@ export const ofTicked = (n: number, all: number) => (n === all ? String(n) : `${
 const noteOf = ({ ids, also, drops, note }: AddChoice) =>
   ids.length === 0 ? note : [also.length > 0 && `${list.format(also)} ${also.length === 1 ? 'reads' : 'read'} it too`, drops && `Drops some fields, such as ${drops}`].filter(Boolean).join(' · ')
 
-// Gives the ticked rows to an agent at once, as the "+" on a logo does. One button where there is one agent and nothing to say
-// about it; the menu opens also when nothing can be added, because it says why.
+// Gives the ticked rows to an agent at once, as the "+" on a logo does. The menu opens also when nothing can be added, because
+// it says why.
 export function AddMenu({ choices, all, busy, onAdd }: { choices: AddChoice[]; all: number; busy: boolean; onAdd: (choice: AddChoice) => void }) {
-  if (choices.length === 1 && (all === 0 || !noteOf(choices[0]))) {
-    const [only] = choices
-    return (
-      <Button variant="outline" focusableWhenDisabled disabled={busy || only.ids.length === 0} onClick={(e) => e.detail < 2 && onAdd(only)}>
-        <Plus className="size-3.5" strokeWidth={1.75} />
-        {['Add', only.ids.length > 0 && only.ids.length < all && ofTicked(only.ids.length, all), 'to', only.agent.name].filter(Boolean).join(' ')}
-      </Button>
-    )
-  }
   return (
     <DropdownMenu>
       <DropdownMenuTrigger render={<Button variant="outline" focusableWhenDisabled disabled={busy || all === 0}><Plus className="size-3.5" strokeWidth={1.75} />Add to…</Button>} />
