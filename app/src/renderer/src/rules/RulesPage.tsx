@@ -12,11 +12,14 @@ import { MetricTabs, type Metric } from '../equipment/MetricTabs'
 import { NoMatch, Note, Notices } from '../equipment/page-parts'
 import { SourceIcon } from '../equipment/SourceIcon'
 import { useHands } from '../equipment/use-hands'
+import { GuideButton, useGuide } from '../guide/Guide'
 import type { Loadout } from '../loadout'
+import type { PageKey } from '../pages'
 import { CodexCard } from './CodexCard'
 import { FilePanel } from './FilePanel'
 import { AddRuleDialog, RemoveRuleDialog } from './RuleDialogs'
 import { RuleList } from './RuleList'
+import { RulesGuide } from './RulesGuide'
 import { RulePanel } from './RulePanel'
 import { buildFiles, countRules, filterFiles, findRow, holdSections, shownFiles, type RuleFile, type RuleFilter, type RuleRow, type Section, type Selection, VERDICTS } from './rule-rows'
 import { useRules } from './use-rules'
@@ -24,7 +27,7 @@ import { VerdictIcon } from './VerdictIcon'
 
 // The Rules page (RL1): what each settings file of Claude Code allows, asks for and denies, and Codex's settings beside it, laid
 // out as the Skills page is (LB5).
-export function RulesPage({ start = null, loadout, home }: { start?: Selection | null; loadout: Loadout; home: string | null }) {
+export function RulesPage({ start = null, loadout, home, onOpen }: { start?: Selection | null; loadout: Loadout; home: string | null; onOpen: (page: PageKey) => void }) {
   const rules = useRules(loadout)
   const [filter, setFilter] = useState<Exclude<RuleFilter, { kind: 'file' }>>({ kind: 'all' })
   const [fileKey, setFileKey] = useState<string | null>(null) // the menu's file
@@ -81,6 +84,7 @@ export function RulesPage({ start = null, loadout, home }: { start?: Selection |
   }, [listed, view])
   const row = listed || seenIn.current === view ? found : null
   const file = selected && selected.rule === null ? (sections.find((s) => s.file.key === selected.file && s.file.known)?.file ?? null) : null
+  const guide = useGuide(row !== null || file !== null, () => setSelected(null))
   const going = removing && findRow(files, removing)
   // The rule can go under an open dialog, or change its verdict; the dialog must not come back for another one.
   const dialogRow = going?.verdict === removing?.verdict ? going : null
@@ -172,13 +176,16 @@ export function RulesPage({ start = null, loadout, home }: { start?: Selection |
                   ) : (
                     <div className="flex flex-col gap-1">
                       <h1 className="text-xl font-medium">Rules</h1>
-                      <p className="text-muted-foreground">Claude Code permission rules · each file is read on its own, never merged</p>
+                      <p className="text-muted-foreground">What Claude Code may do alone, must ask you about, or may never do</p>
                     </div>
                   )}
-                  <Button disabled={targets.length === 0} onClick={() => showAdd(true)}>
-                    <Plus className="size-3.5" strokeWidth={1.75} />
-                    Add Rule
-                  </Button>
+                  <div className="flex shrink-0 items-center gap-2">
+                    <GuideButton guide={guide} />
+                    <Button disabled={targets.length === 0} onClick={() => showAdd(true)}>
+                      <Plus className="size-3.5" strokeWidth={1.75} />
+                      Add Rule
+                    </Button>
+                  </div>
                 </div>
                 <Notices loadout={{ ...loadout, loadError: rules.error ?? loadout.loadError, scanError: null, reload: async () => void (await Promise.all([loadout.reload(), rules.reload()])) }} problems={problems} home={home} />
                 {problems.length > 0 && <p className="-mt-3 text-xs text-muted-foreground">Winch changes nothing in {problems.length === 1 ? 'that file' : 'those files'}. Fix {problems.length === 1 ? 'it' : 'them'} and come back to this window: Winch reads the files again.</p>}
@@ -242,6 +249,7 @@ export function RulesPage({ start = null, loadout, home }: { start?: Selection |
           </div>
         </div>
         {(row || file) && <div className="absolute inset-0 z-20 bg-scrim @[920px]:hidden" aria-hidden onClick={(e) => e.detail < 2 && setSelected(null)} />}
+        {guide.open && <RulesGuide guide={guide} onOpen={onOpen} />}
         {row && <RulePanel row={row} busy={rules.busy} short={short} onClose={close} onVerdict={(to) => change(row, to)} onRemove={() => askRemove(row)} />}
         {file && <FilePanel key={file.key} file={file} busy={rules.busy} short={short} onClose={close} onSet={(cell, verdict) => write('rules.setCapability', file, { capability: cell.capability, verdict })} />}
         {dialogRow && <RemoveRuleDialog row={dialogRow} busy={rules.busy} short={short} onClose={() => setRemoving(null)} onRemove={() => remove(dialogRow)} />}
