@@ -7,8 +7,8 @@ export function AgentsGuide({ guide, onOpen }: GuideProps) {
       <Part title="Example">
         <p className="text-muted-foreground">You no longer use Codex and turn it off</p>
         <ol className="flex flex-col gap-1">
-          <Stop icon={<StopIcon icon={ToggleLeft} solid />} title="The switch" text="One for each agent SpaceVibe reads" />
-          <Stop icon={<StopIcon icon={EyeOff} />} title="The other pages" text="Codex leaves every list and every comparison" />
+          <Stop icon={<StopIcon icon={ToggleLeft} solid />} title="The switch" text="One for each agent found on this Mac" />
+          <Stop icon={<StopIcon icon={EyeOff} />} title="The other pages" text="Codex leaves their lists and comparisons" />
           <Stop last icon={<StopIcon icon={SquareTerminal} />} title="Codex itself" text="Works as before: none of its files change" />
         </ol>
         <Quiet>Turn it on again at any time, and every page shows it again.</Quiet>

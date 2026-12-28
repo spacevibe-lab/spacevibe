@@ -96,7 +96,7 @@ export function LimitsPage({ start = 'all', off, onOpen }: { start?: string; off
             <MetricTabs metrics={metrics} selected={picked} onSelect={setFilter} />
             <LimitList agents={shown} now={now} />
             <NextResets agents={shown} now={now} />
-            <Origin>From the agents' own files, as each agent last recorded it</Origin>
+            <Origin>As each agent last reported it</Origin>
           </>
         )}
       </GuidedPage>

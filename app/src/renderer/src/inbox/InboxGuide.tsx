@@ -9,7 +9,7 @@ export function InboxGuide({ guide, onOpen }: GuideProps) {
         <ol className="flex flex-col gap-1">
           <Stop icon={<StopIcon icon={FileX} solid />} title="It is listed here" text="Once, however many hooks call that script" />
           <Stop icon={<StopIcon icon={ChevronRight} />} title="Open it" text="A click on a finding shows where it comes from" />
-          <Stop icon={<StopIcon icon={Trash2} />} title="Or Remove…" text="Takes out the hooks that call it, with Undo" />
+          <Stop icon={<StopIcon icon={Trash2} />} title="Or Remove…" text="Takes out the hooks SpaceVibe can edit, with Undo" />
           <Stop last icon={<StopIcon icon={Check} />} title="Or Keep" text="Takes it off the list and changes nothing else" />
         </ol>
         <Quiet>A finding goes away by itself once its cause is gone. One you kept can come back when it changes, such as when more skills are missing.</Quiet>

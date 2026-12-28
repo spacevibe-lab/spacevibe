@@ -11,7 +11,7 @@ export function StorageGuide({ guide, onOpen }: GuideProps) {
           <Stop icon={<StopIcon icon={MousePointerClick} />} title="You pick 90 days" text="Nothing is picked until you do" />
           <Stop icon={<StopIcon icon={Lock} />} title="What is in use stays" text="While a session is running, all logs of that agent" />
           <Stop icon={<StopIcon icon={Trash2} solid />} title="The rest goes to the Trash" text="The space is free once you empty it" />
-          <Stop last icon={<StopIcon icon={Undo2} />} title="Undo" text="Puts it all back while the Trash still holds it" />
+          <Stop last icon={<StopIcon icon={Undo2} />} title="Undo" text="In Settings, Changes. It needs the files still in the Trash." />
         </ol>
         <Quiet>You cannot resume a session in Claude Code once its log has moved. The usage counts stay.</Quiet>
       </Part>

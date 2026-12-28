@@ -201,7 +201,7 @@ export function ActivityPage({ start = null, agents, off, hooks = NO_HOOKS, now,
               )
             ) : (
               <div className="flex flex-col gap-5">
-                <PageTitle title="Activity" text={view === 'sessions' ? 'What your agents are doing now' : 'Commands and hooks that failed in the last 14 days'}>
+                <PageTitle title="Activity" text={view === 'sessions' ? 'What your agents are doing now' : `Commands and hooks that failed in the last 14 days${older && `. ${older}`}`}>
                   <GuideButton guide={guide} />
                   <Segmented
                     label="View"
@@ -224,7 +224,7 @@ export function ActivityPage({ start = null, agents, off, hooks = NO_HOOKS, now,
                 )}
                 {view === 'sessions' && unseen && <p className="text-warn-text">Codex sessions may be missing here. {unseen}</p>}
                 {body}
-                {total > 0 && <Origin>{view === 'sessions' ? costSummary(sessions) : ['From the session logs', older].filter(Boolean).join(' · ')}</Origin>}
+                {total > 0 && <Origin>{view === 'sessions' ? costSummary(sessions) : 'From the session logs'}</Origin>}
               </div>
             )}
           </div>

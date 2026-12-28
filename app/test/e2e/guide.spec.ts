@@ -91,6 +91,7 @@ const GUIDES: [page: string, purpose: string, panel: string, link: RegExp, opens
   ['Agents', 'The coding agents on this Mac, and which of them SpaceVibe shows', 'How the Agents page works', /^How Agents Work/, 'How Agents Work'],
   ['Settings', 'What SpaceVibe changed, with Undo, and how SpaceVibe itself is set up', 'How changes and Undo work', /^Agents/, 'Agents'],
 ]
+const WITH_ROW_PANEL = ['Skills', 'Subagents', 'MCP servers']
 test('every page says what it is for and explains itself', async () => {
   await app.close()
   writeTypicalLimits(home)
@@ -105,7 +106,13 @@ test('every page says what it is for and explains itself', async () => {
     await expect(panel(name)).toBeFocused()
     await page.keyboard.press('Escape')
     await expect(howItWorks()).toBeFocused()
+    if (WITH_ROW_PANEL.includes(label)) {
+      await page.locator('main [role="option"]').first().click()
+      await expect(panel(name)).toHaveCount(0)
+      await expect(page.getByRole('complementary')).toHaveCount(1)
+    }
     await howItWorks().click()
+    await expect(page.getByRole('complementary')).toHaveCount(1)
     await panel(name).getByRole('button', { name: link }).click()
     await expect(title()).toHaveText(opens)
   }
