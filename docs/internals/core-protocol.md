@@ -333,12 +333,17 @@ type CodexPermissions = {                         // flag lists keep file order,
   notReadable: boolean,                           // config.toml could not be read: every setting above is unknown, not the defaults
   skippedLines: number                            // config.toml lines the reader could not understand; `warnings` says so
 }
+type PermissionMode = {
+  default: "default" | "acceptEdits" | "plan" | "auto" | "dontAsk" | "bypassPermissions" | "unknown" | null,  // "unknown": any other value, never quoted; null: not set
+  bypassOff: boolean, autoOff: boolean            // the file keeps sessions out of that mode
+}
 type RulesSnapshot = {                            // no UI-only fields
   projectDirs: string[],                          // discovered; display names are made by the shell
   globalRuleCount: number,
   scope: Scope, dir: string | null,               // the selection actually read; "global" when the asked project is gone
   fileLabel: string, exists: boolean, problems: string[],      // scrubbed
   rules: Rule[], grid: CapabilityCell[], codex: CodexPermissions,
+  mode: PermissionMode,                           // of this file only; says nothing when the file could not be read or parsed
   notReadable: boolean,                           // the scope's file or folder cannot be looked at: rules and grid are unknown, not empty, and not editable
   globalNotReadable: boolean                      // the same for the global file that globalRuleCount counts
 }

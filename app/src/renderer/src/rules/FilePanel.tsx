@@ -158,7 +158,7 @@ export function FilePanel({ file, busy, short, onClose, onSet }: {
         <section className="flex flex-col gap-1">
           <h3 className="text-2xs font-medium text-muted-foreground">Permission mode</h3>
           <p><ModeTitle words={mode} /></p>
-          <p className="text-xs text-muted-foreground">{mode.text}</p>
+          {file.scope !== 'global' && <p className="text-xs text-muted-foreground">{mode.text}</p>}
         </section>
       )}
       <section className="flex flex-col gap-2">

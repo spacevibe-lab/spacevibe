@@ -66,6 +66,10 @@ _Avoid_: plugin, integration, connector
 One permission entry (allow, ask or deny) in an agent's settings.
 _Avoid_: policy, permission (for the entry itself)
 
+**Permission mode**:
+How Claude Code decides where no rule does, such as `auto`, `plan` or `bypassPermissions`; a settings file can set the one sessions start in.
+_Avoid_: verdict (a rule's allow, ask or deny)
+
 **Instructions**:
 `CLAUDE.md` and `AGENTS.md` files.
 _Avoid_: rules, prompt
