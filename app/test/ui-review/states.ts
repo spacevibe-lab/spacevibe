@@ -4,6 +4,7 @@ import type { FixtureHome } from '../fixture'
 import { activityStates } from './activity.states'
 import { agentsStates } from './agents.states'
 import { hooksStates } from './hooks.states'
+import { howStates } from './how.states'
 import { inboxStates } from './inbox.states'
 import { skillsStates, subagentsStates } from './items.states'
 import { limitsStates } from './limits.states'
@@ -31,4 +32,4 @@ export interface PageStates {
   moving: (page: Page) => Locator[] // changes with the date; covered in the approved pictures
 }
 
-export const PAGES: Record<string, PageStates> = { activity: activityStates, agents: agentsStates, skills: skillsStates, subagents: subagentsStates, hooks: hooksStates, inbox: inboxStates, limits: limitsStates, mcp: mcpStates, rules: rulesStates, settings: settingsStates, storage: storageStates, usage: usageStates }
+export const PAGES: Record<string, PageStates> = { activity: activityStates, agents: agentsStates, skills: skillsStates, subagents: subagentsStates, hooks: hooksStates, how: howStates, inbox: inboxStates, limits: limitsStates, mcp: mcpStates, rules: rulesStates, settings: settingsStates, storage: storageStates, usage: usageStates }

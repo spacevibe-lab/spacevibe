@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"sync"
 	"time"
 
 	"winch.spacevibe.dev/core/internal/coreerr"
@@ -71,12 +72,19 @@ func WithWriteLockValueContext[T any](ctx context.Context, dataDir string, fn fu
 	return withWriteLock(ctx, dataDir, lockWaitLimit, fn)
 }
 
-// TryWithWriteLock runs fn under the write lock only when nobody holds it, and says whether it ran. It never waits, so a
-// read can use it to tell a write in progress from what a dead one left behind.
+// tries makes the calls of TryWithWriteLock in this process take turns.
+var tries sync.Mutex
+
+// TryWithWriteLock runs fn under the write lock only when no write holds it, and says whether it ran. It never waits for
+// a write, so a read can use it to tell a write in progress from what a dead one left behind. It does wait for another
+// call of itself in this process, a recovery included: two reads at once must not take each other for a write. Two
+// processes still can. fn must not call it again.
 func TryWithWriteLock(dataDir string, fn func()) bool {
 	if checkWrite(dataDir) != nil {
 		return false
 	}
+	tries.Lock()
+	defer tries.Unlock()
 	select {
 	case processLock <- struct{}{}:
 	default:

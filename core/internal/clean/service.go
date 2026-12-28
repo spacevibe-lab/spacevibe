@@ -492,7 +492,7 @@ func logTokens(ctx context.Context, path string, cli usage.CLI) ([]usage.ModelTo
 	out := make([]usage.ModelTokens, len(tokens))
 	for i, t := range tokens {
 		out[i] = usage.ModelTokens{Model: t.Model, Input: t.Usage.Input, Output: t.Usage.Output, CacheWrite: t.Usage.CacheWrite,
-			CacheWriteLong: t.Usage.CacheWriteLong, CacheRead: t.Usage.CacheRead}
+			CacheWriteLong: t.Usage.CacheWriteLong, CacheRead: t.Usage.CacheRead, Prompt: string(t.Prompt)}
 	}
 	return out, true, nil
 }

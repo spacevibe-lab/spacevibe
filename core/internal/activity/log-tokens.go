@@ -14,10 +14,29 @@ const tokenLineCap = 16 << 20
 // tokenCancelLines is how many lines LogTokens reads between looks at the context.
 const tokenCancelLines = 4096
 
-// ModelTokens is one model's tokens in one log.
-type ModelTokens struct {
-	Model string
-	Usage pricing.Usage
+// ModelTokens is one model's tokens in one log. A model priced by the length of its prompts can have two.
+type ModelTokens = pricing.ModelUsage
+
+// byPrompt is metrics as the prices need it: a model priced by the length of its prompts split by that length. A Codex
+// log does not say which counts are one request, so there the length stays unknown.
+func (st *logState) byPrompt() []ModelTokens {
+	var out []ModelTokens
+	for _, m := range st.metrics.Entries() {
+		short := ModelTokens{Model: m.Key, Usage: m.Value}
+		if st.cli != CLIClaude || pricing.PromptOf(m.Key, usage{}, pricing.Models()) == pricing.PromptUnknown {
+			out = append(out, short)
+			continue
+		}
+		long := st.longPrompts[m.Key]
+		short.Prompt = pricing.PromptShort
+		short.Usage = usage{Input: m.Value.Input - long.Input, Output: m.Value.Output - long.Output, CacheWrite: m.Value.CacheWrite - long.CacheWrite,
+			CacheWriteLong: m.Value.CacheWriteLong - long.CacheWriteLong, CacheRead: m.Value.CacheRead - long.CacheRead}
+		out = append(out, short)
+		if long != (usage{}) {
+			out = append(out, ModelTokens{Model: m.Key, Usage: long, Prompt: pricing.PromptLong})
+		}
+	}
+	return out
 }
 
 // LogTokens folds a whole log from its first line, the same fold a session read uses, and returns its tokens per model
@@ -29,10 +48,7 @@ func LogTokens(ctx context.Context, path string, cli CLI) (tokens []ModelTokens,
 	if ok, err := foldWhole(ctx, st, path, math.Inf(1)); !ok {
 		return nil, false, err
 	}
-	for _, m := range st.metrics.Entries() {
-		tokens = append(tokens, ModelTokens{Model: m.Key, Usage: m.Value})
-	}
-	return tokens, true, nil
+	return st.byPrompt(), true, nil
 }
 
 // LogUse is what the token history keeps of one log beside its usage.

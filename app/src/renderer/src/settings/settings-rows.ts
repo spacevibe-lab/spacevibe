@@ -29,7 +29,7 @@ export function changeRows(entries: JournalEntryRef[], now: Date): ChangeRow[] {
       text,
       age: shortSpan(now.getTime() - Date.parse(entry.at)),
       undone: entry.undone,
-      asks: /^Added (skill |subagent |\w+ hook to )/.test(text),
+      asks: /^Added (skill |subagent |\w+ hook to |\d+ (skill|subagent|hook)s?\b)/.test(text),
     }
   })
 }

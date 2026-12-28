@@ -1,4 +1,4 @@
-import { useEffect, useRef, type KeyboardEvent } from 'react'
+import { memo, useEffect, useRef, type KeyboardEvent } from 'react'
 import { ArrowDown, ArrowUp, ChevronRight, Trash2 } from 'lucide-react'
 import { cn } from 'cn'
 import { AgentStrip } from './AgentTile'
@@ -7,6 +7,7 @@ import { canRemove, lastUsed, logoPlaces, sourceOf, type Group, type ItemRow, ty
 import { AllTick, RowTick, type Selection } from './selection'
 import { SourceIcon } from './SourceIcon'
 import type { KindWords } from './kind-words'
+import { useSteady } from './use-steady'
 
 export function SortHeader({ label, title, to, sort, onSort }: {
   label: string
@@ -31,6 +32,45 @@ export function SortHeader({ label, title, to, sort, onSort }: {
   )
 }
 
+// What stands in a row. Memoized, because a list can hold hundreds and each has many hints and icons: a selection, a typed
+// letter or the clock draws only the rows it changes. So every prop has to stay the same between draws, handlers included.
+const ItemCells = memo(function ItemCells({ row, picking, words, now, busy, onToggle, onRemove }: {
+  row: ItemRow
+  picking: boolean // rows are being picked, so a row offers no click of its own
+  words: KindWords
+  now: Date
+  busy: boolean
+  onToggle: (row: ItemRow, slot: Slot) => void
+  onRemove: (row: ItemRow) => void
+}) {
+  const from = row.readOnly === 'plugin' ? words.plugin(row.owner) : row.project?.split('/').at(-1)
+  return (
+    <>
+      <span className="flex min-w-0 flex-1 flex-col">
+        <span className="flex items-center gap-1.5">
+          <span className="truncate font-medium" title={row.name}>{row.name}</span>
+          {row.readOnly && <ReadOnlyLock hint={words.readOnly(row.readOnly)} />}
+        </span>
+        <span className="flex min-w-0 items-center gap-1 text-xs text-muted-foreground">
+          {from && <SourceIcon source={sourceOf(row)} className="size-3" />}
+          <span className="truncate" title={row.description}>{[from, row.description].filter(Boolean).join(' · ')}</span>
+        </span>
+      </span>
+      <span className={cn('flex shrink-0', picking && 'pointer-events-none')}>
+        <AgentStrip slots={row.slots} item={row.name} busy={busy} stateOf={useOf} onToggle={(s) => onToggle(row, s)} />
+      </span>
+      <SessionsCell row={row} />
+      <LastUsedCell used={lastUsed(row, now)} verb="used" now={now} />
+      {picking ? <span className={cn(ACTIONS, 'w-14')} /> : (
+        <span className={cn(ACTIONS, 'w-14', ROW_ACTIONS)}>
+          {canRemove(row) && <RowAction label={`Remove ${row.name}…`} hint="Remove…" icon={<Trash2 />} busy={busy} onClick={() => onRemove(row)} />}
+          <ChevronRight className="size-3.5" strokeWidth={1.75} aria-hidden />
+        </span>
+      )}
+    </>
+  )
+})
+
 export function ItemList({ words, groups, sizes, selected, selection, sort, now, busy, onSort, onSelect, onToggle, onRemove }: {
   words: KindWords
   groups: Group[]
@@ -45,6 +85,8 @@ export function ItemList({ words, groups, sizes, selected, selection, sort, now,
   onToggle: (row: ItemRow, slot: Slot) => void
   onRemove: (row: ItemRow) => void
 }) {
+  const toggle = useSteady(onToggle)
+  const remove = useSteady(onRemove)
   const listRef = useRef<HTMLDivElement>(null)
   const rows = groups.flatMap((g) => g.rows)
   const picking = selection.on
@@ -96,8 +138,6 @@ export function ItemList({ words, groups, sizes, selected, selection, sort, now,
             </div>
             {group.rows.map((row) => {
               const i = rows.indexOf(row)
-              const from = row.readOnly === 'plugin' ? words.plugin(row.owner) : row.project?.split('/').at(-1)
-              const used = lastUsed(row, now)
               return (
                 <div
                   key={row.key}
@@ -112,27 +152,7 @@ export function ItemList({ words, groups, sizes, selected, selection, sort, now,
                   onClick={(e) => (picking ? selection.onClick(row, e) : e.detail < 2 && onSelect(row.key))}
                 >
                   {picking && <RowTick selection={selection} row={row} />}
-                  <span className="flex min-w-0 flex-1 flex-col">
-                    <span className="flex items-center gap-1.5">
-                      <span className="truncate font-medium" title={row.name}>{row.name}</span>
-                      {row.readOnly && <ReadOnlyLock hint={words.readOnly(row.readOnly)} />}
-                    </span>
-                    <span className="flex min-w-0 items-center gap-1 text-xs text-muted-foreground">
-                      {from && <SourceIcon source={sourceOf(row)} className="size-3" />}
-                      <span className="truncate" title={row.description}>{[from, row.description].filter(Boolean).join(' · ')}</span>
-                    </span>
-                  </span>
-                  <span className={cn('flex shrink-0', picking && 'pointer-events-none')}>
-                    <AgentStrip slots={row.slots} item={row.name} busy={busy} stateOf={useOf} onToggle={(s) => onToggle(row, s)} />
-                  </span>
-                  <SessionsCell row={row} />
-                  <LastUsedCell used={used} verb="used" now={now} />
-                  {picking ? <span className={cn(ACTIONS, 'w-14')} /> : (
-                    <span className={cn(ACTIONS, 'w-14', ROW_ACTIONS)}>
-                      {canRemove(row) && <RowAction label={`Remove ${row.name}…`} hint="Remove…" icon={<Trash2 />} busy={busy} onClick={() => onRemove(row)} />}
-                      <ChevronRight className="size-3.5" strokeWidth={1.75} aria-hidden />
-                    </span>
-                  )}
+                  <ItemCells row={row} picking={picking} words={words} now={now} busy={busy} onToggle={toggle} onRemove={remove} />
                 </div>
               )
             })}

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Clock, FileX, Power, Search, ShieldAlert } from 'lucide-react'
 import { cn } from 'cn'
 import { PageHeader } from '@/components/page-header'
@@ -12,7 +12,7 @@ import type { Loadout } from '../loadout'
 import { McpList } from './McpList'
 import { McpPanel } from './McpPanel'
 import { RemoveMcpDialog } from './RemoveMcpDialog'
-import { buildMcpRows, countServers, countText, figure, filterServers, mayBeMore, runsWhere, sortServers, subtitle, type McpFilter, type McpRow, type McpSlot } from './mcp-rows'
+import { buildMcpRows, countServers, countText, figure, filterServers, mayBeMore, runsWhere, sortServers, subtitle, type FigureKind, type McpFilter, type McpRow, type McpSlot } from './mcp-rows'
 import { useHeldRows } from './use-held-rows'
 import { useMcp } from './use-mcp'
 
@@ -20,20 +20,22 @@ import { useMcp } from './use-mcp'
 // laid out as the other lists are (LB1 to LB6).
 export function McpPage({ loadout, now, home, onOpenRules }: { loadout: Loadout; now: Date; home: string | null; onOpenRules: () => void }) {
   const mcp = useMcp(loadout)
-  const [filter, setFilter] = useState<McpFilter>({ kind: 'all' })
+  const [filter, setFilter] = useState<{ kind: 'all' | FigureKind }>({ kind: 'all' })
+  const [show, setShow] = useState<McpFilter | null>(null) // the menu's
   const [query, setQuery] = useState('')
   const [sort, setSort] = useState<Sort>({ by: 'name', dir: 'asc' })
   const [selected, setSelected] = useState<string | null>(null)
   const [removing, setRemoving] = useState<{ key: string; agents: string[] } | null>(null) // the row the dialog was opened for
 
   const scanFailed = loadout.scanError !== null && !loadout.scanning
-  const short = (text: string) => (home ? text.replaceAll(`${home}/`, '~/') : text)
+  const short = useCallback((text: string) => (home ? text.replaceAll(`${home}/`, '~/') : text), [home])
   const all = useMemo(() => (mcp.data ? buildMcpRows(mcp.data, loadout.registry, scanFailed) : []), [mcp.data, loadout.registry, scanFailed])
-  const counts = useMemo(() => countServers(all, now), [all, now])
-  const matching = useMemo(() => sortServers(filterServers(all, filter, query, now), sort, now), [all, filter, query, sort, now])
+  // As on Skills (LB10): the strip counts in what the menu picked, and the menu in the figure that is picked.
+  const within = useMemo(() => (show ? filterServers(all, show, '', now) : all), [all, show, now])
+  const matching = useMemo(() => sortServers(filterServers(within, filter, query, now), sort, now), [within, filter, query, sort, now])
   const projects = mcp.data?.projects ?? []
-  const filtered = JSON.stringify([filter, query])
-  const { rows, track } = useHeldRows(matching, all, JSON.stringify([filter, query, sort]))
+  const filtered = JSON.stringify([filter, show, query])
+  const { rows, track } = useHeldRows(matching, all, JSON.stringify([filter, show, query, sort]))
   // The panel stays on a row that a write took out of the filter; a filter picked later that hides the row closes it.
   const seenIn = useRef<string | null>(null)
   const listed = rows.some((r) => r.key === selected)
@@ -60,32 +62,47 @@ export function McpPage({ loadout, now, home, onOpenRules }: { loadout: Loadout;
     mcp.data?.usage === 'ready' && loadout.usage
       ? oldest ? `usage since ${dayText(oldest)}` : 'no session logs found'
       : scanFailed ? 'usage not known: the session logs could not be scanned' : 'Scanning session logs…'
-  const more = (f: McpFilter) => mcp.data !== null && mayBeMore(f, mcp.data)
+  const whole = mcp.data?.claudeRead && mcp.data.codexRead
+  // A figure within a choice of the menu. With Codex's file unread no server is known to be missing in it, so no figure of
+  // those is certain.
+  const figureIn = (kind: FigureKind, picked: McpFilter | null, own: McpRow[]) => {
+    if (!mcp.data) return { value: null }
+    if (own.length === 0 && whole) return { value: 0 }
+    const unsure = picked?.kind === 'missingIn' && picked.agent === 'codex' && !mcp.data.codexRead
+    return figure(kind, countServers(own, now)[kind], own, unsure ? { ...mcp.data, rulesRead: false } : mcp.data)
+  }
+  // The menu says of a choice what the picked figure will say once it is made.
+  const inMenu = (f: McpFilter) => {
+    if (!mcp.data) return 0
+    const own = filterServers(all, f, '', now)
+    if (filter.kind === 'all') return countText(own.length, mayBeMore(f, mcp.data))
+    const { value, text } = figureIn(filter.kind, f, own)
+    return text ?? value ?? '?'
+  }
   const agents = all[0]?.slots.map((s) => s.agent) ?? []
 
   const icon = { runs: ShieldAlert, scriptMissing: FileX, off: Power, neverRan: Clock }
   const metric = (key: keyof typeof icon, label: string, hint?: string, shortLabel?: string): Metric => {
     const Icon = icon[key]
-    return { key, label, short: shortLabel, icon: <Icon className={cn('size-3.5 shrink-0', key !== 'off' && 'text-warn')} strokeWidth={1.75} aria-hidden />, hint, ...(mcp.data && figure(key, counts[key], all, mcp.data)) } as Metric
+    return { key, label, short: shortLabel, icon: <Icon className={cn('size-3.5 shrink-0', key !== 'off' && 'text-warn')} strokeWidth={1.75} aria-hidden />, hint, ...figureIn(key, show, within) } as Metric
   }
-  const whole = mcp.data?.claudeRead && mcp.data.codexRead
   const metrics: Metric[] = [
-    { key: 'all', label: 'All servers', value: all.length, ...(whole ? { hint: `${all.filter((r) => r.server.source === 'user').length} global` } : { text: `${all.length}+`, hint: 'some files unreadable' }) },
-    metric('runs', 'Runs without asking', runsWhere(all, projects, short), 'No prompt'),
+    { key: 'all', label: 'All servers', value: within.length, ...(whole ? { hint: show ? `of ${all.length}` : `${all.filter((r) => r.server.source === 'user').length} global` } : { text: `${within.length}+`, hint: 'some files unreadable' }) },
+    metric('runs', 'Runs without asking', runsWhere(within, projects, short), 'No prompt'),
     metric('scriptMissing', 'Script missing', undefined, 'Missing'),
     metric('off', 'Turned off', undefined, 'Off'),
     metric('neverRan', 'Never ran'),
   ]
   // The filters that are no figure of the strip.
   const shows: { filter: McpFilter; label: string; count: number | string }[] = [
-    { filter: { kind: 'remote' }, label: 'Remote', count: countText(counts.remote, more({ kind: 'remote' })) },
-    { filter: { kind: 'local' }, label: 'Local', count: countText(counts.local, more({ kind: 'local' })) },
+    { filter: { kind: 'remote' }, label: 'Remote', count: inMenu({ kind: 'remote' }) },
+    { filter: { kind: 'local' }, label: 'Local', count: inMenu({ kind: 'local' }) },
     ...(agents.length > 1 ? agents : []).map((a) => {
       const filter: McpFilter = { kind: 'missingIn', agent: a.id }
-      return { filter, label: `Missing in ${a.name}`, count: countText(counts.missingIn[a.id], more(filter)) }
+      return { filter, label: `Missing in ${a.name}`, count: inMenu(filter) }
     }),
   ]
-  const shown = shows.find((s) => JSON.stringify(s.filter) === JSON.stringify(filter))
+  const shown = shows.find((s) => JSON.stringify(s.filter) === JSON.stringify(show))
 
   const remove = (r: McpRow, agentIds: string[]) => {
     setRemoving(null)
@@ -135,7 +152,7 @@ export function McpPage({ loadout, now, home, onOpenRules }: { loadout: Loadout;
                 <Notices loadout={{ ...loadout, loadError: mcp.error ?? loadout.loadError, reload }} problems={problems} home={home} />
                 {all.length > 0 && (
                   <>
-                    <MetricTabs metrics={metrics} selected={filter.kind} onSelect={(key) => setFilter({ kind: key as Exclude<McpFilter['kind'], 'missingIn'> })} />
+                    <MetricTabs metrics={metrics} selected={filter.kind} onSelect={(key) => setFilter({ kind: key as typeof filter.kind })} />
                     <div className="flex items-center gap-2">
                       <InputGroup size="lg" className="w-auto flex-1">
                         <InputGroupAddon>
@@ -152,9 +169,9 @@ export function McpPage({ loadout, now, home, onOpenRules }: { loadout: Loadout;
                           }
                         />
                         <DropdownMenuContent align="end" className="w-auto min-w-44">
-                          <DropdownMenuItem onClick={() => setFilter({ kind: 'all' })}>Any server</DropdownMenuItem>
+                          <DropdownMenuItem onClick={() => setShow(null)}>Any server</DropdownMenuItem>
                           {shows.map(({ filter, label, count }) => (
-                            <DropdownMenuItem key={label} onClick={() => setFilter(filter)}>
+                            <DropdownMenuItem key={label} onClick={() => setShow(filter)}>
                               {label}
                               <span className="ml-auto pl-4 text-muted-foreground tabular-nums">{count}</span>
                             </DropdownMenuItem>
@@ -183,6 +200,7 @@ export function McpPage({ loadout, now, home, onOpenRules }: { loadout: Loadout;
                         noun="server"
                         onClear={() => {
                           setFilter({ kind: 'all' })
+                          setShow(null)
                           setQuery('')
                         }}
                       />

@@ -13,6 +13,7 @@ import (
 	"testing"
 
 	"winch.spacevibe.dev/core/internal/hashes"
+	"winch.spacevibe.dev/core/internal/pricing"
 	"winch.spacevibe.dev/core/internal/proc"
 	"winch.spacevibe.dev/core/internal/textjs"
 )
@@ -271,6 +272,36 @@ func TestCosts(t *testing.T) { // Swift: "cost: estimated from logged tokens, de
 	eq(t, "unpriced note", *unpriced.CostNote, `No price for model "claude-mystery-9", so no estimate.`)
 	// gpt-6.1-sol: uncached input 7000*2 + cached 5000*0.1 + output 800*10 per million
 	approx(t, "codex usd", mustSession(t, report, activityUUID(63)).Cost.USD, 0.0225)
+}
+
+func TestCostByPromptLength(t *testing.T) {
+	sb := newSandbox(t)
+	now := activityNowMs
+	c := claudeRecords{cwd: "/work/app", session: activitySid(64)}
+	sb.status(64, nil)
+	short, long := obj{"input_tokens": 60_000, "output_tokens": 1000}, obj{"input_tokens": 1000, "cache_read_input_tokens": 199_000, "output_tokens": 2000}
+	path := sb.claudeLog("/work/app", activitySid(64), []obj{
+		c.toolWith("a", "Read", obj{"file_path": "/x"}, now-8000, "claude-haiku-5-5", short, ""),
+		c.toolWith("b", "Read", obj{"file_path": "/x"}, now-7000, "claude-haiku-5-5", short, ""), // 120,000 together, but two requests
+		c.toolWith("c", "Read", obj{"file_path": "/x"}, now-6000, "claude-haiku-5-5", obj{"input_tokens": 1000, "output_tokens": 1}, "msg-c"),
+		c.toolWith("c2", "Read", obj{"file_path": "/x"}, now-5900, "claude-haiku-5-5", long, "msg-c"), // the same reply, whole
+		c.toolWith("c3", "Read", obj{"file_path": "/x"}, now-5800, "claude-haiku-5-5", long, "msg-c"),
+	}, 0)
+	s := mustSession(t, sb.read(newFakeProc([]int{64}, nil, nil)), activitySid(64))
+	if s.Cost == nil {
+		t.Fatalf("no cost: %s", *s.CostNote)
+	}
+	// (120000*0.1 + 2000*0.5) + (1000*0.5 + 199000*0.05 + 2000*2.5), per million
+	approx(t, "usd", s.Cost.USD, 0.01300+0.01545)
+
+	tokens, ok, err := LogTokens(context.Background(), path, CLIClaude)
+	want := []ModelTokens{
+		{Model: "claude-haiku-5-5", Usage: pricing.Usage{Input: 120_000, Output: 2000}, Prompt: pricing.PromptShort},
+		{Model: "claude-haiku-5-5", Usage: pricing.Usage{Input: 1000, CacheRead: 199_000, Output: 2000}, Prompt: pricing.PromptLong},
+	}
+	if !ok || err != nil || !reflect.DeepEqual(tokens, want) {
+		t.Errorf("LogTokens = %+v %v %v", tokens, ok, err)
+	}
 }
 
 func TestTruncatedCost(t *testing.T) { // Swift: "cost: a log too large to read in full gives no estimate rather than a partial sum"

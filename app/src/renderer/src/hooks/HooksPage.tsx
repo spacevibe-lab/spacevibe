@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { CalendarPlus, Clock, FileX, Power, Search, TriangleAlert } from 'lucide-react'
 import { PageHeader } from '@/components/page-header'
 import { Button } from '@/components/ui/button'
@@ -9,10 +9,13 @@ import { MetricTabs, type Metric } from '../equipment/MetricTabs'
 import { AddMenu, RemoveButton, SelectChip, SelectionBar, useSelection } from '../equipment/selection'
 import { shortPath } from '../equipment/item-rows'
 import { dayText, NoMatch, Note, Notices, problemsOf } from '../equipment/page-parts'
+import { GuideButton, useGuide } from '../guide/Guide'
 import type { Loadout } from '../loadout'
 import { useHeldRows } from '../mcp/use-held-rows'
+import type { PageKey } from '../pages'
 import { HookList } from './HookList'
 import { HookPanel } from './HookPanel'
+import { HooksGuide } from './HooksGuide'
 import { RemoveDeadDialog, RemoveHookDialog, RemoveHooksDialog } from './HookDialogs'
 import { buildHookRows, canRemoveHook, countHooks, filterHooks, hookAgents, hookNames, idsOf, knownCount, removableDead, type HookFilter, type HookRow, type HookSlot } from './hook-rows'
 
@@ -20,23 +23,27 @@ const hooks = (n: number) => `${n} ${n === 1 ? 'hook' : 'hooks'}`
 
 // The Hooks page (HK1): which hook runs on which event, which had errors and which lost its script,
 // laid out as the Skills page is (LB5).
-export function HooksPage({ start = null, loadout, now, home }: { start?: string | null; loadout: Loadout; now: Date; home: string | null }) {
-  const [filter, setFilter] = useState<HookFilter>({ kind: 'all' })
+export function HooksPage({ start = null, loadout, now, home, onOpen }: { start?: string | null; loadout: Loadout; now: Date; home: string | null; onOpen: (page: PageKey) => void }) {
+  const [filter, setFilter] = useState<Exclude<HookFilter, { kind: 'event' }>>({ kind: 'all' })
+  const [event, setEvent] = useState<string | null>(null)
   const [query, setQuery] = useState('')
   const [selected, setSelected] = useState<string | null>(start)
   const [removing, setRemoving] = useState<{ key: string; agents: string[] } | null>(null) // the row the dialog was opened for
   const [removingDead, setRemovingDead] = useState(false)
 
   const scanFailed = loadout.scanError !== null && !loadout.scanning
-  const short = (text: string) => (home ? text.replaceAll(`${home}/`, '~/') : text)
+  const short = useCallback((text: string) => (home ? text.replaceAll(`${home}/`, '~/') : text), [home])
   const all = useMemo(() => {
     const rows = loadout.rows ? buildHookRows(loadout.rows, loadout.registry, scanFailed) : []
     const hint = (path: string) => shortPath(path, home)
     return rows.map((r) => ({ ...r, slots: r.slots.map((s) => (s.copyTo ? { ...s, hint: hint(s.copyTo) } : s)) }))
   }, [loadout.rows, loadout.registry, scanFailed, home])
-  const counts = useMemo(() => countHooks(all, now), [all, now])
-  const matching = useMemo(() => filterHooks(all, filter, query, now), [all, filter, query, now])
-  const view = JSON.stringify([filter, query])
+  // As on Skills (LB10): the strip counts in the event that is picked, and the menu in the figure that is picked.
+  const within = useMemo(() => (event ? filterHooks(all, { kind: 'event', event }, '', now) : all), [all, event, now])
+  const totals = useMemo(() => countHooks(all, now), [all, now])
+  const counts = useMemo(() => countHooks(within, now), [within, now])
+  const matching = useMemo(() => filterHooks(within, filter, query, now), [within, filter, query, now])
+  const view = JSON.stringify([filter, event, query])
   const { rows, track } = useHeldRows(matching, all, view)
   const agents = loadout.rows ? hookAgents(loadout.rows, loadout.registry) : []
   // The panel stays on a row that a write took out of the filter; a filter picked later that hides the row closes it.
@@ -47,7 +54,10 @@ export function HooksPage({ start = null, loadout, now, home }: { start?: string
     else if (seenIn.current !== view) seenIn.current = null // back in the first filter, it must not open by itself
   }, [listed, view])
   const row = (listed || seenIn.current === view ? all.find((r) => r.key === selected) : null) ?? null
-  const dead = removableDead(all)
+  const guide = useGuide(row !== null, () => setSelected(null))
+  // Only what every filter leaves in the list: the button must not take a hook the page does not show.
+  const missing = filterHooks(within, { kind: 'scriptMissing' }, query, now)
+  const dead = removableDead(missing)
   // A row, or the last hook without a script, can go away under an open dialog; the dialog must not come back later.
   const dialogRow = all.find((r) => r.key === removing?.key) ?? null
   const askDead = removingDead && dead.length > 0
@@ -75,15 +85,22 @@ export function HooksPage({ start = null, loadout, now, home }: { start?: string
   const runs = !loadout.usage
     ? loadout.scanError ? 'Runs are not known: the session logs could not be scanned' : 'Scanning session logs…'
     : since ? `Runs from Claude Code logs since ${since}` : 'No Claude Code logs found'
-  const subtitle = [!claudeOff && runs, agents.some((a) => a.id === 'codex') && 'Codex hooks are unmeasurable'].filter(Boolean).join(' · ')
+  const source = [!claudeOff && runs, agents.some((a) => a.id === 'codex') && 'Codex hooks are unmeasurable'].filter(Boolean).join(' · ')
 
-  const known = (kind: Exclude<HookFilter['kind'], 'all' | 'event'>) => knownCount(kind, counts[kind], all, loadout.rows?.unreadable)
+  const unread = Object.values(loadout.rows?.unreadable ?? {}).some((kinds) => kinds.includes('hook'))
+  const known = (kind: Exclude<HookFilter['kind'], 'all' | 'event'>, own = within, count = counts[kind]) =>
+    own.length === 0 && !unread ? 0 : knownCount(kind, count, own, loadout.rows?.unreadable)
+  // What the menu says of an event: null where the picked figure would not be known there.
+  const inEvent = (event: string) => {
+    const own = filterHooks(all, { kind: 'event', event }, '', now)
+    return filter.kind === 'all' ? own.length : known(filter.kind, own, filterHooks(own, filter, '', now).length)
+  }
   const metrics: Metric[] = [
-    { key: 'all', label: 'All hooks', value: all.length, hint: `${counts.global} global` },
+    { key: 'all', label: 'All hooks', value: within.length, hint: event ? `of ${all.length}` : `${totals.global} global` },
     { key: 'errors', label: 'Errors', value: known('errors'), hint: 'in 7 days', icon: <TriangleAlert className="size-3.5 shrink-0 text-warn" strokeWidth={1.75} aria-hidden /> },
     { key: 'scriptMissing', label: 'Script missing', short: 'Missing', value: known('scriptMissing'), icon: <FileX className="size-3.5 shrink-0 text-warn" strokeWidth={1.75} aria-hidden /> },
     // Rare, so the figure stands there only when it says something.
-    ...(counts.notRunning > 0 || filter.kind === 'notRunning' ? [{ key: 'notRunning', label: 'Not running', short: 'Inactive', value: known('notRunning'), icon: <Power className="size-3.5 shrink-0 text-warn" strokeWidth={1.75} aria-hidden /> }] : []),
+    ...(totals.notRunning > 0 || filter.kind === 'notRunning' ? [{ key: 'notRunning', label: 'Not running', short: 'Inactive', value: known('notRunning'), icon: <Power className="size-3.5 shrink-0 text-warn" strokeWidth={1.75} aria-hidden /> }] : []),
     { key: 'neverRan', label: 'Never ran', short: 'Never', value: known('neverRan'), icon: <Clock className="size-3.5 shrink-0 text-warn" strokeWidth={1.75} aria-hidden /> },
     { key: 'addedRecently', label: 'Added recently', short: 'New', value: known('addedRecently'), icon: <CalendarPlus className="size-3.5 shrink-0" strokeWidth={1.75} aria-hidden /> },
   ]
@@ -122,18 +139,21 @@ export function HooksPage({ start = null, loadout, now, home }: { start?: string
               )
             ) : (
               <div className="flex flex-1 flex-col gap-5">
-                {all.length === 0 ? (
-                  <Note title={problems.length > 0 ? 'No hooks found' : 'No hooks yet'} text={looked} />
-                ) : (
-                  <div className="flex flex-col gap-1 tabular-nums">
-                    <h1 className="text-xl font-medium">Hooks</h1>
-                    <p className="text-muted-foreground">{subtitle}</p>
-                  </div>
-                )}
+                <div className="flex items-start justify-between gap-6">
+                  {all.length === 0 ? (
+                    <Note title={problems.length > 0 ? 'No hooks found' : 'No hooks yet'} text={looked} />
+                  ) : (
+                    <div className="flex flex-col gap-1">
+                      <h1 className="text-xl font-medium">Hooks</h1>
+                      <p className="text-muted-foreground">Commands an agent runs by itself at set moments</p>
+                    </div>
+                  )}
+                  <GuideButton guide={guide} />
+                </div>
                 <Notices loadout={loadout} problems={problems} home={home} />
                 {all.length > 0 && (
                   <>
-                    <MetricTabs metrics={metrics} selected={filter.kind} onSelect={(key) => setFilter({ kind: key as Exclude<HookFilter['kind'], 'event'> })} />
+                    <MetricTabs metrics={metrics} selected={filter.kind} onSelect={(key) => setFilter({ kind: key as typeof filter.kind })} />
                     <div className="flex items-center gap-2">
                       <InputGroup size="lg" className="w-auto flex-1">
                         <InputGroupAddon>
@@ -144,28 +164,28 @@ export function HooksPage({ start = null, loadout, now, home }: { start?: string
                       <DropdownMenu>
                         <DropdownMenuTrigger
                           render={
-                            <Chip size="lg" pressed={filter.kind === 'event'} menu>
-                              {filter.kind === 'event' ? filter.event : 'Event'}
+                            <Chip size="lg" pressed={event !== null} menu>
+                              {event ?? 'Event'}
                             </Chip>
                           }
                         />
                         <DropdownMenuContent align="end" className="w-auto min-w-44">
-                          <DropdownMenuItem onClick={() => setFilter({ kind: 'all' })}>Any event</DropdownMenuItem>
-                          {counts.events.map(({ event, count }) => (
-                            <DropdownMenuItem key={event} onClick={() => setFilter({ kind: 'event', event })}>
+                          <DropdownMenuItem onClick={() => setEvent(null)}>Any event</DropdownMenuItem>
+                          {totals.events.map(({ event }) => (
+                            <DropdownMenuItem key={event} onClick={() => setEvent(event)}>
                               {event}
-                              <span className="ml-auto pl-4 text-muted-foreground tabular-nums">{count}</span>
+                              <span className="ml-auto pl-4 text-muted-foreground tabular-nums">{inEvent(event) ?? '?'}</span>
                             </DropdownMenuItem>
                           ))}
                         </DropdownMenuContent>
                       </DropdownMenu>
                       <SelectChip selection={selection} />
                     </div>
-                    {filter.kind === 'scriptMissing' && counts.scriptMissing > 0 && (
+                    {filter.kind === 'scriptMissing' && missing.length > 0 && (
                       <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border bg-card px-4 py-3">
                         <p className="min-w-0 flex-1">
-                          {counts.scriptMissing === 1 ? 'The script of 1 hook is missing.' : `The scripts of ${counts.scriptMissing} hooks are missing.`}
-                          {dead.length < counts.scriptMissing && <span className="text-muted-foreground"> {counts.scriptMissing - dead.length} read-only.</span>}
+                          {missing.length === 1 ? 'The script of 1 hook is missing.' : `The scripts of ${missing.length} hooks are missing.`}
+                          {dead.length < missing.length && <span className="text-muted-foreground"> {missing.length - dead.length} read-only.</span>}
                         </p>
                         {dead.length > 0 && (
                           <>
@@ -186,10 +206,12 @@ export function HooksPage({ start = null, loadout, now, home }: { start?: string
                         noun="hook"
                         onClear={() => {
                           setFilter({ kind: 'all' })
+                          setEvent(null)
                           setQuery('')
                         }}
                       />
                     )}
+                    <p className="px-3 text-xs text-muted-foreground tabular-nums">{source}</p>
                     {selection.on && (
                       <SelectionBar selection={selection} noun="hook">
                         {target && (
@@ -209,6 +231,7 @@ export function HooksPage({ start = null, loadout, now, home }: { start?: string
             )}
           </div>
         </div>
+        {guide.open && <HooksGuide guide={guide} onOpen={onOpen} />}
         {row && (
           <>
             <div className="absolute inset-0 z-20 bg-scrim @[920px]:hidden" aria-hidden onClick={(e) => e.detail < 2 && setSelected(null)} />

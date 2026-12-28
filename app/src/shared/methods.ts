@@ -1,4 +1,5 @@
 import type { LoginItem } from './login-item'
+import type { MenuCommand, UndoTarget } from './menu'
 
 // The core's method table (docs/internals/core-protocol.md, core/internal/rpc/methods.go `AllMethods`), minus
 // `initialize`, which the main process owns. The preload bridge forwards only these names (EL-R2).
@@ -104,4 +105,6 @@ export interface WinchBridge {
   loginItem(): Promise<LoginItem>
   setLoginItem(on: boolean): Promise<LoginItem>
   on(name: CoreNotification, listener: (params: unknown) => void): () => void
+  onMenu(listener: (command: MenuCommand) => void): () => void
+  setMenuUndo(target: UndoTarget): void
 }

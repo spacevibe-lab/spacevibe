@@ -49,6 +49,8 @@ type use struct {
 	At    float64
 	Model string
 	Usage pricing.Usage
+	// prompt is set by Query only: the ledger holds every request, so its length is worked out there.
+	prompt pricing.Prompt
 }
 
 // project is what the working directory of a log belongs to.

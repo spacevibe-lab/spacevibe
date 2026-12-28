@@ -2,10 +2,10 @@
 // (BL-SKILLS-14, BL-RULES-7): what is offered, that the write reaches the disk, and that one Undo takes all of it back.
 // WINCH_SHOT_DIR also writes a picture of each state.
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
-import { existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, readlinkSync, rmSync, symlinkSync } from 'node:fs'
+import { existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, readlinkSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import { makeFixtureHome, type FixtureHome } from '../fixture'
-import { addInlineHooks, addMockHooks } from '../hooks-home'
+import { addInlineHooks, addMockHooks, reviewCodexHooks } from '../hooks-home'
 import { launchApp } from '../launch'
 import { addOddRules, editPermissions, globalSettings, projectSettings } from '../rules-home'
 
@@ -271,6 +271,27 @@ test('adds picked Codex hooks to Claude Code and removes picked hooks, each with
   await undo('Removed 2 hooks')
   await expect(row('load-context.sh')).toBeVisible()
   expect(disk()).toEqual(before)
+})
+
+test('says before a removal of picked hooks which other Codex hooks stop running', async () => {
+  const hooksFile = file('.codex/hooks.json')
+  const codex = JSON.parse(readFileSync(hooksFile, 'utf8'))
+  for (const name of ['log-session', 'play-sound', 'say-bye']) codex.hooks.Stop.push({ hooks: [{ type: 'command', command: `~/.codex/${name}.sh` }] })
+  writeFileSync(hooksFile, JSON.stringify(codex))
+  reviewCodexHooks(home, 'hooks.json', ['stop:1:0', 'stop:2:0', 'stop:3:0'])
+  await open('Hooks')
+  await select().click()
+  for (const name of ['notify-done.sh', 'log-session.sh']) await row(name).click()
+  await inBar('Remove…').click()
+  const agent = (name: RegExp) => dialog().getByRole('checkbox', { name })
+  await expect(dialog()).not.toContainText('Codex will also stop')
+  await agent(/^Codex/).click()
+  // The picked hooks go themselves, so only the ones behind them are named.
+  await expect(dialog()).toContainText('Codex will also stop running 2 other hooks until you review them again with /hooks in Codex: play-sound.sh, say-bye.sh.')
+  await shot('hooks-remove-codex-moves-others')
+  await agent(/^Codex/).click()
+  await agent(/^Claude Code/).click()
+  await expect(dialog()).not.toContainText('Codex will also stop')
 })
 
 test('changes and removes picked rules of several files as one change', async () => {

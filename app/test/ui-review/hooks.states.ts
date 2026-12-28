@@ -49,6 +49,8 @@ function notAsItLooks(home: FixtureHome) {
   })
 }
 
+const guide = (page: Page) => page.getByRole('button', { name: 'How It Works' }).click()
+
 export const hooksStates: PageStates = {
   label: 'Hooks',
   ready: async (page) => {
@@ -57,6 +59,8 @@ export const hooksStates: PageStates = {
   },
   moving: (page) => [page.getByText(/^Runs from Claude Code logs since/), page.getByText(/^Runs since/), page.getByRole('img', { name: /^Runs per day/ })],
   states: [
+    { name: 'guide', about: 'How It Works open', go: guide },
+    { name: 'guide-small', about: 'the same over the list in the smallest window', size: [960, 600], go: guide },
     { name: 'list', about: 'the list, nothing selected', mock: 'hooks-b-closed.html', home: addMockHooks },
     { name: 'panel', about: 'a hook with errors selected, its panel open', mock: 'hooks-b.html', home: addMockHooks, go: select('block-env-edit.sh') },
     { name: 'missing', about: 'the Script missing filter', mock: 'hooks-b-dead.html', home: addMockHooks, go: missing },

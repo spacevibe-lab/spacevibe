@@ -110,6 +110,24 @@ func TestCodexHooksTurnedOffInOtherFiles(t *testing.T) {
 	}
 }
 
+// The shell works out from the places which hooks a removal moves, so a hook that is not listed counts too.
+func TestCodexHookPlaces(t *testing.T) {
+	h := newTempHome(t)
+	h.write(".claude/settings.json", echo("claude"))
+	h.write(".codex/hooks.json", `{"hooks": {"Stop": [
+		{"hooks": [{"type": "prompt", "prompt": "x"}, {"type": "command", "command": "echo a"}]}, {"hooks": [{"type": "command", "command": "echo b"}]}]}}`)
+	h.write(".codex/config.toml", inlineEcho("inline"))
+	got := map[string]*HookPlace{}
+	for _, hook := range BuildLoadoutRows(Read(h.roots()), usage.Scanning, mustTime(t, "2026-11-02T00:00:00Z")).Hooks {
+		got[hook.Command] = hook.Place
+	}
+	want := map[string]*HookPlace{"echo a": {Group: 0, Handler: 1, Handlers: 2}, "echo b": {Group: 1, Handler: 0, Handlers: 1}, "echo claude": nil, "echo inline": nil}
+	if !reflect.DeepEqual(got, want) {
+		gotText, _ := json.Marshal(got)
+		t.Errorf("places = %s", gotText)
+	}
+}
+
 // Codex keeps a review by the place of the hook, so the hooks behind one that was removed lose theirs.
 func TestCodexHookThatTookThePlaceOfAnother(t *testing.T) {
 	// The hash Codex 0.133 made of this hook: https://docs.rs/crate/sidekick/0.7.0/source/src/codex_trust.rs

@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from 'react'
+import { TriangleAlert } from 'lucide-react'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -13,7 +14,7 @@ import { Checkbox } from '@/components/ui/checkbox'
 import { LITERAL } from '../equipment/cells'
 import { StaysList } from '../equipment/RemoveManyDialog'
 import { UNDO_TEXT } from '../loadout'
-import { CONFIG_READ_ONLY, oneLine, removalsByFile, runsText, whenText, type HookRow, type HookSlot, type Removal } from './hook-rows'
+import { CONFIG_READ_ONLY, oneLine, removalsByFile, runsText, stoppedText, whenText, type HookRow, type HookSlot, type Removal } from './hook-rows'
 
 const list = new Intl.ListFormat('en', { type: 'conjunction' })
 
@@ -77,12 +78,21 @@ function Confirm({ title, text, going, short, ready, busy, onClose, onRemove, ch
   children?: ReactNode
   stays?: { row: HookRow; why: string }[]
 }) {
+  const stopped = stoppedText(going)
   return (
     <AlertDialog open onOpenChange={(open) => !open && onClose()}>
       <AlertDialogContent>
         <AlertDialogHeader className="min-w-0">
           <AlertDialogTitle className="max-w-full truncate" title={title}>{title}</AlertDialogTitle>
-          <AlertDialogDescription className="wrap-anywhere">{text}</AlertDialogDescription>
+          <AlertDialogDescription className="wrap-anywhere">
+            {text}
+            {stopped && (
+              <span className="mt-2 flex gap-2 text-foreground">
+                <TriangleAlert className="mt-0.5 size-3.5 shrink-0 text-warn" strokeWidth={1.75} aria-hidden />
+                <span className="min-w-0">{stopped}</span>
+              </span>
+            )}
+          </AlertDialogDescription>
         </AlertDialogHeader>
         {children}
         {going.length > 0 && <RemovalList going={going} short={short} />}

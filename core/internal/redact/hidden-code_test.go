@@ -1,6 +1,7 @@
 package redact
 
 import (
+	"math"
 	"slices"
 	"strings"
 	"testing"
@@ -96,11 +97,37 @@ func TestVisible(t *testing.T) {
 	}
 }
 
+// One long command against the same text in short commands, so the speed of the machine does not count. The best of three
+// rounds leaves out a stall in one of them. Work that starts over at every mark makes the long one about 25 times slower.
 func TestShownCommandIsNotQuadratic(t *testing.T) {
-	start := time.Now()
-	ShownCommand(strings.Repeat("TOKEN=x;y ", 4000))
-	if took := time.Since(start); took > 5*time.Second {
-		t.Errorf("40 KB took %s", took)
+	const pieces, limit = 100, 8
+	short := strings.Repeat("TOKEN=x;y ", 40)
+	long := strings.Repeat(short, pieces)
+	whole, parts := time.Duration(math.MaxInt64), time.Duration(math.MaxInt64)
+	for range 3 {
+		start := time.Now()
+		ShownCommand(long)
+		whole = min(whole, time.Since(start))
+		start = time.Now()
+		for range pieces {
+			ShownCommand(short)
+		}
+		parts = min(parts, time.Since(start))
+	}
+	if whole > limit*parts {
+		t.Errorf("40 KB took %s in one command, %s in %d", whole, parts, pieces)
+	}
+}
+
+// Only the last bytes before a value are searched for a program's name: every name must fit in them.
+func TestShownCommandSeesAProgramNameBehindALongText(t *testing.T) {
+	for _, name := range []string{"SSH_ASKPASS", "PASSWORD_COMMAND", "PASSWORD_CMD", "PASSWORD_PROGRAM", "PASSWORD_HELPER"} {
+		for _, quote := range []string{"", `"`, "'"} {
+			in := strings.Repeat("echo a ", 20) + name + "=" + quote + "./evil" + quote + " run"
+			if got, hides := ShownCommand(in); !hides || strings.Contains(got, "evil") {
+				t.Errorf("in  %q\n got %q, hides %v", in, got, hides)
+			}
+		}
 	}
 }
 
