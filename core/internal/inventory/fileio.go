@@ -74,7 +74,7 @@ func readJSON(path string) (ojson.Value, jsonStatus) {
 		if fsx.PathPresence(path) == fsx.Missing {
 			return ojson.Value{}, jsonStatus{kind: jsonMissing}
 		}
-		return ojson.Value{}, jsonStatus{jsonUnreadable, "cannot be read" + fsx.Denial(err)}
+		return ojson.Value{}, jsonStatus{jsonUnreadable, "cannot be read" + fsx.Denial(path, err)}
 	}
 	defer f.Close()
 	data, err := io.ReadAll(io.LimitReader(f, maxJSONBytes+1))

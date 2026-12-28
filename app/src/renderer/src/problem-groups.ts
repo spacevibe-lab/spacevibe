@@ -15,20 +15,21 @@ interface Read {
   path: string | null
   cause: 'json' | 'blocked' | 'denied' | 'unread' | 'other'
   at: string | null
+  closed: string | null // what is to be opened: the path itself, or the folder above it that the core names
   effect: string | null
 }
 
 // The path can hold spaces, so it ends where one of the core's fixed wordings begins.
-const SENTENCE = /^(\/.+?) (?:(is not valid JSON)(?: \((line \d+, column \d+)\))?|(?:(?:cannot|could not) be read|is not readable)(?: \((permission denied|blocked by macOS)\))?)(?:, so (.+?))?\.?$/s
+const SENTENCE = /^(\/.+?) (?:(is not valid JSON)(?: \((line \d+, column \d+)\))?|(?:(?:cannot|could not) be read|is not readable)(?: \((permission denied|blocked by macOS)(?: for (\/.+?))?\)(?=, so |\.?$))?)(?:, so (.+?))?\.?$/s
 const ANY_PATH = /^(\/.+?) (?=(?:is|does|holds|has|names|could|cannot|points) )/s
 const SOME_LOGS = /^\/.+? holds \d+ session logs /s // the rest of the sentence would pass for a file's
 
 function read(sentence: string): Read {
   const text = coreText(sentence)
   const found = SOME_LOGS.test(text) ? null : SENTENCE.exec(text)
-  if (!found) return { text, path: ANY_PATH.exec(text)?.[1] ?? null, cause: 'other', at: null, effect: null }
-  const [, path, json, at = null, denial, effect = null] = found
-  return { text, path, cause: json ? 'json' : denial === 'blocked by macOS' ? 'blocked' : denial ? 'denied' : 'unread', at, effect }
+  if (!found) return { text, path: ANY_PATH.exec(text)?.[1] ?? null, cause: 'other', at: null, closed: null, effect: null }
+  const [, path, json, at = null, denial, folder, effect = null] = found
+  return { text, path, cause: json ? 'json' : denial === 'blocked by macOS' ? 'blocked' : denial ? 'denied' : 'unread', at, closed: denial ? (folder ?? path) : null, effect }
 }
 
 // The project a file belongs to, for what macOS blocks: it closes whole folders such as Documents, never one file. A file of the home folder's own agents stands for itself: "~" would say too much.
@@ -38,12 +39,6 @@ const placeOf = (path: string, home: string | null) => {
 }
 
 const within = (path: string, folder: string) => path === folder || path.startsWith(`${folder}/`)
-
-// The agent folders whose own permissions are closed: nothing in one can be looked at, so the core names each thing it wanted.
-const closedFolders = (all: Read[]) => {
-  const paths = new Set(all.filter((p) => p.cause === 'denied').map((p) => p.path!))
-  return [...paths].filter((p) => p.endsWith('/skills')).map((p) => p.slice(0, -'/skills'.length)).filter((dir) => paths.has(`${dir}/agents`) && paths.has(`${dir}/settings.json`))
-}
 
 const unique = <T>(all: T[]) => [...new Set(all)]
 const sentence = (words: string) => `${words[0].toUpperCase()}${words.slice(1)}.`
@@ -60,10 +55,10 @@ export function groupProblems(problems: string[], home: string | null): Problem[
     out.push({ key: path, cause: 'json', title: `{0} is not valid JSON${at ? `: the mistake is at ${at}, or just before` : ''}`, paths: [path], text: [...effects, 'SpaceVibe reads it again when you come back to this window.'].join(' ') })
   }
 
-  const pathsOf = (cause: Read['cause']) => unique(all.filter((p) => p.cause === cause).map((p) => p.path!))
-  const blocked = unique(pathsOf('blocked').map((path) => placeOf(path, home)))
-  // A closed folder stands for all in it. What macOS blocks is listed there only.
-  const denied = [...closedFolders(all), ...pathsOf('denied')].filter((path, i, list) => !list.some((other, j) => (other === path ? j < i : within(path, other))) && !blocked.some((place) => within(path, place)))
+  const closedBy = (cause: Read['cause']) => all.filter((p) => p.cause === cause).map((p) => p.closed!)
+  const blocked = unique(closedBy('blocked').map((path) => placeOf(path, home)))
+  // What macOS blocks is listed there only.
+  const denied = unique(closedBy('denied')).filter((path) => !blocked.some((place) => within(path, place)))
   const closed = { blocked, denied }
   if (closed.blocked.length > 0) {
     const many = closed.blocked.length > 1
@@ -99,11 +94,11 @@ export function groupProblems(problems: string[], home: string | null): Problem[
 // What another page's reader knows about the same files: the line of a mistake, or who keeps SpaceVibe out.
 export function alsoAbout(problems: string[], others: string[], home: string | null): string[] {
   const paths = problems.map(read).flatMap((p) => p.path ?? [])
-  const known = others.map(read)
-  const folders = closedFolders(known).filter((dir) => paths.some((path) => within(path, dir)))
-  return others.filter((_, i) => {
-    const { path, cause } = known[i]
-    if (path === null) return false
-    return paths.includes(path) || folders.some((dir) => within(path, dir)) || (cause === 'blocked' && paths.some((p) => placeOf(p, home) === placeOf(path, home)))
+  return others.filter((text) => {
+    const other = read(text)
+    if (other.path === null) return false
+    if (paths.includes(other.path)) return true
+    if (other.cause === 'blocked') return paths.some((path) => placeOf(path, home) === placeOf(other.path!, home))
+    return other.closed !== null && other.closed !== other.path && paths.some((path) => within(path, other.closed!))
   })
 }

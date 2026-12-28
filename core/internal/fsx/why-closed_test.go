@@ -18,7 +18,7 @@ func TestDenialTellsTheMacPrivacyBlockFromPermissions(t *testing.T) {
 		{&fs.PathError{Op: "open", Path: "/x", Err: syscall.EIO}, "darwin", ""},
 		{nil, "darwin", ""},
 	} {
-		if got := denial(c.err, c.goos); got != c.want {
+		if got := denial(t.TempDir(), c.err, c.goos); got != c.want {
 			t.Errorf("denial(%v, %s) = %q, want %q", c.err, c.goos, got, c.want)
 		}
 	}

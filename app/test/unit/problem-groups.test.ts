@@ -52,9 +52,10 @@ describe('groupProblems', () => {
   })
 
   it('names a closed folder once, for all the core wanted in it', () => {
-    const lines = ['skills', 'agents', 'settings.json', 'settings.local.json'].map((name) => `/h/app/.claude/${name} cannot be read (permission denied), so its hooks cannot be shown.`)
+    const lines = ['skills', 'agents', 'settings.json', 'settings.local.json'].map((name) => `/h/app/.claude/${name} cannot be read (permission denied for /h/app/.claude), so its hooks cannot be shown.`)
     const groups = groupProblems([...lines, '/h/app/.claude/settings.json is not readable, so SpaceVibe cannot tell what rules it holds.'], HOME)
     expect(groups.map((g) => g.paths)).toEqual([['/h/app/.claude']])
+    expect(groupProblems(['/h/.codex/hooks.json cannot be read (permission denied for /h/.codex), so its hooks cannot be shown.', '/h/.codex/config.toml cannot be read, so the hooks in it cannot be shown.'], HOME).map((g) => g.paths)).toEqual([['/h/.codex']])
     expect(alsoAbout(['/h/app/.claude/settings.json is not readable, so SpaceVibe cannot tell what rules it holds.'], lines, HOME)).toEqual(lines)
   })
 

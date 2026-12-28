@@ -46,7 +46,8 @@ export class CoreConnection extends EventEmitter {
   private startupProblem: CoreFailure | null = null
   private failures = 0
   private nextId = 1
-  private activityParams: Record<string, unknown> | null = null
+  private activityParams: Record<string, unknown> | null = null // of the subscription a page wants now
+  private activityAsks = 0
   private closed = false
   private readonly waits = new Map<number, Waiting>() // what the live core has not answered yet
   private silent = 0 // seconds since the core last said something
@@ -65,10 +66,19 @@ export class CoreConnection extends EventEmitter {
   // Sends one request. A read in flight when the core dies is sent once more on a new core; a write is never sent
   // again and fails with RESTARTED. A request that never reached a live pipe is sent whatever it is.
   async call(method: string, params?: Record<string, unknown>, signal?: AbortSignal): Promise<unknown> {
+    if (method !== 'activity.subscribe' && method !== 'activity.unsubscribe') return this.send(method, params, signal)
+    // The last ask counts, whatever is answered first: a core that dies in between must not get the subscription of a page
+    // that is closed.
+    const ask = ++this.activityAsks
+    if (method === 'activity.unsubscribe') this.activityParams = null
+    const result = await this.send(method, params, signal)
+    if (method === 'activity.subscribe' && ask === this.activityAsks) this.activityParams = params ?? {}
+    return result
+  }
+
+  private async send(method: string, params?: Record<string, unknown>, signal?: AbortSignal): Promise<unknown> {
     const isRead = READ_METHODS.has(method)
     const change = !isRead && !UNLISTED_WRITES.has(method)
-    // Forgotten before the answer: a core that dies in between must not get the subscription of a page that is closed.
-    if (method === 'activity.unsubscribe') this.activityParams = null
     let resent = false
     for (;;) {
       if (signal?.aborted) throw CANCELLED
@@ -80,7 +90,6 @@ export class CoreConnection extends EventEmitter {
       try {
         const result = await this.withCancel(reply, session, id, isRead, signal)
         this.failures = 0
-        this.track(method, params)
         return result
       } catch (failure) {
         if (failure === RESTARTED && isRead && !resent) {
@@ -156,11 +165,6 @@ export class CoreConnection extends EventEmitter {
     })
   }
 
-  // Remembers the Activity subscription, so a restarted core gets it back and every window keeps getting reports.
-  private track(method: string, params?: Record<string, unknown>): void {
-    if (method === 'activity.subscribe') this.activityParams = params ?? {}
-  }
-
   private async reach(): Promise<CoreSession> {
     try {
       return await this.liveSession()
@@ -230,10 +234,13 @@ export class CoreConnection extends EventEmitter {
     return session
   }
 
+  // Gives a new core the subscription, so every window keeps getting reports.
   private async resubscribe(): Promise<void> {
     try {
-      const report = await this.call('activity.subscribe', this.activityParams ?? {})
-      this.emit('notification', 'activity/report', report)
+      const report = await this.send('activity.subscribe', this.activityParams ?? {})
+      // The page closed meanwhile, and its unsubscribe can have been answered first.
+      if (this.activityParams === null) await this.send('activity.unsubscribe')
+      else this.emit('notification', 'activity/report', report)
     } catch {
       // The next request or subscribe starts the core again.
     }

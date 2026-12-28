@@ -102,3 +102,33 @@ require('node:readline').createInterface({ input: process.stdin }).on('line', (l
   await closed
   expect(logged()).toEqual(['initialize', 'activity.unsubscribe'])
 })
+
+it('takes the subscription back from a new core when the page closed before it was answered', async () => {
+  const log = join(home.dir, 'log')
+  const methods = () => readFileSync(log, 'utf8').trim().split('\n')
+  // Writes down each method and holds the answer to a subscribe while the file `stuck` exists.
+  connect(`#!${process.execPath}
+const fs = require('node:fs')
+require('node:readline').createInterface({ input: process.stdin }).on('line', (line) => {
+  const { id, method } = JSON.parse(line)
+  fs.appendFileSync(${JSON.stringify(log)}, method + '\\n')
+  const answer = () => {
+    if (method === 'activity.subscribe' && fs.existsSync(${JSON.stringify(stuck())})) return setTimeout(answer, 10)
+    process.stdout.write(JSON.stringify({ jsonrpc: '2.0', id, result: {} }) + '\\n')
+  }
+  answer()
+})
+`)
+  await conn.call('activity.subscribe')
+  writeFileSync(stuck(), '')
+  writeFileSync(log, '')
+  conn.restart()
+  await vi.waitFor(() => expect(methods()).toEqual(['initialize', 'activity.subscribe']))
+  await conn.call('activity.unsubscribe')
+  rmSync(stuck())
+  await vi.waitFor(() => expect(methods()).toEqual(['initialize', 'activity.subscribe', 'activity.unsubscribe', 'activity.unsubscribe']))
+  writeFileSync(log, '')
+  conn.restart()
+  await conn.call('clis.registry')
+  expect(methods()).toEqual(['initialize', 'clis.registry'])
+})

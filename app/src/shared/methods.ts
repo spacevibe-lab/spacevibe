@@ -73,8 +73,8 @@ export const READ_METHODS: ReadonlySet<string> = new Set([
   'mcp.rows',
 ])
 
-// The writes that Changes in Settings does not list, because they have no journal entry.
-export const UNLISTED_WRITES: ReadonlySet<string> = new Set(['activity.stop', 'clean.putBack'])
+// The writes that Changes in Settings does not list, or not when they are cut short: Storage tells of a move that was.
+export const UNLISTED_WRITES: ReadonlySet<string> = new Set(['activity.stop', 'clean.move', 'clean.putBack'])
 
 // Notifications the core sends and the shell forwards to the renderer.
 export const CORE_NOTIFICATIONS = ['usage/progress', 'tokens/progress', 'activity/report', 'clean/progress'] as const
