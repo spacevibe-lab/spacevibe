@@ -66,6 +66,8 @@ var AllMethods = []string{
 	"clean.putBack",
 	"mcp.rows",
 	"mcp.copy",
+	"mcp.copyMany",
 	"mcp.remove",
+	"mcp.removeMany",
 	"mcp.setEnabled",
 }

@@ -103,7 +103,9 @@ func (s *Services) buildHandlers() map[string]rpc.Handler {
 		"clean.putBack":           typed(s, "clean.putBack", func(ctx context.Context, _ none) (mutate.PutBackResult, error) { return s.clean.PutBack(ctx) }),
 		"mcp.rows":                typed(s, "mcp.rows", s.mcpRows),
 		"mcp.copy":                typed(s, "mcp.copy", s.mutate.MCPCopy),
+		"mcp.copyMany":            typed(s, "mcp.copyMany", s.mutate.MCPCopyMany),
 		"mcp.remove":              typed(s, "mcp.remove", s.mutate.MCPRemove),
+		"mcp.removeMany":          typed(s, "mcp.removeMany", s.mutate.MCPRemoveMany),
 		"mcp.setEnabled":          typed(s, "mcp.setEnabled", s.mutate.MCPSetEnabled),
 	}
 }

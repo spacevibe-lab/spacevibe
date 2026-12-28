@@ -173,8 +173,8 @@ Many items were written for the SwiftUI shell, which was deleted on 2026-12-12 (
   - Read-only plugin and project rows stand in a group of their own at the end, but still count and show under `Never ran`, and the Where menu cannot be combined with that figure. → Add an optional toggle that hides them. Shipped 2026-12-27 without a toggle: the menu and the figure now add up (LB10), so Where = Global under `Never ran` leaves them out.
 - [x] **BL-SKILLS-14** Add or remove several rows at once · `P2` `M` `feature` · from the audit of 2026-12-25
   - 52 skills that never ran took over 100 clicks to remove. → Select on Skills, Subagents and Hooks: one write, one Undo ([selection.tsx](../app/src/renderer/src/equipment/selection.tsx)).
-- [ ] **BL-SKILLS-15** Add or remove several MCP servers at once · `P3` `feature` · from BL-SKILLS-14
-  - MCP servers have no Select: their writes (`mcp.copy`, `mcp.remove`) take one server each and edit `~/.claude.json` and `config.toml`. → Give the core one write for several, then use the shared selection.
+- [x] **BL-SKILLS-15** Add or remove several MCP servers at once · `P3` `feature` · from BL-SKILLS-14
+  - MCP servers had no Select: their writes (`mcp.copy`, `mcp.remove`) take one server each and edit `~/.claude.json` and `config.toml`. → `mcp.copyMany` and `mcp.removeMany` write several with one Undo, and the page has Select ([mcp-batch.ts](../app/src/renderer/src/mcp/mcp-batch.ts)).
 
 ## Hooks
 

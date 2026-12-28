@@ -44,7 +44,9 @@ export const CORE_METHODS = [
   'clean.putBack',
   'mcp.rows',
   'mcp.copy',
+  'mcp.copyMany',
   'mcp.remove',
+  'mcp.removeMany',
   'mcp.setEnabled',
 ] as const
 

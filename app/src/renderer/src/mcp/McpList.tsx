@@ -2,9 +2,10 @@ import { memo, useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { ChevronRight, Trash2 } from 'lucide-react'
 import { cn } from 'cn'
 import { AgentStrip } from '../equipment/AgentTile'
-import { ACTIONS, COLUMN, GROUP_TITLE, LastUsedCell, ReadOnlyLock, ROW, ROW_ACTIONS, RowAction } from '../equipment/cells'
+import { ACTIONS, COLUMN, GROUP_TITLE, LastUsedCell, pickRow, ReadOnlyLock, ROW, ROW_ACTIONS, RowAction } from '../equipment/cells'
 import { SortHeader } from '../equipment/ItemList'
 import { logoPlaces, type Sort } from '../equipment/item-rows'
+import { AllTick, RowTick, type Selection } from '../equipment/selection'
 import { SourceIcon, SOURCES } from '../equipment/SourceIcon'
 import { useSteady } from '../equipment/use-steady'
 import { canRemoveServer, groupServers, rowLastUsed, rowLine, sourceOf, type McpRow, type McpSlot } from './mcp-rows'
@@ -16,8 +17,9 @@ const stateText = ({ state, look, title }: McpSlot) =>
   state === 'has' ? (look ? null : title[0].toUpperCase() + title.slice(1)) : state === 'missing' ? 'Missing' : 'Not known'
 
 // What stands in a row; memoized as on Skills (`ItemCells`), so every prop has to stay the same between draws.
-const McpCells = memo(function McpCells({ row, projects, now, busy, short, onToggle, onRemove }: {
+const McpCells = memo(function McpCells({ row, picking, projects, now, busy, short, onToggle, onRemove }: {
   row: McpRow
+  picking: boolean // rows are being picked, so a row offers no click of its own
   projects: string[]
   now: Date
   busy: boolean
@@ -45,20 +47,25 @@ const McpCells = memo(function McpCells({ row, projects, now, busy, short, onTog
           </span>
         </span>
       </span>
-      <AgentStrip slots={row.slots} item={row.name} busy={busy} stateOf={stateText} onToggle={(s) => onToggle(row, s)} />
-      <LastUsedCell used={rowLastUsed(row, now)} verb="used" now={now} />
-      <span className={cn(ACTIONS, 'w-14', ROW_ACTIONS)}>
-        {canRemoveServer(row) && <RowAction label={`Remove ${row.name}…`} hint="Remove…" icon={<Trash2 />} busy={busy} onClick={() => onRemove(row)} />}
-        <ChevronRight className="size-3.5" strokeWidth={1.75} aria-hidden />
+      <span className={cn('flex shrink-0', picking && 'pointer-events-none')}>
+        <AgentStrip slots={row.slots} item={row.name} busy={busy} stateOf={stateText} onToggle={(s) => onToggle(row, s)} />
       </span>
+      <LastUsedCell used={rowLastUsed(row, now)} verb="used" now={now} />
+      {picking ? <span className={cn(ACTIONS, 'w-14')} /> : (
+        <span className={cn(ACTIONS, 'w-14', ROW_ACTIONS)}>
+          {canRemoveServer(row) && <RowAction label={`Remove ${row.name}…`} hint="Remove…" icon={<Trash2 />} busy={busy} onClick={() => onRemove(row)} />}
+          <ChevronRight className="size-3.5" strokeWidth={1.75} aria-hidden />
+        </span>
+      )}
     </>
   )
 })
 
-export function McpList({ rows: sorted, projects, selected, sort, now, busy, short, onSort, onSelect, onToggle, onRemove }: {
+export function McpList({ rows: sorted, projects, selected, selection, sort, now, busy, short, onSort, onSelect, onToggle, onRemove }: {
   rows: McpRow[]
   projects: string[]
   selected: string | null
+  selection: Selection<McpRow>
   sort: Sort
   now: Date
   busy: boolean
@@ -76,7 +83,8 @@ export function McpList({ rows: sorted, projects, selected, sort, now, busy, sho
   const at = rows.findIndex((r) => r.key === selected)
   // Where the keyboard is: the selected row, else the one selected last, else the first.
   const [lastSelected, setLastSelected] = useState(selected)
-  const cursor = at >= 0 ? at : Math.max(rows.findIndex((r) => r.key === lastSelected), 0)
+  const picking = selection.on
+  const cursor = picking ? rows.findIndex((r) => r.key === selection.cursor) : at >= 0 ? at : Math.max(rows.findIndex((r) => r.key === lastSelected), 0)
 
   useEffect(() => {
     if (selected) setLastSelected(selected)
@@ -95,6 +103,7 @@ export function McpList({ rows: sorted, projects, selected, sort, now, busy, sho
   return (
     <div className="@container/list">
       <div className="flex h-9 items-center gap-4 border-b px-3 text-xs text-muted-foreground">
+        {picking && <AllTick selection={selection} noun="server" />}
         <span className="min-w-0 flex-1">
           <SortHeader label="Server" to={{ by: 'name', dir: 'asc' }} sort={sort} onSort={onSort} />
         </span>
@@ -108,10 +117,11 @@ export function McpList({ rows: sorted, projects, selected, sort, now, busy, sho
         ref={listRef}
         role="listbox"
         aria-label="MCP servers"
+        aria-multiselectable={picking || undefined}
         tabIndex={0}
         aria-activedescendant={`row-${cursor}`}
         className="group/listbox flex flex-col gap-6 rounded-xl pt-4 outline-none"
-        onKeyDown={onKeyDown}
+        onKeyDown={picking ? selection.onKeyDown : onKeyDown}
       >
         {groups.map(({ source, rows: own }) => (
           <div key={source} role="group" aria-label={SOURCES[source].label}>
@@ -126,14 +136,17 @@ export function McpList({ rows: sorted, projects, selected, sort, now, busy, sho
                   key={row.key}
                   id={`row-${i}`}
                   role="option"
-                  aria-selected={i === at}
+                  aria-selected={picking ? selection.has(row) : i === at}
+                  aria-disabled={(picking && !selection.can(row)) || undefined}
                   data-name={row.name}
+                  data-row={row.key}
                   data-source={row.server.source}
-                  className={cn(ROW, i === cursor && 'group-focus-visible/listbox:ring-2 group-focus-visible/listbox:ring-ring')}
+                  className={picking ? pickRow(i === cursor) : cn(ROW, i === cursor && 'group-focus-visible/listbox:ring-2 group-focus-visible/listbox:ring-ring')}
                   // Opening the panel can move the list, so the second click of a double click may land on another row.
-                  onClick={(e) => e.detail < 2 && onSelect(row.key)}
+                  onClick={(e) => (picking ? selection.onClick(row, e) : e.detail < 2 && onSelect(row.key))}
                 >
-                  <McpCells row={row} projects={projects} now={now} busy={busy} short={short} onToggle={toggle} onRemove={remove} />
+                  {picking && <RowTick selection={selection} row={row} />}
+                  <McpCells row={row} picking={picking} projects={projects} now={now} busy={busy} short={short} onToggle={toggle} onRemove={remove} />
                 </div>
               )
             })}

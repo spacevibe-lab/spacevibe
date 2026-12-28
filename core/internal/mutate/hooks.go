@@ -181,7 +181,7 @@ func hookOp(kind, file, event string, matcher *string, hook ojson.Value, restore
 
 // isHookRemovalBatch: several hook removals of one file in one entry are one file write (RemoveDeadHooks), so undo
 // reverses them together, not one by one. Removals from several files (loadout.removeMany) are not one batch: Undo
-// groups them by their restore (hookEditGroup).
+// groups them by their restore (editGroup).
 func isHookRemovalBatch(ops []Op) bool {
 	if len(ops) < 2 {
 		return false
