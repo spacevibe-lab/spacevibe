@@ -25,7 +25,7 @@ Code: [`core/internal/usage`](../../core/internal/usage) (line parsers, the scan
 1. The shell calls `usage.scan` ([core-protocol.md](core-protocol.md)); [`usageScan`](../../core/internal/rpc/methods/reads.go) calls `Scanner.Scan`. A second call while one runs is a 409.
 2. `loadCache` reads the cache; anything unusable is an empty cache.
 3. `logs.Walk` lists the Claude logs, then the Codex logs, each sorted by path.
-4. Per log: `os.Stat`, stamp `<size>:<mtime ms>`. Same stamp and `ScanVersion`: reuse the record. Otherwise `scanFile` streams every line through `claudeLine` or `codexLine`.
+4. Per log: `os.Stat`, stamp `<size>:<mtime ms>`. Same stamp and `ScanVersion`: reuse the record. Otherwise `scanFile` streams every line through `claudeLine` or `codexLine`. Up to four logs are read at once ([`ReadInOrder`](../../core/internal/logs/parallel.go)), and their results are taken in the order of step 3.
 5. Progress goes out after every 20 logs and once at the end.
 6. If the context is still live and a log was parsed again or dropped, `saveCache` writes the records of this run (a run that reused every cached record leaves the file alone); the records of `<data>/usage-archive.json` whose log is not live are added (the logs Clean moved, CL-R3; [clean.md](clean.md#rules-that-are-easy-to-get-wrong)), `aggregate` builds the `Result`, and `Scanner` keeps it as `last`.
 7. `loadout.rows` reads `last` through `Last()`: `usage.Ready(result)`, or `usage.Scanning` before any scan finished in this process. The cells are built in [inventory.md](inventory.md#usage-cell-states).

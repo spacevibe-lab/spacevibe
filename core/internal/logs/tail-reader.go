@@ -7,6 +7,7 @@ import (
 	"io"
 	"io/fs"
 	"os"
+	"sync"
 	"syscall"
 	"time"
 )
@@ -62,6 +63,10 @@ const (
 	DefaultMaxLineBytes = 16 * 1024 * 1024
 )
 
+// tailChunks are the read buffers. A reader holds one only while it reads: Activity keeps a reader for every log of its
+// history.
+var tailChunks = sync.Pool{New: func() any { b := make([]byte, TailChunkBytes); return &b }}
+
 // TailOptions configure a TailReader. The zero value is the default.
 type TailOptions struct {
 	// MaxBytes: on the first read of a larger file, start this many bytes before the end (the first partial line is
@@ -98,7 +103,6 @@ type TailReader struct {
 	partial        []byte
 	skipping       bool
 	truncated      bool
-	buffer         []byte
 }
 
 // NewTailReader returns a reader for path.
@@ -172,12 +176,12 @@ func (r *TailReader) Read(onLine func([]byte), onReset func()) (ReadResult, erro
 	}
 
 	invalidBefore, oversizedBefore := r.invalidLines, r.oversizedLines
-	if r.buffer == nil {
-		r.buffer = make([]byte, TailChunkBytes)
-	}
+	chunk := tailChunks.Get().(*[]byte)
+	defer tailChunks.Put(chunk)
+	buffer := *chunk
 	for r.offset < size {
 		wanted := min(int64(TailChunkBytes), size-r.offset)
-		n, err := f.ReadAt(r.buffer[:wanted], r.offset)
+		n, err := f.ReadAt(buffer[:wanted], r.offset)
 		if err != nil && !errors.Is(err, io.EOF) {
 			return ReadResult{}, readFailure(err)
 		}
@@ -185,7 +189,7 @@ func (r *TailReader) Read(onLine func([]byte), onReset func()) (ReadResult, erro
 			break
 		}
 		r.offset += int64(n)
-		r.consume(r.buffer[:n], onLine, &result.Lines)
+		r.consume(buffer[:n], onLine, &result.Lines)
 	}
 	result.Size = size
 	result.Modified = info.ModTime()

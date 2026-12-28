@@ -18,6 +18,7 @@ import {
   failureRows,
   filterFailures,
   filterSessions,
+  historyNote,
   missingSessions,
   projectsOf,
   sessionRows,
@@ -112,6 +113,7 @@ export function ActivityPage({ start = null, agents, off, hooks = NO_HOOKS, now,
   // The strip counts in the project that is picked, as on every page with a menu beside it (LB10).
   const sIn = countSessions(project ? filterSessions(sessions, 'all', project, '') : sessions)
   const fIn = countFailures(project ? filterFailures(failures, 'all', project, '') : failures)
+  const older = report ? historyNote(report.stats) : ''
   const sessionMetrics: Metric[] = [
     { key: 'all', label: 'Open sessions', short: 'Open', value: sIn.all, hint: project ? `of ${s.all}` : undefined },
     { key: 'waiting', label: 'Waiting for you', short: 'Waiting', value: sIn.waiting, hint: sIn.longestWait === null ? undefined : shortSpan(sIn.longestWait), icon: icon(MessageCircleQuestion, 'text-warn') },
@@ -136,7 +138,7 @@ export function ActivityPage({ start = null, agents, off, hooks = NO_HOOKS, now,
       <p className="text-muted-foreground">
         {view === 'sessions'
           ? unseen ? 'No Claude Code session is open.' : `No session is open. A ${either.format(agents.map((a) => a.name))} session shows here from the moment it starts.`
-          : `No failed commands in the logs of the last 14 days. A command${claudeOff ? '' : ' or a Claude Code hook'} that fails in a session shows here.`}
+          : `${older ? `No failed commands so far. ${older}` : 'No failed commands in the logs of the last 14 days.'} A command${claudeOff ? '' : ' or a Claude Code hook'} that fails in a session shows here.`}
       </p>
     ) : (
       <>
@@ -198,7 +200,7 @@ export function ActivityPage({ start = null, agents, off, hooks = NO_HOOKS, now,
                 <div className="flex items-start justify-between gap-4">
                   <div className="flex min-w-0 flex-col gap-1 tabular-nums">
                     <h1 className="text-xl font-medium">Activity</h1>
-                    <p className="text-muted-foreground">{view === 'sessions' ? costSummary(sessions) : 'Failed commands and hooks in the logs of the last 14 days'}</p>
+                    <p className="text-muted-foreground">{view === 'sessions' ? costSummary(sessions) : `Failed commands and hooks in the logs of the last 14 days${older && `. ${older}`}`}</p>
                   </div>
                   <Segmented
                     label="View"

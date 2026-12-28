@@ -781,13 +781,12 @@ func TestCodexForkHeldOpeningReleasedByClock(t *testing.T) {
 	if err := os.WriteFile(path, []byte(text.String()), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	e := NewEngine()
 	f := logFile{path: path, cli: CLICodex}
-	inside, _ := e.advance(f, 1<<20, activityNowMs+50)
-	if inside == nil || inside.state.status != "" || inside.state.firstPrompt != "" {
-		t.Fatalf("inside the burst: want the opening still held, got %+v", inside)
+	after := newEntry(f, 1<<20)
+	if missing, unreadable := after.advance(f, activityNowMs+50); missing || unreadable || after.state.status != "" || after.state.firstPrompt != "" {
+		t.Fatalf("inside the burst: want the opening still held, got %+v", after)
 	}
-	after, _ := e.advance(f, 1<<20, activityNowMs+2_000)
+	after.advance(f, activityNowMs+2_000)
 	if after.state.status != "busy" || after.state.firstPrompt != "child asks for tests" {
 		t.Errorf("after the burst: want busy and the fork's prompt, got status %q, prompt %q", after.state.status, after.state.firstPrompt)
 	}

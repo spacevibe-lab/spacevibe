@@ -113,24 +113,32 @@ func (s *Scanner) scan(ctx context.Context, progress func(Progress)) (Result, er
 	next := make(map[string]cachedFile, len(targets))
 	failed := map[CLI][]string{}
 	reparsed := false
-	for index, t := range targets {
-		if err := ctx.Err(); err != nil {
-			return Result{}, err
+	type parsed struct {
+		entry cachedFile
+		ok    bool
+		err   error
+	}
+	read := func(ctx context.Context, i int) parsed {
+		entry, ok, err := s.entry(ctx, targets[i], cache[targets[i].path], maxLine)
+		return parsed{entry, ok, err}
+	}
+	if err := logs.ReadInOrder(ctx, len(targets), read, func(index int, got parsed) error {
+		if got.err != nil {
+			return got.err
 		}
-		old, had := cache[t.path]
-		entry, ok, err := s.entry(ctx, t, old, maxLine)
-		if err != nil {
-			return Result{}, err
-		}
-		if ok {
-			next[t.path] = entry
-			reparsed = reparsed || !had || old.Stamp != entry.Stamp || old.V != entry.V
+		t := targets[index]
+		if old, had := cache[t.path]; got.ok {
+			next[t.path] = got.entry
+			reparsed = reparsed || !had || old.Stamp != got.entry.Stamp || old.V != got.entry.V
 		} else if _, err := os.Lstat(t.path); !errors.Is(err, fs.ErrNotExist) {
 			failed[t.cli] = append(failed[t.cli], t.path)
 		}
 		if done := index + 1; done%ProgressEvery == 0 && progress != nil {
 			progress(Progress{Done: done, Total: len(targets)})
 		}
+		return nil
+	}); err != nil {
+		return Result{}, err
 	}
 	if progress != nil {
 		progress(Progress{Done: len(targets), Total: len(targets)})

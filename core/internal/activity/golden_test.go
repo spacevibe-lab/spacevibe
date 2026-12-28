@@ -113,7 +113,7 @@ func fixtureProc(t *testing.T, section string) *proc.Fixture {
 
 func goldenOptions() Options {
 	o := DefaultOptions()
-	o.MaxHistoryFiles = 100_000 // the golden script lifts the cap so directory order cannot decide which logs are read
+	o.MaxHistoryFiles, o.HistoryBatch = 100_000, 100_000 // the golden script lifts the cap so directory order cannot decide which logs are read
 	return o
 }
 

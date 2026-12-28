@@ -57,8 +57,9 @@ func TestCodexForkLargerThanWindow(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, path := range []string{plain, compressed} {
-		entry, _ := NewEngine().advance(logFile{path: path, cli: CLICodex}, window, activityNowMs+10_000)
-		if entry == nil || !entry.truncated {
+		f := logFile{path: path, cli: CLICodex}
+		entry := newEntry(f, window)
+		if missing, unreadable := entry.advance(f, activityNowMs+10_000); missing || unreadable || !entry.truncated {
 			t.Fatalf("%s: want a truncated read, got %+v", filepath.Base(path), entry)
 		}
 		st := entry.state
@@ -72,7 +73,9 @@ func TestCodexForkLargerThanWindow(t *testing.T) {
 	if err := os.WriteFile(plain, notFork, 0o644); err != nil {
 		t.Fatal(err)
 	}
-	entry, _ := NewEngine().advance(logFile{path: plain, cli: CLICodex}, window, activityNowMs+10_000)
+	f := logFile{path: plain, cli: CLICodex}
+	entry := newEntry(f, window)
+	entry.advance(f, activityNowMs+10_000)
 	if st := entry.state; st.firstPrompt != "parent asks to refactor" || len(st.edits) != 1 || len(st.failures) != 1 {
 		t.Errorf("not a fork: want the window's prompt, edit and failure, got %q, %d edits, %d failures", st.firstPrompt, len(st.edits), len(st.failures))
 	}

@@ -328,7 +328,8 @@ export interface ActivityReport {
   sessions: ActivitySession[]
   failures: ActivityFailure[]
   unmeasurable: { cli: string; code: string; text: string }[]
-  stats: { logs: number; truncated: number }
+  // pending: logs of the last 14 days that the next reports go on with. skipped: ones that are never read. Left out when 0.
+  stats: { logs: number; truncated: number; pending?: number; skipped?: number }
 }
 
 // `activity.command`: the whole command of a failure's last run, line breaks and a leading cd included.
