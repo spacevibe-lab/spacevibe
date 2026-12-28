@@ -64,6 +64,18 @@ export function age(at: number, now: number): string {
 
 export const nameOf = (row: UsageRow) => row.name ?? 'Unknown project'
 
+// The rows of the ADE list: the app that ran the agents, or what the log says in place of one.
+const ADE_ABOUT: Record<string, string> = {
+  'command-line': 'Terminal app not known',
+  sdk: 'Run by a program',
+  vscode: 'In VS Code or an editor built on it',
+  '': 'The logs name no app',
+}
+
+export function adeText(row: UsageRow): { name: string; about?: string } {
+  return { name: row.name ?? 'Unknown', about: ADE_ABOUT[row.key] ?? (row.key.startsWith('log:') ? 'The name its logs give' : undefined) }
+}
+
 export function matching(rows: UsageRow[], text: string, written: (row: UsageRow) => string): UsageRow[] {
   const wanted = text.trim().toLowerCase()
   return wanted ? rows.filter((row) => written(row).toLowerCase().includes(wanted)) : rows

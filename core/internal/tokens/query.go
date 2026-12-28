@@ -47,12 +47,13 @@ type CLIAmount struct {
 	Amount
 }
 
-// Row is one project, model or day.
+// Row is one project, model, ADE or day.
 type Row struct {
 	// Key is unique in its list: the project's folder (or its name when the folder is not known), the model as logged, or
-	// the day as YYYY-MM-DD. "" is the use whose project is not known.
+	// the day as YYYY-MM-DD. "" is the use whose project or ADE is not known. An ADE Winch does not know has the key
+	// "log:" and the name its log gives it.
 	Key string `json:"key"`
-	// Name is null when the project is not known.
+	// Name is null when the project or ADE is not known.
 	Name *string `json:"name"`
 	// Path is set for a project whose folder is known.
 	Path *string `json:"path"`
@@ -78,6 +79,9 @@ type QueryResult struct {
 	Days     []Row `json:"days"`
 	Projects []Row `json:"projects"`
 	Models   []Row `json:"models"`
+	// ADEs are the apps that ran the agents (ade.go), sorted the same way. A session that went on in another app counts in
+	// both rows.
+	ADEs []Row `json:"ades"`
 	// UnpricedModels are the models in the period without a price.
 	UnpricedModels []string `json:"unpricedModels"`
 	// DatedByStart is how many logs of the period Clean moved before the history had read them: they are counted whole on
@@ -170,7 +174,7 @@ func plus(a, b *float64) *float64 {
 	return &sum
 }
 
-// Query is tokens.query: what was used in a period, by day, project and model, from the ledger as the last scan left it.
+// Query is tokens.query: what was used in a period, by day, project, model and ADE, from the ledger as the last scan left it.
 func (s *Service) Query(_ context.Context, p QueryParams) (QueryResult, error) {
 	if p.Days < 1 || p.Days > maxDays {
 		return QueryResult{}, coreerr.New("days must be from 1 to 366.")
@@ -187,7 +191,7 @@ func (s *Service) Query(_ context.Context, p QueryParams) (QueryResult, error) {
 	today := s.now().In(zone)
 	res := QueryResult{UnpricedModels: []string{}, Problems: []string{}}
 	total := newTally()
-	days, projects, models := map[string]*tally{}, map[string]*tally{}, map[string]*tally{}
+	days, projects, models, ades := map[string]*tally{}, map[string]*tally{}, map[string]*tally{}, map[string]*tally{}
 	order := make([]string, p.Days)
 	for i := range order {
 		// Noon, so that no clock change moves the date.
@@ -205,7 +209,12 @@ func (s *Service) Query(_ context.Context, p QueryParams) (QueryResult, error) {
 		if models[b.Model] == nil {
 			models[b.Model] = named(b.Model)
 		}
-		for _, t := range []*tally{total, days[day], projects[key], models[b.Model]} {
+		ade, label := adeOf(b.Client, e.ADE)
+		if ades[ade] == nil {
+			ades[ade] = newTally()
+			ades[ade].name = label
+		}
+		for _, t := range []*tally{total, days[day], projects[key], models[b.Model], ades[ade]} {
 			t.add(e.CLI, e.Session, b)
 		}
 	}
@@ -246,6 +255,7 @@ func (s *Service) Query(_ context.Context, p QueryParams) (QueryResult, error) {
 	}
 	res.Projects = ranked(projects, s.prices)
 	res.Models = ranked(models, s.prices)
+	res.ADEs = ranked(ades, s.prices)
 	for _, m := range res.Models {
 		if m.UnpricedTokens > 0 {
 			res.UnpricedModels = append(res.UnpricedModels, m.Key)

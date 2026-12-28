@@ -99,6 +99,7 @@ func claudeAssistant(st *logState, r jv) {
 		st.model = model
 	}
 	at := timestampOf(r)
+	st.client, _ = r.field("entrypoint").str()
 	if u := m.field("usage"); u.truthy() {
 		// Streaming blocks repeat the message usage, so keep the maximum per message id.
 		values := usage{

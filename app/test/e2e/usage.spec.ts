@@ -67,6 +67,27 @@ test('shows cost, tokens and sessions by project, model and day, and never price
   await expect(figure('Sessions: 2')).toBeVisible()
 })
 
+test('lists the app that ran the agents, by its name in the log or its worktree folder', async () => {
+  const at = Date.now() - 2 * HOUR
+  const use = { at, model: 'claude-opus-5-5', output: 0 }
+  writeClaudeUse(home, { ...use, n: 11, cwd: join(home.dir, 'work', 'acme'), input: 300_000, client: 'claude-desktop' })
+  writeClaudeUse(home, { ...use, n: 12, cwd: join(home.dir, 'conductor', 'workspaces', 'acme', 'oslo'), input: 200_000, client: 'cli' })
+  writeClaudeUse(home, { ...use, n: 13, cwd: join(home.dir, 'work', 'acme'), input: 100_000, client: 'cli' })
+  writeCodexUse(home, { at, model: 'gpt-6.1-sol', output: 0, n: 14, cwd: join(home.dir, 'work', 'docs'), input: 100_000, client: 'gui' })
+  await open()
+  await page.getByRole('button', { name: 'ADEs' }).click()
+  await expect(page.getByRole('table', { name: 'Usage by ADE' })).toBeVisible()
+  await expect(page.locator('[data-usage]')).toHaveCount(5)
+  await expect(row('claude')).toContainText('Claude desktop')
+  await expect(row('conductor')).toContainText('Conductor')
+  await expect(row('command-line')).toContainText('100,000 tokens, 1 session')
+  await expect(row('log:gui')).toContainText('The name its logs give')
+  await expect(row('')).toContainText('Unknown')
+  await expect(page.getByRole('list', { name: 'About these figures' })).toContainText('An ADE is known by')
+  await page.getByRole('textbox', { name: 'Filter ADEs' }).fill('conductor')
+  await expect(page.locator('[data-usage]')).toHaveCount(1)
+})
+
 test('keeps the history when the logs are gone', async () => {
   await open()
   await expect(figure('Tokens: 3.5M')).toBeVisible()

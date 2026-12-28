@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { age, byCost, costHint, dayName, labelled, matching, money, nameOf, ticks, tickText, valueText } from '../../src/renderer/src/usage/usage-rows'
+import { adeText, age, byCost, costHint, dayName, labelled, matching, money, nameOf, ticks, tickText, valueText } from '../../src/renderer/src/usage/usage-rows'
 import type { UsageRow } from '../../src/shared/wire'
 
 const row = (over: Partial<UsageRow> = {}): UsageRow => ({ key: 'k', name: 'acme', path: '/w/acme', usd: 12, tokens: 1_200_000, unpricedTokens: 0, sessions: 2, clis: [], lastAt: null, ...over })
@@ -15,6 +15,14 @@ describe('figures', () => {
     expect(costHint(row())).toBe('Estimated $12')
     expect(costHint(row({ unpricedTokens: 200_000 }))).toBe('Estimated $12, without 200K tokens that have no known price')
     expect(costHint(row({ usd: null }))).toBe('Unmeasurable: no price is known for these 1.2M tokens')
+  })
+})
+
+describe('ADEs', () => {
+  it('says what stands in place of an app, and that an unknown name is only what the log says', () => {
+    expect(adeText(row({ key: 't3', name: 'T3 Code' }))).toEqual({ name: 'T3 Code', about: undefined })
+    expect(adeText(row({ key: 'log:gui', name: 'gui' })).about).toBe('The name its logs give')
+    expect(adeText(row({ key: '', name: null }))).toEqual({ name: 'Unknown', about: 'The logs name no app' })
   })
 })
 

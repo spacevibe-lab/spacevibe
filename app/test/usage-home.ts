@@ -7,6 +7,8 @@ const HOUR = 3_600_000
 const M = 1_000_000
 const CLAUDE_DAYS = [14, 16, 11, 2, 1, 18, 21, 17, 24, 13, 0, 4, 19, 22, 26, 15, 20, 3, 2, 17, 23, 28, 19, 25, 6, 3, 21, 24, 31, 12]
 const CODEX_DAYS = [4, 6, 3, 0, 0, 5, 7, 4, 9, 6, 0, 1, 5, 8, 6, 4, 7, 0, 1, 6, 9, 8, 5, 7, 2, 0, 8, 6, 10, 5]
+const CLAUDE_CLIENTS = ['t3-code', 'cli', 'claude-desktop', 'cli', 'sdk-ts']
+const CODEX_CLIENTS = ['T3 Code', 'codex-tui', 'synara_desktop', 'gui']
 const PROJECTS = ['acme-api', 'leaderboard', 'docs-site', 'mobile-app', 'infra', 'dotfiles']
 
 const uuid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`
@@ -20,6 +22,7 @@ export interface ClaudeUse {
   input: number
   output: number
   read?: number
+  client?: string // the app that ran it, as the log names it
 }
 
 export function writeClaudeUse(home: FixtureHome, use: ClaudeUse): string {
@@ -27,11 +30,11 @@ export function writeClaudeUse(home: FixtureHome, use: ClaudeUse): string {
   mkdirSync(dir, { recursive: true })
   const file = join(dir, `${uuid(use.n)}.jsonl`)
   const usage = { input_tokens: use.input, output_tokens: use.output, cache_read_input_tokens: use.read ?? 0, cache_creation_input_tokens: 0 }
-  writeFileSync(file, lines([{ type: 'assistant', timestamp: new Date(use.at).toISOString(), cwd: use.cwd, message: { id: `m${use.n}`, model: use.model, usage, content: [] } }]))
+  writeFileSync(file, lines([{ type: 'assistant', timestamp: new Date(use.at).toISOString(), cwd: use.cwd, entrypoint: use.client, message: { id: `m${use.n}`, model: use.model, usage, content: [] } }]))
   return file
 }
 
-export function writeCodexUse(home: FixtureHome, use: { n: number; at: number; cwd: string; model: string; input: number; output: number }): void {
+export function writeCodexUse(home: FixtureHome, use: { n: number; at: number; cwd: string; model: string; input: number; output: number; client?: string }): void {
   const dir = join(home.dir, '.codex', 'sessions', '2026', 'usage')
   mkdirSync(dir, { recursive: true })
   const timestamp = new Date(use.at).toISOString()
@@ -39,7 +42,7 @@ export function writeCodexUse(home: FixtureHome, use: { n: number; at: number; c
   writeFileSync(
     join(dir, `rollout-${uuid(use.n)}.jsonl`),
     lines([
-      { timestamp, type: 'session_meta', payload: { id: uuid(use.n), cwd: use.cwd } },
+      { timestamp, type: 'session_meta', payload: { id: uuid(use.n), cwd: use.cwd, originator: use.client } },
       { timestamp, type: 'turn_context', payload: { model: use.model } },
       { timestamp, type: 'event_msg', payload: { type: 'token_count', info: { total_token_usage } } },
     ]),
@@ -60,10 +63,10 @@ export function writeTypicalUsage(home: FixtureHome): void {
     const at = now - (29 - day) * 24 * HOUR - 2 * HOUR
     for (let i = 0; i < Math.ceil(size / 5); i++) {
       const cwd = join(home.dir, 'work', PROJECTS[(day * i + i) % PROJECTS.length])
-      writeClaudeUse(home, { n: n++, at, cwd, model: i % 3 === 2 ? 'claude-sonnet-5-5' : 'claude-opus-5-5', input: 0.2 * M, output: 0.08 * M, read: 2.4 * M })
+      writeClaudeUse(home, { n: n++, at, cwd, model: i % 3 === 2 ? 'claude-sonnet-5-5' : 'claude-opus-5-5', input: 0.2 * M, output: 0.08 * M, read: 2.4 * M, client: CLAUDE_CLIENTS[n % 5] })
     }
     for (let i = 0; i < Math.ceil(CODEX_DAYS[day] / 5); i++) {
-      writeCodexUse(home, { n: n++, at, cwd: join(home.dir, 'work', PROJECTS[(day + i) % 3]), model: 'gpt-6.1-sol', input: 1.1 * M, output: 0.1 * M })
+      writeCodexUse(home, { n: n++, at, cwd: join(home.dir, 'work', PROJECTS[(day + i) % 3]), model: 'gpt-6.1-sol', input: 1.1 * M, output: 0.1 * M, client: CODEX_CLIENTS[n % 4] })
     }
   })
   writeClaudeUse(home, { n: n++, at: now - 26 * HOUR, cwd: join(home.dir, 'work', 'infra'), model: 'claude-unreleased-9', input: 1.2 * M, output: 0 })

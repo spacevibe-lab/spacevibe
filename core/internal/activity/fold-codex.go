@@ -221,6 +221,9 @@ func foldCodexLine(st *logState, line []byte) {
 		if !st.cwdSet {
 			st.cwd, st.cwdSet = p.field("cwd").str()
 		}
+		if st.client == "" {
+			st.client, _ = p.field("originator").str()
+		}
 		if !st.startedAtSet {
 			var fromPayload float64
 			if text, ok := p.field("timestamp").str(); ok {

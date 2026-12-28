@@ -11,7 +11,7 @@ import { MetricTabs, type Metric } from '../equipment/MetricTabs'
 import { NoMatch, Note } from '../equipment/page-parts'
 import { UsageChart } from './UsageChart'
 import { UsageList, type Group } from './UsageList'
-import { amount, dayName, matching, money, nameOf, type Measure } from './usage-rows'
+import { adeText, amount, dayName, matching, money, nameOf, type Measure } from './usage-rows'
 import { useUsage, type TokenScan } from './use-usage'
 
 type Period = '7' | '30' | '90'
@@ -19,6 +19,7 @@ const PERIODS = (['7', '30', '90'] as const).map((value) => ({ value, label: `${
 const GROUPS: { value: Group; label: string; noun: string }[] = [
   { value: 'projects', label: 'Projects', noun: 'project' },
   { value: 'models', label: 'Models', noun: 'model' },
+  { value: 'ades', label: 'ADEs', noun: 'ADE' },
   { value: 'days', label: 'Days', noun: 'day' },
 ]
 
@@ -44,13 +45,14 @@ export function UsagePage({ scan, registry, off, now, home }: { scan: TokenScan;
     () => (row: UsageRow) => {
       if (group === 'days') return { name: dayName(row.key) }
       if (group === 'models') return { name: row.key, about: row.usd === null ? 'No known price' : undefined }
+      if (group === 'ades') return adeText(row)
       return { name: nameOf(row), about: row.path ? shortPath(row.path, home) : row.name === null ? 'Its log names no folder' : 'Folder not known' }
     },
     [group, home],
   )
   const all = result ? (group === 'days' ? result.days.filter((d) => d.tokens > 0).reverse() : result[group]) : []
   const shown = matching(all, text, (row) => Object.values(write(row)).join(' '))
-  const { noun, label } = GROUPS.find((g) => g.value === group)!
+  const { noun } = GROUPS.find((g) => g.value === group)!
 
   const tryAgain = async () => {
     await scan.run()
@@ -72,6 +74,7 @@ export function UsagePage({ scan, registry, off, now, home }: { scan: TokenScan;
     { key: 'sessions', icon: <MessagesSquare className="size-3.5 shrink-0" strokeWidth={1.75} aria-hidden />, label: 'Sessions', value: total.sessions, text: total.sessions.toLocaleString('en') },
   ]
   const notes = [
+    group === 'ades' && all.length > 0 && 'An ADE is known by the name its logs give, or by its worktree folder. Command line is claude or codex in any terminal. A session that moved to another ADE counts in both.',
     result.since !== null && result.since > result.from && `The history begins on ${dayName(result.since)}. The agents delete their old logs, so earlier use is not known.`,
     unpriced.length > 0 && `No price is known for ${unpriced.join(', ')}, so the cost leaves out ${amount(total.unpricedTokens)} tokens.`,
     ...result.problems,
@@ -131,11 +134,11 @@ export function UsagePage({ scan, registry, off, now, home }: { scan: TokenScan;
             <InputGroupAddon>
               <Search strokeWidth={1.75} />
             </InputGroupAddon>
-            <InputGroupInput aria-label={`Filter ${label.toLowerCase()}`} placeholder={`Filter ${label.toLowerCase()}`} value={text} onChange={(e) => setText(e.target.value)} />
+            <InputGroupInput aria-label={`Filter ${noun}s`} placeholder={`Filter ${noun}s`} value={text} onChange={(e) => setText(e.target.value)} />
           </InputGroup>
           <Segmented
             label="Group by"
-            className="w-60 shrink-0"
+            className="w-72 shrink-0"
             options={GROUPS}
             value={group}
             onChange={(next) => {

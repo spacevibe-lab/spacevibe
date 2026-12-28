@@ -493,7 +493,7 @@ func TestAPanicInAReaderReachesTheCaller(t *testing.T) {
 			t.Fatal("the panic was lost")
 		}
 	}()
-	_ = readChanged(context.Background(), make([]source, 9), ledgerFile{}, 0, func(source, entry, bool) { panic("x") })
+	_ = (&Service{}).readChanged(context.Background(), make([]source, 9), ledgerFile{}, 0, func(source, entry, bool) { panic("x") })
 }
 
 func TestTheHistoryAgreesWithActivity(t *testing.T) {
@@ -647,5 +647,84 @@ func TestASecondScanIsRefused(t *testing.T) {
 	})
 	if err != nil {
 		t.Fatal(err)
+	}
+}
+
+// by adds the client to every record of said.
+func by(client, records string) string {
+	return strings.ReplaceAll(records, `{"type":"assistant"`, `{"type":"assistant","entrypoint":"`+client+`"`)
+}
+
+func (h *home) wantADEs(want string) {
+	h.t.Helper()
+	got := []string{}
+	for _, r := range h.query(7, "UTC").ADEs {
+		name := "?"
+		if r.Name != nil {
+			name = *r.Name
+		}
+		got = append(got, fmt.Sprintf("%s|%s %v/%d", r.Key, name, r.Tokens, r.Sessions))
+	}
+	if strings.Join(got, ", ") != want {
+		h.t.Fatalf("ADEs %q, want %q", strings.Join(got, ", "), want)
+	}
+}
+
+func TestADEIsTheAppTheLogNames(t *testing.T) {
+	h := newHome(t)
+	// One session that went on in another app: each reply is of the app that ran it.
+	h.write(claudeLog(uuidA), by("claude-desktop", said("2026-12-22T10:00:00Z", "a", "priced", 100))+by("cli", said("2026-12-22T11:00:00Z", "b", "priced", 20)))
+	h.write(claudeLog(uuidB), by("shiny_ide", said("2026-12-22T10:00:00Z", "c", "priced", 7))+said("2026-12-22T10:00:01Z", "d", "priced", 3)+
+		by("conductor", said("2026-12-22T10:00:02Z", "e", "priced", 2))+by(strings.Repeat("x", 65), said("2026-12-22T10:00:03Z", "f", "priced", 1)))
+	h.write(".codex/sessions/2026/12/22/rollout-"+uuidA+".jsonl", `{"timestamp":"2026-12-22T10:00:00Z","type":"session_meta","payload":{"originator":"T3 Code","source":"vscode","cwd":"/w"}}
+{"timestamp":"2026-12-22T10:00:01Z","type":"turn_context","payload":{"model":"priced"}}
+{"timestamp":"2026-12-22T10:00:02Z","type":"event_msg","payload":{"type":"token_count","info":{"total_token_usage":{"input_tokens":50,"output_tokens":0}}}}
+`)
+	h.scan()
+	h.wantADEs("claude|Claude desktop 100/1, t3|T3 Code 50/1, command-line|Command line 20/1, log:shiny_ide|shiny_ide 7/1, |? 4/1, conductor|Conductor 2/1")
+}
+
+func TestADEOfAWorktreeFolder(t *testing.T) {
+	h := newHome(t)
+	in := func(dir, client, id string, n int) string {
+		return by(client, strings.ReplaceAll(said("2026-12-22T10:00:00Z", id, "priced", n), "/work/acme", h.root+"/"+dir))
+	}
+	h.write(claudeLog(uuidA), in("conductor/workspaces/acme/oslo", "cli", "a", 40))
+	// The name in the log is the stronger sign.
+	h.write(claudeLog(uuidB), in(".superset/worktrees/acme/x", "claude-desktop", "b", 30))
+	h.write(claudeLog("33333333-3333-4333-8333-333333333333"), in(".synara/worktrees/acme/x", "sdk-ts", "c", 20))
+	// A folder of the same name elsewhere is only a folder.
+	h.write(claudeLog("44444444-4444-4444-8444-444444444444"), in("work/conductor/workspaces/x", "sdk-ts", "d", 10))
+	h.scan()
+	h.wantADEs("conductor|Conductor 40/1, claude|Claude desktop 30/1, synara|Synara 20/1, sdk|Script or SDK 10/1")
+}
+
+// A history from before the ADE was kept learns it from the logs that are still there, and changes no count.
+func TestAnOldHistoryLearnsTheADE(t *testing.T) {
+	h := newHome(t)
+	gone := h.write(claudeLog(uuidB), by("cli", said("2026-12-21T10:00:00Z", "z", "priced", 1)))
+	h.write(claudeLog(uuidA), by("t3-code", said("2026-12-22T10:00:00Z", "a", "priced", 10)))
+	h.scan()
+	doc, _, err := loadLedger(h.s.roots.Data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for key, e := range doc.Logs {
+		e.CV, e.Clients, e.By, e.ADE = 0, nil, nil, ""
+		doc.Logs[key] = e
+	}
+	if err := writeLedger(h.s.roots.Data, doc); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(gone); err != nil {
+		t.Fatal(err)
+	}
+	h.wantADEs("|? 11/2")
+	if res := h.scan(); res.Read != 1 {
+		t.Fatalf("%+v", res)
+	}
+	h.wantADEs("t3|T3 Code 10/1, |? 1/1")
+	if res := h.scan(); res.Read != 0 {
+		t.Fatalf("read again: %+v", res)
 	}
 }

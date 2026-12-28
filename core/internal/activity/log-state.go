@@ -51,6 +51,9 @@ type logState struct {
 	// onUsage, when set, gets each addition to metrics with the id of its message ("" when it has none) and the time of its
 	// record (0 when it has none).
 	onUsage func(model, id string, at float64, added usage)
+	// client is what the log calls the program that ran the agent: `entrypoint` of the record that is folded in Claude
+	// Code, which can change inside a log, and `originator` of the first session_meta in Codex. "" when it names none.
+	client string
 	// tokensOnly is for a whole log read for its tokens: only the lines that can change metrics, the model, cwd,
 	// worktreeOriginal or the fork's copy are parsed, and nothing else of the state is right.
 	tokensOnly       bool

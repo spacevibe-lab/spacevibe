@@ -47,11 +47,12 @@ type LogUse struct {
 }
 
 // EachUsage is LogTokens with the times: it calls each for every addition to a model's tokens, in log order, with the
-// id of the reply ("" when the log gives none, as in Codex) and the time of its record in ms, 0 when it has none. The additions of a model sum to what LogTokens returns for it.
-func EachUsage(ctx context.Context, path string, cli CLI, nowMs float64, each func(model, id string, at float64, added pricing.Usage)) (use LogUse, ok bool, err error) {
+// id of the reply ("" when the log gives none, as in Codex), the client that ran it as the log names it ("" when it names
+// none) and the time of its record in ms, 0 when it has none. The additions of a model sum to what LogTokens returns for it.
+func EachUsage(ctx context.Context, path string, cli CLI, nowMs float64, each func(model, id, client string, at float64, added pricing.Usage)) (use LogUse, ok bool, err error) {
 	st := newLogState(cli)
 	st.tokensOnly = true
-	st.onUsage = each
+	st.onUsage = func(model, id string, at float64, added usage) { each(model, id, st.client, at, added) }
 	ok, err = foldWhole(ctx, st, path, nowMs)
 	return LogUse{CWD: st.cwd, Worktree: st.worktreeOriginal, Forking: st.cli == CLICodex && st.forkCopy.Holding()}, ok, err
 }

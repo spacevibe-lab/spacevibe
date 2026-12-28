@@ -404,7 +404,7 @@ export interface UsageAmount {
 
 export interface UsageRow extends UsageAmount {
   key: string
-  name: string | null // null for the use whose project is not known
+  name: string | null // null for the use whose project or ADE is not known
   path: string | null
   clis: (UsageAmount & { cli: string })[] // only the agents that used something
   lastAt: number | null // ms
@@ -419,6 +419,7 @@ export interface TokensQueryResult {
   days: UsageRow[] // every day of the period, oldest first
   projects: UsageRow[] // by cost, then by tokens
   models: UsageRow[]
+  ades: UsageRow[] // the apps that ran the agents; the key of one Winch does not know starts with `log:`
   unpricedModels: string[]
   datedByStart: number // logs Clean moved before the history read them, counted on the day they began
   undatedTokens: number // tokens whose records name no time, in no period

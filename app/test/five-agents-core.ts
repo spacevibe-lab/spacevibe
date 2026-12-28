@@ -29,7 +29,7 @@ lines(core.stdout, (line) => {
   const message = JSON.parse(line)
   const method = asked.get(message.id)
   if (method === 'clis.registry') for (const [id, name] of NEW) message.result.clis.push({ id, name, supports: { skill: false, agent: false, hook: false, rule: false, logs: true, limits: false } })
-  if (method === 'tokens.query' && message.result) for (const list of ['projects', 'models', 'days']) message.result[list].forEach(share)
+  if (method === 'tokens.query' && message.result) for (const list of ['projects', 'models', 'ades', 'days']) message.result[list].forEach(share)
   process.stdout.write(JSON.stringify(message) + '\\n')
 })
 core.on('exit', (code) => process.exit(code ?? 1))
