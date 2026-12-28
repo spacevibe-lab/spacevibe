@@ -1,7 +1,7 @@
 # Winch: landing page from scratch
 
 Started: 2026-12-28 · Owner: mxrsv · Repo: this one
-Status: built in `site/`, look approved by the owner ("ok ổn", 2026-12-28). Not deployed.
+Status: built in `site/`, look approved by the owner ("ok ổn", 2026-12-28). Live at `spacevibe.dev` since 2026-12-28, from commit `63654a4` (LR2-6).
 Replaces the [landing spec of 2026-11-05](2026-11-05-spacevibe-landing.md), all of it: its look, structure, copy, drawings and ledger (L1 to L42) bind nothing here. Two facts were carried over because they are about the domain, not the page: the redirects of `site/vercel.json` (SV16, changed by LR2-5) and the owner's deploy gates below.
 
 ## Goal
@@ -17,6 +17,7 @@ A developer who runs Claude Code or Codex understands in the first screen what W
 | LR2-3 | The page carries the spacevibe logo, set B1 of 2026-12-28 (a planet cut into four slices, with a drawn wordmark). | "giờ gắn vào landing page đi" (2026-12-28) |
 | LR2-4 | The page is served at `spacevibe.dev`, not at `winch.spacevibe.dev`. This replaces the domain in SV10 and SV16; the Go module path (D-7) stays. | "winch có thể tôi dùng domain là spacevibe.dev luôn", then "spacevibe.dev" when asked to choose between the two (2026-12-28) |
 | LR2-5 | The old Hub pages `/deck` and `/free-tier` are dropped, not moved to `kyant.dev`. This replaces the `kyant.dev` redirects and the order of SV16; the `/live` family stays. | "bỏ luôn", asked whether to move the two pages first or drop them (2026-12-28) |
+| LR2-6 | The page goes live at `spacevibe.dev` now, without waiting for a Winch release (WEB0b dropped). `spacevibe.dev` is the only address: `www` leads to it, and `winch.spacevibe.dev` is not used. | "Chuyển ngay" on the card that named the move, the lost pages and the dropped gate, then "không dùng winch nữa, tất cả dùng spacevibe.dev" (2026-12-28) |
 
 Chosen by the agent, open to the owner's eye:
 
@@ -43,13 +44,10 @@ Checks: `cd site && npm run lint && npm run build && node --test tests/*.test.mj
 
 ## Deploy gates
 
-An agent never deploys the page or changes DNS on its own. In this order:
+Passed on 2026-12-28 (LR2-6): the owner approved the page by eye and then the move. A later deployment still needs the owner's word; an agent never deploys the page or changes a domain or DNS on its own. A change that adds a download button also needs a Winch build as the latest release (LR2-R3).
 
-1. The owner approves the built page by eye.
-2. The owner says to deploy it, then to point `spacevibe.dev` at it (WEB1 to WEB3 of the [go-core plan](../plans/2026-11-07-go-core-and-spacevibe-identity.md)).
+What the move changed, all in Vercel and nothing in DNS: `spacevibe.dev` and `www.spacevibe.dev` went from the project `spacevibe-hub` to `winch`, `spacevibe.dev` serves production, `www` answers 307 to it, and `winch.spacevibe.dev`, which never had a DNS record, left the project.
 
-The redirects no longer wait for `kyant.dev` (LR2-5). Old addresses still land somewhere: `/deck` on `deck.spacevibe.dev`, `/free-tier`, `/en` and `/vi` on this page. `/vote` and `/api` had no page left on the Hub and answer 404.
+Checked on the live domain that day: the page and its pictures, 404 for an unknown path, `/deck` to `deck.spacevibe.dev`, `/live` to `active.spacevibe.dev`, and `/free-tier`, `/en` and `/vi` to the page. `/vote` and `/api` had no page left on the Hub and have no redirect.
 
-Seen from outside on 2026-12-28: `spacevibe.dev` is live on Vercel and serves the Hub: its home page (Deck, TinySift, Reins, Portfolio and the Discord link), `/deck` and `/free-tier`, each in Vietnamese and English. `/vote` already answers 404 there, `/live` already goes to `active.spacevibe.dev`, and `winch.spacevibe.dev` has no DNS record. `kyant.dev` answers 404 for `/deck`, `/free-tier`, `/vote`, `/en` and `/vi`, which is why nothing here points there any more.
-
-Open for the owner: the [old landing spec](2026-11-05-spacevibe-landing.md) also held the page until a Winch build is the latest release (WEB0b), because its button led there. This page offers no download (LR2-R3), so the agent proposes to drop that gate; it stands until the owner says so. The change that adds a download button needs it either way.
+To go back: in the project `spacevibe-hub`, add both domains again and make `spacevibe.dev` redirect to `www`, as it did. That project is kept for this.

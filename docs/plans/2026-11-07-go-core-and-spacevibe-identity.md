@@ -2,7 +2,7 @@
 
 Record: Active task plan
 Started: 2026-11-07
-Status, checked 2026-11-20: active. Built and committed: the Go core, the protocol, the Swift shell's cut-over to it and the rename (phases P0, PR, G0 to G2, S, R1, R3 to R6, X1's workflow). Open, all the owner's: the Sparkle key (R2), the runtime checks A1 to A5, X2, F1 and the gates REL1, GH2 and WEB1 to WEB3 (D-1 was answered and GH1 ran on 2026-11-21); see "Next action" in the Handoff.
+Status, checked 2026-11-20: active. Built and committed: the Go core, the protocol, the Swift shell's cut-over to it and the rename (phases P0, PR, G0 to G2, S, R1, R3 to R6, X1's workflow). Open, all the owner's: the Sparkle key (R2), the runtime checks A1 to A5, X2, F1 and the gates REL1, GH2 and WEB3 (D-1 was answered and GH1 ran on 2026-11-21; WEB1 and WEB2 are done, the last on 2026-12-28); see "Next action" in the Handoff.
 Base revision: 39ff3f5 (main, clean at survey time)
 Open items of older plans that this plan now owns are listed in "What this plan takes over" and, for the launch plan, in the Handoff.
 
@@ -630,7 +630,7 @@ The owner signs both CLIs in to that home; real sessions spend quota. H9: Claude
   - REL1: a fresh notarization profile and key backup; `scripts/release.sh --notarize` on a clean `main`; then the printed tag, push and `gh release create` (feed asset name decided from the R2 H7 result).
   - GH2: `gh release edit v0.1.0` with the deprecation text and a link to the new download (SV14; after REL1).
   - WEB1: Vercel project for `site/` and a preview deploy; `curl -sI <preview>/live/abc` → `308` with `location: https://active.spacevibe.dev/abc`; `/deck` → `307` to `https://deck.spacevibe.dev/` (since LR2-5; `kyant.dev` before). Done 2026-11-24 by the agent on the owner's word ("ok làm đi"): project `winch` in the team `mxrsv-dev` (Next.js preset, Root Directory `site`, Node 24.x, not connected to Git), one deployment of `a57a9a3` made with the CLI from an export of that commit. Through `vercel curl`: `/` → `200`, `/live/abc` → `308` to `https://active.spacevibe.dev/abc`, `/vi/live` → `308` to `https://active.spacevibe.dev/`, `/deck` → `308` to `https://kyant.dev/deck`, an unknown path → `404` with the page's own title. The CLI made that first deployment the production one and gave it a public `*.vercel.app` address for about two minutes; the address was removed from the project, so the deployment answers only behind Vercel login, and `winch.spacevibe.dev` still serves the Hub. The steps and that trap are in [site/README.md](../../site/README.md).
-  - WEB2: repoint `spacevibe.dev` (the domain since LR2-4), on the owner's word; it no longer waits for `kyant.dev` (LR2-5).
+  - WEB2: repoint `spacevibe.dev` (the domain since LR2-4), on the owner's word. Done 2026-12-28 (LR2-6).
   - WEB3: `dig +short` on the retired product subdomain; a redirect is needed only if a record exists (SV16).
 
 ## Coverage ledger (filled during G tasks; it gates S.8)
@@ -1038,7 +1038,7 @@ Unmapped: none
 
 ## Out of this plan, hand off
 
-- `spacevibe-hub`: its pages are dropped (LR2-5), so WEB2 waits for nothing there; the project and repository stay until the owner says otherwise.
+- `spacevibe-hub`: its pages are dropped (LR2-5), and WEB2 is done; the project and repository stay until the owner says otherwise.
 - Workspace session (SV17, X1):
   - the workspace `AGENTS.md` map and `docs/CONTEXT.md`/`docs/ARCHITECTURE.md` lines for this repo;
   - renaming the local folder `winch-workspace/spacevibe-reins`;
@@ -1089,7 +1089,7 @@ Checkout `main` at `a8bce31`, run 2026-11-08 on darwin/arm64, `go1.25.5`. Comman
   2. Create the Sparkle key pair for `dev.spacevibe.winch`, paste `SUPublicEDKey`, back it up, flip the two account constants; then the H7 check and AC7 (finish R2).
   3. Run A1 to A5 on the final identity build with both CLIs signed in; decide the Codex skills path from A1.
   4. Push so Linux CI can run `core.yml` (X1); run the Go tests on Windows hardware (X2).
-  5. F1 eye approval, then the gates (REL1, GH2, WEB1 to WEB3).
+  5. F1 eye approval, then the gates (REL1, GH2, WEB3; WEB1 and WEB2 are done).
 - Blockers:
 
 | Blocker | Blocks |
@@ -1099,7 +1099,7 @@ Checkout `main` at `a8bce31`, run 2026-11-08 on darwin/arm64, `go1.25.5`. Comman
 | X2 Windows hardware | X2 |
 | Push approval | the Linux CI result of X1 |
 | F1 eye approval | AC6, the end of the UI work |
-| Gates REL1, GH2, WEB1 to WEB3 | publishing |
+| Gates REL1, GH2, WEB3 | publishing |
 
 - Open owner decisions (each needs a spec or SV5 call; none is decided here):
   - The P1 "Owner" list above: Codex skills path, Secrets cell and `Write(path)` rules, usage "0 runs" hiding unreadable logs, undo of rule edits and `created`, trash pruning, statusline value over 100, "Push and deploy" rules, cancelled hooks, duplicate hook add, the stale Known-defect wording.

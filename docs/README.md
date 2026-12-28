@@ -46,7 +46,7 @@ A spec owns requirements and acceptance; a plan owns tasks, progress, verificati
 | Design system of the redesign | [spec](specs/2026-11-21-spacevibe-design-system.md) | the redesign build plan (RB-S1, RB-S4) | built in SwiftUI and deleted with that shell on 2026-12-12; the Electron tokens live in `app/src/renderer/src/styles/globals.css` |
 | Clean | [spec](specs/2026-11-18-clean.md), absorbed by the redesign spec | none | draft |
 | Tokens page | [product spec, "Tab: Tokens"](specs/2026-11-02-spacevibe.md#tab-tokens) | [plan](plans/2026-11-03-spacevibe-tokens.md) | core and page built as US1 in the equipment pages spec; T7 (parity on real logs) and T8 open |
-| Landing page | [spec](specs/2026-12-28-landing-from-scratch.md) | none | built from scratch 2026-12-28, look approved, not deployed; replaces the [2026-11-05 spec](specs/2026-11-05-spacevibe-landing.md) |
+| Landing page | [spec](specs/2026-12-28-landing-from-scratch.md) | none | built from scratch 2026-12-28, live at `spacevibe.dev`; replaces the [2026-11-05 spec](specs/2026-11-05-spacevibe-landing.md) |
 | Internals pages | none | [plan](plans/2026-11-07-spacevibe-internals-docs.md) | active: the owner's check open |
 | Agents settings panels | [spec](specs/2026-11-05-spacevibe-agents.md) | [plan](plans/2026-11-05-spacevibe-agents.md) | on hold, partly superseded, not built |
 | Product record rewrite (PRODUCT.md, GLOSSARY.md) | [spec](specs/2026-12-14-product-rewrite.md) | none | decided 2026-12-14; the docs are rewritten and every page is built; installing equipment, choosing agents and reading more than Claude Code and Codex are not |
@@ -111,6 +111,7 @@ Short ids repeat across documents. Cite an id together with its document unless 
 | `BL-<DOMAIN>-<n>` (before 2026-11-23: `BL<n>`, `M<n>`) | [backlog](BACKLOG.md) |
 | `MC<n>`, `MC-R<n>`, `MC-T<n>`, `MC-P<n>`, `W-T<n>` | the [multi-CLI spec](specs/2026-11-19-multi-cli.md) and its plan |
 | `PD<n>`, `PD-R<n>` | [product record rewrite](specs/2026-12-14-product-rewrite.md) |
+| `LR2-<n>`, `LR2-R<n>` | [landing spec](specs/2026-12-28-landing-from-scratch.md) |
 | `L<n>` | three owners: the landing spec's ledger, the launch plan's tasks, the Limits plan's tasks |
 | `C1` to `C3` | three owners: v5 conflicts, go-core conflicts, the review-fixes plan's owner calls |
 | `X1` | three owners: the UI v5 cut-over, the go-core cross-platform task, the workspace rule "one session, one repo" |
