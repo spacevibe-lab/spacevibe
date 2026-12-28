@@ -194,6 +194,12 @@ for (const [key, label] of [['2', 'Hooks'], ['3', 'Rules'], ['5', 'Skills']] as 
     await expect(page.getByRole('region', { name: 'Selection' })).toHaveCount(0)
     await expect(list()).toHaveCount(1)
     expect(await place()).toBe(at)
+    // Turned on and off with nothing done, it leaves the place alone.
+    await page.getByRole('button', { name: 'Select', exact: true }).click()
+    await page.getByRole('listbox').first().focus()
+    await press('Escape')
+    await expect(page.getByRole('region', { name: 'Selection' })).toHaveCount(0)
+    expect(await place()).toBe(at)
   })
 }
 

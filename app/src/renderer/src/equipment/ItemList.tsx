@@ -92,7 +92,8 @@ export function ItemList({ words, groups, sizes, selected, selection, sort, now,
   const rows = groups.flatMap((g) => g.rows)
   const picking = selection.on
   const at = rows.findIndex((r) => r.key === selected)
-  const cursor = useCursor(rows.map((r) => r.key), picking ? selection.cursor : selected)
+  const place = useCursor(rows.map((r) => r.key), picking ? selection.at : selected)
+  const cursor = picking ? rows.findIndex((r) => r.key === selection.cursor) : place
 
   useEffect(() => {
     listRef.current?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest' })
@@ -129,7 +130,7 @@ export function ItemList({ words, groups, sizes, selected, selection, sort, now,
         aria-label={`${words.column}s`}
         aria-multiselectable={picking || undefined}
         tabIndex={0}
-        aria-activedescendant={`row-${cursor}`}
+        aria-activedescendant={cursor >= 0 ? `row-${cursor}` : undefined}
         className="group/listbox flex flex-col gap-6 rounded-xl pt-4 outline-none"
         onKeyDown={picking ? selection.onKeyDown : onKeyDown}
       >

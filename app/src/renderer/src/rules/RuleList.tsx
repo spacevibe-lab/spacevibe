@@ -68,7 +68,8 @@ export function RuleList({ sections, selectedRow, selectedFile, selection, busy,
   const box = useRef<HTMLDivElement>(null)
   const rows = sections.flatMap((s) => s.rows)
   const picking = selection.on
-  const current = rows[useCursor(rows.map((r) => r.key), picking ? selection.cursor : selectedRow)]?.key
+  const place = rows[useCursor(rows.map((r) => r.key), picking ? selection.at : selectedRow)]?.key
+  const current = picking ? selection.cursor : place
   const indexOf = new Map(rows.map((row, i) => [row.key, i]))
 
   useEffect(() => {

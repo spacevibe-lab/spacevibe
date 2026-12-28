@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react'
 
 // Where the keyboard is in a list, as an index of `keys`: on the selected row (while rows are
-// picked, the one the keys are on), else on the one selected last. Once that row
+// picked, the one the keys went to), else on the one selected last. Once that row
 // has left the list the place is the next row under it that is still there, else the one above it, and the row takes the
 // place back when an Undo returns it. A list nobody has used yet starts at its first row.
 export function useCursor(keys: string[], selected: string | null): number {

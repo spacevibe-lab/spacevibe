@@ -116,7 +116,8 @@ export function HookList({ rows, selected, selection, now, busy, short, onSelect
   const listRef = useRef<HTMLDivElement>(null)
   const at = rows.findIndex((r) => r.key === selected)
   const picking = selection.on
-  const cursor = useCursor(rows.map((r) => r.key), picking ? selection.cursor : selected)
+  const place = useCursor(rows.map((r) => r.key), picking ? selection.at : selected)
+  const cursor = picking ? rows.findIndex((r) => r.key === selection.cursor) : place
 
   useEffect(() => {
     listRef.current?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest' })
