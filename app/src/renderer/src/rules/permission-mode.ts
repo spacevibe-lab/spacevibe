@@ -46,7 +46,7 @@ function projectWords({ known, mode }: Of): ModeWords | null {
   const taken = set !== 'auto' && set !== 'bypassPermissions'
   const text = taken
     ? TEXT[set]
-    : `Claude Code does not take this mode from a project's file.${set === 'bypassPermissions' ? ` If no other file sets a mode, sessions here start in default.${bypassOff ? '' : ' Versions before 2.1.257 do take it.'}` : ''}`
+    : `Claude Code does not take this mode from a project's file.${set === 'bypassPermissions' ? ` If no other file sets a mode, terminal sessions here start in default.${bypassOff ? '' : ' Versions before 2.1.257 do take it.'}` : ''}`
   return { lead: 'Sets', mode: set, after: taken ? undefined : 'but it is ignored', text: [text, blocks].filter(Boolean).join(' '), tag: taken ? `mode ${set}` : `${set} ignored` }
 }
 

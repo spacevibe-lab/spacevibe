@@ -112,7 +112,7 @@ export function RuleList({ sections, selectedRow, selectedFile, selection, busy,
               <span className="min-w-0 truncate font-mono text-xs text-muted-foreground" title={short(file.path)}>{short(file.shownPath)}</span>
               <span className="ml-auto flex shrink-0 items-center gap-3 pl-2 text-xs text-muted-foreground">
                 {/* Hidden where the path needs the room; the file's panel says it too. */}
-                {modeWords(file)?.tag && <span className="hidden @[620px]/list:inline">{modeWords(file)!.tag}</span>}
+                {modeWords(file)?.tag && <span className="hidden @[760px]/list:inline">{modeWords(file)!.tag}</span>}
                 {file.known ? (
                   <Button variant="ghost" size="xs" className="-mr-1.5 px-1.5 font-normal aria-expanded:bg-transparent aria-expanded:text-muted-foreground" aria-label={`Capabilities of ${file.name}`} aria-expanded={file.key === selectedFile} onClick={() => onSelectFile(file)}>
                     Capabilities

@@ -22,7 +22,7 @@ describe('modeWords', () => {
   it("says that a project's auto or bypassPermissions is ignored, and what a session starts in instead", () => {
     const bypass = words('project', { default: 'bypassPermissions' })
     expect(bypass).toMatchObject({ title: 'Sets bypassPermissions but it is ignored', tag: 'bypassPermissions ignored', open: false })
-    expect(bypass?.text).toContain('If no other file sets a mode, sessions here start in default. Versions before 2.1.257 do take it.')
+    expect(bypass?.text).toContain('If no other file sets a mode, terminal sessions here start in default. Versions before 2.1.257 do take it.')
     expect(words('project', { default: 'bypassPermissions', bypassOff: true })?.text).not.toContain('2.1.257')
     expect(words('local', { default: 'auto' })?.tag).toBe('auto ignored')
     expect(words('project', { default: 'acceptEdits' })).toMatchObject({ title: 'Sets acceptEdits', tag: 'mode acceptEdits' })
