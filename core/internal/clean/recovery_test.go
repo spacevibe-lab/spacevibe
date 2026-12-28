@@ -245,6 +245,10 @@ func TestUsageSurvivesAnUndoThatCannotWriteTheCache(t *testing.T) {
 			t.Fatal(err)
 		}
 	})
+	if len(got.Unreadable) != 2 {
+		t.Errorf("the unreadable cache was not reported: %v", got.Unreadable)
+	}
+	got.Unreadable = want.Unreadable
 	if !reflect.DeepEqual(comparable(want), comparable(got)) {
 		t.Errorf("want %+v\ngot  %+v", want.Totals.Claude, got.Totals.Claude)
 	}
@@ -260,7 +264,7 @@ func TestUndoKeepsTheRecordOfTheNewerParser(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	old := regexp.MustCompile(`,"mcp":\{[^}]*\}`).ReplaceAllString(strings.Replace(string(raw), `"v":5`, `"v":4`, 1), "")
+	old := regexp.MustCompile(`,"mcp":\{[^}]*\}`).ReplaceAllString(strings.Replace(string(raw), `"v":6`, `"v":4`, 1), "")
 	if strings.Contains(old, "srv") || !strings.Contains(old, `"v":4`) {
 		t.Fatalf("not an old cache: %s", old)
 	}

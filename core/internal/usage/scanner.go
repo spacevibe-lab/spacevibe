@@ -22,8 +22,8 @@ const (
 	// ScanVersion is bumped when the parser changes what a log file yields, so cached results are rescanned.
 	// 2 was the number of Node usage and the Swift engine; 3 adds the hook runs and errors by day (hookDays), so a
 	// log cached by version 2 is parsed again once; 4 skips the lines a Codex fork copied from its parent; 5
-	// adds MCP use (mcp).
-	ScanVersion = 5
+	// adds MCP use (mcp); 6 reads skill use from parsed records and keeps the folder of each skill (skillAt).
+	ScanVersion = 6
 	// DefaultMaxLineBytes: lines longer than this are skipped, not parsed.
 	DefaultMaxLineBytes = 32 << 20
 	// ProgressEvery: the progress callback runs after this many files, and once at the end.
@@ -94,7 +94,7 @@ func (s *Scanner) scan(ctx context.Context, progress func(Progress)) (Result, er
 		maxLine = DefaultMaxLineBytes
 	}
 	cacheBefore := cacheInfo(s.roots.Data)
-	cache := loadCache(s.roots.Data)
+	cache := readCache(s.roots.Data)
 	var targets []target
 	var unreadable []CLI
 	var folderProblems []string
@@ -176,7 +176,10 @@ func (s *Scanner) scan(ctx context.Context, progress func(Progress)) (Result, er
 			unreadable = append(unreadable, root.cli)
 		}
 	}
-	if len(problems) > 0 { // the archive holds logs of both
+	if line := cacheProblem(s.roots.Data); line != "" {
+		problems = append(problems, line)
+	}
+	if len(problems) > 0 { // the archive and the cache hold logs of both
 		unreadable = CLIs[:]
 	}
 	result.Problems = append(folderProblems, problems...)

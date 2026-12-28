@@ -56,6 +56,7 @@ func isoMs(ms *float64) *string {
 
 type matrixRow struct {
 	id    string
+	key   string
 	kind  Kind
 	name  string
 	entry string
@@ -109,7 +110,7 @@ func attachUsage(inv Snapshot, in *usage.Input, now time.Time, firstSeen map[str
 		into[key].members[cli] = row
 	}
 	itemRow := func(item Item) matrixRow {
-		return matrixRow{id: item.ID, kind: item.Kind, name: item.Name, entry: item.Entry, file: item.File}
+		return matrixRow{id: item.ID, key: item.Key(), kind: item.Kind, name: item.Name, entry: item.Entry, file: item.File}
 	}
 	for _, item := range inv.shared {
 		add(allGroups, item.Key(), item.CLI, itemRow(item), item.Project == nil)
@@ -146,6 +147,7 @@ func attachUsage(inv Snapshot, in *usage.Input, now time.Time, firstSeen map[str
 	if in != nil {
 		totals, windows = in.Totals, in.Windows
 	}
+	copies := skillCopiesOf(inv)
 	// read is the logs' answer for one member; only called once totals are known.
 	read := func(row matrixRow, cli CLI) reading {
 		perCLI := totals.For(cli)
@@ -159,12 +161,16 @@ func attachUsage(inv Snapshot, in *usage.Input, now time.Time, firstSeen map[str
 			if row.kind == KindAgent {
 				names = perCLI.Agent
 			}
-			n := names[hashes.Bare(row.name)]
+			count := func(name string) usage.NameUsage { return names[name] }
+			if row.kind == KindSkill {
+				count = func(name string) usage.NameUsage { return copies.use(perCLI, cli, name, row.key) }
+			}
+			n := count(hashes.Bare(row.name))
 			if row.kind == KindSkill && row.entry != "" {
 				// Codex logs a skill under its folder name, which can differ from the frontmatter name. One
 				// session can match both names, so take the larger count instead of adding them; the last day is
 				// the later of the two.
-				byEntry := names[hashes.Bare(row.entry)]
+				byEntry := count(hashes.Bare(row.entry))
 				last := n.Last
 				if byEntry.Last != nil && (last == nil || *byEntry.Last > *last) {
 					last = byEntry.Last

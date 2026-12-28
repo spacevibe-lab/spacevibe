@@ -4,11 +4,14 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"io"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
 	"sync"
+	"time"
 
 	"winch.spacevibe.dev/core/internal/fsx"
 	"winch.spacevibe.dev/core/internal/logs"
@@ -24,7 +27,7 @@ const maxCacheBytes = 512 << 20
 var errCacheTooLarge = errors.New("usage cache is too large")
 
 // cachedFile is one scanned log as the cache keeps it, also after the log is gone (keptRecords). The layout is the one of Node usage and the Swift engine
-// (UsageScanCache.swift:3-16) plus rec.hookDays and rec.mcp, so their caches still load; their version 2 entries are parsed
+// (UsageScanCache.swift:3-16) plus rec.hookDays, rec.mcp and rec.skillAt, so their caches still load; their version 2 entries are parsed
 // again because their version is below ScanVersion.
 type cachedFile struct {
 	// V is ScanVersion when the log was parsed.
@@ -68,6 +71,8 @@ type (
 		HookDays map[string]HookDays `json:"hookDays"`
 		// MCP is left out when the log has none.
 		MCP map[string][]string `json:"mcp"`
+		// SkillAt is left out when no line said where a skill was loaded from.
+		SkillAt map[string][]string `json:"skillAt"`
 	}
 	rawHook struct {
 		Runs   *int     `json:"runs"`
@@ -95,7 +100,11 @@ func (r rawEntry) valid() (cachedFile, bool) {
 	if mcp == nil {
 		mcp = map[string][]string{}
 	}
-	rec := fileRecord{Skill: *r.Rec.Skill, Agent: *r.Rec.Agent, Hook: make(map[string]HookTotals, len(*r.Rec.Hook)), HookDays: hookDays, MCP: mcp}
+	skillAt := r.Rec.SkillAt
+	if skillAt == nil {
+		skillAt = map[string][]string{}
+	}
+	rec := fileRecord{Skill: *r.Rec.Skill, Agent: *r.Rec.Agent, Hook: make(map[string]HookTotals, len(*r.Rec.Hook)), HookDays: hookDays, MCP: mcp, SkillAt: skillAt}
 	for key, h := range *r.Rec.Hook {
 		if h.Runs == nil || h.Ms == nil || h.Timed == nil || h.Errors == nil {
 			return cachedFile{}, false
@@ -108,9 +117,12 @@ func (r rawEntry) valid() (cachedFile, bool) {
 // CachePath is the scan cache file under a data folder.
 func CachePath(dataDir string) string { return filepath.Join(dataDir, CacheFileName) }
 
-// loadCache reads the cache. An unreadable, oversized or corrupt cache is an empty one; a single bad entry
-// drops only itself. A path that is not a regular file (a FIFO) is unreadable, never waited on.
+// loadCache reads the cache; a single bad entry drops only itself. The cache is the only record of use in logs their CLI
+// has deleted, so one that is damaged (cut short, no JSON, oversized) gives every entry that can still be read, and is
+// renamed for cacheProblem to find instead of being written over. One that cannot be opened gives none and stays where it
+// is (saveCache). A path that is not a regular file (a FIFO) is never waited on.
 func loadCache(dataDir string) map[string]cachedFile {
+	before := cacheInfo(dataDir)
 	var data []byte
 	err := logs.ForEachChunk(CachePath(dataDir), func(chunk []byte) error {
 		if len(data)+len(chunk) > maxCacheBytes {
@@ -120,23 +132,80 @@ func loadCache(dataDir string) map[string]cachedFile {
 		return nil
 	})
 	out := map[string]cachedFile{}
-	if err != nil {
+	if err != nil && !errors.Is(err, errCacheTooLarge) {
 		return out
 	}
-	var entries map[string]json.RawMessage
-	if json.Unmarshal(data, &entries) != nil {
+	whole := decodeCache(data, out)
+	if err == nil && whole {
 		return out
 	}
-	for path, raw := range entries {
+	if now := cacheInfo(dataDir); now == nil || before == nil || !os.SameFile(before, now) {
+		return out // another reader has put it aside
+	}
+	aside := filepath.Join(dataDir, damagedPrefix+strconv.FormatInt(time.Now().UnixMilli(), 10)+".json")
+	if fsx.RenameSameVolume(CachePath(dataDir), aside) == nil {
+		saveCache(out, dataDir)
+	}
+	return out
+}
+
+// decodeCache adds the entries of data to out, in order, up to the first byte that is no JSON; whole says there is none.
+func decodeCache(data []byte, out map[string]cachedFile) (whole bool) {
+	dec := json.NewDecoder(bytes.NewReader(data))
+	if open, err := dec.Token(); err != nil || open != json.Delim('{') {
+		return false
+	}
+	for dec.More() {
+		key, err := dec.Token()
+		if err != nil {
+			return false
+		}
+		var raw json.RawMessage
+		if dec.Decode(&raw) != nil {
+			return false
+		}
 		var entry rawEntry
 		if json.Unmarshal(raw, &entry) != nil {
 			continue
 		}
 		if file, ok := entry.valid(); ok {
-			out[path] = file
+			out[key.(string)] = file
 		}
 	}
-	return out
+	if _, err := dec.Token(); err != nil {
+		return false
+	}
+	_, err := dec.Token()
+	return errors.Is(err, io.EOF)
+}
+
+// damagedPrefix starts the name a damaged cache gets; the rest is when it was found, in ms, and .json.
+const damagedPrefix = "usage-cache.damaged-"
+
+// cacheProblem is a sentence when use that only the cache knows may be missing, else "".
+func cacheProblem(dataDir string) string {
+	if cacheUnreadable(dataDir) {
+		return CachePath(dataDir) + " could not be read, so use in session logs that are gone is not counted."
+	}
+	damaged, _ := filepath.Glob(filepath.Join(escapeGlob(dataDir), damagedPrefix+"*.json"))
+	if len(damaged) == 0 {
+		return ""
+	}
+	return damaged[len(damaged)-1] + " is a damaged copy of Winch's record of use, so use in session logs that are gone may be missing. Delete the file to stop seeing this."
+}
+
+func escapeGlob(path string) string {
+	return strings.NewReplacer(`\`, `\\`, `*`, `\*`, `?`, `\?`, `[`, `\[`).Replace(path)
+}
+
+// cacheUnreadable: something is at the cache's path and cannot be opened as a file.
+func cacheUnreadable(dataDir string) bool {
+	f, err := fsx.OpenRegular(CachePath(dataDir))
+	if err == nil {
+		f.Close()
+		return false
+	}
+	return !errors.Is(err, fs.ErrNotExist)
 }
 
 // recordsMu is held while records go from the archive to the cache, and while a scan reads the archive and writes the
@@ -164,6 +233,13 @@ func cacheInfo(dataDir string) os.FileInfo {
 		return nil
 	}
 	return info
+}
+
+// readCache is loadCache for a caller that does not hold recordsMu: a damaged cache is put aside once.
+func readCache(dataDir string) map[string]cachedFile {
+	recordsMu.Lock()
+	defer recordsMu.Unlock()
+	return loadCache(dataDir)
 }
 
 // addRemembered adds to cache, read when the file was before, what was written to the file since. The caller holds
@@ -194,10 +270,11 @@ func encodeCache(cache map[string]cachedFile) ([]byte, error) {
 }
 
 // saveCache is best effort: a cache that cannot be written costs the next scan its speed, and the use in logs
-// deleted since the last write (keptRecords). It says whether it was written. The folder is created 0700 and the file is 0600.
+// deleted since the last write (keptRecords). A cache that is there and cannot be read is not written over. It says
+// whether it was written. The folder is created 0700 and the file is 0600.
 func saveCache(cache map[string]cachedFile, dataDir string) bool {
 	data, err := encodeCache(cache)
-	if err != nil || fsx.MkdirAll(dataDir, 0o700) != nil {
+	if err != nil || fsx.MkdirAll(dataDir, 0o700) != nil || cacheUnreadable(dataDir) {
 		return false
 	}
 	return fsx.AtomicWrite(CachePath(dataDir), data, 0o600, fsx.AtomicWriteOptions{}) == nil

@@ -29,8 +29,8 @@ var (
 	recordDayPattern = regexp.MustCompile(`^([0-9]{4}-[0-9]{2}-[0-9]{2})T`)
 )
 
-// mcpRecord parses a line and returns it with its own day: a timestamp inside a tool's arguments is not the record's.
-func mcpRecord(line []byte, fallbackDay string) (ojson.Value, string, bool) {
+// parsedRecord parses a line and returns it with its own day: a timestamp inside a tool's arguments is not the record's.
+func parsedRecord(line []byte, fallbackDay string) (ojson.Value, string, bool) {
 	doc, err := ojson.ParseString(textjs.Repair(string(line)))
 	if err != nil {
 		return ojson.Value{}, "", false
@@ -54,7 +54,7 @@ func claudeMCP(line []byte, rec *fileRecord, fallbackDay string) {
 	if !bytes.Contains(line, needleMCP) || !bytes.Contains(line, needleToolUse) {
 		return
 	}
-	root, day, ok := mcpRecord(line, fallbackDay)
+	root, day, ok := parsedRecord(line, fallbackDay)
 	if !ok {
 		return
 	}
@@ -87,7 +87,7 @@ func codexMCP(line []byte, rec *fileRecord, fallbackDay string) {
 	if !call && !bytes.Contains(line, needleMCPEvent) && !bytes.Contains(line, needleMCPItem) {
 		return
 	}
-	root, day, ok := mcpRecord(line, fallbackDay)
+	root, day, ok := parsedRecord(line, fallbackDay)
 	if !ok {
 		return
 	}
