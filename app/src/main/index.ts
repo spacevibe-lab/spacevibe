@@ -2,11 +2,13 @@
 import { join } from 'node:path'
 import { existsSync } from 'node:fs'
 import { homedir } from 'node:os'
-import { app, BrowserWindow, ipcMain, shell, session } from 'electron'
+import { app, BrowserWindow, ipcMain, Menu, shell, session } from 'electron'
 import { CoreConnection } from './core/connection'
 import { readLoginItem, setLoginItem } from './login-item'
+import { menuTemplate } from './menu'
 import { isCoreMethod, CORE_NOTIFICATIONS, type CoreFailure } from '../shared/methods'
 import type { LoginItem } from '../shared/login-item'
+import { isUndoTarget, type MenuCommand, type UndoTarget } from '../shared/menu'
 
 // The core sits in the app's resources when packaged (EL-R7). SPACEVIBE_CORE_BINARY is honored only in an unpackaged
 // development run, as the Swift shell honored it only in a development build.
@@ -77,6 +79,15 @@ ipcMain.handle('login-item:set', (_event, on: unknown): Reply => {
   return loginItemReply(() => setLoginItem(app, on))
 })
 
+// A menu item's label cannot change once it is built, so the bar is built again when what Undo would do changes.
+function setMenu(undo: UndoTarget) {
+  const send = (command: MenuCommand) => (BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows()[0])?.webContents.send('menu:command', command)
+  Menu.setApplicationMenu(Menu.buildFromTemplate(menuTemplate(undo, send)))
+}
+ipcMain.on('menu:undo', (_event, undo: unknown) => {
+  if (isUndoTarget(undo)) setMenu(undo)
+})
+
 function createWindow(): BrowserWindow {
   const isMac = process.platform === 'darwin'
   const win = new BrowserWindow({
@@ -111,6 +122,8 @@ function createWindow(): BrowserWindow {
     if (process.env.WINCH_HEADLESS !== '1') win.show()
   })
 
+  win.on('closed', () => setMenu(null)) // on macOS the menu bar outlives the window
+
   const devUrl = process.env.ELECTRON_RENDERER_URL
   if (!app.isPackaged && devUrl) void win.loadURL(devUrl)
   else void win.loadFile(join(__dirname, '../renderer/index.html'))
@@ -129,6 +142,7 @@ app.whenReady().then(() => {
   // The app asks for no permission (camera, notifications, …).
   session.defaultSession.setPermissionRequestHandler((_wc, _permission, callback) => callback(false))
 
+  setMenu(null)
   createWindow()
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow()

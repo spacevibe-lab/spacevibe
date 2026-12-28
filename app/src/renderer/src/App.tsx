@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { AppIdentity, CoreFailure } from '@shared/methods'
 import { SidebarProvider } from '@/components/ui/sidebar'
 import { Toaster } from '@/components/ui/sonner'
@@ -19,10 +19,12 @@ import { McpPage } from './mcp/McpPage'
 import { ALL_PAGES, type PageKey } from './pages'
 import { RulesPage } from './rules/RulesPage'
 import { SettingsPage } from './settings/SettingsPage'
+import { UndoDialog } from './settings/UndoDialog'
 import { AppSidebar } from './Sidebar'
 import { StoragePage } from './storage/StoragePage'
 import { UsagePage } from './usage/UsagePage'
 import { useTokenScan } from './usage/use-usage'
+import { useMenu } from './use-menu'
 
 type CoreState = { kind: 'starting' } | { kind: 'ready'; identity: AppIdentity } | { kind: 'failed'; message: string }
 
@@ -31,8 +33,12 @@ export function App() {
   const [target, setTarget] = useState<Target | null>(null) // what a finding of the Inbox picks on the page it opens
   const [core, setCore] = useState<CoreState>({ kind: 'starting' })
   const [now, setNow] = useState(() => new Date())
+  // The equipment lists say nothing finer than a day, by UTC as the logs do, so the clock redraws them once a day only.
+  const day = now.toISOString().slice(0, 10)
+  const today = useMemo(() => new Date(day), [day])
   const loadout = useLoadout()
   const tokenScan = useTokenScan(loadout.scannedAt)
+  const { asking, close: closeAsking } = useMenu(loadout)
   const inbox = useInbox(loadout, page === 'inbox', now)
   const setPage = useCallback((next: PageKey) => {
     setTarget(null)
@@ -91,11 +97,11 @@ export function App() {
           ) : page === 'inbox' ? (
             <InboxPage inbox={inbox} loadout={loadout} now={now} home={core.kind === 'ready' ? core.identity.home : null} onOpen={openTarget} />
           ) : page === 'skills' || page === 'subagents' ? (
-            <ItemPage key={page} start={target?.page === page ? target.filter : undefined} kind={page === 'skills' ? 'skill' : 'agent'} loadout={loadout} now={now} home={core.kind === 'ready' ? core.identity.home : null} />
+            <ItemPage key={page} start={target?.page === page ? target.filter : undefined} kind={page === 'skills' ? 'skill' : 'agent'} loadout={loadout} now={today} home={core.kind === 'ready' ? core.identity.home : null} />
           ) : page === 'hooks' ? (
-            <HooksPage start={target?.page === 'hooks' ? target.selected : undefined} loadout={loadout} now={now} home={core.kind === 'ready' ? core.identity.home : null} onOpen={setPage} />
+            <HooksPage start={target?.page === 'hooks' ? target.selected : undefined} loadout={loadout} now={today} home={core.kind === 'ready' ? core.identity.home : null} onOpen={setPage} />
           ) : page === 'mcp' ? (
-            <McpPage loadout={loadout} now={now} home={core.kind === 'ready' ? core.identity.home : null} onOpenRules={() => setPage('rules')} />
+            <McpPage loadout={loadout} now={today} home={core.kind === 'ready' ? core.identity.home : null} onOpenRules={() => setPage('rules')} />
           ) : page === 'limits' ? (
             <LimitsPage start={target?.page === 'limits' ? target.filter : undefined} off={loadout.off} />
           ) : page === 'usage' ? (
@@ -127,6 +133,7 @@ export function App() {
           )}
         </main>
       </SidebarProvider>
+      {asking && <UndoDialog row={asking} onClose={closeAsking} onUndo={() => void loadout.undo(asking.entry)} />}
       {/* Above the detail panel's footer, so a toast never covers Remove. */}
       <Toaster position="bottom-right" offset={{ bottom: 68 }} />
     </TooltipProvider>

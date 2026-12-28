@@ -106,6 +106,21 @@ test('lists, filters and sorts the skills of both agents', async () => {
   await page.getByRole('button', { name: 'Plugins' }).click()
   await page.getByRole('menuitem', { name: 'Anywhere' }).click()
 
+  // The strip, the menu and the field narrow the list together, and each figure is what a click on it lists (LB10).
+  await metric('Never ran: 3').click()
+  await page.getByRole('button', { name: 'Where', exact: true }).click()
+  await page.getByRole('menuitem', { name: /^Global\s*2$/ }).click()
+  await expect(metric('Never ran: 2')).toHaveAttribute('aria-pressed', 'true')
+  await expect(metric('All skills: 9, of 11')).toBeVisible()
+  await expect(page.getByRole('option')).toHaveCount(2)
+  await shot('never-ran-global')
+  await page.getByRole('textbox', { name: 'Filter skills' }).fill('review-change')
+  await expect(page.getByRole('option')).toHaveCount(1)
+  await page.getByRole('textbox', { name: 'Filter skills' }).fill('zzz')
+  await page.getByRole('button', { name: 'Clear Filters' }).click()
+  await expect(page.getByRole('option')).toHaveCount(11)
+  await expect(page.getByRole('button', { name: 'Where', exact: true })).toBeVisible()
+
   await page.getByRole('button', { name: 'Sort by Last used' }).click()
   await expect(page.getByRole('option').last()).toContainText(/Never ran|Added recently/)
 })
@@ -621,6 +636,11 @@ test('says a folder could not be read instead of calling its skills missing', as
     await expect(row('tdd').getByRole('img', { name: 'Codex: not known, some of its files could not be read' })).toBeVisible()
     await expect(metric('Missing in Codex: not known, some files unreadable')).toBeDisabled()
     await expect(page.getByRole('list', { name: 'Could not be read' })).toContainText('~/.codex/skills')
+    await metric('Never ran').click()
+    await page.getByRole('button', { name: 'Where', exact: true }).click()
+    await expect(page.getByRole('menuitem', { name: /^Plugins\s*\?$/ })).toBeVisible() // not 0
+    await page.keyboard.press('Escape')
+    await metric('All skills').click()
     await expect(row('tdd').getByRole('button')).toHaveCount(1) // Claude Code's; nothing can be done for Codex
     await row('tdd').getByRole('button', { name: 'Remove tdd from Claude Code…' }).hover()
     await expect(hint().getByText('no other agent is known to have it')).toBeVisible()

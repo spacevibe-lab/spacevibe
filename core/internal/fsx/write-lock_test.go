@@ -387,3 +387,32 @@ func TestTwoProcessesWithoutTheLockLoseEntries(t *testing.T) {
 func timeoutAfterMillis(n int) <-chan time.Time {
 	return time.After(time.Duration(n) * time.Millisecond)
 }
+
+// Two reads that look at once take turns; only a write turns one away.
+func TestTryWithWriteLockWaitsForAnotherTry(t *testing.T) {
+	dir := t.TempDir()
+	inside, leave := make(chan struct{}), make(chan struct{})
+	first, second := make(chan bool, 1), make(chan bool, 1)
+	go func() {
+		first <- TryWithWriteLock(dir, func() { close(inside); <-leave })
+	}()
+	<-inside
+	go func() { second <- TryWithWriteLock(dir, func() {}) }()
+	select {
+	case ran := <-second:
+		t.Fatalf("the second did not wait: ran = %v", ran)
+	case <-time.After(50 * time.Millisecond):
+	}
+	close(leave)
+	if !<-first || !<-second {
+		t.Fatal("one of the two did not run")
+	}
+	if err := WithWriteLock(dir, func() error {
+		if TryWithWriteLock(dir, func() {}) {
+			t.Error("ran during a write")
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+}

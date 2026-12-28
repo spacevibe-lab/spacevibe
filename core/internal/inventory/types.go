@@ -257,6 +257,8 @@ type Hook struct {
 	FirstSeen *string `json:"firstSeen,omitempty"`
 	// Off is set when the agent does not run the hook (hook-off.go). loadout.rows only.
 	Off *HookOff `json:"off,omitempty"`
+	// Place is where a Codex hook of the user stands in its file (hook-off.go). loadout.rows only.
+	Place *HookPlace `json:"place,omitempty"`
 	// Usage is nil when unknown (scan not finished) or not logged (Codex); always written, as null then.
 	Usage *HookUsage `json:"usage"`
 

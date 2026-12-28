@@ -40,7 +40,24 @@ type HookOff struct {
 type hookPlace struct {
 	source         string
 	group, handler int
+	handlers       int    // in the group
 	hash           string // codexHookHash
+}
+
+// HookPlace is hookPlace on the wire. Codex keeps a review by this place, so a removal that moves a hook makes Codex skip
+// it until it is reviewed again; the shell works out from it which hooks would move.
+type HookPlace struct {
+	Group    int `json:"group"`
+	Handler  int `json:"handler"`
+	Handlers int `json:"handlers"`
+}
+
+// wire is nil for a hook no removal of Winch moves: another agent's, or one in a file Winch only reads.
+func (p *hookPlace) wire(h Hook) *HookPlace {
+	if p == nil || h.CLI != Codex || !h.Removable {
+		return nil
+	}
+	return &HookPlace{Group: p.group, Handler: p.handler, Handlers: p.handlers}
 }
 
 // Claude Code.
