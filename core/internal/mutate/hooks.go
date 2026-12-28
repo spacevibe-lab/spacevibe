@@ -65,7 +65,7 @@ func (tx *Tx) addHook(clis []usage.CLI, event string, matcher *string, command s
 		}, as)
 		if err != nil {
 			// A later CLI failed: put back the files already changed so no change is left without a journal entry.
-			return Entry{}, tx.afterRollback(ops, err)
+			return Entry{}, tx.AfterRollback(ops, err)
 		}
 		if edit == nil {
 			continue

@@ -73,66 +73,82 @@ func (tx *Tx) copyTo(id string, targetIDs []string) (CopyToResult, error) {
 	if err != nil {
 		return CopyToResult{}, err
 	}
-	if item.Scope == inventory.ScopeProject {
-		return CopyToResult{}, requireRemovable(false, item.Scope)
-	}
-	if !item.Removable {
-		return CopyToResult{}, fail("This one belongs to a plugin, so Winch does not copy it. Install the plugin in the other CLI instead.", coreerr.StatusForbidden)
+	if err := requireCopyable(item); err != nil {
+		return CopyToResult{}, err
 	}
 	targets, err := writableCLIs(targetIDs)
 	if err != nil {
 		return CopyToResult{}, err
 	}
-	row := m.Row(item)
-	bare := hashes.Bare(item.Name)
-	for _, target := range targets {
-		if len(readBy(m, row, string(target))) > 0 {
-			return CopyToResult{}, fail(label(target)+" already has "+bare+", so nothing was copied.", coreerr.StatusConflict)
-		}
-		// The target CLI's own folder must exist: a copy never makes the folder of a CLI that is not installed.
-		if info, err := os.Stat(tx.cliRoots(target).Root); err != nil || !info.IsDir() {
-			return CopyToResult{}, fail(label(target)+" is not installed on this Mac, so nothing was copied.", coreerr.StatusConflict)
-		}
-	}
-	name, err := copyName(item)
+	name, plans, err := tx.copyPlans(m, item, targets)
 	if err != nil {
 		return CopyToResult{}, err
 	}
 	text := "Copied " + string(item.Kind) + " " + name + " to " + labels(targets)
 	tx.named(text)
-	var ops []Op
-	if item.Kind == inventory.KindSkill {
-		tree, err := listSkillFolder(fsx.RealPath(item.Path))
-		if err != nil {
-			return CopyToResult{}, err
-		}
-		ops, err = tx.createAll(targets, func(cli usage.CLI) (createPlan, error) {
-			dir := filepath.Join(tx.cliRoots(cli).Skills, name)
-			if err := need(!pathExists(dir), label(cli)+" already has a skill named "+name+".", coreerr.StatusConflict); err != nil {
-				return createPlan{}, err
-			}
-			return createPlan{path: dir, write: func() (bool, error) { return tree.copyTo(dir) }}, nil
-		})
-		if err != nil {
-			return CopyToResult{}, err
-		}
-	} else {
-		description, instructions, err := agentSource(item)
-		if err != nil {
-			return CopyToResult{}, err
-		}
-		ops, err = tx.createAll(targets, func(cli usage.CLI) (createPlan, error) {
-			return tx.agentPlan(cli, name, description, instructions, true)
-		})
-		if err != nil {
-			return CopyToResult{}, err
-		}
+	ops, err := tx.create(plans)
+	if err != nil {
+		return CopyToResult{}, err
 	}
 	entry, err := tx.RecordMutation(text, ops)
 	if err != nil {
 		return CopyToResult{}, err
 	}
 	return CopyToResult{Entry: entry.Ref(), AlsoReaders: tx.alsoReaders(m, item.Kind, targets)}, nil
+}
+
+// requireCopyable refuses (403) an item of a project or a plugin.
+func requireCopyable(item inventory.Item) error {
+	if item.Scope == inventory.ScopeProject {
+		return requireRemovable(false, item.Scope)
+	}
+	if !item.Removable {
+		return fail("This one belongs to a plugin, so Winch does not copy it. Install the plugin in the other CLI instead.", coreerr.StatusForbidden)
+	}
+	return nil
+}
+
+// copyPlans is what a copy of item into each target creates, and the name it gets. Every check is here; nothing is written.
+func (tx *Tx) copyPlans(m inventory.Members, item inventory.Item, targets []usage.CLI) (string, []createPlan, error) {
+	row := m.Row(item)
+	bare := hashes.Bare(item.Name)
+	for _, target := range targets {
+		if len(readBy(m, row, string(target))) > 0 {
+			return "", nil, fail(label(target)+" already has "+bare+", so nothing was copied.", coreerr.StatusConflict)
+		}
+		// The target CLI's own folder must exist: a copy never makes the folder of a CLI that is not installed.
+		if info, err := os.Stat(tx.cliRoots(target).Root); err != nil || !info.IsDir() {
+			return "", nil, fail(label(target)+" is not installed on this Mac, so nothing was copied.", coreerr.StatusConflict)
+		}
+	}
+	name, err := copyName(item)
+	if err != nil {
+		return "", nil, err
+	}
+	var plan func(cli usage.CLI) (createPlan, error)
+	if item.Kind == inventory.KindSkill {
+		tree, err := listSkillFolder(fsx.RealPath(item.Path))
+		if err != nil {
+			return "", nil, err
+		}
+		plan = func(cli usage.CLI) (createPlan, error) {
+			dir := filepath.Join(tx.cliRoots(cli).Skills, name)
+			if err := need(!pathExists(dir), label(cli)+" already has a skill named "+name+".", coreerr.StatusConflict); err != nil {
+				return createPlan{}, err
+			}
+			return createPlan{path: dir, write: func() (bool, error) { return tree.copyTo(dir) }}, nil
+		}
+	} else {
+		description, instructions, err := agentSource(item)
+		if err != nil {
+			return "", nil, err
+		}
+		plan = func(cli usage.CLI) (createPlan, error) {
+			return tx.agentPlan(cli, name, description, instructions, true)
+		}
+	}
+	plans, err := planAll(targets, plan)
+	return name, plans, err
 }
 
 // copyName is the file name a copy gets: a skill is named after its folder, not the display name in SKILL.md ("PDF

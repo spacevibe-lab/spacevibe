@@ -16,7 +16,7 @@ import (
 // Batch removal (RB-E4, spec RD-R4 and RD-A6): the selection of Skills, Subagents and Hooks, mixed, removed in one
 // journal entry, so one Undo restores all of it. Each id is one member (an item or a hook of one CLI), as the list
 // sends it; the call is all or nothing: every refusal comes before the first change, and a step that fails puts back
-// the steps already written (afterRollback, as createAll and addHook do).
+// the steps already written (AfterRollback, as createAll and addHook do).
 
 // RemoveManyResult is the result of loadout.removeMany: Lost are the CLIs that lost at least one item or hook, in
 // registry order. Never null.
@@ -27,19 +27,41 @@ type RemoveManyResult struct {
 
 // RemoveMany removes every member in ids (Go API of loadout.removeMany).
 func RemoveMany(r roots.Roots, ids []string) (RemoveManyResult, error) {
-	return removeMany(context.Background(), r, ids, false)
+	return removeMany(context.Background(), r, ids, false, nil)
 }
 
-func removeMany(ctx context.Context, r roots.Roots, ids []string, dead bool) (RemoveManyResult, error) {
-	return lockedContext(ctx, r, func(tx *Tx) (RemoveManyResult, error) { return tx.removeMany(ids, dead) })
+func removeMany(ctx context.Context, r roots.Roots, ids []string, dead bool, expect []ItemExpect) (RemoveManyResult, error) {
+	return lockedContext(ctx, r, func(tx *Tx) (RemoveManyResult, error) { return tx.removeMany(ids, dead, expect) })
+}
+
+// ItemExpect is what the person was shown about one item of a batch removal: ID is any of its members, Name its name and
+// StillHave the CLIs that keep it. What goes with it is in the call's ids already.
+type ItemExpect struct {
+	ID        string   `json:"id"`
+	Name      string   `json:"name"`
+	StillHave []string `json:"stillHave"`
+}
+
+// requireExpected refuses (409) when an item is another one by now, or would be left with other CLIs than the person was shown.
+func requireExpected(m inventory.Members, gone map[string]bool, expect []ItemExpect) error {
+	for _, e := range expect {
+		item, err := findMember(m, e.ID)
+		if err != nil {
+			return err
+		}
+		if _, kept := lostAndKept(m, m.Row(item), gone); item.Name != e.Name || !sameSet(e.StillHave, kept) {
+			return fail(e.Name+" changed since the list was read, so nothing was removed. Look at it again first.", coreerr.StatusConflict)
+		}
+	}
+	return nil
 }
 
 // removeMany refuses, before anything changes, what the single paths refuse: an id that is gone (404), a plugin or
 // project member (403), a hook that changed (409, inside the one edit of its file). And one rule of its own: a member
 // whose file another member also reaches (a link to it, or the same folder under another spelling) goes only when that
 // member is in ids too (409, naming every reader), so nothing is left dangling that the caller did not pick. With dead,
-// every id has to be a hook whose scripts are still missing (409): the person was told so.
-func (tx *Tx) removeMany(ids []string, dead bool) (RemoveManyResult, error) {
+// every id has to be a hook whose scripts are still missing (409): the person was told so. expect is what was shown.
+func (tx *Tx) removeMany(ids []string, dead bool, expect []ItemExpect) (RemoveManyResult, error) {
 	if err := tx.PrepareMutation(); err != nil {
 		return RemoveManyResult{}, err
 	}
@@ -92,6 +114,9 @@ func (tx *Tx) removeMany(ids []string, dead bool) (RemoveManyResult, error) {
 	if err := requireNoFolderOn(m, items); err != nil {
 		return RemoveManyResult{}, err
 	}
+	if err := requireExpected(m, picked, expect); err != nil {
+		return RemoveManyResult{}, err
+	}
 	lost := lostByMany(m, items, hooks, picked)
 	text := manyLabel(items, hooks, lost)
 	tx.named(text)
@@ -101,7 +126,7 @@ func (tx *Tx) removeMany(ids []string, dead bool) (RemoveManyResult, error) {
 	}
 	hookOps, err := tx.removeHooks(hooks)
 	if err != nil {
-		return RemoveManyResult{}, tx.afterRollback(ops, err)
+		return RemoveManyResult{}, tx.AfterRollback(ops, err)
 	}
 	ops = append(ops, hookOps...)
 
@@ -148,7 +173,7 @@ func (tx *Tx) removeHooks(hooks []inventory.Hook) ([]Op, error) {
 			err = changed()
 		}
 		if err != nil {
-			return nil, tx.afterRollback(ops, err)
+			return nil, tx.AfterRollback(ops, err)
 		}
 		ops = append(ops, as(*edit)...)
 	}
@@ -190,28 +215,54 @@ func lostByMany(m inventory.Members, items []inventory.Item, hooks []inventory.H
 // manyLabel is the journal label: the single-path label for one item or one hook, otherwise the counts by kind (rows,
 // not members: a skill removed from two CLIs is one skill) and the CLIs that lost something.
 func manyLabel(items []inventory.Item, hooks []inventory.Hook, lost []string) string {
-	count := map[inventory.Kind]map[string]bool{inventory.KindSkill: {}, inventory.KindAgent: {}, inventory.KindHook: {}}
-	for _, item := range items {
-		count[item.Kind][item.Key()] = true
-	}
-	for _, hook := range hooks {
-		count[inventory.KindHook][hook.Key()+"|"+deref(hook.Matcher)] = true
-	}
-	total := len(count[inventory.KindSkill]) + len(count[inventory.KindAgent]) + len(count[inventory.KindHook])
 	// No CLI lost anything when every member removed was a second copy: the label says a copy went.
 	from, single := "", "Removed a copy of "
 	if len(lost) > 0 {
 		from, single = " from "+idLabels(lost), "Removed "
 	}
+	total := countRows(items, hooks)
 	if total == 1 && len(items) > 0 {
 		return single + string(items[0].Kind) + " " + hashes.Bare(items[0].Name) + from
 	}
 	if total == 1 {
 		return single + hooks[0].Event + " hook" + from
 	}
+	return "Removed " + countLabel(items, hooks) + from
+}
+
+// rowCounts are the picked rows by kind.
+func rowCounts(items []inventory.Item, hooks []inventory.Hook) map[inventory.Kind]int {
+	seen := map[string]bool{}
+	count := map[inventory.Kind]int{}
+	add := func(kind inventory.Kind, key string) {
+		if at := string(kind) + "|" + key; !seen[at] {
+			seen[at] = true
+			count[kind]++
+		}
+	}
+	for _, item := range items {
+		add(item.Kind, item.Key())
+	}
+	for _, hook := range hooks {
+		add(inventory.KindHook, hook.Key()+"|"+deref(hook.Matcher))
+	}
+	return count
+}
+
+func countRows(items []inventory.Item, hooks []inventory.Hook) int {
+	total := 0
+	for _, n := range rowCounts(items, hooks) {
+		total += n
+	}
+	return total
+}
+
+// countLabel is "2 skills, 1 agent and 3 hooks".
+func countLabel(items []inventory.Item, hooks []inventory.Hook) string {
+	count := rowCounts(items, hooks)
 	var parts []string
 	for _, kind := range []inventory.Kind{inventory.KindSkill, inventory.KindAgent, inventory.KindHook} {
-		if n := len(count[kind]); n > 0 {
+		if n := count[kind]; n > 0 {
 			noun := string(kind)
 			if n > 1 {
 				noun += "s"
@@ -219,9 +270,8 @@ func manyLabel(items []inventory.Item, hooks []inventory.Hook, lost []string) st
 			parts = append(parts, itoa(n)+" "+noun)
 		}
 	}
-	text := parts[0]
 	if len(parts) > 1 {
-		text = strings.Join(parts[:len(parts)-1], ", ") + " and " + parts[len(parts)-1]
+		return strings.Join(parts[:len(parts)-1], ", ") + " and " + parts[len(parts)-1]
 	}
-	return "Removed " + text + from
+	return strings.Join(parts, "")
 }

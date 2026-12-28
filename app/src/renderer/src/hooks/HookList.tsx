@@ -2,9 +2,10 @@ import { memo, useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { ChevronRight, ClipboardCheck, EyeOff, FileX, Power, Trash2, TriangleAlert } from 'lucide-react'
 import { cn } from 'cn'
 import { AgentMark } from '@/components/agent-mark'
-import { AgentCell, COLUMN, compact, GROUP_TITLE, LastUsedCell, LITERAL, ReadOnlyLock, ROW, ROW_ACTIONS, RowAction, Short } from '../equipment/cells'
+import { AgentCell, COLUMN, compact, GROUP_TITLE, LastUsedCell, LITERAL, pickRow, ReadOnlyLock, ROW, ROW_ACTIONS, RowAction, Short } from '../equipment/cells'
 import { holds } from '../equipment/item-rows'
 import { readOnlyText } from '../equipment/PanelFrame'
+import { AllTick, RowTick, type Selection } from '../equipment/selection'
 import { SourceIcon } from '../equipment/SourceIcon'
 import { useSteady } from '../equipment/use-steady'
 import { canRemoveHook, CONFIG_READ_ONLY, countedCell, eventText, hookSource, lastRun, offSlots, oneLine, weekErrors, weekRuns, whyOff, type HookRow, type HookSlot } from './hook-rows'
@@ -53,8 +54,9 @@ function ProblemsCell({ row, short }: { row: HookRow; short: (text: string) => s
 }
 
 // What stands in a row; memoized as on Skills (`ItemCells`), so every prop has to stay the same between draws.
-const HookCells = memo(function HookCells({ row, now, busy, short, onToggle, onRemove }: {
+const HookCells = memo(function HookCells({ row, picking, now, busy, short, onToggle, onRemove }: {
   row: HookRow
+  picking: boolean
   now: Date
   busy: boolean
   short: (text: string) => string
@@ -80,24 +82,27 @@ const HookCells = memo(function HookCells({ row, now, busy, short, onToggle, onR
           <span className={cn(LITERAL, 'truncate')} title={command}>{[from, command !== row.name && command].filter(Boolean).join(' · ') || 'Global'}</span>
         </span>
       </span>
-      <span className={cn(RUNS, 'flex items-center gap-2')}>
+      <span className={cn(RUNS, 'flex items-center gap-2', picking && 'pointer-events-none')}>
         {shownSlots(row).map((slot, i) => (
           <AgentCell key={slot.agent.id} slot={slot} stateText={slot.look && (slot.look === 'off' ? 'Turned off' : 'Waiting for your review')} column={i === 0 ? 'w-18 shrink-0' : 'shrink-0'} bare={i > 0} count={slot.cell.state === 'counted' ? slot.cell.runs : null} item={row.name} busy={busy} onToggle={(s) => onToggle(row, s)} />
         ))}
       </span>
       <ProblemsCell row={row} short={short} />
       <LastUsedCell used={lastRun(row, now)} verb="ran" now={now} />
-      <span className={cn(ACTIONS, ROW_ACTIONS)}>
-        {canRemoveHook(row) && <RowAction label={`Remove ${row.name}…`} hint="Remove…" icon={<Trash2 />} busy={busy} onClick={() => onRemove(row)} />}
-        <ChevronRight className="size-3.5" strokeWidth={1.75} aria-hidden />
-      </span>
+      {picking ? <span className={ACTIONS} /> : (
+        <span className={cn(ACTIONS, ROW_ACTIONS)}>
+          {canRemoveHook(row) && <RowAction label={`Remove ${row.name}…`} hint="Remove…" icon={<Trash2 />} busy={busy} onClick={() => onRemove(row)} />}
+          <ChevronRight className="size-3.5" strokeWidth={1.75} aria-hidden />
+        </span>
+      )}
     </>
   )
 })
 
-export function HookList({ rows, selected, now, busy, short, onSelect, onToggle, onRemove }: {
+export function HookList({ rows, selected, selection, now, busy, short, onSelect, onToggle, onRemove }: {
   rows: HookRow[] // in event order
   selected: string | null
+  selection: Selection<HookRow>
   now: Date
   busy: boolean
   short: (text: string) => string
@@ -111,7 +116,8 @@ export function HookList({ rows, selected, now, busy, short, onSelect, onToggle,
   const at = rows.findIndex((r) => r.key === selected)
   // Where the keyboard is: the selected row, else the one selected last, else the first.
   const [lastSelected, setLastSelected] = useState(selected)
-  const cursor = at >= 0 ? at : Math.max(rows.findIndex((r) => r.key === lastSelected), 0)
+  const picking = selection.on
+  const cursor = picking ? rows.findIndex((r) => r.key === selection.cursor) : at >= 0 ? at : Math.max(rows.findIndex((r) => r.key === lastSelected), 0)
 
   useEffect(() => {
     if (selected) setLastSelected(selected)
@@ -129,6 +135,7 @@ export function HookList({ rows, selected, now, busy, short, onSelect, onToggle,
   return (
     <div className="@container/list">
       <div className="flex h-9 items-center gap-4 border-b px-3 text-xs text-muted-foreground">
+        {picking && <AllTick selection={selection} noun="hook" />}
         <span className="min-w-0 flex-1">Hook</span>
         <span className={RUNS}>Runs</span>
         <span className={PROBLEMS}>
@@ -141,10 +148,11 @@ export function HookList({ rows, selected, now, busy, short, onSelect, onToggle,
         ref={listRef}
         role="listbox"
         aria-label="Hooks"
+        aria-multiselectable={picking || undefined}
         tabIndex={0}
         aria-activedescendant={`row-${cursor}`}
         className="group/listbox flex flex-col gap-6 rounded-xl pt-4 outline-none"
-        onKeyDown={onKeyDown}
+        onKeyDown={picking ? selection.onKeyDown : onKeyDown}
       >
         {[...Map.groupBy(rows, (r) => r.event)].map(([event, own]) => (
           <div key={event} role="group" aria-labelledby={`event-${event}`}>
@@ -160,13 +168,16 @@ export function HookList({ rows, selected, now, busy, short, onSelect, onToggle,
                   key={row.key}
                   id={`row-${i}`}
                   role="option"
-                  aria-selected={i === at}
+                  aria-selected={picking ? selection.has(row) : i === at}
+                  aria-disabled={(picking && !selection.can(row)) || undefined}
                   data-name={row.name}
-                  className={cn(ROW, i === cursor && 'group-focus-visible/listbox:ring-2 group-focus-visible/listbox:ring-ring')}
+                  data-row={row.key}
+                  className={picking ? pickRow(i === cursor) : cn(ROW, i === cursor && 'group-focus-visible/listbox:ring-2 group-focus-visible/listbox:ring-ring')}
                   // Opening the panel can move the list, so the second click of a double click may land on another row.
-                  onClick={(e) => e.detail < 2 && onSelect(row.key)}
+                  onClick={(e) => (picking ? selection.onClick(row, e) : e.detail < 2 && onSelect(row.key))}
                 >
-                  <HookCells row={row} now={now} busy={busy} short={short} onToggle={toggle} onRemove={remove} />
+                  {picking && <RowTick selection={selection} row={row} />}
+                  <HookCells row={row} picking={picking} now={now} busy={busy} short={short} onToggle={toggle} onRemove={remove} />
                 </div>
               )
             })}

@@ -12,7 +12,7 @@ import (
 )
 
 // perCLIWriteCases are the contract cases of the per-CLI and batch writes (RB-E3, RB-E4): loadout.copyTo,
-// loadout.removeFrom, loadout.removeMany and rules.removeMany, each refused first, then written and undone byte for byte.
+// loadout.copyMany, loadout.removeFrom, loadout.removeMany, rules.removeMany and rules.changeMany, each refused first, then written and undone byte for byte.
 func perCLIWriteCases(t *testing.T) {
 	type entryResult struct {
 		Entry struct {
@@ -164,6 +164,85 @@ func perCLIWriteCases(t *testing.T) {
 		decodeInto(t, c.ok(c.call("8", "journal.undo", `{"id":"`+removed.Entry.ID+`"}`)), &struct{ Label string }{})
 		c.finish("loadout_removeMany_then_undo")
 		wantHomeTree(t, before, homeTree(t, home))
+	})
+
+	t.Run("loadout_copyMany_then_undo", func(t *testing.T) {
+		home := copiedHome(t)
+		for _, name := range []string{"sv-one", "sv-two"} {
+			writeFile(t, filepath.Join(home, ".agents/skills", name, "SKILL.md"), "---\nname: "+name+"\ndescription: Synthetic shared skill\n---\n")
+		}
+		before := homeTree(t, home)
+		c := startOn(t, shippedBin, home)
+		c.initialize()
+		project, _ := ids(c, "100")
+		for _, refusal := range []struct {
+			id, params string
+			status     int
+		}{
+			{"1", `{"ids":[],"to":"claude"}`, 400},
+			{"2", `{"ids":["codex:skill:agents:sv-one"],"to":"gemini"}`, 400},
+			{"3", `{"ids":["codex:skill:agents:sv-one","` + project + `"],"to":"claude"}`, 403},
+			{"4", `{"ids":["codex:skill:agents:sv-one","codex:skill:agents:no-such"],"to":"claude"}`, 404},
+			{"5", `{"ids":["codex:skill:agents:sv-one","claude:skill:local:tdd"],"to":"claude"}`, 409},
+		} {
+			if got := c.status(c.call(refusal.id, "loadout.copyMany", refusal.params)); got != refusal.status {
+				t.Errorf("call %s: status %d, want %d", refusal.id, got, refusal.status)
+			}
+		}
+		wantHomeTree(t, before, homeTree(t, home))
+		var copied entryResult
+		decodeInto(t, c.ok(c.call("6", "loadout.copyMany", `{"ids":["codex:skill:agents:sv-one","codex:skill:agents:sv-two"],"to":"claude"}`)), &copied)
+		c.norm.mask(copied.Entry.ID, "$ENTRY_ID")
+		if copied.Entry.Label != "Copied 2 skills to Claude Code" || copied.Entry.Count != 2 || copied.AlsoReaders == nil {
+			t.Fatalf("copy %+v", copied)
+		}
+		decodeInto(t, c.ok(c.call("7", "journal.undo", `{"id":"`+copied.Entry.ID+`"}`)), &struct{ Label string }{})
+		c.finish("loadout_copyMany_then_undo")
+		wantHomeTree(t, before, homeTree(t, home))
+	})
+
+	t.Run("rules_changeMany_then_undo", func(t *testing.T) {
+		home := copiedHome(t)
+		c := startOn(t, shippedBin, home)
+		c.initialize()
+		file := filepath.Join(home, ".claude", "settings.json")
+		for i, rule := range []string{"Bash(sv-one)", "Bash(sv-two:*)"} {
+			var added struct{ Entry struct{ ID string } }
+			decodeInto(t, c.ok(c.call(itoaID(1+i), "rules.add", `{"scope":"global","dir":null,"verdict":"allow","rule":"`+rule+`"}`)), &added)
+			c.norm.mask(added.Entry.ID, "$SETUP_ID_"+itoaID(1+i))
+		}
+		afterSetup, err := os.ReadFile(file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		files := func(from string) string {
+			return `"files":[{"scope":"global","dir":null,"rules":[{"rule":"Bash(sv-one)","from":"allow"},{"rule":"Bash(sv-two:*)","from":"` + from + `"}]}]}`
+		}
+		for _, refusal := range []struct {
+			id, params string
+			status     int
+		}{
+			{"3", `{"to":"ask","files":[]}`, 400},
+			{"4", `{"to":"allow",` + files("allow"), 400},
+			{"5", `{"to":"ask",` + files("deny"), 409},
+		} {
+			if got := c.status(c.call(refusal.id, "rules.changeMany", refusal.params)); got != refusal.status {
+				t.Errorf("call %s: status %d, want %d", refusal.id, got, refusal.status)
+			}
+		}
+		for i, step := range []struct{ to, label string }{{`"ask"`, "Changed 2 rules to ask (global)"}, {"null", "Removed 2 rules (global)"}} {
+			var done entryResult
+			decodeInto(t, c.ok(c.call(itoaID(6+2*i), "rules.changeMany", `{"to":`+step.to+`,`+files("allow"))), &done)
+			c.norm.mask(done.Entry.ID, "$ENTRY_ID_"+itoaID(1+i))
+			if done.Entry.Label != step.label || done.Entry.Count != 1 {
+				t.Fatalf("entry %+v", done.Entry)
+			}
+			decodeInto(t, c.ok(c.call(itoaID(7+2*i), "journal.undo", `{"id":"`+done.Entry.ID+`"}`)), &struct{ Label string }{})
+			if now, _ := os.ReadFile(file); !bytes.Equal(now, afterSetup) {
+				t.Fatal("Undo did not put the settings file back byte for byte")
+			}
+		}
+		c.finish("rules_changeMany_then_undo")
 	})
 
 	t.Run("rules_removeMany_then_undo", func(t *testing.T) {

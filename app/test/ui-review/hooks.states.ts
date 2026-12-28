@@ -49,6 +49,8 @@ function notAsItLooks(home: FixtureHome) {
   })
 }
 
+const guide = (page: Page) => page.getByRole('button', { name: 'How It Works' }).click()
+
 export const hooksStates: PageStates = {
   label: 'Hooks',
   ready: async (page) => {
@@ -57,6 +59,8 @@ export const hooksStates: PageStates = {
   },
   moving: (page) => [page.getByText(/^Runs from Claude Code logs since/), page.getByText(/^Runs since/), page.getByRole('img', { name: /^Runs per day/ })],
   states: [
+    { name: 'guide', about: 'How It Works open', go: guide },
+    { name: 'guide-small', about: 'the same over the list in the smallest window', size: [960, 600], go: guide },
     { name: 'list', about: 'the list, nothing selected', mock: 'hooks-b-closed.html', home: addMockHooks },
     { name: 'panel', about: 'a hook with errors selected, its panel open', mock: 'hooks-b.html', home: addMockHooks, go: select('block-env-edit.sh') },
     { name: 'missing', about: 'the Script missing filter', mock: 'hooks-b-dead.html', home: addMockHooks, go: missing },
@@ -98,7 +102,7 @@ export const hooksStates: PageStates = {
       about: 'keyboard focus on the list, no row selected yet',
       home: addMockHooks,
       go: async (page) => {
-        await page.getByRole('button', { name: 'Event', exact: true }).focus()
+        await page.getByRole('button', { name: 'Select', exact: true }).focus()
         await page.keyboard.press('Tab')
         await expect(page.getByRole('listbox', { name: 'Hooks' })).toBeFocused()
       },
@@ -172,6 +176,14 @@ export const hooksStates: PageStates = {
         await select('notify-done.sh')(page)
         await row(page, 'notify-done.sh').getByRole('button', { name: 'Remove notify-done.sh from Codex' }).click()
         await expect(page.locator('[data-sonner-toast]')).toBeVisible()
+      },
+    },
+    {
+      name: 'picked',
+      about: 'every hook that can change ticked, read-only ones left out',
+      go: async (page) => {
+        await page.getByRole('button', { name: 'Select', exact: true }).click()
+        await page.getByRole('checkbox', { name: 'Select every hook shown' }).click()
       },
     },
     {

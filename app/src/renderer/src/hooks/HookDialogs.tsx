@@ -12,8 +12,9 @@ import {
 } from '@/components/ui/alert-dialog'
 import { Checkbox } from '@/components/ui/checkbox'
 import { LITERAL } from '../equipment/cells'
+import { StaysList } from '../equipment/RemoveManyDialog'
 import { UNDO_TEXT } from '../loadout'
-import { oneLine, removalsByFile, runsText, stoppedText, whenText, type HookRow, type HookSlot, type Removal } from './hook-rows'
+import { CONFIG_READ_ONLY, oneLine, removalsByFile, runsText, stoppedText, whenText, type HookRow, type HookSlot, type Removal } from './hook-rows'
 
 const list = new Intl.ListFormat('en', { type: 'conjunction' })
 
@@ -65,7 +66,7 @@ function RemovalList({ going, short }: { going: Removal[]; short: (path: string)
   )
 }
 
-function Confirm({ title, text, going, short, ready, busy, onClose, onRemove, children }: {
+function Confirm({ title, text, going, short, ready, busy, onClose, onRemove, children, stays = [] }: {
   title: string
   text: string
   going: Removal[]
@@ -75,6 +76,7 @@ function Confirm({ title, text, going, short, ready, busy, onClose, onRemove, ch
   onClose: () => void
   onRemove: () => void
   children?: ReactNode
+  stays?: { row: HookRow; why: string }[]
 }) {
   const stopped = stoppedText(going)
   return (
@@ -94,6 +96,7 @@ function Confirm({ title, text, going, short, ready, busy, onClose, onRemove, ch
         </AlertDialogHeader>
         {children}
         {going.length > 0 && <RemovalList going={going} short={short} />}
+        <StaysList stays={stays} />
         <AlertDialogFooter>
           <AlertDialogCancel size="lg">Cancel</AlertDialogCancel>
           <AlertDialogAction size="lg" disabled={busy || !ready} onClick={onRemove}>
@@ -150,6 +153,78 @@ export function RemoveHookDialog({ row, asked, busy, short, onClose, onRemove }:
               {agent.name}
             </label>
           ))}
+        </div>
+      )}
+    </Confirm>
+  )
+}
+
+// Why a picked hook stays when these agents lose the others.
+function whyStays(row: HookRow, agents: HookSlot['agent'][]): string {
+  if (row.readOnly === 'plugin' || row.readOnly === 'project') return `Read-only: it belongs to a ${row.readOnly}`
+  const own = row.slots.filter((s) => agents.some((a) => a.id === s.agent.id))
+  if (own.some((s) => s.state === 'has')) return CONFIG_READ_ONLY
+  const unread = own.filter((s) => s.state === 'unknown').map((s) => s.agent.name)
+  if (unread.length > 0) return `Some files of ${list.format(unread)} could not be read`
+  return `Not in ${list.format(new Set(agents.map((a) => a.name)))}`
+}
+
+// Asks which agents lose the picked hooks, as RemoveHookDialog does for one.
+export function RemoveHooksDialog({ rows, busy, short, onClose, onRemove }: {
+  rows: HookRow[]
+  busy: boolean
+  short: (path: string) => string
+  onClose: () => void
+  onRemove: (rows: HookRow[], agentIds: string[]) => void
+}) {
+  const removable = rows.flatMap((row) => row.slots.filter((s) => s.removable).map((slot) => ({ row, slot })))
+  const choices = [...Map.groupBy(removable, ({ slot }) => slot.agent.id).values()]
+  const [ticked, setTicked] = useState<string[]>(() => (choices.length === 1 ? [choices[0][0].slot.agent.id] : []))
+  const going = removable.filter(({ slot }) => ticked.includes(slot.agent.id))
+  const gone = [...new Set(going.map(({ row }) => row))]
+  const ids = [...new Set(going.map(({ slot }) => slot.agent.id))]
+  const kept = gone.flatMap((row) => row.slots.find((s) => s.keeps) ?? [])
+  const it = gone.length === 1 ? 'it' : 'them'
+  const some = (n: number) => (n === gone.length ? it : `${n} of them`)
+  const those = (own: HookSlot[]) => some(gone.filter((r) => r.slots.some((s) => own.includes(s))).length)
+  const stays = going.length > 0 ? rows.filter((r) => !gone.includes(r)).map((row) => ({ row, why: whyStays(row, going.map(({ slot }) => slot.agent)) })) : []
+  const count = going.length > 0 ? gone.length : new Set(removable.map(({ row }) => row)).size
+  return (
+    <Confirm
+      title={`Remove ${count} ${count === 1 ? 'hook' : 'hooks'}?`}
+      text={
+        going.length === 0
+          ? `Choose where to remove them from. ${UNDO_TEXT}.`
+          : sentences(
+              stopsText(going.map(({ slot }) => slot), (own) => `will no longer run ${those(own)}`, those),
+              kept.length > 0 && keepsText(kept[0], some(kept.length), short),
+              offText(going.map(({ slot }) => slot), it),
+              'No script is deleted.',
+              `${UNDO_TEXT}.`,
+            )
+      }
+      going={going}
+      stays={stays}
+      short={short}
+      ready={going.length > 0}
+      busy={busy}
+      onClose={onClose}
+      onRemove={() => onRemove(gone, ids)}
+    >
+      {choices.length > 1 && (
+        <div className="flex flex-col gap-2">
+          {choices.map((own) => {
+            const { agent } = own[0].slot
+            // An agent that reads one of the same files loses that hook too, so the two are ticked together.
+            const both = [agent.id, ...own.flatMap(({ slot }) => slot.sameFile)]
+            return (
+              <label key={agent.id} className="flex items-center gap-2">
+                <Checkbox checked={ids.includes(agent.id)} onCheckedChange={(on) => setTicked(on ? [...ids, ...both] : ids.filter((id) => !both.includes(id)))} />
+                {agent.name}
+                <span className="text-muted-foreground tabular-nums">has {rows.filter((r) => r.slots.some((s) => s.agent.id === agent.id && s.state === 'has')).length}</span>
+              </label>
+            )
+          })}
         </div>
       )}
     </Confirm>

@@ -7,7 +7,7 @@
 
 @custom-variant dark (&:is(.dark *));
 /* A window too short for the sidebar's pages at their full height: they draw closer, so that none is hidden (min 600). */
-@custom-variant short (@media (max-height: 740px));
+@custom-variant short (@media (max-height: 780px));
 
 @font-face {
   font-family: "Inter";
