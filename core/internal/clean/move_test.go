@@ -131,7 +131,7 @@ func TestMoveLogsKeepsMemoryAndSQLite(t *testing.T) {
 		t.Errorf("logs left after the move: %+v", left.CLIs)
 	}
 	items := h.trashItems()
-	if len(items) != 1 || !strings.HasPrefix(items[0], "Winch Clean ") || res.Trash == nil || *res.Trash != filepath.Join(h.r.Trash, items[0]) {
+	if len(items) != 1 || !strings.HasPrefix(items[0], "SpaceVibe Clean ") || res.Trash == nil || *res.Trash != filepath.Join(h.r.Trash, items[0]) {
 		t.Fatalf("trash %v, result %v", items, res.Trash)
 	}
 	if _, err := os.Lstat(filepath.Join(*res.Trash, "claude/projects/-work-spacevibe-api/session-010.jsonl")); err != nil {
@@ -157,6 +157,35 @@ func TestMoveLogsKeepsMemoryAndSQLite(t *testing.T) {
 		if len(entries) > 1 {
 			t.Errorf("more than the entry's list left: %v", entries)
 		}
+	}
+}
+
+// A move made while the app was called Winch is in the Trash as "Winch Clean <date>"; Undo still brings it back.
+func TestUndoOfAMoveMadeUnderTheFormerName(t *testing.T) {
+	h := newHome(t)
+	const rel = ".claude/projects/p/a.jsonl"
+	h.write(rel, claudeLog("x"), 100)
+	res := h.move(MoveParams{Logs: []LogPick{{CLI: "claude", OlderThanDays: 90}}})
+	old := filepath.Join(h.r.Trash, strings.Replace(filepath.Base(*res.Trash), "SpaceVibe Clean ", "Winch Clean ", 1))
+	if err := os.Rename(*res.Trash, old); err != nil {
+		t.Fatal(err)
+	}
+	journal := filepath.Join(h.r.Data, "journal.json")
+	raw, err := os.ReadFile(journal)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(raw), *res.Trash) {
+		t.Fatal("the journal does not name the Trash folder; the test proves nothing")
+	}
+	if err := os.WriteFile(journal, []byte(strings.ReplaceAll(string(raw), *res.Trash, old)), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := h.undo(res.Entry.ID); err != nil {
+		t.Fatal(err)
+	}
+	if !h.exists(rel) {
+		t.Error("the log is not back in its folder")
 	}
 }
 

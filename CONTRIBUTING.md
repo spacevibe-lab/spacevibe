@@ -1,10 +1,10 @@
 # Contributing
 
-Thanks for helping with Winch. The code is [GPL-3.0-only](LICENSE); the Winch name and icon
+Thanks for helping with SpaceVibe. The code is [GPL-3.0-only](LICENSE); the SpaceVibe name and icon
 are covered by the [trademark policy](TRADEMARK.md). By opening a pull request you agree that your
 contribution is licensed under the same terms.
 
-Winch is pre-release and built by one maintainer. Before a large change, open an issue or a
+SpaceVibe is pre-release and built by one maintainer. Before a large change, open an issue or a
 discussion first: the interface follows recorded decisions ([docs map](docs/README.md)), and a pull
 request that goes against one cannot be merged however good the code is.
 

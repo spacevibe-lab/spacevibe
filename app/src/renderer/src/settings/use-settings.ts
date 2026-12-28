@@ -15,7 +15,7 @@ export interface SettingsState {
 }
 
 const NONE = { value: null, error: null }
-const messageOf = (failure: unknown) => (failure as Partial<CoreFailure>)?.message ?? 'Winch could not reach its core.'
+const messageOf = (failure: unknown) => (failure as Partial<CoreFailure>)?.message ?? 'SpaceVibe could not reach its core.'
 
 export function useSettings(writing: boolean): SettingsState {
   const [changes, setChanges] = useState<SettingsState['changes']>(NONE)

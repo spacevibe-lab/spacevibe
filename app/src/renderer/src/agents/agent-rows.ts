@@ -26,7 +26,7 @@ const known = (count: number, unread: boolean): Figure =>
 
 const PLACES: Record<FoundAgent['state'], Place> = { program: 'here', folderOnly: 'folder', commandOnly: 'command', absent: 'absent' }
 
-// The agents Winch is built for (MC4) whose files the core does not read yet.
+// The agents SpaceVibe is built for (MC4) whose files the core does not read yet.
 export const notRead = (found: FoundAgent[], registry: RegistryAgent[]) =>
   found.filter((f) => !registry.some((agent) => agent.id === f.id)).map((f) => ({ id: f.id, name: f.name, path: f.program ?? f.folder ?? null, place: PLACES[f.state] }))
 

@@ -8,7 +8,6 @@ import { Shot } from "@/components/shot";
 import { SpacevibeLogo, SpacevibeMark } from "@/components/spacevibe-logo";
 import { Theme } from "@/components/theme";
 import { Tour } from "@/components/tour";
-import { WinchMark } from "@/components/winch-mark";
 
 const icon = { size: 17, strokeWidth: 1.75, "aria-hidden": true } as const;
 
@@ -31,7 +30,7 @@ export default function LandingPage() {
     <>
       <header className="bar">
         <div className="wrap">
-          <a className="brand" href="#main" translate="no"><SpacevibeLogo /><SpacevibeMark /><span>Winch</span></a>
+          <a className="brand" href="#main" translate="no"><SpacevibeLogo /><SpacevibeMark /></a>
           <nav aria-label="On this page">
             {NAV.map((link) => <a key={link.href} href={link.href}>{link.label}</a>)}
           </nav>
@@ -48,7 +47,7 @@ export default function LandingPage() {
           <a className="pill" href={BUILD_URL}><b>Pre-release</b>Build it from source today<ArrowRight size={14} aria-hidden="true" /></a>
           <h1>Your agents’ setup, in one app</h1>
           <p className="lead">
-            Winch shows the skills, subagents, hooks, MCP servers and permission rules of Claude Code and Codex. See what
+            SpaceVibe shows the skills, subagents, hooks, MCP servers and permission rules of Claude Code and Codex. See what
             runs, what never ran and what is allowed, and change it with Undo.
           </p>
           <p className="actions">
@@ -62,7 +61,7 @@ export default function LandingPage() {
 
         <section className="wrap" aria-labelledby="add-title">
           <h2 id="add-title">Give Codex the skill you only gave Claude Code</h2>
-          <p className="lead">Winch puts both agents side by side, so what one of them lacks is at the top of the list.</p>
+          <p className="lead">SpaceVibe puts both agents side by side, so what one of them lacks is at the top of the list.</p>
           <div className="card feature">
             {/* eslint-disable-next-line @next/next/no-img-element -- the export serves the file as it is */}
             <img className="panel" src="/app/add.webp" width={SIZES.add[0]} height={SIZES.add[1]} loading="lazy" alt="The panel of the skill diagnosing-bugs: 23 sessions in Claude Code, missing in Codex, with an Add button." />
@@ -71,7 +70,7 @@ export default function LandingPage() {
               <ol>
                 <li>Open Skills. What Codex lacks is listed first.</li>
                 <li>Pick a skill to see where it is and how often it ran.</li>
-                <li>Press Add. Winch writes it where Codex looks for it.</li>
+                <li>Press Add. SpaceVibe writes it where Codex looks for it.</li>
               </ol>
               <h4>Works with</h4>
               <WorksWith />
@@ -131,7 +130,7 @@ export default function LandingPage() {
                 <div className="line dim"><code>LINEAR_API_KEY</code><span>Hidden</span></div>
               </div>
               <h3>Secrets stay hidden</h3>
-              <p>The env and header values of MCP servers are never shown, and credentials Winch recognises in a command are masked.</p>
+              <p>The env and header values of MCP servers are never shown, and credentials SpaceVibe recognises in a command are masked.</p>
             </div>
             <div className="card">
               <div className="demo" aria-hidden="true">
@@ -139,7 +138,7 @@ export default function LandingPage() {
                 <div className="line dim"><code>npx -y @upstash/context7-mcp</code><span>Shown</span></div>
               </div>
               <h3>Shown, not run</h3>
-              <p>Winch never starts a hook, a skill or an MCP server. The one command it can pass on is your own status line, if you install the limits reading.</p>
+              <p>SpaceVibe never starts a hook, a skill or an MCP server. The one command it can pass on is your own status line, if you install the limits reading.</p>
             </div>
             <div className="card">
               <div className="demo" aria-hidden="true">
@@ -147,7 +146,7 @@ export default function LandingPage() {
                 <div className="line dim"><span>Codex</span><span>Unmeasurable</span></div>
               </div>
               <h3>It says when it cannot know</h3>
-              <p>Codex does not record hook runs, so Winch says they cannot be measured. It does not call them zero.</p>
+              <p>Codex does not record hook runs, so SpaceVibe says they cannot be measured. It does not call them zero.</p>
             </div>
           </div>
         </section>
@@ -166,11 +165,11 @@ export default function LandingPage() {
         </section>
 
         <section className="wrap" aria-labelledby="compare-title">
-          <h2 id="compare-title">Already on your Mac, and what Winch adds</h2>
-          <p className="lead">Your agents write all of this down. Winch reads the files where they are and makes them readable.</p>
+          <h2 id="compare-title">Already on your Mac, and what SpaceVibe adds</h2>
+          <p className="lead">Your agents write all of this down. SpaceVibe reads the files where they are and makes them readable.</p>
           <div className="card table">
             <table>
-              <thead><tr><th scope="col">The files</th><th scope="col">What they hold</th><th scope="col">What Winch adds</th></tr></thead>
+              <thead><tr><th scope="col">The files</th><th scope="col">What they hold</th><th scope="col">What SpaceVibe adds</th></tr></thead>
               <tbody>
                 {COMPARE.map(([name, files, hold, adds]) => (
                   <tr key={name}><th scope="row">{name}</th><td>{hold}<code>{files}</code></td><td>{adds}</td></tr>
@@ -178,7 +177,7 @@ export default function LandingPage() {
               </tbody>
             </table>
             <div className="table-end">
-              <p>Editing the files by hand still works. Winch reads what is there.</p>
+              <p>Editing the files by hand still works. SpaceVibe reads what is there.</p>
               <a className="button" href={GITHUB_URL}>View on GitHub</a>
             </div>
           </div>
@@ -186,7 +185,7 @@ export default function LandingPage() {
 
         <section className="wrap" id="privacy" aria-labelledby="privacy-title">
           <h2 id="privacy-title">Private by default, with nothing to turn off</h2>
-          <p className="lead">Your session logs hold your code and your prompts. Winch reads them on your Mac and nowhere else.</p>
+          <p className="lead">Your session logs hold your code and your prompts. SpaceVibe reads them on your Mac and nowhere else.</p>
           <div className="cards three">
             <div className="card"><span className="tile"><Laptop {...icon} /></span><h3>Stays on this Mac</h3><p>The app makes no network requests. Everything it shows comes from files on your disk.</p></div>
             <div className="card"><span className="tile"><UserX {...icon} /></span><h3>No account</h3><p>Nothing to sign up for, no telemetry and no analytics.</p></div>
@@ -194,8 +193,8 @@ export default function LandingPage() {
           </div>
           <div className="card places">
             <div className="places-head">
-              <h3>Where Winch reads</h3>
-              <p>These are the main places in your home folder. Plugins, projects and caches add more, and Winch reads those too.</p>
+              <h3>Where SpaceVibe reads</h3>
+              <p>These are the main places in your home folder. Plugins, projects and caches add more, and SpaceVibe reads those too.</p>
               <ul>
                 <li><FolderOpen {...icon} /><span><b>Writes</b> skills, subagents, hooks, MCP servers and Claude Code’s rules, only when you ask. Storage moves old logs and caches to the Trash, and the limits reading you can install sets Claude Code’s status line entry.</span></li>
                 <li><CircleSlash {...icon} /><span><b>Never writes</b> CLAUDE.md, AGENTS.md or model settings.</span></li>
@@ -215,7 +214,7 @@ export default function LandingPage() {
           <p className="lead">One version with every page in it. There is no paid plan.</p>
           <div className="card offer">
             <div>
-              <div className="offer-name"><WinchMark /><div><h3>Winch</h3><p>The whole app, for every Mac you use.</p></div></div>
+              <div className="offer-name"><SpacevibeMark /><div><h3>SpaceVibe</h3><p>The whole app, for every Mac you use.</p></div></div>
               <p className="price">Free</p>
               <a className="button wide" href={GITHUB_URL}>View on GitHub</a>
               <p className="note">Pre-release: build it from source for now. <a href={RELEASES_URL}>Releases</a> is where the first download will be.</p>
@@ -252,7 +251,7 @@ export default function LandingPage() {
         </section>
 
         <section className="wrap center closing" aria-labelledby="closing-title">
-          <h2 id="closing-title">Winch for Mac</h2>
+          <h2 id="closing-title">SpaceVibe for Mac</h2>
           <p className="lead">Free · macOS 13 or later</p>
           <p className="actions"><a className="button" href={GITHUB_URL}>View on GitHub</a></p>
         </section>
@@ -261,7 +260,7 @@ export default function LandingPage() {
       <footer>
         <div className="wrap">
           <div className="foot-top">
-            <div className="foot-brand"><SpacevibeLogo /><p>Winch: your coding agents’ setup in one Mac app.</p></div>
+            <div className="foot-brand"><SpacevibeLogo /><p>SpaceVibe: your coding agents’ setup in one Mac app.</p></div>
             <nav aria-label="Page sections">{NAV.map((link) => <a key={link.href} href={link.href}>{link.label}</a>)}</nav>
           </div>
           <nav aria-label="Project">
@@ -272,7 +271,7 @@ export default function LandingPage() {
             <a href={LICENSE_URL}>Licence</a>
           </nav>
           <p className="fine">
-            The pictures show the app with made-up data. Winch is not affiliated with Anthropic, OpenAI or Apple. Claude Code,
+            The pictures show the app with made-up data. SpaceVibe is not affiliated with Anthropic, OpenAI or Apple. Claude Code,
             Codex, Mac and macOS are trademarks of their owners.
           </p>
         </div>

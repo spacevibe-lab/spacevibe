@@ -137,7 +137,7 @@ export function ItemPage({ kind, start, loadout, now, home }: { kind: ItemKind; 
   }
   const remove = async (r: ItemRow, agentIds: string[]) => {
     setRemoving(null)
-    // The files change outside Winch: the core refuses when the removal is no longer the one shown here.
+    // The files change outside SpaceVibe: the core refuses when the removal is no longer the one shown here.
     const { paths, stillHave } = planRemoval(r, copies, agentIds)
     await loadout.write('loadout.removeFrom', { id: r.writeId, clis: agentIds, expect: { name: r.name, paths, stillHave } })
   }

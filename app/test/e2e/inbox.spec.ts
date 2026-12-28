@@ -197,7 +197,7 @@ test('keeps a missing script with every hook that calls it, or one hook of it al
   await expect(row(REPEATED).first()).toContainText('Called by 11 hooks')
 })
 
-test('removes every hook of a missing script that Winch may change, and Undo puts them back', async () => {
+test('removes every hook of a missing script that SpaceVibe may change, and Undo puts them back', async () => {
   addRepeatedHooks(home)
   await open()
   const file = join(home.dir, '.codex', 'hooks.json')
@@ -206,7 +206,7 @@ test('removes every hook of a missing script that Winch may change, and Undo put
   await button(`Remove ${REPEATED}…`).click()
   const dialog = page.getByRole('alertdialog')
   await expect(dialog).toContainText('Remove 8 hooks?')
-  await expect(dialog).toContainText('4 more stay, in files Winch does not change.')
+  await expect(dialog).toContainText('4 more stay, in files SpaceVibe does not change.')
   await expect(dialog.getByRole('listitem').first()).toContainText('--pane 1')
   await dialog.getByRole('button', { name: 'Remove' }).click()
   await expect(row(REPEATED)).toContainText('Called by 4 hooks, but its 2 files are missing')
@@ -242,7 +242,7 @@ test('says that nothing needs you only when everything was read', async () => {
   await app.close()
   writeFileSync(join(home.dir, '.claude', 'settings.json'), '{broken')
   await open()
-  await expect(page.getByText('Nothing found in what Winch could read.')).toBeVisible()
+  await expect(page.getByText('Nothing found in what SpaceVibe could read.')).toBeVisible()
   await expect(metric('Control: not known')).toBeVisible()
   await expect(page.getByText('Nothing needs you.')).toHaveCount(0)
 })

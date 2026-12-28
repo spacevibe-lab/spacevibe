@@ -1,13 +1,13 @@
-# Winch
+# SpaceVibe
 
-Winch is a local macOS app that shows what coding agents such as Claude Code and Codex are equipped with, what they are allowed to do, and what they did. Terms below follow decisions D39, D43 and D46 in the [identity decisions](docs/specs/2026-11-06-spacevibe-linear-identity-decisions.md) where PD2 and PD13 leave them standing, and PD2, PD6, PD9, PD12 and PD13 in the [product record rewrite](docs/specs/2026-12-14-product-rewrite.md).
+SpaceVibe is a local macOS app that shows what coding agents such as Claude Code and Codex are equipped with, what they are allowed to do, and what they did. Terms below follow decisions D39, D43 and D46 in the [identity decisions](docs/specs/2026-11-06-spacevibe-linear-identity-decisions.md) where PD2 and PD13 leave them standing, and PD2, PD6, PD9, PD12 and PD13 in the [product record rewrite](docs/specs/2026-12-14-product-rewrite.md).
 
 ## Language
 
 ### Parts of the app
 
 **Core**:
-The Go engine in `core/` (binary `winch`). Reads the agents' files, counts usage, watches sessions and makes every write. Names the engine only, never the whole app.
+The Go engine in `core/` (binary `winch`, the product's former name; SV19). Reads the agents' files, counts usage, watches sessions and makes every write. Names the engine only, never the whole app.
 _Avoid_: backend, helper, daemon; engine in UI labels (docs may call the core "the engine")
 
 **Shell**:
@@ -17,11 +17,11 @@ _Avoid_: frontend, client (the shell's `CoreConnection` is one class inside it)
 ### Agents and pages
 
 **Agent**:
-A coding tool Winch reads, such as Claude Code, Codex or Cursor CLI. Winch supports the ten of the [multi-CLI spec](docs/specs/2026-11-19-multi-cli.md) (MC4); today the core reads Claude Code and Codex. A product name that holds "CLI" (Cursor CLI, Antigravity CLI) keeps it (PD2).
+A coding tool SpaceVibe reads, such as Claude Code, Codex or Cursor CLI. SpaceVibe supports the ten of the [multi-CLI spec](docs/specs/2026-11-19-multi-cli.md) (MC4); today the core reads Claude Code and Codex. A product name that holds "CLI" (Cursor CLI, Antigravity CLI) keeps it (PD2).
 _Avoid_: CLI as the general word, tool, provider; agent for a subagent
 
 **Found**, **tracked**, **pinned**:
-Found: Winch detected the agent on this Mac. Tracked: Winch reads its folders; only a found agent can be tracked. Pinned: one of at most five tracked agents, in the person's order, that the main pages show and count (PD2).
+Found: SpaceVibe detected the agent on this Mac. Tracked: SpaceVibe reads its folders; only a found agent can be tracked. Pinned: one of at most five tracked agents, in the person's order, that the main pages show and count (PD2).
 
 **Agents**:
 The setup page that lists every agent and sets which are tracked and pinned. Skills, Subagents, Hooks and Rules are pages of their own. Names the page only, never an item.
@@ -55,11 +55,11 @@ A delegated worker an agent can spawn, defined by its own file.
 _Avoid_: agent
 
 **Hook**:
-A command an agent runs on a lifecycle event. Winch shows and writes hooks, never runs them.
+A command an agent runs on a lifecycle event. SpaceVibe shows and writes hooks, never runs them.
 _Avoid_: trigger, script
 
 **MCP server**:
-A server an agent starts or connects to for more tools, defined in the agent's configuration. Winch shows and writes MCP servers and never runs them; secret values in their environment are never shown, also when a server is copied to another agent (PD9).
+A server an agent starts or connects to for more tools, defined in the agent's configuration. SpaceVibe shows and writes MCP servers and never runs them; secret values in their environment are never shown, also when a server is copied to another agent (PD9).
 _Avoid_: plugin, integration, connector
 
 **Rule**:
@@ -84,7 +84,7 @@ An item that appears in no scanned log, those the agent has deleted since includ
 _Avoid_: unused, dead, pending, not counted yet (in labels)
 
 **Unmeasurable**:
-Winch cannot know it from what the agent or model provides: Codex hooks, a session whose state is unreadable, a model with no price. Never shown as 0 or guessed.
+SpaceVibe cannot know it from what the agent or model provides: Codex hooks, a session whose state is unreadable, a model with no price. Never shown as 0 or guessed.
 
 **Missing**:
 Not available to that agent: it cannot read the item from its own folder or from another agent's folder it loads (PD13). About installation, not usage.
@@ -123,7 +123,7 @@ _Avoid_: kill, terminate (in labels)
 ### Changes
 
 **Journal**:
-Winch's record of every write to an agent's configuration, holding the old bytes as a restorable copy so the write can be undone. An entry and its copy are kept for 200 changes or 30 days, whichever ends first.
+SpaceVibe's record of every write to an agent's configuration, holding the old bytes as a restorable copy so the write can be undone. An entry and its copy are kept for 200 changes or 30 days, whichever ends first.
 _Avoid_: history, log (a log is what an agent writes)
 
 **Undo**:

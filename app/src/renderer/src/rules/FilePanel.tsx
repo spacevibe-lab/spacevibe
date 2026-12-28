@@ -36,7 +36,7 @@ function CellEditor({ file, cell, busy, onSet }: { file: RuleFile; cell: Capabil
     const show = (next: Forecast) => current && setForecast(next)
     window.winch.call<CapabilityPreview>('rules.preview', { scope: file.scope, dir: file.dir, capability: cell.capability, verdict }).then(
       (preview) => show({ of: verdict, preview }),
-      (failure: Partial<CoreFailure>) => show({ of: verdict, error: failure.message ?? 'Winch could not reach its core.' }),
+      (failure: Partial<CoreFailure>) => show({ of: verdict, error: failure.message ?? 'SpaceVibe could not reach its core.' }),
     )
     return () => {
       current = false

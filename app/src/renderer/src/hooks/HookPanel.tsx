@@ -70,9 +70,9 @@ function SlotLine({ slot, item, busy, short, onToggle }: { slot: HookSlot; item:
         <span className="text-xs break-words text-muted-foreground">
           {slot.file && path(slot.file)}
           {slot.off && <span className="block text-warn-text">{whyOff(agent.name, slot.off, short)}</span>}
-          {slot.removable && slot.keeps && <span className="block">Also in config.toml, which Winch does not change</span>}
+          {slot.removable && slot.keeps && <span className="block">Also in config.toml, which SpaceVibe does not change</span>}
           {slot.copies > 1 && <span className="block">Written {slot.copies} times in this file</span>}
-          {slot.state === 'missing' && (slot.copyTo ? <>Missing · goes into {path(slot.copyTo)}</> : slot.toggle.does === 'none' && agent.id !== 'claude' ? `Missing · Winch does not add hooks to ${agent.name}` : 'Missing')}
+          {slot.state === 'missing' && (slot.copyTo ? <>Missing · goes into {path(slot.copyTo)}</> : slot.toggle.does === 'none' && agent.id !== 'claude' ? `Missing · SpaceVibe does not add hooks to ${agent.name}` : 'Missing')}
           {slot.copyTo && <span className="mt-0.5 block">Keeps the matcher, command and timeout. Other fields{slot.copyDrops && `, such as ${slot.copyDrops},`} are dropped.</span>}
           {slot.state === 'unknown' && 'Not known: some of its hook files could not be read'}
           {slot.state === 'notRead' && slot.title && slot.title[0].toUpperCase() + slot.title.slice(1)}
@@ -121,7 +121,7 @@ export function HookPanel({ row, since, busy, short, onClose, onToggle, onRemove
         </Field>
         <Field label="Command">
           <dd className="font-mono text-xs wrap-anywhere whitespace-pre-wrap"><Words text={short(row.command)} /></dd>
-          {row.hides.includes('code') && <dd className="text-xs text-warn-text">Winch masked something that may run together with a password, where ⟨…⟩ stands. Read the whole command in {short(row.file)}.</dd>}
+          {row.hides.includes('code') && <dd className="text-xs text-warn-text">SpaceVibe masked something that may run together with a password, where ⟨…⟩ stands. Read the whole command in {short(row.file)}.</dd>}
           {row.hides.includes('chars') && <dd className="text-xs text-warn-text">It holds characters that do not show or that move the others. They are written as their codes, such as ⟨U+202E⟩.</dd>}
         </Field>
         {row.missingScripts.length > 0 && (

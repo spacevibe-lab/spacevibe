@@ -30,7 +30,7 @@ var writableName = regexp.MustCompile(`^[A-Za-z0-9_-]+$`)
 
 func refused(reason string) Conversion { return Conversion{Refused: reason} }
 
-const oddLayout = "Its definition has a form Winch does not know"
+const oddLayout = "Its definition has a form SpaceVibe does not know"
 
 // Convert writes the definition of from for the other agent.
 func Convert(from usage.CLI, name string, raw ojson.Value) Conversion {
@@ -189,7 +189,7 @@ func toCodex(name string, raw ojson.Value) Conversion {
 			return refused(oddLayout)
 		}
 		if _, helper := raw.PresentMember("headersHelper"); helper {
-			return refused("A script makes its headers, and Winch does not copy that")
+			return refused("A script makes its headers, and SpaceVibe does not copy that")
 		}
 		if hasPlaceholder(address) {
 			return refused(placeholderReason)
@@ -290,7 +290,7 @@ func toClaude(raw ojson.Value) Conversion {
 			return refused(oddLayout)
 		}
 		if _, helper := raw.PresentMember("http_headers_helper"); helper {
-			return refused("A script makes its headers, and Winch does not copy that")
+			return refused("A script makes its headers, and SpaceVibe does not copy that")
 		}
 		if auth, ok := raw.StringMember("auth"); ok && auth != "oauth" {
 			return refused("It signs in through Codex")

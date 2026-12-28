@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds and signs the Electron app `Winch.app` (EL-R7) into build/electron/mac-<arch>/.
+# Builds and signs the Electron app `SpaceVibe.app` (EL-R7) into build/electron/mac-<arch>/.
 #
 #   scripts/build-app.sh                 development build: Developer ID when present, else ad-hoc
 #   scripts/build-app.sh --distribution  release candidate: Developer ID required, plus a DMG beside the app
@@ -58,7 +58,7 @@ echo "==> electron-builder ${TARGETS[*]}"
 rm -rf build/electron
 (cd app && CSC_IDENTITY_AUTO_DISCOVERY=false npx electron-builder "${TARGETS[@]}" "${SIGN[@]}" -c.mac.notarize=false --publish never)
 
-APP_BUNDLE="$(ls -d build/electron/mac*/Winch.app | head -1)"
+APP_BUNDLE="$(ls -d build/electron/mac*/SpaceVibe.app | head -1)"
 echo "==> verify ${APP_BUNDLE}"
 codesign --verify --deep --strict --verbose=2 "${APP_BUNDLE}"
 codesign -dv "${APP_BUNDLE}" 2>&1 | grep -E '^(Identifier|Authority|TeamIdentifier)=' | head -3

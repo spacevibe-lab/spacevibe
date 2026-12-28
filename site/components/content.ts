@@ -10,7 +10,7 @@ export const LICENSE_URL = `${GITHUB_URL}/blob/main/LICENSE`;
 
 export const SITE = {
   url: "https://spacevibe.dev",
-  title: "Winch: your coding agents’ setup in one Mac app",
+  title: "SpaceVibe: your coding agents’ setup in one Mac app",
   description:
     "See the skills, subagents, hooks, MCP servers and permission rules of Claude Code and Codex in one Mac app: what runs, what never ran and what is allowed. Every change to them has Undo.",
 } as const;
@@ -40,9 +40,9 @@ export const PAGES = [
   { key: "usage", name: "Usage", about: "Tokens and estimated cost by day, project and model." },
   { key: "activity", name: "Activity", about: "The sessions open now, the ones waiting for you and what failed." },
   { key: "storage", name: "Storage", about: "Old session logs and caches, and how much space they take." },
-  { key: "agents", name: "Agents", about: "The agents found on this Mac. Turn one off to hide it in Winch." },
+  { key: "agents", name: "Agents", about: "The agents found on this Mac. Turn one off to hide it in SpaceVibe." },
   { key: "settings", name: "Settings", about: "Open at login, the limits reading, and every change with its Undo." },
-  { key: "how", name: "How Agents Work", about: "One task followed through an agent in five steps, and the page of Winch that acts on each step." },
+  { key: "how", name: "How Agents Work", about: "One task followed through an agent in five steps, and the page of SpaceVibe that acts on each step." },
 ] as const;
 export type PageKey = (typeof PAGES)[number]["key"];
 
@@ -89,7 +89,7 @@ export const ROWS: readonly { key: PageKey; job: string; title: string; text: st
     key: "skills",
     job: "Clean up",
     title: "Take out what never ran",
-    text: "Extras are easy to install and easy to forget. Winch checks your session logs and lists the skills, subagents, hooks and MCP servers that appear in none of them.",
+    text: "Extras are easy to install and easy to forget. SpaceVibe checks your session logs and lists the skills, subagents, hooks and MCP servers that appear in none of them.",
     alt: "The Skills page showing only the skills that never ran. review-change is one that Codex lacks too.",
   },
   {
@@ -117,12 +117,12 @@ export const ROWS: readonly { key: PageKey; job: string; title: string; text: st
     key: "storage",
     job: "Clean up",
     title: "Move old logs out, keep the counts",
-    text: "Pick an age and Winch moves older session logs and caches to the macOS Trash. Your usage history stays, and Undo moves the files back.",
+    text: "Pick an age and SpaceVibe moves older session logs and caches to the macOS Trash. Your usage history stays, and Undo moves the files back.",
     alt: "The Storage page: 6.3 MB of old logs and caches can be moved. Claude Code’s session logs are ticked.",
   },
 ];
 
-/** What a file already tells you, and what Winch reads out of it (docs/internals/inventory.md, mcp.md, rules.md, usage.md). */
+/** What a file already tells you, and what SpaceVibe reads out of it (docs/internals/inventory.md, mcp.md, rules.md, usage.md). */
 export const COMPARE = [
   ["Settings files", "~/.claude/settings.json", "Hooks and permission rules, as JSON.", "Which hook ran, which one failed, and which rule allows a whole tool."],
   ["Skill folders", "~/.claude/skills, ~/.codex/skills", "One folder for each skill, kept per agent.", "Which agent lacks a skill, how many sessions used it, and which never ran."],
@@ -160,7 +160,7 @@ export const QUESTIONS = [
   {
     group: "Getting it",
     items: [
-      ["Can I download it?", "Not yet. Winch is in pre-release, so today you build it from source. The first download will be posted under Releases on GitHub."],
+      ["Can I download it?", "Not yet. SpaceVibe is in pre-release, so today you build it from source. The first download will be posted under Releases on GitHub."],
       ["What do I need to build it?", "A Mac with macOS 13 or later, Go 1.26, Node.js with npm, and Apple’s Command Line Tools. Xcode itself is not needed. Intel Macs are untested."],
       ["Which agents does it work with?", "Claude Code and Codex today. Eight more agents are planned."],
     ],
@@ -168,16 +168,16 @@ export const QUESTIONS = [
   {
     group: "Your setup",
     items: [
-      ["Can it break my setup?", "Every change to your agents’ setup can be undone, for 30 days or the last 200 changes, whichever ends first. Winch never writes CLAUDE.md, AGENTS.md or model settings."],
-      ["Can it add everything to both agents?", "Your own skills, subagents and MCP servers go both ways, when the other agent can run them: Codex cannot use an SSE server, for example. What a plugin or a project owns stays where it is. Hooks can be added to Claude Code, not to Codex, and Winch changes rules only for Claude Code."],
-      ["Does it run anything of mine?", "No hook, no skill script and no MCP server. There is one reading you can install yourself: Claude Code then starts Winch’s limits reader, which runs the status line command you already had, so your status line stays the same."],
-      ["Will it show my API keys?", "The env and header values of an MCP server are never shown. In commands and rules, Winch masks the credentials it recognises. A credential in an unusual form can still appear."],
+      ["Can it break my setup?", "Every change to your agents’ setup can be undone, for 30 days or the last 200 changes, whichever ends first. SpaceVibe never writes CLAUDE.md, AGENTS.md or model settings."],
+      ["Can it add everything to both agents?", "Your own skills, subagents and MCP servers go both ways, when the other agent can run them: Codex cannot use an SSE server, for example. What a plugin or a project owns stays where it is. Hooks can be added to Claude Code, not to Codex, and SpaceVibe changes rules only for Claude Code."],
+      ["Does it run anything of mine?", "No hook, no skill script and no MCP server. There is one reading you can install yourself: Claude Code then starts SpaceVibe’s limits reader, which runs the status line command you already had, so your status line stays the same."],
+      ["Will it show my API keys?", "The env and header values of an MCP server are never shown. In commands and rules, SpaceVibe masks the credentials it recognises. A credential in an unusual form can still appear."],
     ],
   },
   {
     group: "The numbers",
     items: [
-      ["How does it know that something never ran?", "It reads the session logs your agents already keep on your Mac. “Never ran” means the item appears in no log Winch has read. Codex does not record hook runs, so those are marked unmeasurable, not zero."],
+      ["How does it know that something never ran?", "It reads the session logs your agents already keep on your Mac. “Never ran” means the item appears in no log SpaceVibe has read. Codex does not record hook runs, so those are marked unmeasurable, not zero."],
       ["Is the cost what I actually paid?", "No. It is an estimate at API rates, worked out from the tokens in your logs. If you are on a subscription, your bill is different."],
     ],
   },

@@ -1,4 +1,4 @@
-# Winch
+# SpaceVibe
 
 [![core](https://github.com/spacevibe-lab/winch/actions/workflows/core.yml/badge.svg)](https://github.com/spacevibe-lab/winch/actions/workflows/core.yml)
 [![License: GPL-3.0-only](https://img.shields.io/badge/license-GPL--3.0--only-blue)](LICENSE)
@@ -6,7 +6,9 @@
 
 A macOS desktop app that shows and edits what your coding agents are equipped with: every skill, subagent, hook, MCP server and permission rule, with what the local logs say about when each skill, subagent, hook and server last ran. It answers what a pile of installed extras never tells you: which hook fires on which event and which permission is open, what one agent has and another lacks, how much usage is left, and what never ran. Today it reads Claude Code and Codex; eight more agents are planned ([multi-CLI spec](docs/specs/2026-11-19-multi-cli.md)). The full product record is [PRODUCT.md](PRODUCT.md).
 
-**Status: pre-release.** No public build exists yet. `v0.1.0` shipped under a former product name and is deprecated; it does not update to Winch ([B3, B9](AGENTS.md)). The app was rebuilt in Electron over the Go core ([spec](docs/specs/2026-12-12-electron-shell.md)); Windows and Linux follow after macOS.
+SpaceVibe was called Winch until 2026-12-28; the repository, the core binary and the bundle id keep that name (SV19).
+
+**Status: pre-release.** No public build exists yet. `v0.1.0` shipped under a former product name and is deprecated; it does not update to SpaceVibe ([B3, B9](AGENTS.md)). The app was rebuilt in Electron over the Go core ([spec](docs/specs/2026-12-12-electron-shell.md)); Windows and Linux follow after macOS.
 
 ## What is in the app
 
@@ -36,7 +38,7 @@ Requirements: macOS 13 or later, Go 1.26, Node.js with npm, and the Xcode Comman
 | [`scripts/test.sh`](scripts/test.sh) | Go tests, then the app's typecheck, unit tests and Playwright tests of the built app, all against temporary folders |
 | [`scripts/dev.sh`](scripts/dev.sh) | Builds the core and runs the app with hot reload. It reads the real `~/.claude` and `~/.codex` unless the environment points elsewhere |
 | [`scripts/dev-fixture.sh`](scripts/dev-fixture.sh) | The same app on a synthetic home, safe for trying a write |
-| [`scripts/build-app.sh`](scripts/build-app.sh) | Packaged app into `build/electron/mac-arm64/Winch.app` |
+| [`scripts/build-app.sh`](scripts/build-app.sh) | Packaged app into `build/electron/mac-arm64/SpaceVibe.app` |
 
 Every other command and the toolchain rules are in [AGENTS.md](AGENTS.md); why there is no release yet is in the [release runbook](docs/operations/release.md).
 
@@ -57,6 +59,6 @@ A bug or an idea: [open an issue](https://github.com/spacevibe-lab/winch/issues/
 
 ## Licence
 
-Winch is open source under [GPL-3.0-only](LICENSE) (SV18). The code is open; the Winch name and app icon are not, see the [trademark policy](TRADEMARK.md). Third-party notices are in [`Resources/Licenses`](Resources/Licenses), which the packaged app carries in `Contents/Resources/Licenses`.
+SpaceVibe is open source under [GPL-3.0-only](LICENSE) (SV18). The code is open; the SpaceVibe name and app icon are not, see the [trademark policy](TRADEMARK.md). Third-party notices are in [`Resources/Licenses`](Resources/Licenses), which the packaged app carries in `Contents/Resources/Licenses`.
 
-Winch is an independent project. It is not affiliated with, endorsed by or sponsored by Anthropic or OpenAI; Claude Code and Codex are their products.
+SpaceVibe is an independent project. It is not affiliated with, endorsed by or sponsored by Anthropic or OpenAI; Claude Code and Codex are their products.

@@ -5,14 +5,14 @@ import { SITE } from "@/components/content";
 
 import "./globals.css";
 
-const image = { url: "/og.jpg", width: 1200, height: 630, alt: "The spacevibe logo and the words: Winch. Your agents’ setup, in one app. Beside them, the Winch window." };
+const image = { url: "/og.jpg", width: 1200, height: 630, alt: "The spacevibe logo and the words: SpaceVibe. Your agents’ setup, in one app. Beside them, the SpaceVibe window." };
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE.url),
   title: SITE.title,
   description: SITE.description,
   alternates: { canonical: "/" },
-  openGraph: { title: SITE.title, description: SITE.description, url: SITE.url, siteName: "Winch", type: "website", images: [image] },
+  openGraph: { title: SITE.title, description: SITE.description, url: SITE.url, siteName: "SpaceVibe", type: "website", images: [image] },
   twitter: { card: "summary_large_image", title: SITE.title, description: SITE.description, images: [image.url] },
   icons: { icon: { url: "/favicon.svg", type: "image/svg+xml" }, apple: "/apple-touch-icon.png" },
 };

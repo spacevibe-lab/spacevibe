@@ -1,6 +1,6 @@
 # Backlog
 
-Candidate UI/UX improvements, bug fixes, refactors and feature upgrades for Winch, grounded in the Electron shell (`app/`), the Go core (`core/`) and the public page (`site/`). Items here are **uncommitted proposals**, not promises or release dates. Move an approved item into a spec under `docs/specs/` (or a task in the owning plan under `docs/plans/`) before building. The commit that ships an item ticks it here and names it in a `Backlog:` line of its message ([AGENTS.md](../AGENTS.md), B10); a ticked item stays in the file, so its number is not taken again.
+Candidate UI/UX improvements, bug fixes, refactors and feature upgrades for SpaceVibe, grounded in the Electron shell (`app/`), the Go core (`core/`) and the public page (`site/`). Items here are **uncommitted proposals**, not promises or release dates. Move an approved item into a spec under `docs/specs/` (or a task in the owning plan under `docs/plans/`) before building. The commit that ships an item ticks it here and names it in a `Backlog:` line of its message ([AGENTS.md](../AGENTS.md), B10); a ticked item stays in the file, so its number is not taken again.
 
 Many items were written for the SwiftUI shell, which was deleted on 2026-12-12 (EL3). On 2026-12-25 the open items of Frame, Components, Skills and Subagents, Hooks, Rules, Limits, Undo and Journal, Glance, Store and performance, Cut-over and wire, and Landing were checked against the code on `main`. A Swift file named in an item is in git history only.
 
@@ -19,7 +19,7 @@ Many items were written for the SwiftUI shell, which was deleted on 2026-12-12 (
 
 ## Rules for items here
 
-- Follow Winch's core principles in [PRODUCT.md](../PRODUCT.md), [GLOSSARY.md](../GLOSSARY.md) and [AGENTS.md](../AGENTS.md) (`S-R1`–`S-R6`): local-only data, honest numbers (never `0` for `Unmeasurable`), nothing executed, Undo on every write (except `Stop`), and the shell owns presentation while the Go core owns reads, writes and locks.
+- Follow SpaceVibe's core principles in [PRODUCT.md](../PRODUCT.md), [GLOSSARY.md](../GLOSSARY.md) and [AGENTS.md](../AGENTS.md) (`S-R1`–`S-R6`): local-only data, honest numbers (never `0` for `Unmeasurable`), nothing executed, Undo on every write (except `Stop`), and the shell owns presentation while the Go core owns reads, writes and locks.
 - Do not duplicate work already shipped on `main`. When an item changes an earlier decision (`D<n>`, `RD<n>`, `DS-R<n>`) or overlaps with an open issue (such as [#8](https://github.com/spacevibe-lab/winch/issues/8)), tag it `decision` so the owner decides before implementation.
 
 ## Domains
@@ -298,7 +298,7 @@ Many items were written for the SwiftUI shell, which was deleted on 2026-12-12 (
 - [ ] **BL-SET-5** Settings and Journal windows drag by their background · `P4` `ui` · from housekeeping
   - Settings is now a page of the main window, which drags by its background. → Add `.windowBackgroundDragBehavior(.enabled)` to the Journal window.
 - [x] **BL-SET-6** Remove dialogs know the Undo on Settings · `P2` `copy` · from trying the pages by hand
-  - The Remove dialogs of Hooks and Rules say that Undo is there for 10 seconds and that Winch cannot bring the item back after that, but Settings lists the change with its Undo. → Say what is true for each, also when the Undo is refused because the file changed.
+  - The Remove dialogs of Hooks and Rules say that Undo is there for 10 seconds and that SpaceVibe cannot bring the item back after that, but Settings lists the change with its Undo. → Say what is true for each, also when the Undo is refused because the file changed.
 - [ ] **BL-SET-7** A figure on Agents opens what it counts · `P2` `ui` `decision` · from trying the pages by hand
   - "4 skills" of Codex opens Skills with all 11, and "146 sessions" opens Activity with the open ones only. → Open the page filtered by the agent; the sessions figure needs the owner's choice.
 
@@ -318,7 +318,7 @@ Many items were written for the SwiftUI shell, which was deleted on 2026-12-12 (
 ## Glance
 
 - [ ] **BL-GLANCE-1** Empty strip is clickable and has a menu · `P2` `ui` `blocked` (the EL5 rebuild) · from BL11
-  - The widget was deleted with the SwiftUI shell and is to be rebuilt as an Electron window (EL5). In the old one the empty strip could not be clicked and had no right-click menu. → In the rebuild it opens the app, with a menu of `Open Winch`, `Settings…`, `Hide`.
+  - The widget was deleted with the SwiftUI shell and is to be rebuilt as an Electron window (EL5). In the old one the empty strip could not be clicked and had no right-click menu. → In the rebuild it opens the app, with a menu of `Open SpaceVibe`, `Settings…`, `Hide`.
 - [x] **BL-GLANCE-2** Glance icon is Phosphor Bold · `P2` `ui` · from BL11
   - `GlanceListParts.swift` draws a v5 Duotone icon. → Use the Bold set. Obsolete: the SwiftUI shell was deleted on 2026-12-12 (EL3); icons are Lucide (PT8).
 - [x] **BL-GLANCE-3** Router is bound at launch · `P2` `bug` · from BL11
@@ -438,7 +438,7 @@ Built on 2026-11-23: the owner approved the before/after review of this section 
   - The readings in [hero.tsx](../site/components/landing/hero.tsx) put the state colour on the page icon ([PRODUCT.md](../PRODUCT.md), Colour). → Put the state on the figure or a state mark, and keep the page icon neutral.
 - [x] **BL-LAND-19** `og.jpg` `alt` matches the image · `P1` `a11y` · from M2
   - `SITE.ogImage.alt` describes the retired hero ("Which of your skills actually run?" above the Inbox); the image shows layout B. → Rewrite it.
-- [x] **BL-LAND-20** `og.jpg` names Winch · `P2` `ui` · from M2
+- [x] **BL-LAND-20** `og.jpg` names SpaceVibe · `P2` `ui` · from M2
   - Closed 2026-12-28 with the new page ([spec](specs/2026-12-28-landing-from-scratch.md)): the new `og.jpg` carries the mark and the name.
 
 ### Hero
@@ -447,7 +447,7 @@ Built on 2026-11-23: the owner approved the before/after review of this section 
   - `/` shows layout B with the second headline, the spec's recommendation; it shows no pixel of the real app above the fold. The audit behind the old bundle proposed layout C instead: a sharp Inbox crop with `Clean up`, `Control`, `Watch` and `Remove` in light window chrome, legible at 1440 and 390, under an action-led headline. → Owner picks on `/hero-lab`. Picked 2026-11-23: layout B with the second headline (landing spec, L17).
 - [x] **BL-LAND-22** Delete the review route and the unpicked options (`LP-A1`) · `P1` `refactor` `blocked` (BL-LAND-21) · from M3
   - `site/app/hero-lab/page.tsx`, `site/components/landing/hero-lab.tsx`, the unpicked layouts and headlines, and the captures only they use still export into `site/out/`, as the spec allows until the pick. → Delete them so `npm run build` lists `/` and `/_not-found` only.
-- [x] **BL-LAND-23** Lede names Winch · `P2` `copy` · from M3
+- [x] **BL-LAND-23** Lede names SpaceVibe · `P2` `copy` · from M3
   - On layout B the lede opens with "It counts…". → Name the app in it.
 - [x] **BL-LAND-24** Lede does not promise an Inbox the page never shows · `P2` `copy` · from M3
   - The lede says "one inbox"; `/` has no Inbox band and, on layout B, no Inbox screen. → Show the Inbox or change the sentence.
@@ -464,7 +464,7 @@ Built on 2026-11-23: the owner approved the before/after review of this section 
   - The hero's planet arc is cut hard at the bottom edge of `#top`. → Add a 140 px bottom fade from `.scene[data-variant="hero"]` into `--color-bg`.
 - [x] **BL-LAND-29** Download band has a centred backdrop · `P2` `ui` · from M5
   - `download-band.tsx` draws a dot grid and a veil biased to the left behind centred copy. → Remove the dot grid and use a centred radial veil. The redesign (spec L21–L39, 2026-11-27) replaced the download band with the two ending cards of [ending.tsx](../site/components/landing/ending.tsx) (L29), on the reference's dot grid (L24).
-- [x] **BL-LAND-30** Band icons are Winch's own page icons (`RD23`) · `P2` `ui` · from M5
+- [x] **BL-LAND-30** Band icons are SpaceVibe's own page icons (`RD23`) · `P2` `ui` · from M5
   - `band-icon.ts` used Lucide icons; it is now [band-icon.tsx](../site/components/landing/band-icon.tsx). → Inline the 5 Bold page icons from the app's `Resources/PageIcons.json` (deleted with PT8 on 2026-12-05, when the app moved to Lucide; in git history).
 - [x] **BL-LAND-31** Ledger rows carry the CLI marks · `P2` `ui` · from M5
   - `Ledger` names each CLI with an 8 px dot and has no row dividers. → Use the 14 px brand marks and `divide-y divide-edge`.

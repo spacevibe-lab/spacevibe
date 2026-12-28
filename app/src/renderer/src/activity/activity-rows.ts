@@ -14,7 +14,7 @@ export interface SessionRow {
   state: OpenState
   title: string
   now: string | null // what its open tool call works on, or the tool's name
-  stopBlocked: string | null // why Winch cannot stop it, or null
+  stopBlocked: string | null // why SpaceVibe cannot stop it, or null
 }
 
 export interface FailureRow {
@@ -61,8 +61,8 @@ export const missingSessions = (report: ActivityReport): string | null => report
 // Stop takes an agent and an id, never a pid. The core refuses an id that ends in ":unknown", and where two processes have
 // one id it would stop the first it finds, which need not be the one on the row.
 function stopBlocked(s: ActivitySession, all: ActivitySession[]): string | null {
-  if (s.id.endsWith(':unknown')) return `Winch cannot stop it: the process with pid ${s.pid} could not be checked.`
-  if (all.some((o) => o !== s && o.state !== 'ended' && o.cli === s.cli && o.id === s.id)) return 'Winch cannot stop it: this session is open in more than one process, and Winch cannot tell them apart.'
+  if (s.id.endsWith(':unknown')) return `SpaceVibe cannot stop it: the process with pid ${s.pid} could not be checked.`
+  if (all.some((o) => o !== s && o.state !== 'ended' && o.cli === s.cli && o.id === s.id)) return 'SpaceVibe cannot stop it: this session is open in more than one process, and SpaceVibe cannot tell them apart.'
   return null
 }
 

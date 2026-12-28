@@ -1,5 +1,5 @@
 // Package cliswitch stores which CLIs the user turned off: the shell hides such a CLI from every page and every
-// comparison (docs/specs/2026-11-19-multi-cli.md, MC3). Only Winch looks at the list: the CLI itself, its files and
+// comparison (docs/specs/2026-11-19-multi-cli.md, MC3). Only SpaceVibe looks at the list: the CLI itself, its files and
 // what the core reads of them stay as they are. The list lives in <data>/clis-off.json; every change is one journaled
 // file edit, so journal.undo restores it.
 package cliswitch
@@ -33,10 +33,10 @@ const (
 
 // Messages of the refusals. None quotes the file.
 const (
-	unknownCLI       = "Winch does not read that agent, so there is nothing to turn off."
-	linkSuffix       = " is a link, so Winch left it alone."
-	unreadableSuffix = " could not be read as Winch's list of the agents that are turned off, so nothing was changed."
-	unreadableOnRead = " could not be read as Winch's list of the agents that are turned off, so every agent shows as on."
+	unknownCLI       = "SpaceVibe does not read that agent, so there is nothing to turn off."
+	linkSuffix       = " is a link, so SpaceVibe left it alone."
+	unreadableSuffix = " could not be read as SpaceVibe's list of the agents that are turned off, so nothing was changed."
+	unreadableOnRead = " could not be read as SpaceVibe's list of the agents that are turned off, so every agent shows as on."
 )
 
 // validID is the form of a registry id. An id that this version does not know is kept: a newer one wrote it.
