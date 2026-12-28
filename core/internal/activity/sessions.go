@@ -37,7 +37,7 @@ func unmeasurable(code Reason, tool *Tool) stateInfo {
 	return stateInfo{state: StateUnmeasurable, reason: &code, text: code.Text(), tool: tool}
 }
 
-func lastPending(st *logState) *Tool {
+func lastPending(st *logState, masks *maskMemo) *Tool {
 	if st == nil {
 		return nil
 	}
@@ -45,7 +45,7 @@ func lastPending(st *logState) *Tool {
 	if !ok {
 		return nil
 	}
-	return &Tool{Name: p.name, Target: p.target}
+	return &Tool{Name: p.name, Target: previewText(masks.command(p.target))}
 }
 
 func hasQuestions(st *logState) bool { return st != nil && len(st.questions) > 0 }
@@ -57,11 +57,11 @@ func toolText(tool *Tool) string {
 	return "Turn in progress."
 }
 
-func claudeState(alive bool, status string, st *logState, lastWriteAgoMs, toolQuietMs float64) stateInfo {
+func claudeState(alive bool, status string, st *logState, lastWriteAgoMs, toolQuietMs float64, masks *maskMemo) stateInfo {
 	if !alive {
 		return stateInfo{state: StateEnded, text: "The process has exited."}
 	}
-	tool := lastPending(st)
+	tool := lastPending(st, masks)
 	switch {
 	case status == "idle":
 		return stateInfo{state: StateIdle, text: "Turn finished, waiting for the next prompt."}
@@ -77,8 +77,8 @@ func claudeState(alive bool, status string, st *logState, lastWriteAgoMs, toolQu
 	return stateInfo{state: StateRunning, text: toolText(tool), tool: tool}
 }
 
-func codexState(st *logState, lastWriteAgoMs, toolQuietMs float64) stateInfo {
-	tool := lastPending(st)
+func codexState(st *logState, lastWriteAgoMs, toolQuietMs float64, masks *maskMemo) stateInfo {
+	tool := lastPending(st, masks)
 	if st.status == "busy" {
 		switch {
 		case len(st.questions) > 0:
@@ -192,7 +192,7 @@ func claudeSessions(live []claudeLiveSession, rc *readContext) []Session {
 		}
 		nameSource, _ := c.status.field("nameSource").str()
 		statusText, _ := c.status.field("status").str()
-		state := claudeState(c.alive, statusText, st, lastWriteAgoMs, rc.opts.ToolQuietMs)
+		state := claudeState(c.alive, statusText, st, lastWriteAgoMs, rc.opts.ToolQuietMs, rc.masks)
 		var cost *Cost
 		var costNote *string
 		if entry != nil {
@@ -298,7 +298,7 @@ func codexSessions(ctx context.Context, threads []proc.Thread, rc *readContext) 
 		}
 		lastWriteAgoMs := math.Max(0, rc.nowMs-file.mtimeMs)
 		st := entry.state
-		state := codexState(st, lastWriteAgoMs, rc.opts.ToolQuietMs)
+		state := codexState(st, lastWriteAgoMs, rc.opts.ToolQuietMs, rc.masks)
 		cost, costNote := costFor([]*cacheEntry{entry})
 		var startedAt *float64
 		if st.startedAtSet {

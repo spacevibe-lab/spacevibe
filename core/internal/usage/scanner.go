@@ -22,8 +22,8 @@ const (
 	// ScanVersion is bumped when the parser changes what a log file yields, so cached results are rescanned.
 	// 2 was the number of Node usage and the Swift engine; 3 adds the hook runs and errors by day (hookDays), so a
 	// log cached by version 2 is parsed again once; 4 skips the lines a Codex fork copied from its parent; 5
-	// adds MCP use (mcp).
-	ScanVersion = 5
+	// adds MCP use (mcp); 6 reads skill use from parsed records and keeps the folder of each skill (skillAt).
+	ScanVersion = 6
 	// DefaultMaxLineBytes: lines longer than this are skipped, not parsed.
 	DefaultMaxLineBytes = 32 << 20
 	// ProgressEvery: the progress callback runs after this many files, and once at the end.
@@ -94,7 +94,7 @@ func (s *Scanner) scan(ctx context.Context, progress func(Progress)) (Result, er
 		maxLine = DefaultMaxLineBytes
 	}
 	cacheBefore := cacheInfo(s.roots.Data)
-	cache := loadCache(s.roots.Data)
+	cache, stuck := readCache(s.roots.Data)
 	var targets []target
 	var unreadable []CLI
 	var folderProblems []string
@@ -113,24 +113,32 @@ func (s *Scanner) scan(ctx context.Context, progress func(Progress)) (Result, er
 	next := make(map[string]cachedFile, len(targets))
 	failed := map[CLI][]string{}
 	reparsed := false
-	for index, t := range targets {
-		if err := ctx.Err(); err != nil {
-			return Result{}, err
+	type parsed struct {
+		entry cachedFile
+		ok    bool
+		err   error
+	}
+	read := func(ctx context.Context, i int) parsed {
+		entry, ok, err := s.entry(ctx, targets[i], cache[targets[i].path], maxLine)
+		return parsed{entry, ok, err}
+	}
+	if err := logs.ReadInOrder(ctx, len(targets), read, func(index int, got parsed) error {
+		if got.err != nil {
+			return got.err
 		}
-		old, had := cache[t.path]
-		entry, ok, err := s.entry(ctx, t, old, maxLine)
-		if err != nil {
-			return Result{}, err
-		}
-		if ok {
-			next[t.path] = entry
-			reparsed = reparsed || !had || old.Stamp != entry.Stamp || old.V != entry.V
+		t := targets[index]
+		if old, had := cache[t.path]; got.ok {
+			next[t.path] = got.entry
+			reparsed = reparsed || !had || old.Stamp != got.entry.Stamp || old.V != got.entry.V
 		} else if _, err := os.Lstat(t.path); !errors.Is(err, fs.ErrNotExist) {
 			failed[t.cli] = append(failed[t.cli], t.path)
 		}
 		if done := index + 1; done%ProgressEvery == 0 && progress != nil {
 			progress(Progress{Done: done, Total: len(targets)})
 		}
+		return nil
+	}); err != nil {
+		return Result{}, err
 	}
 	if progress != nil {
 		progress(Progress{Done: len(targets), Total: len(targets)})
@@ -141,7 +149,7 @@ func (s *Scanner) scan(ctx context.Context, progress func(Progress)) (Result, er
 	}
 	// CL-R3: the logs Clean moved still count, from their archived records; a parsed live log at the same path, or a
 	// twin of it (same folder and base name), wins.
-	merged, archived, problems, kept := s.settle(cache, cacheBefore, next, reparsed)
+	merged, archived, problems, kept := s.settle(cache, cacheBefore, next, reparsed, stuck)
 	found := len(targets) + archived
 	listed := make(map[string]bool, len(targets)+archived)
 	for _, t := range targets {
@@ -168,7 +176,10 @@ func (s *Scanner) scan(ctx context.Context, progress func(Progress)) (Result, er
 			unreadable = append(unreadable, root.cli)
 		}
 	}
-	if len(problems) > 0 { // the archive holds logs of both
+	if line := cacheProblem(s.roots.Data, stuck); line != "" {
+		problems = append(problems, line)
+	}
+	if len(problems) > 0 { // the archive and the cache hold logs of both
 		unreadable = CLIs[:]
 	}
 	result.Problems = append(folderProblems, problems...)
@@ -180,15 +191,16 @@ func (s *Scanner) scan(ctx context.Context, progress func(Progress)) (Result, er
 	return result, nil
 }
 
-// settle adds the archive and the kept records to what a scan read, and saves the cache when it changed.
-func (s *Scanner) settle(cache map[string]cachedFile, cacheBefore os.FileInfo, next map[string]cachedFile, reparsed bool) (merged map[string]cachedFile, archived int, problems []string, kept map[string]cachedFile) {
+// settle adds the archive and the kept records to what a scan read, and saves the cache when it changed. stuck is
+// loadCacheReporting's.
+func (s *Scanner) settle(cache map[string]cachedFile, cacheBefore os.FileInfo, next map[string]cachedFile, reparsed, stuck bool) (merged map[string]cachedFile, archived int, problems []string, kept map[string]cachedFile) {
 	recordsMu.Lock()
 	defer recordsMu.Unlock()
 	addRemembered(cache, s.roots.Data, cacheBefore) // an Undo during this scan
 	merged, archived, problems = withArchive(next, s.roots.Data)
 	kept = s.onceEach(keptRecords(cache, next, merged))
 	// Every entry reused and none dropped: the cache on disk already says this, so it is not rewritten.
-	if reparsed || len(next)+len(kept) != len(cache) {
+	if !stuck && (reparsed || len(next)+len(kept) != len(cache)) {
 		saved := maps.Clone(next)
 		maps.Copy(saved, kept)
 		saveCache(saved, s.roots.Data)
@@ -352,6 +364,7 @@ func scanFile(ctx context.Context, t target, stamp, fallbackDay string, maxLine 
 	if readErr != nil {
 		return cachedFile{}, false, ctx.Err()
 	}
+	rec.settleAwaiting()
 	return cachedFile{V: ScanVersion, Stamp: stamp, CLI: t.cli, Session: SessionID(t.path), First: first, Rec: rec}, true, nil
 }
 

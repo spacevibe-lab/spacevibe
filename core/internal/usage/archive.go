@@ -117,6 +117,9 @@ func (j archivedJSON) log() (a ArchivedLog, ok bool) {
 	if rec.MCP == nil {
 		rec.MCP = map[string][]string{}
 	}
+	if rec.SkillAt == nil { // before ScanVersion 6
+		rec.SkillAt = map[string][]string{}
+	}
 	return ArchivedLog{file: cachedFile{V: j.V, Stamp: j.Stamp, CLI: j.CLI, Session: j.Session, First: j.First, Rec: rec}, Tokens: j.Tokens}, true
 }
 
@@ -163,7 +166,7 @@ func (s *Scanner) ArchiveRecords(ctx context.Context, refs []LogRef, tokensOf To
 	if maxLine <= 0 {
 		maxLine = DefaultMaxLineBytes
 	}
-	cache := loadCache(s.roots.Data)
+	cache, _ := readCache(s.roots.Data)
 	out := make(map[string]ArchivedLog, len(refs))
 	for i, ref := range refs {
 		if err := ctx.Err(); err != nil {

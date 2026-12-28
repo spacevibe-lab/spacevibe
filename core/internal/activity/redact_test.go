@@ -58,7 +58,7 @@ func TestCredentialsAreMaskedOnTheWire(t *testing.T) {
 
 // A command longer than the title is masked before it is cut, so a cut cannot leave half of a credential.
 func TestFailureTitleMasksBeforeItCuts(t *testing.T) {
-	title := failureTitle(strings.Repeat("x", 100) + " --token ghp_abcdefghij0123456789abcdefghij")
+	title := failureTitle(strings.Repeat("x", 100)+" --token ghp_abcdefghij0123456789abcdefghij", nil)
 	if strings.Contains(title, "ghp_") || !strings.Contains(title, "•••") {
 		t.Errorf("title = %q", title)
 	}
@@ -115,5 +115,31 @@ func TestFailureReasonMasksBeforeItCuts(t *testing.T) {
 		if strings.Contains(failure.Reason, "sk-") || !strings.Contains(failure.Reason, "•••") {
 			t.Errorf("%s reason = %q", kind, failure.Reason)
 		}
+	}
+}
+
+// A text too long to be kept as the log has it is masked in the fold, whole, before anything is cut from it.
+func TestLongTextsAreMaskedBeforeTheyAreKept(t *testing.T) {
+	const token = "ghp_abcdefghij0123456789abcdefghij"
+	for _, at := range []int{10, maxHeldBytes - 10} {
+		text := strings.Repeat("x", at) + " --token " + token + strings.Repeat(" y", maxHeldBytes)
+		kept := held(text)
+		if strings.Contains(kept, "ghp_") || len(kept) > maxHeldBytes+len("•••") {
+			t.Errorf("credential at %d: kept %d bytes, credential shown: %v", at, len(kept), strings.Contains(kept, "ghp_"))
+		}
+	}
+}
+
+func TestMaskMemo(t *testing.T) {
+	var m maskMemo
+	for range 3 {
+		if got := m.command("run --token abc"); got != "run --token •••" {
+			t.Fatalf("masked = %q", got)
+		}
+		m.turn()
+	}
+	m.turn()
+	if len(m.now)+len(m.last) != 0 {
+		t.Errorf("a text no report shows is still kept: %v %v", m.now, m.last)
 	}
 }

@@ -30,6 +30,7 @@ type logFile struct {
 	session string
 	sub     bool
 	mtimeMs float64
+	size    int64
 }
 
 type logIndex struct {
@@ -54,11 +55,11 @@ func listLogs(r roots.Roots) logIndex {
 		if sub {
 			session = parts[1]
 		}
-		mtime, ok := mtimeMs(path)
+		mtime, size, ok := writtenAt(path)
 		if !ok {
 			continue
 		}
-		file := logFile{path: path, cli: CLIClaude, session: session, sub: sub, mtimeMs: mtime}
+		file := logFile{path: path, cli: CLIClaude, session: session, sub: sub, mtimeMs: mtime, size: size}
 		index.files = append(index.files, file)
 		if sub {
 			index.claudeSubs[session] = append(index.claudeSubs[session], file)
@@ -74,11 +75,11 @@ func listLogs(r roots.Roots) logIndex {
 		if !ok {
 			continue
 		}
-		mtime, ok := mtimeMs(path)
+		mtime, size, ok := writtenAt(path)
 		if !ok {
 			continue
 		}
-		file := logFile{path: path, cli: CLICodex, session: id, mtimeMs: mtime}
+		file := logFile{path: path, cli: CLICodex, session: id, mtimeMs: mtime, size: size}
 		index.files = append(index.files, file)
 		index.codexByID[id] = file
 	}
@@ -106,13 +107,14 @@ func threadID(path string) (string, bool) {
 	return tail, true
 }
 
-// mtimeMs is the modification time in milliseconds, bounded to a valid JS timestamp.
-func mtimeMs(path string) (float64, bool) {
-	ms, ok := fsx.ModifiedMs(path)
-	if !ok {
-		return 0, false
+// writtenAt is the modification time in milliseconds, bounded to a valid JS timestamp, and the size.
+func writtenAt(path string) (mtimeMs float64, size int64, ok bool) {
+	info, err := os.Stat(path)
+	if err != nil {
+		return 0, 0, false
 	}
-	return textjs.BoundedTimestamp(ms)
+	mtimeMs, ok = textjs.BoundedTimestamp(fsx.TimeMs(info.ModTime()))
+	return mtimeMs, info.Size(), ok
 }
 
 // readRegularFile reads a file that is a regular file. A FIFO would block a reader that has no writer.

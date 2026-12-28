@@ -8,6 +8,7 @@ import {
   failureRows,
   filterFailures,
   filterSessions,
+  historyNote,
   missingSessions,
   projectsOf,
   projectText,
@@ -133,4 +134,13 @@ describe('failures', () => {
 
 it('writes a span as one figure and a letter', () => {
   expect([0, 59_999, MIN, 59 * MIN, 60 * MIN, 24 * 60 * MIN, 49 * 60 * MIN].map(shortSpan)).toEqual(['<1m', '<1m', '1m', '59m', '1h', '1d', '2d'])
+})
+
+describe('older logs', () => {
+  it('says which logs of the last 14 days the list does not hold', () => {
+    const stats = { logs: 200, truncated: 0 }
+    expect(historyNote(stats)).toBe('')
+    expect(historyNote({ ...stats, pending: 1682, skipped: 3 })).toBe('Reading 1,682 older logs…')
+    expect(historyNote({ ...stats, skipped: 1 })).toBe('1 older log not read.')
+  })
 })

@@ -65,9 +65,16 @@ type CLITotals struct {
 	// HookDays splits each hook's runs and errors by day, for "errors in the last 7 days" (RD26). It is not on the
 	// usage.scan wire, which keeps the frozen usage.json shape: loadout.rows reads it from the stored result.
 	HookDays map[string]HookDays `json:"-"`
+	// SkillUse is the use of each skill by session, for the names of which some use says where it was loaded from (SkillAt).
+	// Not on the usage.scan wire.
+	SkillUse map[string][]SkillUse `json:"-"`
 	// MCP is not on the usage.scan wire either.
 	MCP map[string]NameUsage `json:"-"`
 }
+
+// SkillUse is one session's use of one skill name: its days, and the folders the skill was loaded from where the log says
+// (a bare name for a use whose folder it does not say).
+type SkillUse struct{ Days, Dirs []string }
 
 func emptyTotals() CLITotals {
 	return CLITotals{Skill: map[string]NameUsage{}, Agent: map[string]NameUsage{}, Hook: map[string]HookTotals{}, HookDays: map[string]HookDays{}, MCP: map[string]NameUsage{}}

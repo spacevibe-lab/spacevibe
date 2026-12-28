@@ -105,6 +105,22 @@ func Symlink(target, linkPath string) error {
 	return nil
 }
 
+// HardLink gives the file at from the second name to. It fails with 409 if anything exists at to, and with 500 where the
+// volume has no hard links.
+func HardLink(from, to string) error {
+	if err := checkWrite(from, to); err != nil {
+		return err
+	}
+	if err := os.Link(from, to); err != nil {
+		if errors.Is(err, fs.ErrExist) {
+			return coreerr.NewStatus(to+" already exists, so it was left alone.", coreerr.StatusConflict)
+		}
+		return coreerr.NewStatus("Could not link "+from+" ("+reason(err)+").", coreerr.StatusInternalFailure)
+	}
+	syncDir(filepath.Dir(to))
+	return nil
+}
+
 // MkdirExclusive creates the single folder path with perm (the umask applies) and fails with 409
 // if anything exists there, a link included. The parent must exist. A caller that must own what it
 // creates (so a rollback never removes somebody else's folder) uses it where MkdirAll cannot say

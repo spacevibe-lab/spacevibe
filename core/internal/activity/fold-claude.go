@@ -5,7 +5,6 @@ import (
 	"strconv"
 
 	"winch.spacevibe.dev/core/internal/pricing"
-	"winch.spacevibe.dev/core/internal/redact"
 	"winch.spacevibe.dev/core/internal/textjs"
 )
 
@@ -82,9 +81,8 @@ func claudeHookFailure(st *logState, r, a jv) {
 			break
 		}
 	}
-	// Masked before the cut, as in errorLine.
-	reason := previewText(redact.Command(firstLine))
-	if reason == "" {
+	reason := held(firstLine)
+	if textjs.Trim(reason) == "" {
 		if hasExit {
 			reason = "Exit " + itoa(exitValue)
 		} else {

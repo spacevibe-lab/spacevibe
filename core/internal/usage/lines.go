@@ -12,18 +12,23 @@ import (
 )
 
 // fileRecord is what one log file yields, and the only thing the cache keeps of it: names, days, hook
-// hashes and durations. Never log text. Skill and Agent map a bare name to the days (YYYY-MM-DD) on
-// which it appeared in this file, MCP does the same for MCP tool or server keys (mcp.go; ScanVersion 5). HookDays splits the runs and errors of each hook in Hook by day (ScanVersion 3).
+// hashes, durations and the folders of skills. Never log text. Skill and Agent map a bare name to the days
+// (YYYY-MM-DD) on which it appeared in this file, SkillAt does the same for the folder a skill was loaded from,
+// or its bare name for a use whose folder is unknown (skills.go; ScanVersion 6), MCP does the same for MCP tool or server keys (mcp.go; ScanVersion 5). HookDays splits
+// the runs and errors of each hook in Hook by day (ScanVersion 3).
 type fileRecord struct {
 	Skill    map[string][]string   `json:"skill"`
 	Agent    map[string][]string   `json:"agent"`
 	Hook     map[string]HookTotals `json:"hook"`
 	HookDays map[string]HookDays   `json:"hookDays"`
 	MCP      map[string][]string   `json:"mcp,omitempty"`
+	SkillAt  map[string][]string   `json:"skillAt,omitempty"`
+	// awaiting holds, while a rollout is read, the calls that name a skill, by call id (skills.go).
+	awaiting map[string]awaitedCall
 }
 
 func newFileRecord() fileRecord {
-	return fileRecord{Skill: map[string][]string{}, Agent: map[string][]string{}, Hook: map[string]HookTotals{}, HookDays: map[string]HookDays{}, MCP: map[string][]string{}}
+	return fileRecord{Skill: map[string][]string{}, Agent: map[string][]string{}, Hook: map[string]HookTotals{}, HookDays: map[string]HookDays{}, MCP: map[string][]string{}, SkillAt: map[string][]string{}}
 }
 
 // jsSpace is ICU's \s (Unicode White_Space): RE2's \s lacks \v, U+0085 and the Unicode spaces.
@@ -33,24 +38,17 @@ const jsSpace = `[\t-\r \x{85}\x{A0}\x{1680}\x{2000}-\x{200A}\x{2028}\x{2029}\x{
 // classes are spelled out there as here.
 var (
 	timestampPattern = regexp.MustCompile(`"timestamp":"([0-9]{4}-[0-9]{2}-[0-9]{2})T`)
-	skillToolPattern = regexp.MustCompile(`"name":"Skill","input":\{"skill":"([^"]+)"`)
-	slashPattern     = regexp.MustCompile(`<command-name>/([A-Za-z0-9_:-]+)</command-name>`)
 	subagentPattern  = regexp.MustCompile(`"subagent_type":"([^"]+)"`)
-	codexSkillPat    = regexp.MustCompile(`skills/([A-Za-z0-9_-]+)/SKILL\.md`)
 	codexAgentPat    = regexp.MustCompile(`\\?"agent_type\\?":` + jsSpace + `*\\?"([A-Za-z0-9_-]+)`)
 	codexCallPattern = regexp.MustCompile(`"type":"(function_call|custom_tool_call)"|"CommandExecution"`)
 )
 
 var (
-	needleTimestamp   = []byte(`"timestamp":"`)
-	needleSkill       = []byte(`"name":"Skill"`)
-	needleCommandName = []byte("<command-name>")
-	needleUserType    = []byte(`"type":"user"`)
-	needleSubagent    = []byte(`"subagent_type":"`)
-	needleAttachment  = []byte(`"attachment"`)
-	needleHook        = []byte(`"hook`)
-	needleSkillMd     = []byte("SKILL.md")
-	needleAgentType   = []byte("agent_type")
+	needleTimestamp  = []byte(`"timestamp":"`)
+	needleSubagent   = []byte(`"subagent_type":"`)
+	needleAttachment = []byte(`"attachment"`)
+	needleHook       = []byte(`"hook`)
+	needleAgentType  = []byte("agent_type")
 )
 
 // dayOf is the day of the first `"timestamp":"YYYY-MM-DD` in the line, or "" and false.
@@ -103,23 +101,16 @@ func noteAll(re *regexp.Regexp, text string, group map[string][]string, day stri
 // never turned into a string.
 func claudeLine(line []byte, rec *fileRecord, fallbackDay string) {
 	claudeMCP(line, rec, fallbackDay)
-	hasSkill := bytes.Contains(line, needleSkill)
-	hasSlash := bytes.Contains(line, needleCommandName) && bytes.Contains(line, needleUserType)
+	claudeSkills(line, rec, fallbackDay)
 	hasAgent := bytes.Contains(line, needleSubagent)
 	hasHook := bytes.Contains(line, needleAttachment) && bytes.Contains(line, needleHook)
-	if !hasSkill && !hasSlash && !hasAgent && !hasHook {
+	if !hasAgent && !hasHook {
 		return
 	}
 	text := textjs.Repair(string(line))
 	seen, ok := dayInText(text)
 	if !ok {
 		seen = fallbackDay
-	}
-	if hasSkill {
-		noteAll(skillToolPattern, text, rec.Skill, seen, true)
-	}
-	if hasSlash {
-		noteAll(slashPattern, text, rec.Skill, seen, true)
 	}
 	if hasAgent {
 		noteAll(subagentPattern, text, rec.Agent, seen, true)
@@ -207,12 +198,11 @@ func jsString(v ojson.Value, present bool) string {
 	}
 }
 
-// codexLine folds one line of a Codex rollout into rec. Skills and agents count only inside tool calls.
+// codexLine folds one line of a Codex rollout into rec. Agents count only inside tool calls.
 func codexLine(line []byte, rec *fileRecord, fallbackDay string) {
 	codexMCP(line, rec, fallbackDay)
-	hasSkill := bytes.Contains(line, needleSkillMd)
-	hasAgent := bytes.Contains(line, needleAgentType)
-	if !hasSkill && !hasAgent {
+	codexSkills(line, rec, fallbackDay)
+	if !bytes.Contains(line, needleAgentType) {
 		return
 	}
 	text := textjs.Repair(string(line))
@@ -223,10 +213,5 @@ func codexLine(line []byte, rec *fileRecord, fallbackDay string) {
 	if !ok {
 		seen = fallbackDay
 	}
-	if hasSkill {
-		noteAll(codexSkillPat, text, rec.Skill, seen, false)
-	}
-	if hasAgent {
-		noteAll(codexAgentPat, text, rec.Agent, seen, false)
-	}
+	noteAll(codexAgentPat, text, rec.Agent, seen, false)
 }

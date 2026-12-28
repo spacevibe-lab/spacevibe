@@ -1,8 +1,12 @@
 package usage
 
 import (
+	"maps"
+	"path"
 	"slices"
 	"sort"
+
+	"winch.spacevibe.dev/core/internal/hashes"
 )
 
 // aggregate folds the per-file records into totals, session counts and the log window of each CLI. Files
@@ -14,9 +18,11 @@ func aggregate(files map[string]cachedFile, fileCount int) Result {
 		mcp          map[string]*names
 		hook         map[string]HookTotals
 		hookDays     map[string]HookDays
+		// where is the use of every skill by session, with the folders it was loaded from.
+		where map[string]map[string]*SkillUse
 	}
 	newBucket := func() *bucket {
-		return &bucket{skill: map[string]*names{}, agent: map[string]*names{}, mcp: map[string]*names{}, hook: map[string]HookTotals{}, hookDays: map[string]HookDays{}}
+		return &bucket{skill: map[string]*names{}, agent: map[string]*names{}, mcp: map[string]*names{}, hook: map[string]HookTotals{}, hookDays: map[string]HookDays{}, where: map[string]map[string]*SkillUse{}}
 	}
 	buckets := map[CLI]*bucket{Claude: newBucket(), Codex: newBucket()}
 	sessions := map[CLI]map[string]struct{}{Claude: {}, Codex: {}}
@@ -58,6 +64,7 @@ func aggregate(files map[string]cachedFile, fileCount int) Result {
 		}
 		b := buckets[cli]
 		fold(b.skill, file.Rec.Skill, file.Session)
+		foldSkillUse(b.where, file.Rec, file.Session)
 		fold(b.agent, file.Rec.Agent, file.Session)
 		fold(b.mcp, file.Rec.MCP, file.Session)
 		for key, h := range file.Rec.Hook {
@@ -106,6 +113,7 @@ func aggregate(files map[string]cachedFile, fileCount int) Result {
 		}
 		b := buckets[cli]
 		toUsage(b.skill, out.Skill)
+		out.SkillUse = locatedUse(b.where)
 		toUsage(b.agent, out.Agent)
 		toUsage(b.mcp, out.MCP)
 		for key, h := range b.hook {
@@ -122,4 +130,78 @@ func aggregate(files map[string]cachedFile, fileCount int) Result {
 		Windows:  Windows{Claude: *windows[Claude], Codex: *windows[Codex]},
 		Files:    fileCount,
 	}
+}
+
+func foldSkillUse(where map[string]map[string]*SkillUse, rec fileRecord, session string) {
+	use := func(name string) *SkillUse {
+		if where[name] == nil {
+			where[name] = map[string]*SkillUse{}
+		}
+		if where[name][session] == nil {
+			where[name][session] = &SkillUse{}
+		}
+		return where[name][session]
+	}
+	for name, days := range rec.Skill {
+		u := use(name)
+		u.Days = append(u.Days, days...)
+	}
+	for dir := range rec.SkillAt {
+		u := use(hashes.Bare(path.Base(dir)))
+		u.Dirs = append(u.Dirs, dir)
+	}
+}
+
+// locatedUse keeps the skills of which at least one use says where it was loaded from.
+func locatedUse(where map[string]map[string]*SkillUse) map[string][]SkillUse {
+	out := map[string][]SkillUse{}
+	for name, sessions := range where {
+		located := false
+		uses := make([]SkillUse, 0, len(sessions))
+		for _, session := range slices.Sorted(maps.Keys(sessions)) {
+			u := sessions[session]
+			located = located || slices.ContainsFunc(u.Dirs, path.IsAbs)
+			slices.Sort(u.Days)
+			slices.Sort(u.Dirs)
+			u.Days, u.Dirs = slices.Compact(u.Days), slices.Compact(u.Dirs)
+			uses = append(uses, *u)
+		}
+		if located {
+			out[name] = uses
+		}
+	}
+	return out
+}
+
+// SkillAt is the use of the copy of a skill in one folder, where several copies have the name. here says whether a folder
+// in the logs is this copy's, other whether it is another copy's that is known. A session that does not say where it
+// loaded the skill from, for one of its uses even, or names a folder that is no known copy (moved or deleted since), counts
+// for every copy.
+func (t CLITotals) SkillAt(name string, here, other func(dir string) bool) NameUsage {
+	uses, located := t.SkillUse[name]
+	if !located {
+		return t.Skill[name]
+	}
+	var out NameUsage
+	days := map[string]struct{}{}
+	for _, u := range uses {
+		elsewhere := len(u.Dirs) > 0
+		for _, dir := range u.Dirs {
+			if !path.IsAbs(dir) || here(dir) || !other(dir) {
+				elsewhere = false
+			}
+		}
+		if elsewhere {
+			continue
+		}
+		out.Sessions++
+		for _, d := range u.Days {
+			days[d] = struct{}{}
+		}
+	}
+	out.Days = slices.Sorted(maps.Keys(days))
+	if len(out.Days) > 0 {
+		out.Last = &out.Days[len(out.Days)-1]
+	}
+	return out
 }

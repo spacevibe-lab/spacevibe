@@ -18,6 +18,10 @@ func ModifiedMs(path string) (float64, bool) {
 	if err != nil {
 		return 0, false
 	}
-	t := info.ModTime()
-	return float64(t.Unix())*1000 + float64(t.Nanosecond())/1_000_000, true
+	return TimeMs(info.ModTime()), true
+}
+
+// TimeMs is t in milliseconds since 1970, with a fraction.
+func TimeMs(t time.Time) float64 {
+	return float64(t.Unix())*1000 + float64(t.Nanosecond())/1_000_000
 }
