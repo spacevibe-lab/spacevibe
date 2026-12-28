@@ -1,3 +1,5 @@
+import { readFileSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { CoreConnection } from '../../src/main/core/connection'
 import { CORE_METHODS, isCoreMethod } from '../../src/shared/methods'
@@ -67,6 +69,20 @@ describe('CoreConnection against the built core', () => {
     expect(await conn.call('activity.unsubscribe')).toEqual({})
     expect(running()).toBeNull()
     conn.off('notification', onNotification)
+  })
+})
+
+describe('CoreConnection with a core that no longer starts', () => {
+  it('does not start one core after the other for a remembered subscription', async () => {
+    const starts = join(home.dir, 'starts')
+    const once = join(home.dir, 'once-core')
+    writeFileSync(once, `#!/bin/sh\necho x >> '${starts}'\n[ "$(wc -l < '${starts}')" -gt 1 ] && exit 1\nexec '${coreBinary()}' "$@"\n`, { mode: 0o755 })
+    const broken = new CoreConnection({ binary: once, env: home.env, client: { name: 'winch-test', version: '0' } })
+    await broken.call('activity.subscribe')
+    ;(broken as unknown as { session: { kill(): void } }).session.kill()
+    await new Promise((r) => setTimeout(r, 2500)) // the next ones would come after 0.25, 0.5 and 1 second
+    expect(readFileSync(starts, 'utf8')).toBe('x\nx\n')
+    broken.close()
   })
 })
 

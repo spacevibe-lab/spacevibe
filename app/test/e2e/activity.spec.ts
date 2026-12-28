@@ -83,7 +83,7 @@ test('follows a session as its state changes, with no click', async () => {
   await expect(metric('Running: 2')).toBeVisible()
 })
 
-test('stops following while the window is hidden, and once it is closed', async () => {
+test('stops following while the window is hidden, and once it is reloaded or closed', async () => {
   const log = join(home.dir, 'activity.log')
   const core = join(home.dir, 'activity-log-core')
   writeFileSync(core, activityLogCore(log), { mode: 0o755 })
@@ -108,14 +108,20 @@ test('stops following while the window is hidden, and once it is closed', async 
   await expect(metric('Running: 1')).toBeVisible()
   expect(asked()).toEqual(['subscribe', 'unsubscribe', 'subscribe'])
 
-  // The page still believes that it is seen, so only the main process can end this one. A second window keeps the app
-  // open where closing the last one quits it, as macOS does by itself.
+  // The page still believes that it is seen, so only the main process can end the last two.
+  await page.reload()
+  await expect.poll(() => asked().slice(3).at(-1)).toBe('unsubscribe')
+  await goTo('Activity')
+  await expect(metric('Running: 1')).toBeVisible()
+  await setHidden(false)
+  await expect.poll(() => asked().at(-1)).toBe('subscribe')
+  // A second window keeps the app open where closing the last one quits it, as macOS does by itself.
   await app.evaluate(({ BrowserWindow }) => {
     const [shown] = BrowserWindow.getAllWindows()
     new BrowserWindow({ show: false })
     shown.close()
   })
-  await expect.poll(() => asked().slice(3).at(-1)).toBe('unsubscribe')
+  await expect.poll(() => asked().at(-1)).toBe('unsubscribe')
 })
 
 test('stops a session only after it asked', async () => {

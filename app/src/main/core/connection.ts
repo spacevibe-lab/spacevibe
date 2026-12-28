@@ -144,7 +144,8 @@ export class CoreConnection extends EventEmitter {
       this.options.env,
       (method, params) => this.emit('notification', method, params),
       (dead) => {
-        if (this.session === dead) this.session = null
+        if (this.session !== dead) return // it never came up: asking again here would start one core after the other for ever
+        this.session = null
         if (!this.closed && this.activityParams) void this.resubscribe()
       },
     )
