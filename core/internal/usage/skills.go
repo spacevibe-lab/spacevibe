@@ -2,10 +2,10 @@ package usage
 
 import (
 	"bytes"
+	"cmp"
 	"net/url"
 	"path"
 	"regexp"
-	"slices"
 	"strings"
 
 	"winch.spacevibe.dev/core/internal/hashes"
@@ -27,7 +27,8 @@ var (
 	needleSkillMd     = []byte("SKILL.md")
 
 	commandNamePattern = regexp.MustCompile(`<command-name>/?([A-Za-z0-9_:-]+)</command-name>`)
-	skillPathPattern   = regexp.MustCompile(`skills/([A-Za-z0-9_-]+)/SKILL\.md`)
+	skillPathPattern   = regexp.MustCompile(`skills/([A-Za-z0-9._-]+)/SKILL\.md`)
+	hostPattern        = regexp.MustCompile(`^//|://|:[^/]*@|@[^/]*:`)
 	skillBlockPattern  = regexp.MustCompile(`^<skill>\s*<name>[^<]*</name>\s*<path>([^<]+)/SKILL\.md</path>`)
 )
 
@@ -184,33 +185,48 @@ func (rec *fileRecord) noteFinishedCommand(item ojson.Value, day string) {
 	if u, err := url.Parse(cwd); err == nil && u.Scheme == "file" {
 		cwd = u.Path
 	}
-	var known []string
+	command, _ := item.Member("command")
+	words, _ := command.ArrayValue()
+	var text strings.Builder
+	for _, word := range append(words, command) {
+		part, _ := word.StringValue()
+		text.WriteString(part + "\n")
+	}
+	named := skillsNamed(text.String())
+	reads := map[string]int{} // of the files the command names itself
 	parsed, _ := item.Member("parsed_cmd")
 	parts, _ := parsed.ArrayValue()
 	for _, part := range parts {
 		kind, _ := part.StringMember("type")
 		file, _ := part.StringMember("path")
-		dir := path.Dir(inFolder(cwd, file))
-		if kind == "read" && path.Base(file) == "SKILL.md" && strings.HasSuffix(path.Dir(dir), "skills") {
-			rec.noteSkillAt(dir, day)
-			known = append(known, path.Base(dir))
+		if kind != "read" || path.Base(file) != "SKILL.md" {
+			continue
 		}
-	}
-	command, _ := item.Member("command")
-	words, _ := command.ArrayValue()
-	for _, word := range append(words, command) {
-		text, _ := word.StringValue()
-		for _, name := range skillsNamed(text) {
-			if !slices.Contains(known, name) {
-				rec.noteSkillAt(name, day)
-				known = append(known, name)
-			}
+		whole := inFolder(cwd, file)
+		dir := path.Dir(cmp.Or(whole, file))
+		if !strings.HasSuffix(path.Dir(dir), "skills") {
+			continue
 		}
+		if whole == "" {
+			dir = path.Base(dir)
+		} else if strings.Contains(text.String(), file) {
+			reads[path.Base(dir)]++
+		}
+		rec.noteSkillAt(dir, day)
 	}
 	id, _ := item.StringMember("id")
 	if call, ok := rec.awaiting[id]; ok {
-		call.names = slices.DeleteFunc(call.names, func(name string) bool { return slices.Contains(known, name) })
-		rec.awaiting[id] = call
+		if len(call.names) > len(named) {
+			named = call.names
+		}
+		delete(rec.awaiting, id)
+	}
+	// Codex names one file for "head a b" and leaves some programs out, so a skill named more often than read may have been
+	// read in a folder it does not tell.
+	for _, name := range named {
+		if reads[name]--; reads[name] < 0 {
+			rec.noteSkillAt(name, day)
+		}
 	}
 }
 
@@ -225,14 +241,16 @@ func skillsNamed(text string) []string {
 	return names
 }
 
-// inFolder is file as an absolute path, or its skill's name alone when that cannot be told: the shell replaces a leading ~
-// or a $VARIABLE, and a URL is no file and can hold a password.
+// inFolder is file as an absolute path, or "" when that cannot be told: the shell replaces a leading ~ or a $VARIABLE, and
+// a URL or a file on another host is not in a folder here and can hold a password.
 func inFolder(folder, file string) string {
 	switch {
-	case strings.HasPrefix(file, "~") || strings.Contains(file, "$") || strings.Contains(file, "://"):
-		return "skills/" + path.Base(path.Dir(file)) + "/" + path.Base(file)
-	case path.IsAbs(file) || !path.IsAbs(folder):
+	case strings.HasPrefix(file, "~") || strings.Contains(file, "$") || hostPattern.MatchString(file):
+		return ""
+	case path.IsAbs(file):
 		return file
+	case !path.IsAbs(folder):
+		return ""
 	}
 	return path.Join(folder, file)
 }
