@@ -334,7 +334,7 @@ export function McpPanel({ row, projects, now, busy, short, onClose, onToggle, o
       {inClaude || server.rules.length > 0 ? (
         <Rules server={server} names={names} onOpenRules={onOpenRules} />
       ) : (
-        <p className="text-xs text-muted-foreground">Winch does not check which tools Codex runs without asking.</p>
+        <p className="text-xs text-muted-foreground">SpaceVibe does not check which tools Codex runs without asking.</p>
       )}
     </PanelFrame>
   )

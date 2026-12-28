@@ -1,6 +1,6 @@
 # Backlog
 
-Candidate UI/UX improvements, bug fixes, refactors and feature upgrades for Winch, grounded in the Electron shell (`app/`), the Go core (`core/`) and the public page (`site/`). Items here are **uncommitted proposals**, not promises or release dates. Move an approved item into a spec under `docs/specs/` (or a task in the owning plan under `docs/plans/`) before building. The commit that ships an item ticks it here and names it in a `Backlog:` line of its message ([AGENTS.md](../AGENTS.md), B10); a ticked item stays in the file, so its number is not taken again.
+Candidate UI/UX improvements, bug fixes, refactors and feature upgrades for SpaceVibe, grounded in the Electron shell (`app/`), the Go core (`core/`) and the public page (`site/`). Items here are **uncommitted proposals**, not promises or release dates. Move an approved item into a spec under `docs/specs/` (or a task in the owning plan under `docs/plans/`) before building. The commit that ships an item ticks it here and names it in a `Backlog:` line of its message ([AGENTS.md](../AGENTS.md), B10); a ticked item stays in the file, so its number is not taken again.
 
 Many items were written for the SwiftUI shell, which was deleted on 2026-12-12 (EL3). On 2026-12-25 the open items of Frame, Components, Skills and Subagents, Hooks, Rules, Limits, Undo and Journal, Glance, Store and performance, Cut-over and wire, and Landing were checked against the code on `main`. A Swift file named in an item is in git history only.
 
@@ -19,8 +19,8 @@ Many items were written for the SwiftUI shell, which was deleted on 2026-12-12 (
 
 ## Rules for items here
 
-- Follow Winch's core principles in [PRODUCT.md](../PRODUCT.md), [GLOSSARY.md](../GLOSSARY.md) and [AGENTS.md](../AGENTS.md) (`S-R1`–`S-R6`): local-only data, honest numbers (never `0` for `Unmeasurable`), nothing executed, Undo on every write (except `Stop`), and the shell owns presentation while the Go core owns reads, writes and locks.
-- Do not duplicate work already shipped on `main`. When an item changes an earlier decision (`D<n>`, `RD<n>`, `DS-R<n>`) or overlaps with an open issue (such as [#8](https://github.com/spacevibe-lab/winch/issues/8)), tag it `decision` so the owner decides before implementation.
+- Follow SpaceVibe's core principles in [PRODUCT.md](../PRODUCT.md), [GLOSSARY.md](../GLOSSARY.md) and [AGENTS.md](../AGENTS.md) (`S-R1`–`S-R6`): local-only data, honest numbers (never `0` for `Unmeasurable`), nothing executed, Undo on every write (except `Stop`), and the shell owns presentation while the Go core owns reads, writes and locks.
+- Do not duplicate work already shipped on `main`. When an item changes an earlier decision (`D<n>`, `RD<n>`, `DS-R<n>`) or overlaps with an open issue (such as [#8](https://github.com/spacevibe-lab/spacevibe/issues/8)), tag it `decision` so the owner decides before implementation.
 
 ## Domains
 
@@ -55,7 +55,7 @@ Many items were written for the SwiftUI shell, which was deleted on 2026-12-12 (
 - [ ] **BL-FRAME-3** List keeps keyboard focus after a page switch or a closed overlay · `P1` `bug` · from BL3
   - No page takes the focus when it opens ([App.tsx](../app/src/renderer/src/App.tsx)), so after `⌘1` to `⌘9` or a click in the sidebar `↑/↓` do nothing until the list has the focus. → Give the focus to the list of the page that opens, and check that a closed dialog gives it back.
 - [x] **BL-FRAME-4** Selected row scrolls into view · `P1` `bug` · from BL3
-  - None of the 8 redesign pages wraps its list in `ScrollViewReader`, so arrow traversal and glance widget deep links never bring the selected row into view. → Add `ScrollViewReader` with `scrollTo(selection)` to all 8 lists. Shipped with the Electron pages ([#22](https://github.com/spacevibe-lab/winch/pull/22), [#28](https://github.com/spacevibe-lab/winch/pull/28), [#36](https://github.com/spacevibe-lab/winch/pull/36), [#42](https://github.com/spacevibe-lab/winch/pull/42), [#49](https://github.com/spacevibe-lab/winch/pull/49)): the lists of Skills, Subagents, Hooks, Rules, Activity and MCP servers scroll the selected row into view.
+  - None of the 8 redesign pages wraps its list in `ScrollViewReader`, so arrow traversal and glance widget deep links never bring the selected row into view. → Add `ScrollViewReader` with `scrollTo(selection)` to all 8 lists. Shipped with the Electron pages ([#22](https://github.com/spacevibe-lab/spacevibe/pull/22), [#28](https://github.com/spacevibe-lab/spacevibe/pull/28), [#36](https://github.com/spacevibe-lab/spacevibe/pull/36), [#42](https://github.com/spacevibe-lab/spacevibe/pull/42), [#49](https://github.com/spacevibe-lab/spacevibe/pull/49)): the lists of Skills, Subagents, Hooks, Rules, Activity and MCP servers scroll the selected row into view.
 - [x] **BL-FRAME-5** Glass sidebar cutout animates with the sidebar on `⌃⌘S` · `P1` `ui` · from BL2
   - The audit recorded the fix only. → Sync the Glass sidebar cutout animation with the sidebar toggle. Obsolete: the SwiftUI shell was deleted on 2026-12-12 (EL3); the Electron sidebar is one solid column that does not collapse.
 - [ ] **BL-FRAME-6** No traffic-light clearance in full screen · `P1` `ui` · from BL2
@@ -91,14 +91,14 @@ Many items were written for the SwiftUI shell, which was deleted on 2026-12-12 (
   - `FocusBar.swift` clips the 3 pt bar into a thin crescent on `.capsule` and circular buttons. → Adjust the `FocusBarMark` geometry for those shapes. Obsolete: the SwiftUI shell was deleted on 2026-12-12 (EL3); focus is a ring that follows the corner of its control.
 - [x] **BL-COMP-10** Switch reaches the minimum hit height (`DS-R5`) · `P1` `a11y` · from BL3
   - `FrameSwitch.swift` is `20 pt` tall; the minimum is `24 pt`. → Wrap it in a `28 pt` hit cell with hover and press states. Closed with the Electron [switch](../app/src/renderer/src/components/ui/switch.tsx): it is drawn 18.4 px tall and its hit area reaches 8 px further above and below.
-- [ ] **BL-COMP-11** `StatusBadge` primitive · `P2` `M` `ui` `decision` ([#8](https://github.com/spacevibe-lab/winch/issues/8), `RD15`, `RD-R2`, `RD-R12`, `RD48`, `DS-R10`) · from BL6
+- [ ] **BL-COMP-11** `StatusBadge` primitive · `P2` `M` `ui` `decision` ([#8](https://github.com/spacevibe-lab/spacevibe/issues/8), `RD15`, `RD-R2`, `RD-R12`, `RD48`, `DS-R10`) · from BL6
   - The SwiftUI files are gone, and LB4 in the [equipment pages spec](specs/2026-12-22-equipment-pages.md) now draws a state on a row as an icon with one short word; issue #8 is still open and describes the deleted shell. → Owner call: close the item together with the issue, or say what a badge should still do.
-- [x] **BL-COMP-12** Per-CLI inspector rows replace the boxed tiles · `P2` `M` `ui` `decision` (`RD53`, [#8](https://github.com/spacevibe-lab/winch/issues/8)) · from BL6
-  - `CLITileGrid.swift` packs 5 overlapping layers into `72×60 pt` boxes with `2 pt` padding and clips large counts. → Compact rows, `[Logo 16] Name | ShareMeter + full count | Switch/Toggle`, in line with the bar comparison in [PRODUCT.md](../PRODUCT.md). Shipped with the Electron panel ([#22](https://github.com/spacevibe-lab/winch/pull/22), [#37](https://github.com/spacevibe-lab/winch/pull/37)): one line per agent with its logo, name and folder, a bar with the full count, and Add.
+- [x] **BL-COMP-12** Per-CLI inspector rows replace the boxed tiles · `P2` `M` `ui` `decision` (`RD53`, [#8](https://github.com/spacevibe-lab/spacevibe/issues/8)) · from BL6
+  - `CLITileGrid.swift` packs 5 overlapping layers into `72×60 pt` boxes with `2 pt` padding and clips large counts. → Compact rows, `[Logo 16] Name | ShareMeter + full count | Switch/Toggle`, in line with the bar comparison in [PRODUCT.md](../PRODUCT.md). Shipped with the Electron panel ([#22](https://github.com/spacevibe-lab/spacevibe/pull/22), [#37](https://github.com/spacevibe-lab/spacevibe/pull/37)): one line per agent with its logo, name and folder, a bar with the full count, and Add.
 - [x] **BL-COMP-13** `CLILegend` explains every mark · `P2` `ui` · from BL9
   - `CLILegend` in `PopoverPanel.swift` explains only `via` and `Unmeasurable`. → Add the amber `Never ran` dot, the read-only lock, the `Not supported` dash, the dimmed `Off` state and the `Last copy` note. Superseded by LB1: there is no legend, and the pointer hint of each logo and lock says what it means.
 - [x] **BL-COMP-14** CLI toggle strip grows with its lines · `P3` `ui` · from BL13
-  - `CLILogoToggle.swift` was deleted with the Skills body of the dark mock port; the row's agent strip is now `AgentLogoStrip` in a fixed 40 pt row. → Check that strip at 11 or more agents, or close the item. Closed by LB8 ([#48](https://github.com/spacevibe-lab/winch/pull/48)): the agents that do not fit are "+N", with their names and figures in its hint.
+  - `CLILogoToggle.swift` was deleted with the Skills body of the dark mock port; the row's agent strip is now `AgentLogoStrip` in a fixed 40 pt row. → Check that strip at 11 or more agents, or close the item. Closed by LB8 ([#48](https://github.com/spacevibe-lab/spacevibe/pull/48)): the agents that do not fit are "+N", with their names and figures in its hint.
 - [x] **BL-COMP-15** One icon renderer · `P4` `refactor` · from housekeeping
   - `FrameGlyph.swift` duplicates the icon rendering. → Collapse it into `WinchIcon(frame:size:)` and restore `.accessibilityAddTraits(.isImage)`. Obsolete: the SwiftUI shell was deleted on 2026-12-12 (EL3); every icon is Lucide through `lucide-react`.
 - [x] **BL-COMP-16** `FrameRowAction` carries a loading state · `P4` `refactor` · from housekeeping
@@ -110,7 +110,7 @@ Many items were written for the SwiftUI shell, which was deleted on 2026-12-12 (
 - [x] **BL-COMP-19** `CleanWording.sentence` lives in shared wording · `P4` `refactor` · from housekeeping
   - The audit recorded the fix only. → Move it out of `Clean/` into the shared wording. Obsolete: the SwiftUI shell was deleted on 2026-12-12 (EL3), and `CleanWording` with it.
 - [x] **BL-COMP-20** `RowTableHead` on Skills, Subagents, Hooks and Rules · `P4` `refactor` · from housekeeping
-  - The audit recorded the fix only. → Adopt `RowTableHead` on those lists. Shipped with the Electron lists ([#22](https://github.com/spacevibe-lab/winch/pull/22), [#28](https://github.com/spacevibe-lab/winch/pull/28), [#36](https://github.com/spacevibe-lab/winch/pull/36)): each has a row of column names.
+  - The audit recorded the fix only. → Adopt `RowTableHead` on those lists. Shipped with the Electron lists ([#22](https://github.com/spacevibe-lab/spacevibe/pull/22), [#28](https://github.com/spacevibe-lab/spacevibe/pull/28), [#36](https://github.com/spacevibe-lab/spacevibe/pull/36)): each has a row of column names.
 - [x] **BL-COMP-21** Same `.rowStripe` parity on every list · `P4` `ui` · from housekeeping
   - Activity stripes differ from Skills, Hooks and Rules. → Normalize the parity. Superseded by LB1: no list has stripes.
 - [x] **BL-COMP-22** `.pending` looks the same in both usage cells · `P4` `ui` · from housekeeping
@@ -150,15 +150,15 @@ Many items were written for the SwiftUI shell, which was deleted on 2026-12-12 (
 - [x] **BL-SKILLS-2** `Clear Selection` is reachable · `P1` `bug` · from BL4
   - Ticking now happens in select mode (`EquipListCard.swift`); the header's `Done` and the review's `Cancel` leave it, but no control clears the ticks while staying in select mode. → Decide whether `Done` covers it, or add a clear control to the review panel. Obsolete: the SwiftUI shell was deleted on 2026-12-12 (EL3); the Electron pages have no select mode, so there are no ticks to clear.
 - [x] **BL-SKILLS-3** Empty `Never ran` filter says the right thing · `P1` `copy` · from BL4
-  - With no row under `Never ran`, `EquipListModel.swift` states "No Skill is loaded by these CLIs." → Say that every item of that kind has run. Closed with the Electron page ([#37](https://github.com/spacevibe-lab/winch/pull/37)): the sentence is gone, and a figure of 0 cannot be opened.
-- [x] **BL-SKILLS-4** `Never ran` count shows once · `P2` `ui` `decision` ([#8](https://github.com/spacevibe-lab/winch/issues/8), `RD15`, `RD-R2`, `RD-R12`, `RD48`) · from BL6
-  - Skills and Subagents stack about 234 pt of chrome before row 1, repeat `N never ran` in `PageHero` and in `GroupHead` (against "a number shows once" in [PRODUCT.md](../PRODUCT.md)), and put `Never ran N` right above the most used rows in `All`. → Remove the repeated count on list pages; the 40 pt hero stays on Clean and Limits. Closed by LB4 and LB5 ([#37](https://github.com/spacevibe-lab/winch/pull/37)): the count stands once, in the strip of figures, and the list is grouped by what is missing.
+  - With no row under `Never ran`, `EquipListModel.swift` states "No Skill is loaded by these CLIs." → Say that every item of that kind has run. Closed with the Electron page ([#37](https://github.com/spacevibe-lab/spacevibe/pull/37)): the sentence is gone, and a figure of 0 cannot be opened.
+- [x] **BL-SKILLS-4** `Never ran` count shows once · `P2` `ui` `decision` ([#8](https://github.com/spacevibe-lab/spacevibe/issues/8), `RD15`, `RD-R2`, `RD-R12`, `RD48`) · from BL6
+  - Skills and Subagents stack about 234 pt of chrome before row 1, repeat `N never ran` in `PageHero` and in `GroupHead` (against "a number shows once" in [PRODUCT.md](../PRODUCT.md)), and put `Never ran N` right above the most used rows in `All`. → Remove the repeated count on list pages; the 40 pt hero stays on Clean and Limits. Closed by LB4 and LB5 ([#37](https://github.com/spacevibe-lab/spacevibe/pull/37)): the count stands once, in the strip of figures, and the list is grouped by what is missing.
 - [ ] **BL-SKILLS-5** Figures follow the search · `P2` `bug` · from BL6
   - The figures count within the menu's choice (LB10). They still ignore the search: with a word typed, a figure is not the number of rows a click on it lists ([ItemPage.tsx](../app/src/renderer/src/equipment/ItemPage.tsx)). → Count within the search.
 - [ ] **BL-SKILLS-6** The log scan shows its progress · `P2` `ui` · from BL8
   - The core sends `usage/progress`, but no page listens to it; the subtitle says only "Scanning session logs…" ([ItemPage.tsx](../app/src/renderer/src/equipment/ItemPage.tsx)). → Show `done / total` there.
 - [x] **BL-SKILLS-7** `Never ran` names its evidence window · `P2` `ui` · from BL8
-  - `FrameStore` discards `UsageResult` (`sessions`, `windows.oldest/newest`, `files`), so the user cannot see what `Never ran` was counted across. → Show a quiet footnote, for example "Counted across 1,240 sessions since Oct 2025". Shipped with the Electron page ([#22](https://github.com/spacevibe-lab/winch/pull/22)): the subtitle says "Usage from logs since <day> · N sessions scanned".
+  - `FrameStore` discards `UsageResult` (`sessions`, `windows.oldest/newest`, `files`), so the user cannot see what `Never ran` was counted across. → Show a quiet footnote, for example "Counted across 1,240 sessions since Oct 2025". Shipped with the Electron page ([#22](https://github.com/spacevibe-lab/spacevibe/pull/22)): the subtitle says "Usage from logs since <day> · N sessions scanned".
 - [ ] **BL-SKILLS-8** Daily usage sparkline in the inspector · `P2` `ui` · from BL8
   - [cli-cells.go](../core/internal/inventory/cli-cells.go) already sends `cliCells[].days`; [DetailPanel.tsx](../app/src/renderer/src/equipment/DetailPanel.tsx) shows the sessions per agent and never the days. → Add a compact chart, as the Hooks panel has. No core change.
 - [ ] **BL-SKILLS-9** `Show in Finder` per file · `P2` `ui` · from BL9
@@ -166,9 +166,9 @@ Many items were written for the SwiftUI shell, which was deleted on 2026-12-12 (
 - [ ] **BL-SKILLS-10** Read-only preview of `SKILL.md` and subagent files · `P2` `M` `feature` · from BL9
   - The user cannot read a skill or subagent file from the app. → Open `item.file`, and add a collapsible local read-only markdown preview.
 - [x] **BL-SKILLS-11** `Missing in pinned` filter · `P3` `feature` `decision` (`RD22`) · from BL13
-  - At 100 or more items and 3 to 10 CLIs, Balance is hard to scan: Inbox shows one Balance finding and the lists have no such filter. → Add "Missing in pinned" (or "Missing in <CLI>"). Shipped with the Electron page ([#22](https://github.com/spacevibe-lab/winch/pull/22), [#37](https://github.com/spacevibe-lab/winch/pull/37)): the strip has "Missing in <agent>" for each agent that lacks something.
+  - At 100 or more items and 3 to 10 CLIs, Balance is hard to scan: Inbox shows one Balance finding and the lists have no such filter. → Add "Missing in pinned" (or "Missing in <CLI>"). Shipped with the Electron page ([#22](https://github.com/spacevibe-lab/spacevibe/pull/22), [#37](https://github.com/spacevibe-lab/spacevibe/pull/37)): the strip has "Missing in <agent>" for each agent that lacks something.
 - [x] **BL-SKILLS-12** Sortable column heads · `P3` `feature` `decision` (`RD22`) · from BL13
-  - The `Sessions ▾` head looks sortable and does nothing. → Make `Sessions`, `Last ran` and `Name` sort on click. Shipped with the Electron page ([#22](https://github.com/spacevibe-lab/winch/pull/22)): Name, Agents (sessions) and Last used sort on a click.
+  - The `Sessions ▾` head looks sortable and does nothing. → Make `Sessions`, `Last ran` and `Name` sort on click. Shipped with the Electron page ([#22](https://github.com/spacevibe-lab/spacevibe/pull/22)): Name, Agents (sessions) and Last used sort on a click.
 - [x] **BL-SKILLS-13** Hide read-only rows under `Never ran` · `P3` `feature` · from BL13
   - Read-only plugin and project rows stand in a group of their own at the end, but still count and show under `Never ran`, and the Where menu cannot be combined with that figure. → Add an optional toggle that hides them. Shipped 2026-12-27 without a toggle: the menu and the figure now add up (LB10), so Where = Global under `Never ran` leaves them out.
 - [x] **BL-SKILLS-14** Add or remove several rows at once · `P2` `M` `feature` · from the audit of 2026-12-25
@@ -298,7 +298,7 @@ Many items were written for the SwiftUI shell, which was deleted on 2026-12-12 (
 - [ ] **BL-SET-5** Settings and Journal windows drag by their background · `P4` `ui` · from housekeeping
   - Settings is now a page of the main window, which drags by its background. → Add `.windowBackgroundDragBehavior(.enabled)` to the Journal window.
 - [x] **BL-SET-6** Remove dialogs know the Undo on Settings · `P2` `copy` · from trying the pages by hand
-  - The Remove dialogs of Hooks and Rules say that Undo is there for 10 seconds and that Winch cannot bring the item back after that, but Settings lists the change with its Undo. → Say what is true for each, also when the Undo is refused because the file changed.
+  - The Remove dialogs of Hooks and Rules say that Undo is there for 10 seconds and that SpaceVibe cannot bring the item back after that, but Settings lists the change with its Undo. → Say what is true for each, also when the Undo is refused because the file changed.
 - [ ] **BL-SET-7** A figure on Agents opens what it counts · `P2` `ui` `decision` · from trying the pages by hand
   - "4 skills" of Codex opens Skills with all 11, and "146 sessions" opens Activity with the open ones only. → Open the page filtered by the agent; the sessions figure needs the owner's choice.
 
@@ -311,14 +311,14 @@ Many items were written for the SwiftUI shell, which was deleted on 2026-12-12 (
 - [x] **BL-UNDO-3** Write toast shows the shortcut (`RD39`) · `P2` `ui` · from BL7
   - Shipped with the toast card of the dark mock port (layer 4a): Undo carries its `⌘Z` hint (`FrameToastHost.swift`).
 - [x] **BL-UNDO-4** Journal has a menu item · `P2` `ui` · from BL7
-  - Journal is three clicks deep in Settings › Data. → Add `Window/Edit › Journal…` (`⇧⌘J`). Superseded by LB7 ([#44](https://github.com/spacevibe-lab/winch/pull/44)): the Journal is the Changes list of Settings, one click away.
+  - Journal is three clicks deep in Settings › Data. → Add `Window/Edit › Journal…` (`⇧⌘J`). Superseded by LB7 ([#44](https://github.com/spacevibe-lab/spacevibe/pull/44)): the Journal is the Changes list of Settings, one click away.
 - [x] **BL-UNDO-5** Journal times stay current · `P2` `bug` · from BL7
-  - The timestamps freeze while the window is open. → Wrap `JournalWindow` in a 60 s `TimelineView`. Closed with the Electron Settings page ([#44](https://github.com/spacevibe-lab/winch/pull/44)): the ages move on every 30 seconds.
+  - The timestamps freeze while the window is open. → Wrap `JournalWindow` in a 60 s `TimelineView`. Closed with the Electron Settings page ([#44](https://github.com/spacevibe-lab/spacevibe/pull/44)): the ages move on every 30 seconds.
 
 ## Glance
 
 - [ ] **BL-GLANCE-1** Empty strip is clickable and has a menu · `P2` `ui` `blocked` (the EL5 rebuild) · from BL11
-  - The widget was deleted with the SwiftUI shell and is to be rebuilt as an Electron window (EL5). In the old one the empty strip could not be clicked and had no right-click menu. → In the rebuild it opens the app, with a menu of `Open Winch`, `Settings…`, `Hide`.
+  - The widget was deleted with the SwiftUI shell and is to be rebuilt as an Electron window (EL5). In the old one the empty strip could not be clicked and had no right-click menu. → In the rebuild it opens the app, with a menu of `Open SpaceVibe`, `Settings…`, `Hide`.
 - [x] **BL-GLANCE-2** Glance icon is Phosphor Bold · `P2` `ui` · from BL11
   - `GlanceListParts.swift` draws a v5 Duotone icon. → Use the Bold set. Obsolete: the SwiftUI shell was deleted on 2026-12-12 (EL3); icons are Lucide (PT8).
 - [x] **BL-GLANCE-3** Router is bound at launch · `P2` `bug` · from BL11
@@ -438,7 +438,7 @@ Built on 2026-11-23: the owner approved the before/after review of this section 
   - The readings in [hero.tsx](../site/components/landing/hero.tsx) put the state colour on the page icon ([PRODUCT.md](../PRODUCT.md), Colour). → Put the state on the figure or a state mark, and keep the page icon neutral.
 - [x] **BL-LAND-19** `og.jpg` `alt` matches the image · `P1` `a11y` · from M2
   - `SITE.ogImage.alt` describes the retired hero ("Which of your skills actually run?" above the Inbox); the image shows layout B. → Rewrite it.
-- [x] **BL-LAND-20** `og.jpg` names Winch · `P2` `ui` · from M2
+- [x] **BL-LAND-20** `og.jpg` names SpaceVibe · `P2` `ui` · from M2
   - Closed 2026-12-28 with the new page ([spec](specs/2026-12-28-landing-from-scratch.md)): the new `og.jpg` carries the mark and the name.
 
 ### Hero
@@ -447,7 +447,7 @@ Built on 2026-11-23: the owner approved the before/after review of this section 
   - `/` shows layout B with the second headline, the spec's recommendation; it shows no pixel of the real app above the fold. The audit behind the old bundle proposed layout C instead: a sharp Inbox crop with `Clean up`, `Control`, `Watch` and `Remove` in light window chrome, legible at 1440 and 390, under an action-led headline. → Owner picks on `/hero-lab`. Picked 2026-11-23: layout B with the second headline (landing spec, L17).
 - [x] **BL-LAND-22** Delete the review route and the unpicked options (`LP-A1`) · `P1` `refactor` `blocked` (BL-LAND-21) · from M3
   - `site/app/hero-lab/page.tsx`, `site/components/landing/hero-lab.tsx`, the unpicked layouts and headlines, and the captures only they use still export into `site/out/`, as the spec allows until the pick. → Delete them so `npm run build` lists `/` and `/_not-found` only.
-- [x] **BL-LAND-23** Lede names Winch · `P2` `copy` · from M3
+- [x] **BL-LAND-23** Lede names SpaceVibe · `P2` `copy` · from M3
   - On layout B the lede opens with "It counts…". → Name the app in it.
 - [x] **BL-LAND-24** Lede does not promise an Inbox the page never shows · `P2` `copy` · from M3
   - The lede says "one inbox"; `/` has no Inbox band and, on layout B, no Inbox screen. → Show the Inbox or change the sentence.
@@ -464,7 +464,7 @@ Built on 2026-11-23: the owner approved the before/after review of this section 
   - The hero's planet arc is cut hard at the bottom edge of `#top`. → Add a 140 px bottom fade from `.scene[data-variant="hero"]` into `--color-bg`.
 - [x] **BL-LAND-29** Download band has a centred backdrop · `P2` `ui` · from M5
   - `download-band.tsx` draws a dot grid and a veil biased to the left behind centred copy. → Remove the dot grid and use a centred radial veil. The redesign (spec L21–L39, 2026-11-27) replaced the download band with the two ending cards of [ending.tsx](../site/components/landing/ending.tsx) (L29), on the reference's dot grid (L24).
-- [x] **BL-LAND-30** Band icons are Winch's own page icons (`RD23`) · `P2` `ui` · from M5
+- [x] **BL-LAND-30** Band icons are SpaceVibe's own page icons (`RD23`) · `P2` `ui` · from M5
   - `band-icon.ts` used Lucide icons; it is now [band-icon.tsx](../site/components/landing/band-icon.tsx). → Inline the 5 Bold page icons from the app's `Resources/PageIcons.json` (deleted with PT8 on 2026-12-05, when the app moved to Lucide; in git history).
 - [x] **BL-LAND-31** Ledger rows carry the CLI marks · `P2` `ui` · from M5
   - `Ledger` names each CLI with an 8 px dot and has no row dividers. → Use the 14 px brand marks and `divide-y divide-edge`.

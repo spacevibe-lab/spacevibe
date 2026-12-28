@@ -19,9 +19,9 @@ import (
 const maxCommandBytes = 64 << 10
 
 const (
-	commandNotKept = "Winch cannot copy that command: it is longer than 64 KB, or its log does not hold it as one shell command."
+	commandNotKept = "SpaceVibe cannot copy that command: it is longer than 64 KB, or its log does not hold it as one shell command."
 	// commandUnsure is the refusal of a command that redact reads differently with and without its line breaks.
-	commandUnsure = "Winch cannot tell for sure which part of that command is a password, so it was not copied."
+	commandUnsure = "SpaceVibe cannot tell for sure which part of that command is a password, so it was not copied."
 )
 
 // CommandText is a whole command, line breaks and a leading cd included.

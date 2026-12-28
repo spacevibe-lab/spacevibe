@@ -27,7 +27,7 @@ export const agentsStates: PageStates = {
     { name: 'one-agent', about: 'Codex is not on this Mac', home: (home) => [join('.local', 'bin', 'codex'), '.codex'].forEach((path) => rmSync(join(home.dir, path), { recursive: true })) },
     {
       name: 'found',
-      about: 'one agent Winch does not read yet, two folders with no program and a command another tool has too',
+      about: 'one agent SpaceVibe does not read yet, two folders with no program and a command another tool has too',
       home: (home) => {
         rmSync(join(home.dir, '.local', 'bin', 'codex'))
         mkdirSync(join(home.dir, '.qwen'))
@@ -39,7 +39,7 @@ export const agentsStates: PageStates = {
       name: 'turned-off',
       about: 'Codex is turned off',
       go: async (page) => {
-        await page.getByRole('switch', { name: 'Show Codex in Winch' }).click()
+        await page.getByRole('switch', { name: 'Show Codex in SpaceVibe' }).click()
         await expect(page.getByText('hidden from every other page')).toBeVisible()
       },
     },

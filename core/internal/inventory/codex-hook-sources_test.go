@@ -230,7 +230,7 @@ func TestCodexPluginHooksOnlyOfEnabledPlugins(t *testing.T) {
 	}
 }
 
-// A plugin's file Codex could have hooks in but Winch cannot use leaves Codex's hooks unknown, as with Claude Code's plugins.
+// A plugin's file Codex could have hooks in but SpaceVibe cannot use leaves Codex's hooks unknown, as with Claude Code's plugins.
 func TestCodexPluginHooksThatCannotBeRead(t *testing.T) {
 	h := newTempHome(t)
 	h.write(".codex/config.toml", "[plugins.\"tool@market\"]\n")

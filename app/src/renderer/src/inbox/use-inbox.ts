@@ -34,7 +34,7 @@ export interface Inbox {
   reading: string[] // what has not been read yet
   errors: string[] // what could not be read, a sentence each
   problems: string[] // the files the core could not use
-  unknown: Record<Job, boolean> // there can be findings Winch does not know of
+  unknown: Record<Job, boolean> // there can be findings SpaceVibe does not know of
   reload(): void
 }
 
@@ -49,7 +49,7 @@ function useSource<T>(read: () => Promise<T>): [Source<T>, () => Promise<void>, 
       const data = await ask.current()
       if (turn === latest.current) setSource({ data, at, error: null })
     } catch (failure) {
-      const error = coreText((failure as Partial<CoreFailure>)?.message ?? 'Winch could not reach its core.')
+      const error = coreText((failure as Partial<CoreFailure>)?.message ?? 'SpaceVibe could not reach its core.')
       if (turn === latest.current) setSource((s) => ({ ...s, error }))
     }
   }, [])

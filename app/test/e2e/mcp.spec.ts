@@ -208,7 +208,7 @@ test('removes a server from one agent while the other one, which has it too, is 
   await open()
   const goTo = (label: string) => page.locator('[data-slot="sidebar-menu-button"]').filter({ has: page.getByText(label, { exact: true }) }).click()
   await goTo('Agents')
-  await page.getByRole('switch', { name: 'Show Codex in Winch' }).click()
+  await page.getByRole('switch', { name: 'Show Codex in SpaceVibe' }).click()
   await expect(toast('Turned off Codex')).toBeVisible()
   await goTo('MCP servers')
   await expect(row('sentry')).toHaveCount(0) // only Codex has it

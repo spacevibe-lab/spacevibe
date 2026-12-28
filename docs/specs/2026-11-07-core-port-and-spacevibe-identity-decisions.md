@@ -1,7 +1,7 @@
 # Standalone Go core and Winch identity, decision ledger
 
 Date: 2026-11-07
-Status: active ledger. SV1 to SV17 settled on 2026-11-07; the owner's later answers are in the dated sections below (2026-11-07, 2026-11-08, 2026-11-20, 2026-11-21). Open items are under "Open (not assumed)" and "Still open".
+Status: active ledger. SV1 to SV17 settled on 2026-11-07; the owner's later answers are in the dated sections below (2026-11-07 to 2026-12-28). Open items are under "Open (not assumed)" and "Still open".
 ID namespace: `D<n>` without a hyphen is a decision of the Linear identity ledger; `SV<n>` is a decision of the SV ledger; `D-<n>` with a hyphen is an open item of the go-core plan. Other documents reuse short ids (`C1` to `C3`, `X1`, `G1`): cite those with their document, for example "v5 C1" or "go-core plan D-1" ([docs/README.md](../README.md#id-namespaces)).
 
 Source: grilling session 2026-11-07. Owner's words are quoted (Vietnamese originals kept where the wording matters; "approve đủ" means the owner accepted every recommended answer in the round).
@@ -24,16 +24,17 @@ The 2026-11-02 spec made the engine a Swift library (`WinchCore`). Owner on that
 | SV6 | The Go core lives in this repository, in a new directory whose name is chosen after reading `~/.claude/templates/project-structure.md`. | "approve đủ" |
 | SV7 | Order: the Go port comes before the first macOS publish, so S0.5, S0.4 and S0.3 are verified once, on the Go core. | "approve đủ" |
 | SV8 | Pre-publish core review order: real-CLI acceptance (S0.5), then write safety and Stop (S0.4), then TCC (S0.3), then S8.1 and S8.2, then feature gaps against the spec. Output is a severity-ranked read-only report on the core whose findings become tasks in an existing plan. The goal is trust for a macOS release, not cross-platform preparation. | "approve đủ" |
-| SV9 | The product takes the name Winch in place of its former name. No visible or identifying reference to the former name remains. | "không còn [tên cũ] name nữa, winch là một domain xuất sắc dành cho dự án này" and "tôi sẽ chuyển hết sang thành winch.spacevibe.dev không còn liên quan nào đến [tên cũ] nữa" |
-| SV10 | `winch.spacevibe.dev` becomes this product's landing page. `spacevibe-hub` is retired and its content moves to `kyant.dev`. | "lấy luôn domain winch.spacevibe.dev làm landing cho repo này", "không còn dùng hub nữa", "hub đổi sang thành kyant.dev" |
+| SV9 | REPLACED by SV19 on 2026-12-28 as far as the name goes. The product takes the name Winch in place of its former name. No visible or identifying reference to the former name remains. | "không còn [tên cũ] name nữa, spacevibe là một domain xuất sắc dành cho dự án này" and "tôi sẽ chuyển hết sang thành spacevibe.dev không còn liên quan nào đến [tên cũ] nữa" |
+| SV10 | `winch.spacevibe.dev` becomes this product's landing page. `spacevibe-hub` is retired and its content moves to `kyant.dev`. | "lấy luôn domain spacevibe.dev làm landing cho repo này", "không còn dùng hub nữa", "hub đổi sang thành kyant.dev" |
 | SV11 | All identifiers are renamed too, including the bundle id, the repo name and the appcast URL. Installed `v0.1.0` copies are not kept updating. | "chọn (b) đổi hết" |
 | SV12 | New names: bundle id `dev.spacevibe.winch`, CLI `winch`, env prefix `SPACEVIBE_*`, data folder `~/.spacevibe`. The binary name, env prefix and data folder are one constant each. `initialize` returns the core's name and version so a shell never depends on the binary name. | "approve đủ" |
 | SV13 | Sparkle gets a new key pair and a new Keychain account for the new bundle id, with a new `SUPublicEDKey`. B8 is rewritten for the new key. | "approve đủ" |
 | SV14 | The `v0.1.0` release stays, marked deprecated in its description with a pointer to the new download page. No bridge release (3 downloads at 2026-11-07). Deleting it is not part of this decision. | "approve đủ" |
 | SV15 | No data migration from `~/.reins` to `~/.spacevibe`. The owner copies the folder by hand; the release notes say so. | "approve đủ" |
 | SV16 | Deploy host is Vercel. Old Hub routes redirect to the same path on `kyant.dev`. The `/live` family (`/live`, `/en/live`, `/vi/live`, `/live/<slug>`) keeps its 308 to `https://active.spacevibe.dev` (U4). Order: build Hub on `kyant.dev`, verify, then repoint `winch.spacevibe.dev`. The retired product subdomain did not answer HTTP on 2026-11-07, so it needs no redirect unless DNS for it exists. Every DNS and deploy step needs the owner's approval when it runs. | "approve đủ" |
-| SV17 | The other products (Deck, Bench, Academy, Active) keep their own names. "Winch" names this app. Workspace-level records move to a separate workspace session (X1). | "approve đủ" |
+| SV17 | The name of this app is now SpaceVibe (SV19). The other products (Deck, Bench, Academy, Active) keep their own names. "Winch" names this app. Workspace-level records move to a separate workspace session (X1). | "approve đủ" |
 | SV18 | The repository is open source under GPL-3.0-only. The Winch name and app icon stay reserved by a trademark policy. | Picked "GPL-3.0-only" in the agent's question dialog, 2026-11-22 |
+| SV19 | The product is named SpaceVibe again, in place of Winch: the app, its texts, the public page, the current docs and the name the trademark policy reserves (SV18). See "Owner answer on the product name (2026-12-28)". | "đổi thành spacevibe luôn" |
 
 ## Open (not assumed)
 
@@ -96,7 +97,7 @@ So SV5 reads: the Go core matches the frozen goldens as canonical bytes of the n
 
 ## Owner answer on the repo name (2026-11-21)
 
-Owner, in chat: "tôi muốn chuyển đổi repo này chỉ tên là winch, không còn [tên cũ] nữa, và repo nó sẽ có domain là winch.spacevibe.dev luôn, tôi đã mua domain này rồi".
+Owner, in chat: "tôi muốn chuyển đổi repo này chỉ tên là spacevibe, không còn [tên cũ] nữa, và repo nó sẽ có domain là spacevibe.dev luôn, tôi đã mua domain này rồi".
 
 - D-1 is settled: the repository is `mxrsv/winch`, not `winch-app`. `GITHUB_REPO` in `scripts/release.sh` and `GITHUB_URL` in `site/components/landing/content.ts` already held that value and are no longer working values.
 - Gate GH1 ran the same day on those words: the GitHub repository was renamed to `mxrsv/winch`. GitHub redirects the old URL, so a `v0.1.0` copy still reaches the `v0.1.0` feed until REL1 publishes a newer one (H7 of the go-core plan stays open until then).
@@ -108,6 +109,26 @@ Owner, in chat: "tôi muốn chuyển đổi repo này chỉ tên là winch, kh�
 Asked to choose between `winch.spacevibe.dev` and `spacevibe.dev`, the owner answered "spacevibe.dev". It is LR2-4 of the [landing spec](2026-12-28-landing-from-scratch.md#decisions): the domain named in SV10 and SV16 is now `spacevibe.dev`. The Go module path (D-7) stays.
 
 Asked whether to move `/deck` and `/free-tier` to `kyant.dev` first or drop them, the owner answered "bỏ luôn". That is LR2-5: the `kyant.dev` redirects and the order of SV16 no longer apply, and the `/live` redirects do.
+
+## Owner answer on the product name (2026-12-28)
+
+The product was SpaceVibe from 2026-11-07 and became Winch on 2026-12-08 (commit `810f67a`), because `spacevibe.dev` belonged to another project then. The domain is this product's since 2026-12-28 (LR2-4), so the owner was asked whether to keep Winch or go back to SpaceVibe, and answered "đổi thành spacevibe luôn". That is SV19.
+
+These keep `winch`, chosen by the agent and open to the owner:
+
+| Kept | Why |
+| --- | --- |
+| Bundle id `dev.spacevibe.winch` | macOS keys folder consent on it (B3), so an installed copy keeps it. Not checked yet: whether "Open at login" survives the change from `Winch.app` to `SpaceVibe.app` |
+| The core binary `winch` and `<data>/bin/winch` | An installed status line runs that path |
+| The Go module path (D-7), `window.winch`, the `WINCH_*` variables of the scripts and tests | No one but a contributor sees them |
+| The Vercel project `winch`, the checkout folder | Steps outside the repo, each needing the owner's word |
+| Specs and plans written before this date | Dated records; "Winch" in them is this product |
+
+The GitHub repository was renamed the same day, from `spacevibe-lab/winch` to `spacevibe-lab/spacevibe`. That name belonged to an earlier app, also called SpaceVibe, which the owner has given up; its repository is now `spacevibe-lab/spacevibe-workspace`. Owner, in chat: "Đổi spacevibe-lab/spacevibe thành spacevibe-workspace, rồi đổi winch thành spacevibe". GitHub sends `spacevibe-lab/winch` links to the new name; what the earlier app's copies do is in the [release runbook](../operations/release.md#old-copies).
+
+The data folder was `~/.spacevibe` all along, so settings, history and Undo carry over. Undo also takes a Trash folder named `Winch Clean <date>`.
+
+The rename of 2026-12-08 had also replaced the name inside owner quotes in this ledger (SV9, SV10 and the answer on the repo name). They were put back to the owner's words on 2026-12-28 (W20).
 
 ## Owner answer on the former name (2026-11-22)
 

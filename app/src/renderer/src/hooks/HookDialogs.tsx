@@ -18,8 +18,8 @@ import { CONFIG_READ_ONLY, oneLine, removalsByFile, runsText, stoppedText, whenT
 
 const list = new Intl.ListFormat('en', { type: 'conjunction' })
 
-// The hook also stands in a file Winch only reads, so its agent goes on running it.
-const keepsText = (slot: HookSlot, it: string, short: (path: string) => string) => `${slot.agent.name} keeps ${it} in ${short(slot.keeps!)}, which Winch does not change.`
+// The hook also stands in a file SpaceVibe only reads, so its agent goes on running it.
+const keepsText = (slot: HookSlot, it: string, short: (path: string) => string) => `${slot.agent.name} keeps ${it} in ${short(slot.keeps!)}, which SpaceVibe does not change.`
 // Which agents stop running it. One whose hook files were not all read may have it there too. `it` names the hooks a slot
 // stands for: in a bulk removal the agents that stop and those that may not can lose different ones.
 function stopsText(slots: HookSlot[], stops: (own: HookSlot[]) => string, it: (own: HookSlot[]) => string): string {
@@ -28,10 +28,10 @@ function stopsText(slots: HookSlot[], stops: (own: HookSlot[]) => string, it: (o
   const [runs, off] = [known.filter((s) => !s.off), known.filter((s) => s.off)]
   return sentences(runs.length > 0 && `${named(runs)} ${stops(runs)}.`, off.length > 0 && `${named(off)} will no longer have ${it(off)}, and ${new Set(off.map((s) => s.agent.id)).size === 1 ? 'does' : 'do'} not run ${it(off)} now.`, partly.length > 0 && `${named(partly)} may still have ${it(partly)}, because some of its hook files could not be read.`)
 }
-// An agent that is turned off in Winch still runs its hooks, so it is named when it loses one.
+// An agent that is turned off in SpaceVibe still runs its hooks, so it is named when it loses one.
 const offText = (slots: HookSlot[], it: string) => {
   const names = [...new Set(slots.flatMap((s) => s.offToo))]
-  return names.length > 0 && `${list.format(names)}, turned off in Winch, ${names.length === 1 ? 'reads' : 'read'} the same file and will not run ${it} either.`
+  return names.length > 0 && `${list.format(names)}, turned off in SpaceVibe, ${names.length === 1 ? 'reads' : 'read'} the same file and will not run ${it} either.`
 }
 const sentences = (...parts: (string | false | undefined)[]) => parts.filter(Boolean).join(' ')
 
@@ -231,7 +231,7 @@ export function RemoveHooksDialog({ rows, busy, short, onClose, onRemove }: {
   )
 }
 
-// `left`: how many hooks of the same script stay, because Winch only reads the files they stand in.
+// `left`: how many hooks of the same script stay, because SpaceVibe only reads the files they stand in.
 export function RemoveDeadDialog({ rows, left = 0, busy, short, onClose, onRemove }: {
   rows: HookRow[]
   left?: number
@@ -252,7 +252,7 @@ export function RemoveDeadDialog({ rows, left = 0, busy, short, onClose, onRemov
         `${rows.length === 1 ? 'Its script is' : 'Their scripts are'} missing.`,
         stopsText(going.map(({ slot }) => slot), (own) => `will no longer try to run ${those(own)}`, those),
         kept.length > 0 && keepsText(kept[0], some(kept.length), short),
-        left > 0 && `${left} more ${left === 1 ? 'stays' : 'stay'}, in files Winch does not change.`,
+        left > 0 && `${left} more ${left === 1 ? 'stays' : 'stay'}, in files SpaceVibe does not change.`,
         offText(going.map(({ slot }) => slot), it),
         `${UNDO_TEXT}.`,
       )}

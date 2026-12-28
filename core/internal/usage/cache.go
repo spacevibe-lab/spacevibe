@@ -235,7 +235,7 @@ func cacheProblem(dataDir string, stuck bool) string {
 	if len(damaged) == 0 {
 		return ""
 	}
-	return damaged[len(damaged)-1] + " is a damaged copy of Winch's record of use. What could be read of it is counted, but use in session logs that are gone may be missing. Delete the file to stop seeing this."
+	return damaged[len(damaged)-1] + " is a damaged copy of SpaceVibe's record of use. What could be read of it is counted, but use in session logs that are gone may be missing. Delete the file to stop seeing this."
 }
 
 // cacheUnreadable: something is at the cache's path and cannot be opened as a file.

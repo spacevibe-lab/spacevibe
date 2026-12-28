@@ -232,7 +232,7 @@ func (rd *reader) problem(file, reason, effect string) {
 }
 
 func (rd *reader) unread(file, reason string) {
-	line := Unread{file, file + " " + reason + ", so Winch cannot tell which shared MCP servers are approved."}
+	line := Unread{file, file + " " + reason + ", so SpaceVibe cannot tell which shared MCP servers are approved."}
 	if !slices.Contains(rd.snap.Unread, line) {
 		rd.snap.Unread = append(rd.snap.Unread, line)
 	}
@@ -283,7 +283,7 @@ func (rd *reader) servers(value ojson.Value, there bool, file string) []ojson.Me
 	}
 	members, ok := value.ObjectValue()
 	if !ok {
-		rd.problem(file, "has MCP servers in a form Winch does not know", "they are not shown.")
+		rd.problem(file, "has MCP servers in a form SpaceVibe does not know", "they are not shown.")
 		return nil
 	}
 	var out []ojson.Member
@@ -295,7 +295,7 @@ func (rd *reader) servers(value ojson.Value, there bool, file string) []ojson.Me
 		seen[m.Key] = true
 		def, _ := value.Member(m.Key)
 		if _, ok := def.ObjectValue(); !ok {
-			rd.problem(file, "has an MCP server in a form Winch does not know", "it is not shown.")
+			rd.problem(file, "has an MCP server in a form SpaceVibe does not know", "it is not shown.")
 			continue
 		}
 		out = append(out, ojson.Member{Key: m.Key, Value: def})

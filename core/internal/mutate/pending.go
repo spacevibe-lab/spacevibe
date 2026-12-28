@@ -29,7 +29,7 @@ const (
 	pendingName    = "pending.json"
 	pendingVersion = 1
 	// interruptedSuffix ends the label of a recovered entry: some of what it names may not have happened.
-	interruptedSuffix = "; Winch stopped before it finished"
+	interruptedSuffix = "; SpaceVibe stopped before it finished"
 )
 
 func pendingPath(r roots.Roots) string { return filepath.Join(r.Data, pendingName) }
@@ -66,7 +66,7 @@ func (tx *Tx) intendUndo(e Entry) error {
 
 func (tx *Tx) writePending(members ...ojson.Member) error {
 	if tx.stuck {
-		return fail("Winch could not record a change that was cut short, so nothing was changed. Check the disk space and try again.", coreerr.StatusInternalFailure)
+		return fail("SpaceVibe could not record a change that was cut short, so nothing was changed. Check the disk space and try again.", coreerr.StatusInternalFailure)
 	}
 	if err := ensureDataFolders(tx.r); err != nil {
 		return err

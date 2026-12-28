@@ -5,7 +5,7 @@ import type { TokensProgress, TokensQueryResult, TokensScanResult } from '@share
 
 const SCAN_RUNNING = 409
 const failureOf = (error: unknown) => error as Partial<CoreFailure>
-const messageOf = (error: unknown) => failureOf(error)?.message ?? 'Winch could not reach its core.'
+const messageOf = (error: unknown) => failureOf(error)?.message ?? 'SpaceVibe could not reach its core.'
 
 export interface TokenScan {
   scanning: boolean

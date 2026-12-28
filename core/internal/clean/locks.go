@@ -37,7 +37,7 @@ type lockInput struct {
 func lockFor(input lockInput, r roots.Roots, cli string) Locks {
 	name := cliName(cli)
 	unknown := &Lock{Reason: LockProcessUnknown, Sessions: []string{},
-		Message: "The process check failed just now, so Winch cannot tell whether " + name + " is running. Try again in a moment."}
+		Message: "The process check failed just now, so SpaceVibe cannot tell whether " + name + " is running. Try again in a moment."}
 	if input.readFailed || !input.measurable || processUnknown(input.report, cli) || (cli == "claude" && sessionsUnreadable(r)) {
 		return Locks{Logs: unknown, Caches: unknown}
 	}

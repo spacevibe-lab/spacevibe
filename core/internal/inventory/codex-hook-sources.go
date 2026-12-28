@@ -16,7 +16,7 @@ import (
 )
 
 // Besides its own two hook files, Codex runs the hooks of the projects it trusts and of its plugins. Both are read-only in
-// Winch, like Claude Code's. The rules are those of codex-rs: config/src/loader (projects, trust, worktrees),
+// SpaceVibe, like Claude Code's. The rules are those of codex-rs: config/src/loader (projects, trust, worktrees),
 // core-plugins/src/loader.rs and core-plugin-common/src/installed.rs (plugins).
 
 // codexProjectHooks are the hooks in the .codex folder of each project config.toml marks as trusted. Codex ignores those of
@@ -140,7 +140,7 @@ func codexHookFile(found ojson.Value, owner *string, file string, project *strin
 	return parseHooks(found, Codex, owner, file, project, problems, otherTypes)
 }
 
-// codexRefuses says why Codex refuses a hooks file, "" when nothing here says so. It checks the fields Winch reads; the whole
+// codexRefuses says why Codex refuses a hooks file, "" when nothing here says so. It checks the fields SpaceVibe reads; the whole
 // shape is HooksFile, MatcherGroup and HookHandlerConfig in codex-rs.
 func codexRefuses(found ojson.Value) string {
 	const shape = "one of its hooks is not written the way Codex reads it"

@@ -68,15 +68,15 @@ test('opens at login only once it is turned on, and follows macOS', async () => 
   expect(await asked()).toEqual([])
   await loginSwitch().click()
   await expect(loginSwitch()).toBeChecked()
-  await expect(page.getByText('Waiting for macOS. Allow Winch in System Settings › General › Login Items')).toBeVisible()
-  // Allowed in System Settings, then back in Winch.
+  await expect(page.getByText('Waiting for macOS. Allow SpaceVibe in System Settings › General › Login Items')).toBeVisible()
+  // Allowed in System Settings, then back in SpaceVibe.
   await fakeMacOS('on', { on: 'on', off: 'off' })
   await comeBack()
-  await expect(page.getByText('Winch opens when you log in to this Mac')).toBeVisible()
+  await expect(page.getByText('SpaceVibe opens when you log in to this Mac')).toBeVisible()
   await loginSwitch().focus()
   await page.keyboard.press('Space')
   await expect(loginSwitch()).not.toBeChecked()
-  await expect(page.getByText('Winch opens only when you open it')).toBeVisible()
+  await expect(page.getByText('SpaceVibe opens only when you open it')).toBeVisible()
   expect(await asked()).toEqual([false])
 })
 

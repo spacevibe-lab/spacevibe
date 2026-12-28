@@ -1,8 +1,8 @@
-// Package detect finds which of the ten agents Winch is built for (MC4) are on this Mac, by looking only: it stats
+// Package detect finds which of the ten agents SpaceVibe is built for (MC4) are on this Mac, by looking only: it stats
 // paths and follows links, opens no file and starts no process (S-R4, MC-R3).
 //
 // It tells the two pieces of evidence of MC8 apart. A program means the agent can run. A folder alone can be left over
-// from an agent that was removed, or belong to one installed where Winch does not look, so it is never reported as the
+// from an agent that was removed, or belong to one installed where SpaceVibe does not look, so it is never reported as the
 // agent being here.
 package detect
 

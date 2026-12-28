@@ -1,18 +1,18 @@
 # Security policy
 
-Winch reads and edits the local configuration of Claude Code and Codex, and can stop a running
+SpaceVibe reads and edits the local configuration of Claude Code and Codex, and can stop a running
 session. The boundaries it keeps are written down as rules in [AGENTS.md](AGENTS.md); a way around
 one of them is a security problem, not an ordinary bug.
 
 ## Reporting a vulnerability
 
 Report it privately through GitHub:
-[report a vulnerability](https://github.com/spacevibe-lab/winch/security/advisories/new). Only the
+[report a vulnerability](https://github.com/spacevibe-lab/spacevibe/security/advisories/new). Only the
 maintainer sees it. Do not open a public issue for a problem that is not fixed yet.
 
 Include what you can of:
 
-- the Winch version or the commit you built from;
+- the SpaceVibe version or the commit you built from;
 - the macOS version;
 - the exact steps, with a temporary home folder rather than your real `~/.claude` or `~/.codex`
   (set `HOME`, `CLAUDE_CONFIG_DIR`, `CODEX_HOME` and `SPACEVIBE_HOME`, rule S-R1);
@@ -33,11 +33,11 @@ Include what you can of:
   fixed list (S-R4).
 
 A wrong count, a missing row or a crash that changes nothing on disk is a normal bug:
-[open an issue](https://github.com/spacevibe-lab/winch/issues/new/choose).
+[open an issue](https://github.com/spacevibe-lab/spacevibe/issues/new/choose).
 
 ## What to expect
 
-Winch has one maintainer, so these are best-effort, and security reports come before other work.
+SpaceVibe has one maintainer, so these are best-effort, and security reports come before other work.
 
 - An acknowledgement within 7 days.
 - A status update within 30 days when a fix or mitigation is not ready by then.
@@ -45,5 +45,5 @@ Winch has one maintainer, so these are best-effort, and security reports come be
 
 ## Supported versions
 
-Winch is pre-release: fixes go into the `main` branch and the next build. `v0.1.0`, shipped
+SpaceVibe is pre-release: fixes go into the `main` branch and the next build. `v0.1.0`, shipped
 under a former product name, is deprecated and receives none.

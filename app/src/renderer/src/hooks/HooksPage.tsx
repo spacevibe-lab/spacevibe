@@ -71,7 +71,7 @@ export function HooksPage({ start = null, loadout, now, home, onOpen }: { start?
   const selection = useSelection(rows, all, (r) => canRemoveHook(r) || adds(r) !== undefined, () => setSelected(null))
   const removable = selection.rows.filter(canRemoveHook)
   const addable = selection.rows.filter(adds)
-  // Winch adds hooks to one agent only (HK1), and to none where no other agent can have them.
+  // SpaceVibe adds hooks to one agent only (HK1), and to none where no other agent can have them.
   const target = agents.length > 1 ? agents.find((a) => a.id === 'claude') : undefined
   const askMany = removingMany && removable.length > 0
   useEffect(() => {
@@ -105,7 +105,7 @@ export function HooksPage({ start = null, loadout, now, home, onOpen }: { start?
     { key: 'addedRecently', label: 'Added recently', short: 'New', value: known('addedRecently'), icon: <CalendarPlus className="size-3.5 shrink-0" strokeWidth={1.75} aria-hidden /> },
   ]
   const files = (loadout.rows?.folders ?? []).filter((f) => f.kind === 'hook' && f.copyTarget && !loadout.off.some((a) => a.id === f.ownedBy)).flatMap((f) => (f.ownedBy === 'codex' ? [f.path, f.path.replace(/[^/]+$/, 'config.toml')] : [f.path])).map(short)
-  const looked = `Hooks are commands an agent runs by itself at set moments, such as before it uses a tool. Winch looked in ${new Intl.ListFormat('en', { type: 'conjunction' }).format([...files, ...(claudeOff ? [] : ['your Claude Code plugins and projects'])])}.`
+  const looked = `Hooks are commands an agent runs by itself at set moments, such as before it uses a tool. SpaceVibe looked in ${new Intl.ListFormat('en', { type: 'conjunction' }).format([...files, ...(claudeOff ? [] : ['your Claude Code plugins and projects'])])}.`
   const remove = (r: HookRow, agentIds: string[]) => {
     setRemoving(null)
     void loadout.write('loadout.removeMany', { ids: idsOf(r, agentIds) }, hookNames([r]))
