@@ -384,7 +384,7 @@ The v5 shell was deleted on 2026-11-30 (`RB-X1`, owner's yes) and the rest of th
 
 ## Landing
 
-The public page for `spacevibe.dev`, rebuilt from scratch on 2026-12-28 ([spec](specs/2026-12-28-landing-from-scratch.md)), grounded in that spec, [PRODUCT.md](../PRODUCT.md) and [GLOSSARY.md](../GLOSSARY.md). Its [deploy gates](specs/2026-12-28-landing-from-scratch.md#deploy-gates) hold. Ticked items below describe the pages before it and files that are gone.
+The public page for `spacevibe.dev`, rebuilt from scratch on 2026-12-28 ([spec](specs/2026-12-28-landing-from-scratch.md)), grounded in that spec, [PRODUCT.md](../PRODUCT.md) and [GLOSSARY.md](../GLOSSARY.md). It is live; a new deployment needs the owner's word ([deploy gates](specs/2026-12-28-landing-from-scratch.md#deploy-gates)). Ticked items below describe the pages before it and files that are gone.
 
 Checked on 2026-11-23 against the code and the built page (`site/out`, measured from 320 to 1440 px). Four claims of the old bundles did not hold and are not items: the footer nav does not overflow at 320 px; `--color-ink-2` sits only on `bg` and `void`, where it reaches at least 4.68:1; the FAQ line about Gemini CLI is true, since Limits reports it as not measurable ([limits.go](../core/internal/limits/limits.go)); and "coding agents" in the headline was decided by the owner on 2026-11-22 (landing spec, "Hero round"). Items tagged `unmeasured` name an effect nobody has measured yet.
 

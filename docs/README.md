@@ -46,7 +46,7 @@ A spec owns requirements and acceptance; a plan owns tasks, progress, verificati
 | Design system of the redesign | [spec](specs/2026-11-21-spacevibe-design-system.md) | the redesign build plan (RB-S1, RB-S4) | built in SwiftUI and deleted with that shell on 2026-12-12; the Electron tokens live in `app/src/renderer/src/styles/globals.css` |
 | Clean | [spec](specs/2026-11-18-clean.md), absorbed by the redesign spec | none | draft |
 | Tokens page | [product spec, "Tab: Tokens"](specs/2026-11-02-spacevibe.md#tab-tokens) | [plan](plans/2026-11-03-spacevibe-tokens.md) | core and page built as US1 in the equipment pages spec; T7 (parity on real logs) and T8 open |
-| Landing page | [spec](specs/2026-12-28-landing-from-scratch.md) | none | built from scratch 2026-12-28, look approved, not deployed; replaces the [2026-11-05 spec](specs/2026-11-05-spacevibe-landing.md) |
+| Landing page | [spec](specs/2026-12-28-landing-from-scratch.md) | none | built from scratch 2026-12-28, live at `spacevibe.dev`; replaces the [2026-11-05 spec](specs/2026-11-05-spacevibe-landing.md) |
 | Internals pages | none | [plan](plans/2026-11-07-spacevibe-internals-docs.md) | active: the owner's check open |
 | Agents settings panels | [spec](specs/2026-11-05-spacevibe-agents.md) | [plan](plans/2026-11-05-spacevibe-agents.md) | on hold, partly superseded, not built |
 | Product record rewrite (PRODUCT.md, GLOSSARY.md) | [spec](specs/2026-12-14-product-rewrite.md) | none | decided 2026-12-14; the docs are rewritten and every page is built; installing equipment, choosing agents and reading more than Claude Code and Codex are not |
