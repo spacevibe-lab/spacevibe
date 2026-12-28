@@ -353,3 +353,23 @@ for (const [filter, twin] of [['All rules', false], ['Allow', false], ['All rule
     await expect.poll(async () => (await order()).indexOf('Bash(aaa:*)')).not.toBe(0)
   })
 }
+
+test('says that a rule with a path for Write has no effect, and does not add another', async () => {
+  editPermissions(globalSettings(home), (p) => p.deny.push('Write(docs/**)'))
+  await open()
+  const says = 'Claude Code ignores a path in a Write rule, so this one has no effect. Use Edit(docs/**) instead.'
+  await metric('No effect: 1').click()
+  await expect(page.getByRole('option')).toHaveCount(1)
+  await expect(row('Write(docs/**)')).toContainText('No effect')
+  await row('Write(docs/**)').click()
+  await expect(panel('Write(docs/**)')).toContainText(says)
+  await expect(row('Write(docs/**)').getByText('No effect', { exact: true })).toBeVisible() // also beside the panel
+
+  await button('Add Rule').click()
+  const dialog = page.getByRole('alertdialog', { name: 'Add a rule' })
+  await dialog.getByRole('textbox').fill('Grep(docs/**)')
+  await expect(dialog).toContainText('Use Read(docs/**) instead.')
+  await expect(dialog.getByRole('button', { name: 'Add Rule' })).toBeDisabled()
+  await dialog.getByRole('textbox').fill('Edit(docs/**)')
+  await expect(dialog.getByRole('button', { name: 'Add Rule' })).toBeEnabled()
+})

@@ -20,6 +20,7 @@ export interface RuleRow {
   valid: boolean // in the form Tool or Tool(pattern)
   covers: string[] // every capability it counts for, the first one is its main one; else what kind of rule it is
   masked: boolean
+  useInstead: string | null // set when the rule has no effect: the one that works
 }
 
 export interface RuleFile {
@@ -82,7 +83,7 @@ export function buildFiles(snapshots: RulesSnapshot[], globalPath: string): Rule
     const held = new Set(own.filter((r) => r.wide && r.verdict !== 'allow').map((r) => r.tool))
     file.rows = own.map((r) => {
       const cells = s.grid.filter((c) => c.rules.some((other) => other.id === r.id)).map((c) => c.label)
-      return { key: `${key}:${r.id}`, file, rule: r.rule, verdict: r.verdict, wide: r.wide, open: r.wide && r.verdict === 'allow' && !held.has(r.tool), valid: r.tool !== null, covers: cells.length > 0 ? cells : [kindOf(r)], masked: r.rule.includes('•••') }
+      return { key: `${key}:${r.id}`, file, rule: r.rule, verdict: r.verdict, wide: r.wide, open: r.wide && r.verdict === 'allow' && !held.has(r.tool), valid: r.tool !== null, covers: r.useInstead ? ['No effect'] : cells.length > 0 ? cells : [kindOf(r)], masked: r.rule.includes('•••'), useInstead: r.useInstead ?? null }
     })
     return file
   })
@@ -91,7 +92,7 @@ export function buildFiles(snapshots: RulesSnapshot[], globalPath: string): Rule
 // The files the list has a section for. A project's file that does not exist yet is offered only when a rule is added.
 export const shownFiles = (files: RuleFile[]) => files.filter((f) => f.scope === 'global' || f.exists || !f.known)
 
-export type RuleFilter = { kind: 'all' | 'open' | Verdict } | { kind: 'file'; key: string }
+export type RuleFilter = { kind: 'all' | 'open' | 'noEffect' | Verdict } | { kind: 'file'; key: string }
 
 export interface Section {
   file: RuleFile
@@ -102,6 +103,7 @@ export function filterFiles(files: RuleFile[], filter: RuleFilter, query: string
   const q = query.trim().toLowerCase()
   const keep = (row: RuleRow) => {
     if (filter.kind === 'open' && !row.open) return false
+    if (filter.kind === 'noEffect' && !row.useInstead) return false
     if ((filter.kind === 'allow' || filter.kind === 'ask' || filter.kind === 'deny') && row.verdict !== filter.kind) return false
     return !q || [row.rule, row.file.name, ...row.covers].some((text) => text.toLowerCase().includes(q))
   }
@@ -139,6 +141,7 @@ export function countRules(files: RuleFile[]) {
     all: rows.length,
     files: files.filter((f) => f.rows.length > 0).length,
     open: open.length,
+    noEffect: rows.filter((r) => r.useInstead).length,
     allow: of('allow'),
     ask: of('ask'),
     deny: of('deny'),
@@ -156,6 +159,9 @@ const some = (n: number, noun: string) => `${n} ${n === 1 ? noun : `${noun}s`}`
 
 // Claude Code skips an allow rule whose * comes before the end of the server's name (its permissions page, 2026-12-24).
 export const skippedAllow = (rule: string) => rule.startsWith('mcp__') && (rule.slice(5).split('__')[0].includes('*'))
+
+// Said of a rule with a path for a tool whose paths Claude Code never matches (core/internal/rules/parse.go, useInstead).
+export const noEffect = (rule: string, instead: string) => `Claude Code ignores a path in a ${rule.trim().split('(')[0]} rule, so this one has no effect. Use ${instead} instead.`
 
 export const rulesText = (n: number) => some(n, 'rule')
 

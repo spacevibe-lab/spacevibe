@@ -131,6 +131,8 @@ type CheckResult struct {
 	Message *string `json:"message"`
 	// Wide is Rule.Wide of a valid rule, false otherwise.
 	Wide bool `json:"wide"`
+	// UseInstead is Rule.UseInstead of a valid rule.
+	UseInstead string `json:"useInstead,omitempty"`
 }
 
 // Snapshot is everything the Rules screen shows for one scope (RulesSnapshot.swift), minus UI-only fields.
@@ -382,7 +384,7 @@ func (s *Service) Check(ctx context.Context, p CheckParams) (CheckResult, error)
 	}
 	// The text Check accepted: repaired and trimmed the Foundation way.
 	parsed, _ := ParseRule(strings.TrimFunc(textjs.Repair(p.Rule), isFoundationSpace))
-	return CheckResult{Valid: true, Wide: coversWholeTool(parsed)}, nil
+	return CheckResult{Valid: true, Wide: coversWholeTool(parsed), UseInstead: useInstead(parsed)}, nil
 }
 
 // begin is what every scoped method does first: look at ctx, check the scope params, take the project list.

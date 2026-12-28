@@ -1,17 +1,19 @@
 import { memo, useEffect, useRef, type KeyboardEvent } from 'react'
-import { ChevronRight, MessageCircleQuestionMark, Trash2 } from 'lucide-react'
+import { ChevronRight, MessageCircleQuestionMark, Trash2, TriangleAlert } from 'lucide-react'
 import { cn } from 'cn'
 import { Button } from '@/components/ui/button'
 import { ACTIONS, GROUP_TITLE, pickRow, ROW, ROW_ACTIONS, RowAction, Short } from '../equipment/cells'
 import { AllTick, RowTick, type Selection } from '../equipment/selection'
 import { SourceIcon } from '../equipment/SourceIcon'
 import { useSteady } from '../equipment/use-steady'
-import { STATE_LABEL, WHOLE_TOOL, type RuleFile, type RuleRow, type Section } from './rule-rows'
+import { noEffect, STATE_LABEL, WHOLE_TOOL, type RuleFile, type RuleRow, type Section } from './rule-rows'
 import { VerdictTile } from './VerdictIcon'
 
 const VERDICT = 'w-20 shrink-0'
 // What the rule is about; the panel says it where the list has no room.
 const COVERS = 'hidden w-44 shrink-0 truncate text-xs text-muted-foreground @[620px]/list:block'
+// Shown at every width, unlike what a rule covers: it is a warning.
+const NO_EFFECT = 'shrink-0 text-xs @[620px]/list:w-44'
 
 // What stands in a row; memoized as on Skills (`ItemCells`), so every prop has to stay the same between draws.
 const RuleCells = memo(function RuleCells({ row, picking, busy, onAsk, onRemove }: {
@@ -34,10 +36,16 @@ const RuleCells = memo(function RuleCells({ row, picking, busy, onAsk, onRemove 
         )}
       </span>
       <span className="min-w-0 flex-1 truncate font-mono text-xs" title={row.rule}>{row.rule}</span>
-      <span className={COVERS} title={row.covers.join(' · ')}>
-        {row.covers[0]}
-        {row.covers.length > 1 && ` +${row.covers.length - 1}`}
-      </span>
+      {row.useInstead ? (
+        <span className={NO_EFFECT}>
+          <Short icon={<TriangleAlert className="text-warn" />} hint={noEffect(row.rule, row.useInstead)}>No effect</Short>
+        </span>
+      ) : (
+        <span className={COVERS} title={row.covers.join(' · ')}>
+          {row.covers[0]}
+          {row.covers.length > 1 && ` +${row.covers.length - 1}`}
+        </span>
+      )}
       {picking ? <span className={cn(ACTIONS, 'w-22')} /> : (
         <span className={cn(ACTIONS, 'w-22', ROW_ACTIONS)}>
           {row.verdict === 'allow' && <RowAction label="Change to Ask" hint="Change to Ask" icon={<MessageCircleQuestionMark />} busy={busy} onClick={() => onAsk(row)} />}

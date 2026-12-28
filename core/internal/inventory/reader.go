@@ -310,17 +310,21 @@ func readSkills(dir string, cli CLI, owner, project *string, problems *[]string)
 }
 
 // readAgents is readSkills for subagents: only the files the CLI itself loads (agent-files.go). roles are the files Codex's
-// config.toml names. skipped are the file names it left out for that reason.
+// config.toml names. skipped are the files it left out for that reason, as paths from dir.
 func readAgents(dir string, cli CLI, owner, project *string, roles map[string]codexRole, problems *[]string) (out []Item, skipped []string, folderUnreadable, fileUnreadable bool) {
 	folderUnreadable = isUnreadableFolder(dir)
 	if folderUnreadable {
 		*problems = append(*problems, dir+" cannot be read, so its agents cannot be shown.")
 	}
-	extension := agentExtension(cli)
-	for _, entry := range listDir(dir) {
-		if isSystemName(entry) || !strings.HasSuffix(entry, extension) {
-			continue
-		}
+	entries, unreadable, cut := agentEntries(dir, cli)
+	for _, sub := range unreadable {
+		*problems = append(*problems, sub+" cannot be read, so its agents cannot be shown.")
+	}
+	if cut {
+		*problems = append(*problems, dir+" holds more than "+strconv.Itoa(maxAgentFolders)+" folders, so some of its agents are not shown.")
+	}
+	folderUnreadable = folderUnreadable || cut || len(unreadable) > 0
+	for _, entry := range entries {
 		path := textjs.JoinPath(dir, entry)
 		text, ok := readText(path, maxTextBytes)
 		if !ok {
@@ -337,7 +341,7 @@ func readAgents(dir string, cli CLI, owner, project *string, roles map[string]co
 			}
 			name, description, ignored, ok = codexAgent(text, role)
 		} else {
-			name, description, ignored, ok = claudeAgent(text, strings.TrimSuffix(entry, extension), owner != nil)
+			name, description, ignored, ok = claudeAgent(text, strings.TrimSuffix(filepath.Base(entry), agentExtension(cli)), owner != nil)
 		}
 		if !ok {
 			skipped = append(skipped, entry)

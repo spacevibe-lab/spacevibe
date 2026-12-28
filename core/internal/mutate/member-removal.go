@@ -169,9 +169,33 @@ func requireMemberRemovable(item inventory.Item) error {
 	return fail(label(item.CLI)+" also reads "+hashes.Bare(item.Name)+" from a plugin, so Winch cannot take it away. Remove the plugin instead.", coreerr.StatusForbidden)
 }
 
-// memberBase is the CLI folder the member sits directly in: the CLI's own skills or agents folder, or for a Codex skill
-// also the shared ~/.agents/skills. The path must be a direct child of that folder lexically, and its parent must be
-// that folder once links are followed, so a link in the middle of the path cannot send the removal anywhere else. The
+// folderIn is the path from base to the folder that holds the item, "" for base itself. False when the item is not in base:
+// a skill is a direct child of it, a subagent can be in a subfolder.
+func folderIn(item inventory.Item, base string) (string, bool) {
+	rel, found := strings.CutPrefix(filepath.Dir(textjs.Normalize(item.Path))+"/", textjs.Normalize(base)+"/")
+	return rel, found && (rel == "" || item.Kind == inventory.KindAgent)
+}
+
+// directlyIn is true when the item is in base and no link stands between the two.
+func directlyIn(item inventory.Item, base string) bool {
+	rel, ok := folderIn(item, base)
+	return ok && roots.ResolvedPath(filepath.Dir(textjs.Normalize(item.Path))) == filepath.Join(roots.ResolvedPath(base), rel)
+}
+
+// behindLinkedFolder is true for a subagent Claude Code reads through a linked subfolder: its file is somewhere else, so
+// it is not Winch's to remove.
+func behindLinkedFolder(item inventory.Item, base string) bool {
+	rel, ok := folderIn(item, base)
+	return ok && rel != "" && !directlyIn(item, base)
+}
+
+func linkedFolderRefusal(item inventory.Item) error {
+	return fail(item.Path+" is reached through a linked folder, so Winch does not remove it. Nothing was changed.", coreerr.StatusForbidden)
+}
+
+// memberBase checks that the member sits in a folder of its CLI: the CLI's own skills or agents folder, or for a Codex
+// skill also the shared ~/.agents/skills. The path must be in that folder lexically (directly, or for a subagent in a
+// subfolder), and still once links are followed, so a link in the middle of the path cannot send the removal anywhere else. The
 // member itself may be a link (it is unlinked, never followed).
 func (tx *Tx) memberBase(item inventory.Item) error {
 	cli := tx.cliRoots(item.CLI)
@@ -182,14 +206,15 @@ func (tx *Tx) memberBase(item inventory.Item) error {
 			bases = append(bases, tx.r.AgentsSkills)
 		}
 	}
-	path := textjs.Normalize(item.Path)
 	for _, base := range bases {
 		if base == "" {
 			continue
 		}
-		if filepath.Dir(path) == textjs.Normalize(base) && strings.HasPrefix(path, textjs.Normalize(base)+"/") &&
-			roots.ResolvedPath(filepath.Dir(path)) == roots.ResolvedPath(base) {
+		if directlyIn(item, base) {
 			return nil
+		}
+		if behindLinkedFolder(item, base) {
+			return linkedFolderRefusal(item)
 		}
 	}
 	return fail("Refusing a path outside the CLI folder.", coreerr.StatusForbidden)

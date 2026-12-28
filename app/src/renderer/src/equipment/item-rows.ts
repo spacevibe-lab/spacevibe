@@ -43,6 +43,7 @@ export interface Member {
   writable: boolean
   scope: 'global' | 'project'
   readers: string[]
+  behindLink: boolean // in a linked subfolder of the agents folder: the core does not remove a file of somewhere else
 }
 
 export interface ItemRow {
@@ -123,6 +124,7 @@ export interface Copies {
 
 export function allCopies(loadout: Rows): Copies {
   const readers = new Map<string, string[]>()
+  const realFolder = new Map(loadout.folders.map((f) => [f.path, f.realPath]))
   const readersOf = (item: InventoryItem) => {
     const id = `${item.kind}:${item.folder}`
     if (!readers.has(id)) {
@@ -144,6 +146,7 @@ export function allCopies(loadout: Rows): Copies {
     writable: item.removable || shared.has(item.id),
     scope: item.scope,
     readers: readersOf(item),
+    behindLink: item.entry.includes('/') && (item.trail?.[0] ?? item.realPath) !== `${realFolder.get(item.folder)}/${item.entry}`,
   }))
   const on = new Map<string, Member[]>()
   for (const m of members) {
@@ -178,7 +181,7 @@ export function buildItemRows(loadout: Rows, registry: RegistryAgent[], kind: It
     const members = every.filter(shows)
     // Two copies can share a name; the one whose folder has that name too is the likelier original.
     const writable = members.filter((m) => m.writable)
-    const source = writable.find((m) => items.get(m.id)!.entry.replace(kind === 'agent' ? /\.(md|toml)$/ : '', '') === m.name) ?? writable[0]
+    const source = writable.find((m) => items.get(m.id)!.entry.replace(kind === 'agent' ? /^.*\/|\.(md|toml)$/g : '', '') === m.name) ?? writable[0]
     const first = items.get((source ?? members[0]).id)!
     const readOnly = source ? null : first.scope === 'project' ? 'project' : 'plugin'
     const copyName = kind === 'skill' ? first.entry : first.name
@@ -193,7 +196,7 @@ export function buildItemRows(loadout: Rows, registry: RegistryAgent[], kind: It
       if (read.length > 0) {
         const folderOf = (m: Member) => items.get(m.id)!.folder
         const own = read.some((m) => folders.find((f) => f.path === folderOf(m))?.ownedBy === agent.id)
-        return { ...base, state: own ? 'has' : 'via', folders: read.length === 1 ? [folderOf(read[0])] : read.map((m) => m.path) }
+        return { ...base, state: own ? 'has' : 'via', folders: read.length === 1 ? [read[0].path.slice(0, read[0].path.lastIndexOf('/'))] : read.map((m) => m.path) }
       }
       if (cell.state === 'unknown') return { ...base, state: 'unknown' }
       if (first.scope === 'project') return { ...base, state: 'notRead' }
@@ -465,6 +468,7 @@ export function planRemoval(row: PlainRow, copies: Copies, agentIds: string[]): 
     })
     const kept = going.find((m) => !m.writable)
     if (kept) return plan(kept.scope === 'project' ? 'a project uses it too' : 'a plugin provides it')
+    if (going.some((m) => m.behindLink)) return plan('its file is in a linked folder')
     if (going.some((m) => copies.folders.has(m.trail[0]))) return plan('a whole folder of an agent is reached through it')
     const more = going.flatMap((m) => m.readers).filter((r) => !agents.has(r))
     if (more.length === 0) return plan(null)

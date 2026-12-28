@@ -110,7 +110,8 @@ func readersMap(global []Folder, items, extra []Item, hooks []Hook, registry []c
 		}
 		out := make([]Item, len(list))
 		for i, item := range list {
-			item.Folder = parentOf(item.Path)
+			// The folder the reader used, byte for byte: an entry can be in a subfolder of it (a subagent).
+			item.Folder = strings.TrimSuffix(item.Path, "/"+item.Entry)
 			item.RealPath = roots.ResolvedPath(item.Path)
 			item.Trail = trail.item(item.Path, item.File)
 			add(item.Folder, item.Kind, item.CLI)
@@ -141,15 +142,6 @@ func readersMap(global []Folder, items, extra []Item, hooks []Hook, registry []c
 		outExtra = []Item{}
 	}
 	return mapped{folders: folders, items: outItems, extra: outExtra, hooks: outHooks}
-}
-
-// parentOf is the folder an item path was joined onto (fileio.join), with no cleaning, so it equals the folder path
-// the reader used.
-func parentOf(path string) string {
-	if i := strings.LastIndex(path, "/"); i > 0 {
-		return path[:i]
-	}
-	return path
 }
 
 func trimSlash(path string) string {
