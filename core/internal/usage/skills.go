@@ -27,7 +27,7 @@ var (
 	needleSkillMd     = []byte("SKILL.md")
 
 	commandNamePattern = regexp.MustCompile(`<command-name>/?([A-Za-z0-9_:-]+)</command-name>`)
-	skillPathPattern   = regexp.MustCompile("[^\\s\"'`=<>|;&(){}]*skills/([A-Za-z0-9_-]+)/SKILL\\.md")
+	skillPathPattern   = regexp.MustCompile(`skills/([A-Za-z0-9_-]+)/SKILL\.md`)
 	skillBlockPattern  = regexp.MustCompile(`^<skill>\s*<name>[^<]*</name>\s*<path>([^<]+)/SKILL\.md</path>`)
 )
 
@@ -48,9 +48,9 @@ func (rec *fileRecord) noteSkillAt(dir, day string) {
 
 // settleAwaiting notes, at the end of a rollout, the calls whose folder no later record told.
 func (rec *fileRecord) settleAwaiting() {
-	for name, days := range rec.awaiting {
-		for _, day := range days {
-			note(rec.SkillAt, name, day)
+	for _, call := range rec.awaiting {
+		for _, name := range call.names {
+			rec.noteSkillAt(name, call.day)
 		}
 	}
 	rec.awaiting = nil
@@ -143,171 +143,96 @@ func codexSkills(line []byte, rec *fileRecord, fallbackDay string) {
 		}
 	case recordType == "response_item" && kind == "function_call":
 		arguments, _ := payload.StringMember("arguments")
-		command, dir := codexCommand(arguments)
-		call := newFileRecord()
-		call.noteSkillReads(command, dir, day)
-		for name := range call.Skill {
+		names := skillsNamed(arguments)
+		for _, name := range names {
 			note(rec.Skill, name, day)
 		}
-		for at := range call.SkillAt {
-			if path.IsAbs(at) {
-				note(rec.SkillAt, at, day)
-				continue
-			}
+		if id, _ := payload.StringMember("call_id"); id != "" && len(names) > 0 {
 			if rec.awaiting == nil {
-				rec.awaiting = map[string][]string{}
+				rec.awaiting = map[string]awaitedCall{}
 			}
-			note(rec.awaiting, at, day)
+			rec.awaiting[id] = awaitedCall{names, day}
+			return
+		}
+		for _, name := range names {
+			rec.noteSkillAt(name, day)
 		}
 	case recordType == "response_item" && kind == "custom_tool_call":
 		if tool, _ := payload.StringMember("name"); tool != "apply_patch" {
 			input, _ := payload.StringMember("input")
-			rec.noteSkillReads(input, "", day)
+			for _, name := range skillsNamed(input) {
+				rec.noteSkillAt(name, day)
+			}
 		}
 	case recordType == "event_msg" && kind == "item_completed":
 		item, _ := payload.Member("item")
-		if t, _ := item.StringMember("type"); t != "CommandExecution" {
-			return
+		if t, _ := item.StringMember("type"); t == "CommandExecution" {
+			rec.noteFinishedCommand(item, day)
 		}
-		cwd, _ := item.StringMember("cwd")
-		if u, err := url.Parse(cwd); err == nil && u.Scheme == "file" {
-			cwd = u.Path
+	}
+}
+
+// awaitedCall is a call that names skills and does not say their folders: the record of the finished command may.
+type awaitedCall struct {
+	names []string
+	day   string
+}
+
+// noteFinishedCommand notes the skills a finished command names. Codex says which files it read, and those tell the folder.
+func (rec *fileRecord) noteFinishedCommand(item ojson.Value, day string) {
+	cwd, _ := item.StringMember("cwd")
+	if u, err := url.Parse(cwd); err == nil && u.Scheme == "file" {
+		cwd = u.Path
+	}
+	var known []string
+	parsed, _ := item.Member("parsed_cmd")
+	parts, _ := parsed.ArrayValue()
+	for _, part := range parts {
+		kind, _ := part.StringMember("type")
+		file, _ := part.StringMember("path")
+		dir := path.Dir(inFolder(cwd, file))
+		if kind == "read" && path.Base(file) == "SKILL.md" && strings.HasSuffix(path.Dir(dir), "skills") {
+			rec.noteSkillAt(dir, day)
+			known = append(known, path.Base(dir))
 		}
-		parsed, _ := item.Member("parsed_cmd")
-		parts, _ := parsed.ArrayValue()
-		done := newFileRecord()
-		read := false
-		for _, part := range parts {
-			if t, _ := part.StringMember("type"); t != "read" {
-				continue
+	}
+	command, _ := item.Member("command")
+	words, _ := command.ArrayValue()
+	for _, word := range append(words, command) {
+		text, _ := word.StringValue()
+		for _, name := range skillsNamed(text) {
+			if !slices.Contains(known, name) {
+				rec.noteSkillAt(name, day)
+				known = append(known, name)
 			}
-			read = true
-			file, _ := part.StringMember("path")
-			if dir := path.Dir(inFolder(cwd, file)); path.Base(file) == "SKILL.md" && strings.HasSuffix(path.Dir(dir), "skills") && !strings.Contains(file, "://") {
-				done.noteSkillAt(dir, day)
-			}
 		}
-		if !read { // Codex did not see what the command does
-			value, _ := item.Member("command")
-			command := commandText(value)
-			done.noteSkillReads(command, folderOf(command, cwd), day)
-		}
-		for name := range done.Skill {
-			note(rec.Skill, name, day)
-			delete(rec.awaiting, name)
-		}
-		for at := range done.SkillAt {
-			note(rec.SkillAt, at, day)
-		}
+	}
+	id, _ := item.StringMember("id")
+	if call, ok := rec.awaiting[id]; ok {
+		call.names = slices.DeleteFunc(call.names, func(name string) bool { return slices.Contains(known, name) })
+		rec.awaiting[id] = call
 	}
 }
 
-// codexCommand is the shell command of a tool call's arguments and the folder it runs in, or the arguments as they are
-// when they hold no command.
-func codexCommand(arguments string) (command, dir string) {
-	doc, err := ojson.ParseString(arguments)
-	if err != nil {
-		return arguments, ""
+// skillsNamed lists the skills whose SKILL.md a call names. Every one counts as used, also where the command moves, edits or
+// searches the file: telling a read from the rest by the shell text fails too often, and a use too many only hides an unused
+// skill, while one too few calls a used skill unused.
+func skillsNamed(text string) []string {
+	var names []string
+	for _, m := range skillPathPattern.FindAllStringSubmatch(text, -1) {
+		names = append(names, m[1])
 	}
-	for _, key := range []string{"cmd", "command"} {
-		if value, ok := doc.Root().Member(key); ok {
-			command = commandText(value)
-			workdir, _ := doc.Root().StringMember("workdir")
-			return command, folderOf(command, workdir)
-		}
-	}
-	return arguments, ""
+	return names
 }
 
-// commandText is a command given as one text or as a list of arguments.
-func commandText(value ojson.Value) string {
-	if text, ok := value.StringValue(); ok {
-		return text
-	}
-	items, _ := value.ArrayValue()
-	words := make([]string, 0, len(items))
-	for _, item := range items {
-		word, _ := item.StringValue()
-		words = append(words, word)
-	}
-	if len(words) == 3 && strings.HasPrefix(words[1], "-") && strings.HasSuffix(words[1], "c") { // bash -lc <script>
-		return words[2]
-	}
-	return strings.Join(words, " ")
-}
-
-// inFolder is file as an absolute path when it can be told: the shell replaces a leading ~ or $VARIABLE.
+// inFolder is file as an absolute path, or its skill's name alone when that cannot be told: the shell replaces a leading ~
+// or a $VARIABLE, and a URL is no file and can hold a password.
 func inFolder(folder, file string) string {
-	if path.IsAbs(file) || !path.IsAbs(folder) || strings.HasPrefix(file, "~") || strings.Contains(file, "$") {
+	switch {
+	case strings.HasPrefix(file, "~") || strings.Contains(file, "$") || strings.Contains(file, "://"):
+		return "skills/" + path.Base(path.Dir(file)) + "/" + path.Base(file)
+	case path.IsAbs(file) || !path.IsAbs(folder):
 		return file
 	}
 	return path.Join(folder, file)
-}
-
-var (
-	// commandBreaks end a command or open one inside another, as $( ) and backquotes do.
-	commandBreaks = regexp.MustCompile("[;|&\n`]+|[$<]\\(")
-	// urlText is no file, and can hold a password.
-	urlText = regexp.MustCompile(`[A-Za-z][A-Za-z0-9+.-]*://\S*`)
-	// patchText is a patch given to a command. It names the files it changes.
-	patchText = regexp.MustCompile(`(?s)\*\*\* Begin Patch.*?(?:\*\*\* End Patch|$)`)
-	// handsOn: another program gets the paths, as in find -exec and xargs.
-	handsOn = regexp.MustCompile(`(?:\bxargs(?:\s+-\S+)*|\s-exec(?:dir)?)\s+(\S+)`)
-	// commandLeads stand in front of a program.
-	commandLeads  = regexp.MustCompile(`^(?:\s|[({!]|(?:do|then|else|sudo|command|exec|env|time)\s|[A-Za-z_][A-Za-z0-9_]*=\S*\s)+`)
-	changesFolder = regexp.MustCompile(`\b(?:cd|pushd)\s`)
-	startsInside  = regexp.MustCompile(`^\s*cd\s+(?:"([^"]+)"|'([^']+)'|([^\s"'\\;&|]+))\s*(?:&&|;|\n)`)
-	editsInPlace  = regexp.MustCompile(`\s(?:-[A-Za-z]*i\b|--in-place)`)
-)
-
-// notReaders are programs that do something to a skill file or about it, but do not give its text to the model.
-var notReaders = strings.Fields("[ [[ basename chmod chown cmp cp diff dirname du echo file find git grep ln ls md5 md5sum mkdir mv printf readlink realpath rg rm rmdir sha256sum shasum stat tee test touch trash unlink wc")
-
-// folderOf is the folder a command's relative paths start from: the one it is run in, or the one it goes to first; "" when
-// it changes folder in another way.
-func folderOf(command, dir string) string {
-	moves := len(changesFolder.FindAllString(command, -1))
-	if moves == 0 {
-		return dir
-	}
-	m := startsInside.FindStringSubmatch(command)
-	if moves > 1 || m == nil {
-		return ""
-	}
-	if to := inFolder(dir, m[1]+m[2]+m[3]); path.IsAbs(to) && !strings.Contains(to, "$") {
-		return to
-	}
-	return ""
-}
-
-// noteSkillReads notes the SKILL.md files a command reads. A program that is not known counts as a reader: a use too many
-// hides an unused skill, one too few calls a used skill unused.
-func (rec *fileRecord) noteSkillReads(command, dir, day string) {
-	command = urlText.ReplaceAllString(patchText.ReplaceAllString(command, ""), "")
-	command = strings.ReplaceAll(command, "\\\n", " ")
-	handed := handsOn.FindStringSubmatch(command)
-	passed := handed != nil && !slices.Contains(notReaders, path.Base(handed[1]))
-	for _, part := range commandBreaks.Split(command, -1) {
-		places := skillPathPattern.FindAllStringIndex(part, -1)
-		if places == nil {
-			continue
-		}
-		lead := len(commandLeads.FindString(part))
-		if places[0][0] == lead {
-			continue // the file where a program belongs: a name in backquotes, in a commit message
-		}
-		words := strings.Fields(part[lead:])
-		if len(words) > 0 {
-			program := path.Base(words[0])
-			if !passed && slices.Contains(notReaders, program) || (program == "sed" || program == "perl") && editsInPlace.MatchString(part) {
-				continue
-			}
-		}
-		for _, at := range places {
-			if strings.HasSuffix(strings.TrimRight(part[:at[0]], " \"'"), ">") {
-				continue // written, not read
-			}
-			rec.noteSkillAt(inFolder(dir, path.Dir(part[at[0]:at[1]])), day)
-		}
-	}
 }

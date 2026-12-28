@@ -78,86 +78,55 @@ func TestClaudeSkillLines(t *testing.T) {
 	}
 }
 
-// The shapes Codex 0.180.0 writes. Every read command counts; what moves, searches or edits a skill file does not.
+// The shapes Codex 0.180.0 writes. A command that names a skill's file counts, whatever it does; only the record of the
+// finished command tells the folder ("x" alone in folders: a use whose folder is unknown).
 func TestCodexSkillLines(t *testing.T) {
 	type object = map[string]any
 	line := func(kind string, payload object) string {
 		return jsonText(object{"timestamp": testDay + "T10:00:00.000Z", "type": kind, "payload": payload})
 	}
-	call := func(arguments object) string {
-		return line("response_item", object{"type": "function_call", "name": "exec_command", "arguments": jsonText(arguments)})
+	call := func(id, command string) string {
+		return line("response_item", object{"type": "function_call", "name": "exec_command", "call_id": id, "arguments": jsonText(object{"cmd": command})})
 	}
-	shell := func(command string) string { return call(object{"cmd": command, "workdir": "/repo"}) }
-	done := func(item object) string {
-		item["type"], item["cwd"] = "CommandExecution", "file:///my%20repo"
-		return line("event_msg", object{"type": "item_completed", "item": item})
+	read := func(file string) object { return object{"type": "read", "name": "SKILL.md", "path": file} }
+	done := func(id, command string, parsed ...any) string {
+		return line("event_msg", object{"type": "item_completed", "item": object{"type": "CommandExecution", "id": id, "cwd": "file:///my%20repo",
+			"command": []string{"/bin/bash", "-lc", command}, "parsed_cmd": parsed, "aggregated_output": "skills/printed/SKILL.md"}})
 	}
 	message := func(role, text string) string {
 		return line("response_item", object{"type": "message", "role": role, "content": []any{object{"type": "input_text", "text": text}}})
 	}
 	const named = "<skill>\n<name>Review it</name>\n<path>/h/.codex/skills/review/SKILL.md</path>\n# Review\n</skill>"
+	const relative = "cat .agents/skills/x/SKILL.md"
 	x := []string{"x"}
 	for name, c := range map[string]struct {
-		line   string
-		names  []string
-		folder string
+		lines   []string
+		names   []string
+		folders string
 	}{
-		"relative":                {shell("cat .agents/skills/x/SKILL.md"), x, "/repo/.agents/skills/x"},
-		"absolute, quoted":        {shell(`sed -n '1,200p' "/h/.codex/skills/x/SKILL.md"`), x, "/h/.codex/skills/x"},
-		"after cd":                {shell("cd api && cat .agents/skills/x/SKILL.md"), x, "/repo/api/.agents/skills/x"},
-		"after cd elsewhere":      {shell("cd ~/w && cat .agents/skills/x/SKILL.md"), x, "x"},
-		"after two cds":           {shell("cd a; cd b; cat .agents/skills/x/SKILL.md"), x, "x"},
-		"over two lines":          {shell("cat \\\n  /a/skills/x/SKILL.md"), x, "/a/skills/x"},
-		"in a subshell":           {shell("(cat /a/skills/x/SKILL.md)"), x, "/a/skills/x"},
-		"in backquotes":           {shell("echo `cat /a/skills/x/SKILL.md`"), x, "/a/skills/x"},
-		"a scoped package":        {shell("cat /a/node_modules/@acme/p/skills/x/SKILL.md"), x, "/a/node_modules/@acme/p/skills/x"},
-		"named in a commit":       {shell("git commit -m 'Edit `skills/x/SKILL.md` (skills/x/SKILL.md)'"), nil, ""},
-		"searched, a group":       {shell("rg -n 'foo(bar)' /a/skills/x/SKILL.md"), nil, ""},
-		"found and removed":       {shell("find /a/skills/x/SKILL.md -exec rm {} +; ls /a/skills/y/SKILL.md | xargs -0 rm"), nil, ""},
-		"list of arguments":       {call(object{"command": []string{"bash", "-lc", "cat /h/skills/x/SKILL.md"}}), x, "/h/skills/x"},
-		"two in one":              {shell("cat /a/skills/x/SKILL.md; head -5 /a/skills/y/SKILL.md"), []string{"x", "y"}, "/a/skills/x,/a/skills/y"},
-		"unknown program":         {shell("python3 -c 'print(open(\"/a/skills/x/SKILL.md\").read())'"), x, "/a/skills/x"},
-		"read, then copied":       {shell("cat /a/skills/x/SKILL.md > /tmp/copy"), x, "/a/skills/x"},
-		"in a loop":               {shell("if true; then cat /a/skills/x/SKILL.md; fi"), x, "/a/skills/x"},
-		"piped to a search":       {shell("cat /a/skills/x/SKILL.md | grep name"), x, "/a/skills/x"},
-		"a folder of the shell's": {shell("cat ~/.codex/skills/x/SKILL.md $HOME/skills/y/SKILL.md"), []string{"x", "y"}, "x,y"},
-		"inside another command":  {shell(`echo "$(cat /a/skills/x/SKILL.md)"`), x, "/a/skills/x"},
-		"redirected into one":     {shell("printf '%s' \"$(< /a/skills/x/SKILL.md)\""), x, "/a/skills/x"},
-		"handed to xargs":         {shell("echo /a/skills/x/SKILL.md | xargs cat"), x, "/a/skills/x"},
-		"handed on by find":       {shell("find /a/skills/x/SKILL.md -exec cat {} +"), x, "/a/skills/x"},
-		"read beside a patch":     {shell("cat /a/skills/x/SKILL.md\napply_patch <<'EOF'\n*** Begin Patch\n*** Update File: skills/y/SKILL.md\n*** End Patch\nEOF"), x, "/a/skills/x"},
-		"a URL with a token":      {shell("curl -s https://user:hunter2@host/r/skills/x/SKILL.md 'https://h/raw?token=hunter2/skills/x/SKILL.md'"), nil, ""},
-		"parsed, a path with a space": {done(object{"command": "cat it", "parsed_cmd": []any{object{"type": "read", "path": "/My Projects (1)/skills/x/SKILL.md"}}}),
-			x, "/My Projects (1)/skills/x"},
-		"call, then its record": {call(object{"cmd": "cat .agents/skills/x/SKILL.md"}) + "\n" +
-			done(object{"command": "cat it", "parsed_cmd": []any{object{"type": "read", "path": ".agents/skills/x/SKILL.md"}}}), x, "/my repo/.agents/skills/x"},
-		"parsed, a URL":            {done(object{"command": "it", "parsed_cmd": []any{object{"type": "read", "path": "https://user:hunter2@host/skills/x/SKILL.md"}}}), nil, ""},
-		"parsed, my-skills":        {done(object{"command": "it", "parsed_cmd": []any{object{"type": "read", "path": "/a/my-skills/x/SKILL.md"}}}), x, "/a/my-skills/x"},
-		"parsed, another file":     {done(object{"command": "cat it", "parsed_cmd": []any{object{"type": "read", "path": "/a/skills/x/notes.md"}}}), nil, ""},
-		"parsed, unknown but read": {done(object{"command": []string{"bash", "-lc", "cat /a/skills/x/SKILL.md"}, "parsed_cmd": []any{object{"type": "unknown"}}}), x, "/a/skills/x"},
-		"removed":                  {shell("rm -f /a/skills/x/SKILL.md"), nil, ""},
-		"moved":                    {shell("sudo mv /a/skills/x/SKILL.md /b/skills/y/SKILL.md"), nil, ""},
-		"searched":                 {shell("cd /a && LC_ALL=C grep -n name skills/x/SKILL.md"), nil, ""},
-		"written":                  {shell("cat > /a/skills/x/SKILL.md <<'EOF'\n# X\nEOF"), nil, ""},
-		"edited in place":          {shell("sed -i '' s/a/b/ /a/skills/x/SKILL.md"), nil, ""},
-		"committed":                {shell("git add skills/x/SKILL.md"), nil, ""},
-		"patched by command":       {shell("apply_patch <<'EOF'\n*** Begin Patch\n*** Update File: skills/x/SKILL.md\nEOF"), nil, ""},
-		"patched": {line("response_item", object{"type": "custom_tool_call", "name": "apply_patch",
-			"input": "*** Begin Patch\n*** Update File: skills/x/SKILL.md"}), nil, ""},
-		"custom tool": {line("response_item", object{"type": "custom_tool_call", "name": "shell", "input": "cat /a/skills/x/SKILL.md"}), x, "/a/skills/x"},
-		"parsed read": {done(object{"command": "cat it", "parsed_cmd": []any{object{"type": "read", "path": ".agents/skills/x/SKILL.md"}}}),
-			x, "/my repo/.agents/skills/x"},
-		"parsed, no read":     {done(object{"command": "wc -l skills/x/SKILL.md", "parsed_cmd": []any{object{"type": "unknown", "cmd": "wc -l skills/x/SKILL.md"}}}), nil, ""},
-		"not parsed":          {done(object{"command": "cat /a/skills/x/SKILL.md"}), x, "/a/skills/x"},
-		"named with $":        {message("user", named), []string{"review"}, "/h/.codex/skills/review"},
-		"quoted in a prompt":  {message("user", "why is "+named), nil, ""},
-		"said by the model":   {message("assistant", named), nil, ""},
-		"output of a command": {line("response_item", object{"type": "function_call_output", "output": "cat skills/x/SKILL.md"}), nil, ""},
-		"another file of it":  {shell("cat /a/skills/x/notes.md"), nil, ""},
+		"call alone":                           {[]string{call("1", "cat /a/skills/x/SKILL.md")}, x, "x"},
+		"call and its record":                  {[]string{call("1", relative), done("1", relative, read(".agents/skills/x/SKILL.md"))}, x, "/my repo/.agents/skills/x"},
+		"record alone":                         {[]string{done("1", relative, read(".agents/skills/x/SKILL.md"))}, x, "/my repo/.agents/skills/x"},
+		"another call's record":                {[]string{call("1", "cat $A/skills/x/SKILL.md"), done("2", relative, read(".agents/skills/x/SKILL.md"))}, x, "/my repo/.agents/skills/x,x"},
+		"record without a read":                {[]string{call("1", relative), done("1", relative, object{"type": "unknown", "cmd": relative})}, x, "x"},
+		"record of a path the shell completes": {[]string{done("1", "cat ~/.codex/skills/x/SKILL.md", read("~/.codex/skills/x/SKILL.md"))}, x, "x"},
+		"record of a path with a space":        {[]string{done("1", "cat it", read("/My Projects (1)/skills/x/SKILL.md"))}, x, "/My Projects (1)/skills/x"},
+		"record of another file":               {[]string{done("1", "cat /a/skills/x/notes.md", read("/a/skills/x/notes.md"))}, nil, ""},
+		"record of a URL":                      {[]string{done("1", "it", read("https://user:hunter2@host/skills/x/SKILL.md"))}, x, "x"},
+		"two in one":                           {[]string{call("1", "cat /a/skills/x/SKILL.md; head -5 /a/skills/y/SKILL.md")}, []string{"x", "y"}, "x,y"},
+		"inside another command":               {[]string{call("1", `echo "$(cat /a/skills/x/SKILL.md)"`)}, x, "x"},
+		"a list of files":                      {[]string{call("1", "xargs cat <<'EOF'\n/a/skills/x/SKILL.md\nEOF")}, x, "x"},
+		"a URL with a password":                {[]string{call("1", "curl https://user:hunter2@host/skills/x/SKILL.md")}, x, "x"},
+		"custom tool":                          {[]string{line("response_item", object{"type": "custom_tool_call", "name": "exec", "input": "tools.read(`/a/skills/x/SKILL.md`)"})}, x, "x"},
+		"patched":                              {[]string{line("response_item", object{"type": "custom_tool_call", "name": "apply_patch", "input": "*** Update File: skills/x/SKILL.md"})}, nil, ""},
+		"named with $":                         {[]string{message("user", named)}, []string{"review"}, "/h/.codex/skills/review"},
+		"quoted in a prompt":                   {[]string{message("user", "why is "+named)}, nil, ""},
+		"said by the model":                    {[]string{message("assistant", named)}, nil, ""},
+		"output of a command":                  {[]string{line("response_item", object{"type": "function_call_output", "output": "cat skills/x/SKILL.md"})}, nil, ""},
 	} {
-		names, folders := usesOf(codexLine, c.line)
-		if !slices.Equal(names, c.names) || strings.Join(folders, ",") != c.folder {
-			t.Errorf("%s: names %q folders %q, want %q %q", name, names, folders, c.names, c.folder)
+		names, folders := usesOf(codexLine, strings.Join(c.lines, "\n"))
+		if !slices.Equal(names, c.names) || strings.Join(folders, ",") != c.folders {
+			t.Errorf("%s: names %q folders %q, want %q %q", name, names, folders, c.names, c.folders)
 		}
 	}
 }
@@ -174,7 +143,7 @@ func TestSkillAt(t *testing.T) {
 	h.write(".claude/projects/p/s3.jsonl", `{"type":"assistant","timestamp":"2026-10-04T10:00:00Z","message":{"content":[{"type":"tool_use","name":"Skill","input":{"skill":"x"}}]}}`)
 	// One session that read a copy by its path and one by a path that is not known.
 	h.write(".codex/sessions/2026/10/rollout-a.jsonl", codexCall("2026-10-05", "x")+"\n"+
-		`{"timestamp":"2026-10-05T10:00:00Z","type":"response_item","payload":{"type":"function_call","arguments":"{\"cmd\":\"cat /a/skills/x/SKILL.md\"}"}}`)
+		`{"timestamp":"2026-10-05T10:00:00Z","type":"event_msg","payload":{"type":"item_completed","item":{"type":"CommandExecution","parsed_cmd":[{"type":"read","path":"/a/skills/x/SKILL.md"}]}}}`)
 	codex := scan(t, h).Totals.Codex
 	for _, own := range []string{"/a/skills/x", "/b/skills/x"} {
 		if n := codex.SkillAt("x", func(dir string) bool { return dir == own }, func(string) bool { return true }); n.Sessions != 1 {
@@ -280,6 +249,9 @@ func TestDamagedCacheThatStays(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = os.Chmod(h.data(), 0o700) })
+	if rememberInCache(h.data(), map[string]ArchivedLog{}) {
+		t.Error("records count as kept in a cache that cannot be written over")
+	}
 	for range 2 {
 		if r := scan(t, h); len(r.Problems) != 1 || !strings.Contains(r.Problems[0], "could not be set aside") || len(r.Unreadable) != 2 {
 			t.Errorf("problems %q unreadable %v", r.Problems, r.Unreadable)
@@ -287,11 +259,19 @@ func TestDamagedCacheThatStays(t *testing.T) {
 	}
 }
 
-// A damaged cache behind a link is set aside like any other.
-func TestDamagedCacheBehindALink(t *testing.T) {
+// A damaged cache behind a link to another volume, where no hard link can be made, is set aside like any other.
+func TestDamagedCacheOnAnotherVolume(t *testing.T) {
 	h := newTempHome(t)
 	h.write(".claude/projects/p/a.jsonl", `{"type":"user"}`)
-	target := h.write("elsewhere/cache.json", "{ cut")
+	other, err := os.MkdirTemp("/dev/shm", "winch-test-")
+	if err != nil {
+		t.Skip("no second volume")
+	}
+	t.Cleanup(func() { _ = os.RemoveAll(other) })
+	target := filepath.Join(other, "cache.json")
+	if err := os.WriteFile(target, []byte("{ cut"), 0o600); err != nil {
+		t.Fatal(err)
+	}
 	h.write(".spacevibe/other", "")
 	if err := os.Symlink(target, CachePath(h.data())); err != nil {
 		t.Fatal(err)
