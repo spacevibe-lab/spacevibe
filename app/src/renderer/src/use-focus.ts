@@ -37,15 +37,17 @@ export function useFocus(page: string): (how: 'shortcut' | 'sidebar') => void {
   useEffect(() => {
     if (opened.current === page) return
     opened.current = page
-    const byKey = by.current === 'shortcut'
-    if (by.current !== 'sidebar' && !focusList(byKey)) focusMain(byKey)
+    const how = by.current
     by.current = null
+    if (how === 'sidebar' || document.querySelector(COVER)) return // the question of ⌘Z stays open over the next page
+    if (!focusList(how === 'shortcut')) focusMain(how === 'shortcut')
   }, [page])
 
   useEffect(() => {
     let had = false // something had the focus, and no press of the pointer took it away
     let timer: number | undefined
-    const lost = () => had && (document.activeElement === document.body || document.activeElement?.tagName === 'MAIN')
+    // While the Inbox is `aria-busy` it still looks for the finding that takes the place of the one that left.
+    const lost = () => had && !document.querySelector('main [aria-busy="true"]') && (document.activeElement === document.body || document.activeElement?.tagName === 'MAIN')
     const onFocus = () => void (had = true)
     const onPointer = () => void (had = false)
     const observer = new MutationObserver(() => {
@@ -57,7 +59,7 @@ export function useFocus(page: string): (how: 'shortcut' | 'sidebar') => void {
     })
     document.addEventListener('focusin', onFocus)
     document.addEventListener('pointerdown', onPointer, true)
-    observer.observe(document.body, { childList: true, subtree: true, attributeFilter: ['disabled'] })
+    observer.observe(document.body, { childList: true, subtree: true, attributeFilter: ['disabled', 'aria-busy'] })
     return () => {
       window.clearTimeout(timer)
       observer.disconnect()

@@ -1,6 +1,9 @@
 // Where the keyboard is after a page opens, a panel or a dialog closes, and a write or its Undo is done (BL-FRAME-3).
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
-import { makeFixtureHome, type FixtureHome } from '../fixture'
+import { chmodSync, writeFileSync } from 'node:fs'
+import { execPath } from 'node:process'
+import { join } from 'node:path'
+import { coreBinary, makeFixtureHome, type FixtureHome } from '../fixture'
 import { launchApp } from '../launch'
 import { addMockMcp } from '../mcp-home'
 
@@ -126,6 +129,12 @@ test('⌘Z puts the keyboard back on the list when the Undo fills an empty one, 
   })
   for (const answer of ['Cancel', 'Undo']) {
     await undo()
+    await expect(page.getByRole('alertdialog').locator(':focus')).toHaveCount(1)
+    await press('Meta+2') // the question stays, and so does the keyboard in it
+    await expect(page.locator('main[data-page="hooks"]')).toBeVisible()
+    await page.waitForTimeout(150)
+    await expect(page.getByRole('alertdialog').locator(':focus')).toHaveCount(1)
+    await press('Meta+5')
     await page.getByRole('alertdialog').getByRole('button', { name: answer }).focus()
     await press('Enter')
     await expect(page.getByRole('alertdialog')).toHaveCount(0)
@@ -154,6 +163,8 @@ test('a page opened by a click takes the keyboard to its list; Enter in the side
   await nav('Skills').click()
   await expect(list()).toHaveCount(1)
   expect(await shown()).toBe(false)
+  await nav('Skills').click() // the page that is open already
+  await expect(list()).toHaveCount(1)
   await press('Meta+6')
   await expect(page.getByRole('listbox', { name: 'Subagents' })).toBeFocused()
   expect(await shown()).toBe(true) // the frame says which row the keys are on
@@ -169,4 +180,48 @@ test('a page opened by a click takes the keyboard to its list; Enter in the side
   await expect(page.locator('main button').first()).toBeVisible()
   await press('Tab')
   await expect(page.locator('main :focus')).toHaveCount(1)
+})
+
+for (const [key, label] of [['2', 'Hooks'], ['3', 'Rules'], ['5', 'Skills']] as const) {
+  test(`${label}: Escape ends Select on the row the keys were on`, async () => {
+    await open(key)
+    await page.getByRole('button', { name: 'Select', exact: true }).click()
+    await page.getByRole('listbox').first().focus()
+    for (let i = 0; i < 3; i++) await press('ArrowDown')
+    const at = await place()
+    expect(at).toBe(3)
+    await press('Escape')
+    await expect(page.getByRole('region', { name: 'Selection' })).toHaveCount(0)
+    await expect(list()).toHaveCount(1)
+    expect(await place()).toBe(at)
+  })
+}
+
+test('Inbox: Keep goes on to the next finding also when a read after it is slow', async () => {
+  await app.close()
+  const core = join(home.dir, 'slow-core')
+  writeFileSync(core, `#!${execPath}
+const { spawn } = require('node:child_process')
+const lines = (stream, each) => require('node:readline').createInterface({ input: stream }).on('line', each)
+const core = spawn(${JSON.stringify(coreBinary())}, process.argv.slice(2), { stdio: ['pipe', 'pipe', 'inherit'] })
+const slow = new Set()
+lines(process.stdin, (line) => {
+  const { id, method } = JSON.parse(line)
+  if (method === 'activity.read') slow.add(id)
+  core.stdin.write(line + '\\n')
+}).on('close', () => core.stdin.end())
+lines(core.stdout, (line) => setTimeout(() => process.stdout.write(line + '\\n'), slow.has(JSON.parse(line).id) ? 400 : 0))
+core.on('exit', (code) => process.exit(code ?? 1))
+`)
+  chmodSync(core, 0o755)
+  app = await launchApp(home.env, { core })
+  page = await app.firstWindow()
+  await expect(page.getByText('Logs scanned just now')).toBeVisible()
+  await expect(page.getByText(/read just now/)).toBeVisible()
+  const ids = () => page.locator('[data-finding]').evaluateAll((all) => all.map((f) => (f as HTMLElement).dataset.finding))
+  const before = await ids()
+  await page.locator('[data-finding]').nth(3).getByRole('button', { name: /^Keep / }).focus()
+  await press('Enter')
+  await expect.poll(ids).not.toContain(before[3])
+  await expect(page.locator('main [data-finding]:has([data-open]:focus)')).toHaveAttribute('data-finding', before[4]!)
 })

@@ -68,8 +68,7 @@ export function RuleList({ sections, selectedRow, selectedFile, selection, busy,
   const box = useRef<HTMLDivElement>(null)
   const rows = sections.flatMap((s) => s.rows)
   const picking = selection.on
-  const place = rows[useCursor(rows.map((r) => r.key), selectedRow)]?.key
-  const current = picking ? selection.cursor : place
+  const current = rows[useCursor(rows.map((r) => r.key), picking ? selection.cursor : selectedRow)]?.key
   const indexOf = new Map(rows.map((row, i) => [row.key, i]))
 
   useEffect(() => {
@@ -82,7 +81,7 @@ export function RuleList({ sections, selectedRow, selectedFile, selection, busy,
     if (e.key === 'Escape') return onSelectRow(null)
     const at = own.findIndex((r) => r.key === selectedRow)
     // A file the keys came to by Tab starts at its own first rule.
-    const i = indexOf.get((own.find((r) => r.key === place) ?? own[0]).key)!
+    const i = indexOf.get((own.find((r) => r.key === current) ?? own[0]).key)!
     const to = { ArrowDown: at < 0 ? i : i + 1, ArrowUp: at < 0 ? i : i - 1, Enter: i, ' ': i, Home: 0, End: rows.length - 1 }[e.key]
     if (to === undefined) return
     e.preventDefault()

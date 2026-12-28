@@ -13,6 +13,7 @@ import {
 } from '@/components/ui/sidebar'
 import type { LoadoutState } from './loadout'
 import { HOW_PAGE, NAV_GROUPS, SETTINGS_PAGE, type PageDef, type PageKey } from './pages'
+import { focusList } from './use-focus'
 
 function NavItem({ page, active, count = 0, onSelect, onKeys }: { page: PageDef; active: boolean; count?: number; onSelect: (key: PageKey) => void; onKeys: () => void }) {
   const Icon = page.icon
@@ -22,7 +23,8 @@ function NavItem({ page, active, count = 0, onSelect, onKeys }: { page: PageDef;
         isActive={active}
         aria-current={active ? 'page' : undefined}
         onClick={(e) => {
-          if (e.detail === 0 && !active) onKeys()
+          if (active) return void (e.detail > 0 && focusList()) // open already
+          if (e.detail === 0) onKeys()
           onSelect(page.key)
         }}
       >
