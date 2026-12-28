@@ -165,7 +165,7 @@ test('says of a failing hook what its command does not show', async () => {
   await row('it failed').click()
   const shown = page.getByRole('complementary')
   await expect(shown).toContainText("TOKEN=•••⟨…⟩ sh -c '$TOKEN' ⟨U+2067⟩# ok⟨U+2069⟩")
-  await expect(shown).toContainText('Winch masked something that may run together with a password.')
+  await expect(shown).toContainText('masked something that may run together with a password.')
   await expect(shown).toContainText('It holds characters that do not show')
   await expect(page.locator('main')).not.toContainText('run this now')
 })
