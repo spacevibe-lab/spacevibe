@@ -36,6 +36,7 @@ Requirements: macOS 13 or later, Go 1.26, Node.js with npm, and the Xcode Comman
 | [`scripts/test.sh`](scripts/test.sh) | Go tests, then the app's typecheck, unit tests and Playwright tests of the built app, all against temporary folders |
 | [`scripts/dev.sh`](scripts/dev.sh) | Builds the core and runs the app with hot reload. It reads the real `~/.claude` and `~/.codex` unless the environment points elsewhere |
 | [`scripts/dev-fixture.sh`](scripts/dev-fixture.sh) | The same app on a synthetic home, safe for trying a write |
+| [`scripts/test-app.sh`](scripts/test-app.sh) | "Winch Test", a second packaged app on a synthetic home, to repeat a first launch and the macOS permissions ([guide](docs/operations/test-app.md)) |
 | [`scripts/build-app.sh`](scripts/build-app.sh) | Packaged app into `build/electron/mac-arm64/Winch.app` |
 
 Every other command and the toolchain rules are in [AGENTS.md](AGENTS.md); why there is no release yet is in the [release runbook](docs/operations/release.md).
