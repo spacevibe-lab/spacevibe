@@ -1,6 +1,7 @@
 // Turns the hooks of `loadout.rows` into the rows of the Hooks page (HK1). Pure.
 import type { HookCell, HookDay, HookOff, InventoryHook, ItemCell, LoadoutRows, RegistryAgent } from '../../../shared/wire'
 import type { Rows } from '../switched-off'
+import { rowNames } from '../equipment/batch'
 import { holds, lastSeen, measuredCount, type LastUsed, type SlotState, type Source, type Toggle } from '../equipment/item-rows'
 
 export interface HookSlot {
@@ -39,6 +40,7 @@ export interface HookRow {
   slots: HookSlot[]
   members: InventoryHook[]
   realFile: Record<string, string> // each hook file with links followed
+  codexHooks: InventoryHook[] // every Codex hook whose place is known, also when Codex is turned off in Winch
   hash: string
   countShared: boolean // the logs cannot tell its runs from those of another row with this event and command
 }
@@ -121,6 +123,7 @@ export function buildHookRows(loadout: Rows, registry: RegistryAgent[], scanFail
   // Rows an agent whose runs are counted has, by the identity the logs use.
   const counted = Map.groupBy(groups.filter(([, members]) => members.some((m) => m.cliCells[m.cli]?.state === 'counted')), ([, members]) => members[0].hash)
 
+  const codexHooks = loadout.hooks.filter((h) => h.place)
   const rows = groups.map(([key, members]): HookRow => {
     const first = members[0]
     const offHas = hidden.some((h) => rowKey(h) === key)
@@ -169,9 +172,13 @@ export function buildHookRows(loadout: Rows, registry: RegistryAgent[], scanFail
       file: first.file,
       offHas,
       missingScripts: first.dead ? first.paths : [],
-      slots: slots.map((slot) => ({ ...slot, toggle: toggleOf(slot, slots, readOnly, offHas) })),
+      slots: slots.map((slot) => {
+        const stops = slot.removable && stoppedBehind(members.filter((m) => m.removable && m.cli === slot.agent.id), codexHooks, realFile).length > 0
+        return { ...slot, toggle: toggleOf(slot, slots, readOnly, offHas, stops) }
+      }),
       members,
       realFile,
+      codexHooks,
       hash: first.hash,
       countShared: (counted.get(first.hash)?.length ?? 0) > 1 && members.some((m) => m.cliCells[m.cli]?.state === 'counted'),
     }
@@ -179,9 +186,49 @@ export function buildHookRows(loadout: Rows, registry: RegistryAgent[], scanFail
   return rows.toSorted((a, b) => place(a.event) - place(b.event) || (place(a.event) === order.length ? a.event.localeCompare(b.event, 'en') : 0))
 }
 
+// The Codex hooks that stop running when these go. Codex keeps the review of a hook by its place in the file: the event,
+// the group and the handler in it. When a hook goes, those behind it move up, and Codex runs none of them until they are
+// reviewed again (seen in Codex 0.180.0). One that takes the place of its own twin keeps
+// running, and a hook written twice is named only when no copy of it in the file does.
+export function stoppedBehind(going: InventoryHook[], codexHooks: InventoryHook[], realFile: Record<string, string>): InventoryHook[] {
+  const fileOf = (h: InventoryHook) => realFile[h.file] ?? h.file
+  const same = (a: InventoryHook, b: InventoryHook) => a.hash === b.hash && (a.matcher || null) === (b.matcher || null)
+  const stopped: InventoryHook[] = []
+  for (const own of Map.groupBy(codexHooks, (h) => JSON.stringify([fileOf(h), h.event])).values()) {
+    const gone = own.filter((h) => going.some((g) => fileOf(g) === fileOf(h) && same(g, h)))
+    const goneIn = Map.groupBy(gone, (h) => h.place!.group)
+    // A group goes with its last hook.
+    const emptied = [...goneIn].filter(([, hooks]) => hooks.length === hooks[0].place!.handlers).map(([group]) => group)
+    const moved = new Set<InventoryHook>()
+    for (const h of own) {
+      if (gone.includes(h) || h.off) continue
+      const { group, handler } = h.place!
+      const to = { group: group - emptied.filter((g) => g < group).length, handler: handler - (goneIn.get(group) ?? []).filter((g) => g.place!.handler < handler).length }
+      if (to.group === group && to.handler === handler) continue
+      const before = own.find((o) => o.place!.group === to.group && o.place!.handler === to.handler)
+      if (before && !before.off && same(before, h) && before.timeout === h.timeout && before.async === h.async) continue
+      moved.add(h)
+    }
+    const runs = own.filter((h) => !gone.includes(h) && !h.off && !moved.has(h))
+    stopped.push(...[...moved].filter((h) => !runs.some((r) => same(r, h))))
+  }
+  return stopped
+}
+
+// What a Remove dialog says of them; null when there are none.
+export function stoppedText(going: Removal[]): string | null {
+  if (going.length === 0) return null
+  const { codexHooks, realFile } = going[0].row
+  const stopped = stoppedBehind(going.flatMap(({ row, slot }) => row.members.filter((m) => m.removable && m.cli === slot.agent.id)), codexHooks, realFile)
+  if (stopped.length === 0) return null
+  const hooks = [...new Map(stopped.map((h) => [h.id, h])).values()] // one written twice has one id
+  const one = hooks.length === 1
+  return `Codex will also stop running ${one ? '1 other hook' : `${hooks.length} other hooks`} until you review ${one ? 'it' : 'them'} again with /hooks in Codex: ${rowNames(hooks.map((h) => ({ name: hookName(h) })))}.`
+}
+
 export const CONFIG_READ_ONLY = "Read-only: Winch does not change Codex's config.toml"
 
-function toggleOf(slot: Omit<HookSlot, 'toggle'>, slots: Omit<HookSlot, 'toggle'>[], readOnly: HookRow['readOnly'], offHas: boolean): Toggle {
+function toggleOf(slot: Omit<HookSlot, 'toggle'>, slots: Omit<HookSlot, 'toggle'>[], readOnly: HookRow['readOnly'], offHas: boolean, stops: boolean): Toggle {
   if (readOnly === 'plugin' || readOnly === 'project') return { does: 'none', why: `Read-only: it belongs to a ${readOnly}` }
   if (slot.state === 'unknown' || slot.state === 'notRead') return { does: 'none', why: 'Some of its hook files could not be read' }
   if (slot.state === 'missing') return slot.copyTo ? { does: 'copy' } : { does: 'none', why: `Winch does not add hooks to ${slot.agent.name}` }
@@ -190,6 +237,7 @@ function toggleOf(slot: Omit<HookSlot, 'toggle'>, slots: Omit<HookSlot, 'toggle'
   if (slot.sameFile.length > 0) return { does: 'ask', agents: [slot.agent.id, ...slot.sameFile], why: 'another agent reads the same file' }
   if (slot.offToo.length > 0) return { does: 'ask', agents: [slot.agent.id], why: `${slot.offToo.join(', ')}, turned off in Winch, reads the same file` }
   if (slot.copies > 1) return { does: 'ask', agents: [slot.agent.id], why: `${slot.copies} copies go` }
+  if (stops) return { does: 'ask', agents: [slot.agent.id], why: 'Codex will stop running other hooks too' }
   if (slot.partlyRead && !slot.keeps) return { does: 'ask', agents: [slot.agent.id], why: 'some of its hook files could not be read' }
   if (slot.keeps) return { does: 'remove', why: 'it stays in config.toml, which Winch does not change' }
   if (slots.filter(holds).length === 1) {
@@ -220,12 +268,8 @@ export const removalsByFile = (going: Removal[]): [string, Removal[]][] => [...M
 export const runsText = ({ row, slot }: Removal) =>
   `Runs on ${row.event}${row.matcher ? `, for ${row.matcher}` : ''}${slot.copies > 1 ? ` · written ${slot.copies} times` : ''}`
 
-const NAME_LENGTH = 60
 // The hooks a write is about, for its toast.
-export function hookNames(rows: HookRow[]): string {
-  const names = rows.slice(0, 3).map(({ name }) => (name.length > NAME_LENGTH ? `${name.slice(0, NAME_LENGTH - 1)}…` : name))
-  return names.join(', ') + (rows.length > 3 ? ` and ${rows.length - 3} more` : '')
-}
+export { rowNames as hookNames }
 
 type Counted = Extract<HookCell, { state: 'counted' }>
 export const countedCell = (row: HookRow): Counted | null => row.slots.filter(holds).map((s) => s.cell).find((c) => c.state === 'counted') ?? null

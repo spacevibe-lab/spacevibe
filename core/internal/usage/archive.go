@@ -46,6 +46,8 @@ type ModelTokens struct {
 	CacheWrite     float64 `json:"cacheWrite"`
 	CacheWriteLong float64 `json:"cacheWriteLong"`
 	CacheRead      float64 `json:"cacheRead"`
+	// Prompt is pricing.Prompt: a model priced by the length of its prompts has one entry for each length.
+	Prompt string `json:"prompt,omitempty"`
 }
 
 // ArchivedLog is the archive record of one moved log: its scan record and its tokens per model.
@@ -274,7 +276,14 @@ func AddToArchive(dataDir string, records map[string]ArchivedLog) error {
 // another stamp was written by a later move and stays; an empty stamp (a list from before stamps were kept) matches any.
 // It returns the records it took out, so a failed Undo can put them back with AddToArchive. The caller holds the write
 // lock.
+//
+// The records it takes out go into the scan cache: their logs are in place again, but the CLI may delete one before the
+// next scan reads it, and then the cache is the only trace of its use (keptRecords). When the cache cannot be written, the
+// records stay in the archive and none is returned: a live log at the same path counts instead of its archived record. Only when the
+// project folder is renamed later do both count.
 func RevertArchive(dataDir string, added map[string]string, replaced map[string]ArchivedLog) (map[string]ArchivedLog, error) {
+	recordsMu.Lock()
+	defer recordsMu.Unlock()
 	all, err := loadArchive(dataDir)
 	if err != nil {
 		return nil, err
@@ -294,6 +303,9 @@ func RevertArchive(dataDir string, added map[string]string, replaced map[string]
 	}
 	if len(taken) == 0 {
 		return taken, nil
+	}
+	if !rememberInCache(dataDir, taken) {
+		return map[string]ArchivedLog{}, nil
 	}
 	return taken, writeArchive(dataDir, all)
 }

@@ -25,21 +25,49 @@ type ModelPrice struct {
 	CacheWrite     float64
 	CacheWriteLong float64
 	CacheRead      float64
+	// Long is set for a model whose requests cost more when their prompt is long.
+	Long *LongPrompt
+}
+
+// LongPrompt is the price of every token of a request whose prompt is over Over tokens. The prompt is all of its input:
+// plain, written to the cache and read from it.
+type LongPrompt struct {
+	Over  float64
+	Price ModelPrice
 }
 
 // Table maps a model name, as logged after cleaning, to its price.
 type Table map[string]ModelPrice
 
-// Load parses a pricing.json document. Every model needs all five rates; the source and fetchedAt
-// fields are ignored, like Swift. Errors are fixed sentences and never quote the data.
+// rates are the five rates of a pricing.json row.
+type rates struct {
+	Input          *float64 `json:"input"`
+	Output         *float64 `json:"output"`
+	CacheWrite     *float64 `json:"cacheWrite"`
+	CacheWriteLong *float64 `json:"cacheWriteLong"`
+	CacheRead      *float64 `json:"cacheRead"`
+}
+
+// price is false when a rate is missing or invalid.
+func (r rates) price() (ModelPrice, bool) {
+	for _, rate := range []*float64{r.Input, r.Output, r.CacheWrite, r.CacheWriteLong, r.CacheRead} {
+		if rate == nil || *rate < 0 || math.IsInf(*rate, 0) {
+			return ModelPrice{}, false
+		}
+	}
+	return ModelPrice{Input: *r.Input, Output: *r.Output, CacheWrite: *r.CacheWrite, CacheWriteLong: *r.CacheWriteLong, CacheRead: *r.CacheRead}, true
+}
+
+// Load parses a pricing.json document. Every model needs all five rates, and so does its longPrompt when it has one; the
+// source and fetchedAt fields are ignored, like Swift. Errors are fixed sentences and never quote the data.
 func Load(data []byte) (Table, error) {
 	var doc struct {
 		Models map[string]struct {
-			Input          *float64 `json:"input"`
-			Output         *float64 `json:"output"`
-			CacheWrite     *float64 `json:"cacheWrite"`
-			CacheWriteLong *float64 `json:"cacheWriteLong"`
-			CacheRead      *float64 `json:"cacheRead"`
+			rates
+			LongPrompt *struct {
+				rates
+				Over float64 `json:"over"`
+			} `json:"longPrompt"`
 		} `json:"models"`
 	}
 	if err := json.Unmarshal(data, &doc); err != nil {
@@ -50,13 +78,17 @@ func Load(data []byte) (Table, error) {
 	}
 	table := make(Table, len(doc.Models))
 	for name, row := range doc.Models {
-		rates := []*float64{row.Input, row.Output, row.CacheWrite, row.CacheWriteLong, row.CacheRead}
-		for _, rate := range rates {
-			if rate == nil || *rate < 0 || math.IsInf(*rate, 0) {
-				return nil, coreerr.NewStatus("A model in the price table has a missing or invalid rate.", coreerr.StatusInternalFailure)
-			}
+		price, ok := row.price()
+		if long := row.LongPrompt; ok && long != nil {
+			var longPrice ModelPrice
+			longPrice, ok = long.price()
+			ok = ok && long.Over > 0
+			price.Long = &LongPrompt{Over: long.Over, Price: longPrice}
 		}
-		table[name] = ModelPrice{Input: *row.Input, Output: *row.Output, CacheWrite: *row.CacheWrite, CacheWriteLong: *row.CacheWriteLong, CacheRead: *row.CacheRead}
+		if !ok {
+			return nil, coreerr.NewStatus("A model in the price table has a missing or invalid rate.", coreerr.StatusInternalFailure)
+		}
+		table[name] = price
 	}
 	return table, nil
 }
@@ -132,10 +164,36 @@ type Usage struct {
 	CacheRead      float64
 }
 
-// ModelUsage is one model with its usage. Estimate takes a slice, never a map, to keep the order.
+// prompt is the tokens of the prompt, when u is one request.
+func (u Usage) prompt() float64 { return u.Input + u.CacheWrite + u.CacheRead }
+
+// Prompt says how long the prompts behind a usage were, for a model priced by it.
+type Prompt string
+
+const (
+	PromptUnknown Prompt = "" // not known, or the model has one price
+	PromptShort   Prompt = "short"
+	PromptLong    Prompt = "long"
+)
+
+// PromptOf is the Prompt of one request; PromptUnknown for a model with one price or none.
+func PromptOf(model string, request Usage, table Table) Prompt {
+	price, _ := Price(model, table)
+	switch {
+	case price.Long == nil:
+		return PromptUnknown
+	case request.prompt() > price.Long.Over:
+		return PromptLong
+	}
+	return PromptShort
+}
+
+// ModelUsage is one model with its usage. Estimate takes a slice, never a map, to keep the order. A model priced by the
+// length of its prompts has one entry for each Prompt.
 type ModelUsage struct {
-	Model string
-	Usage Usage
+	Model  string
+	Usage  Usage
+	Prompt Prompt
 }
 
 // Estimate is either a USD amount (HasUSD) or a note saying why there is none.
@@ -162,6 +220,14 @@ func EstimateCost(usage []ModelUsage, table Table) Estimate {
 		rate, ok := Price(mu.Model, table)
 		if !ok {
 			return Estimate{Note: "No price for model \"" + mu.Model + "\", so no estimate."}
+		}
+		if rate.Long != nil && mu.Prompt != PromptShort {
+			// A sum that is itself no longer than a short prompt holds only short ones.
+			if mu.Prompt == PromptLong {
+				rate = rate.Long.Price
+			} else if m.prompt() > rate.Long.Over {
+				return Estimate{Note: "The price of model \"" + mu.Model + "\" depends on the length of each prompt, which is not known here, so no estimate."}
+			}
 		}
 		long := min(m.CacheWrite, m.CacheWriteLong)
 		sum := float64(m.Input*rate.Input) + float64(m.Output*rate.Output) + float64(m.CacheRead*rate.CacheRead)

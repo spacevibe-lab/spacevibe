@@ -61,6 +61,7 @@ func buildLoadoutRows(raw Snapshot, in usage.Input, now time.Time, firstSeen map
 	attached.Items, attached.Hooks = readers.items, readers.hooks
 	for i := range attached.Hooks {
 		attached.Hooks[i].Off = attached.Hooks[i].off
+		attached.Hooks[i].Place = attached.Hooks[i].place.wire(attached.Hooks[i])
 	}
 	extraProblems := slices.Clone(raw.sharedProblems)
 	if extraProblems == nil {

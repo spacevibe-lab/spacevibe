@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
+import { memo, useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { ChevronRight, Trash2 } from 'lucide-react'
 import { cn } from 'cn'
 import { AgentStrip } from '../equipment/AgentTile'
@@ -6,6 +6,7 @@ import { ACTIONS, COLUMN, GROUP_TITLE, LastUsedCell, ReadOnlyLock, ROW, ROW_ACTI
 import { SortHeader } from '../equipment/ItemList'
 import { logoPlaces, type Sort } from '../equipment/item-rows'
 import { SourceIcon, SOURCES } from '../equipment/SourceIcon'
+import { useSteady } from '../equipment/use-steady'
 import { canRemoveServer, groupServers, rowLastUsed, rowLine, sourceOf, type McpRow, type McpSlot } from './mcp-rows'
 
 export const lockLabel = (readOnly: 'plugin' | 'shared') => `${readOnly === 'plugin' ? 'Plugin' : 'Shared project'} server: no Add or Remove`
@@ -13,6 +14,46 @@ export const lockLabel = (readOnly: 'plugin' | 'shared') => `${readOnly === 'plu
 // What the logo means, for its hint. A logo with a look of its own says it in its reason already.
 const stateText = ({ state, look, title }: McpSlot) =>
   state === 'has' ? (look ? null : title[0].toUpperCase() + title.slice(1)) : state === 'missing' ? 'Missing' : 'Not known'
+
+// What stands in a row; memoized as on Skills (`ItemCells`), so every prop has to stay the same between draws.
+const McpCells = memo(function McpCells({ row, projects, now, busy, short, onToggle, onRemove }: {
+  row: McpRow
+  projects: string[]
+  now: Date
+  busy: boolean
+  short: (text: string) => string
+  onToggle: (row: McpRow, slot: McpSlot) => void
+  onRemove: (row: McpRow) => void
+}) {
+  const line = rowLine(row, projects, short)
+  return (
+    <>
+      <span className="flex min-w-0 flex-1 flex-col">
+        <span className="flex items-center gap-1.5">
+          <span className="truncate font-medium" title={row.name}>{row.name}</span>
+          {row.readOnly && <ReadOnlyLock hint={lockLabel(row.readOnly)} />}
+        </span>
+        <span className="flex min-w-0 items-center gap-1 text-xs text-muted-foreground">
+          {sourceOf(row) !== 'global' && <SourceIcon source={sourceOf(row)} className="size-3" />}
+          <span className="truncate" title={line.map((p) => p.text).join(' · ')}>
+            {line.map((part, n) => (
+              <span key={n}>
+                {n > 0 && ' · '}
+                <span className={cn(part.warn && 'text-warn-text', part.mono && 'font-mono')}>{part.text}</span>
+              </span>
+            ))}
+          </span>
+        </span>
+      </span>
+      <AgentStrip slots={row.slots} item={row.name} busy={busy} stateOf={stateText} onToggle={(s) => onToggle(row, s)} />
+      <LastUsedCell used={rowLastUsed(row, now)} verb="used" now={now} />
+      <span className={cn(ACTIONS, 'w-14', ROW_ACTIONS)}>
+        {canRemoveServer(row) && <RowAction label={`Remove ${row.name}…`} hint="Remove…" icon={<Trash2 />} busy={busy} onClick={() => onRemove(row)} />}
+        <ChevronRight className="size-3.5" strokeWidth={1.75} aria-hidden />
+      </span>
+    </>
+  )
+})
 
 export function McpList({ rows: sorted, projects, selected, sort, now, busy, short, onSort, onSelect, onToggle, onRemove }: {
   rows: McpRow[]
@@ -27,6 +68,8 @@ export function McpList({ rows: sorted, projects, selected, sort, now, busy, sho
   onToggle: (row: McpRow, slot: McpSlot) => void
   onRemove: (row: McpRow) => void
 }) {
+  const toggle = useSteady(onToggle)
+  const remove = useSteady(onRemove)
   const listRef = useRef<HTMLDivElement>(null)
   const groups = groupServers(sorted)
   const rows = groups.flatMap((g) => g.rows)
@@ -78,7 +121,6 @@ export function McpList({ rows: sorted, projects, selected, sort, now, busy, sho
             </div>
             {own.map((row) => {
               const i = rows.indexOf(row)
-              const line = rowLine(row, projects, short)
               return (
                 <div
                   key={row.key}
@@ -91,29 +133,7 @@ export function McpList({ rows: sorted, projects, selected, sort, now, busy, sho
                   // Opening the panel can move the list, so the second click of a double click may land on another row.
                   onClick={(e) => e.detail < 2 && onSelect(row.key)}
                 >
-                  <span className="flex min-w-0 flex-1 flex-col">
-                    <span className="flex items-center gap-1.5">
-                      <span className="truncate font-medium" title={row.name}>{row.name}</span>
-                      {row.readOnly && <ReadOnlyLock hint={lockLabel(row.readOnly)} />}
-                    </span>
-                    <span className="flex min-w-0 items-center gap-1 text-xs text-muted-foreground">
-                      {source !== 'global' && <SourceIcon source={sourceOf(row)} className="size-3" />}
-                      <span className="truncate" title={line.map((p) => p.text).join(' · ')}>
-                        {line.map((part, n) => (
-                          <span key={n}>
-                            {n > 0 && ' · '}
-                            <span className={cn(part.warn && 'text-warn-text', part.mono && 'font-mono')}>{part.text}</span>
-                          </span>
-                        ))}
-                      </span>
-                    </span>
-                  </span>
-                  <AgentStrip slots={row.slots} item={row.name} busy={busy} stateOf={stateText} onToggle={(s) => onToggle(row, s)} />
-                  <LastUsedCell used={rowLastUsed(row, now)} verb="used" now={now} />
-                  <span className={cn(ACTIONS, 'w-14', ROW_ACTIONS)}>
-                    {canRemoveServer(row) && <RowAction label={`Remove ${row.name}…`} hint="Remove…" icon={<Trash2 />} busy={busy} onClick={() => onRemove(row)} />}
-                    <ChevronRight className="size-3.5" strokeWidth={1.75} aria-hidden />
-                  </span>
+                  <McpCells row={row} projects={projects} now={now} busy={busy} short={short} onToggle={toggle} onRemove={remove} />
                 </div>
               )
             })}

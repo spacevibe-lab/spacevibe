@@ -37,7 +37,7 @@ tail -20 "$OUT.log"; ls "$OUT"   # <page key>.png, 1440x900
 ```
 
 - It builds the core and the app, writes a synthetic home, starts the real app hidden, opens each page and deletes the home. Without `SPACEVIBE_SHOT_SCREEN` it shoots every page.
-- Page keys: `inbox`, `hooks`, `rules`, `mcp`, `skills`, `subagents`, `limits`, `usage`, `activity`, `storage`, `agents`, `settings` ([`pages.ts`](../../../app/src/renderer/src/pages.ts)).
+- Page keys: `inbox`, `hooks`, `rules`, `mcp`, `skills`, `subagents`, `limits`, `usage`, `activity`, `storage`, `agents`, `how`, `settings` ([`pages.ts`](../../../app/src/renderer/src/pages.ts)).
 - On Linux Electron needs a display: put `xvfb-run -a` before the script, here and for `scripts/test.sh` (`Missing X server or $DISPLAY`). Run the tests as a normal user: root can read every file, so the tests of unreadable files fail for it.
 - Open each PNG yourself and compare it with the page's decision in the [equipment pages spec](../../../docs/specs/2026-12-22-equipment-pages.md).
 - A shot shows a page as it opens. A panel, a dialog, hover, focus, a toast, or an empty, failed or loading state needs `scripts/ui-review.sh <page> <new empty folder>`, which draws every state registered for the page in [`states.ts`](../../../app/test/ui-review/states.ts). A visible change also goes through the [`ui-review` skill](../ui-review/SKILL.md) before the owner's eye.

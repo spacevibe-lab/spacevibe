@@ -19,6 +19,12 @@ const removeDialog = (name: string) => async (page: Page) => {
   await expect(page.getByRole('alertdialog')).toBeVisible()
 }
 
+const pick = async (page: Page, names: string[]) => {
+  await page.getByRole('button', { name: 'Select', exact: true }).click()
+  for (const name of names) await row(page, name).click()
+  if (names.length > 0) await expect(page.getByText(`${names.length} selected`)).toBeVisible()
+}
+
 const LONG = 'review-every-changed-file-against-the-shared-team-policy-before-it-is-merged'
 const LONG_TEXT = 'Reads every file a change touches, compares it with the policy of the whole team and lists what is missing, one line per file, with the rule it breaks and a link to that rule in the handbook'
 
@@ -70,6 +76,27 @@ function states(kind: Kind, on: { noun: string; missing: string; both: string; r
       go: async (page) => {
         await page.getByRole('button', { name: 'Where', exact: true }).click()
         await expect(page.getByRole('menuitem', { name: 'Anywhere' })).toBeVisible()
+      },
+    },
+    { name: 'picking', about: 'Select pressed, nothing ticked yet', go: (page) => pick(page, []) },
+    { name: 'picked', about: `two ${on.noun}s ticked, the keys on the second one`, go: (page) => pick(page, [on.missing, on.both]) },
+    { name: 'picked-small', about: 'the same in the smallest window', size: [960, 600], go: (page) => pick(page, [on.missing, on.both]) },
+    {
+      name: 'picked-add-menu',
+      about: 'which agent gets the ticked rows',
+      go: async (page) => {
+        await pick(page, [on.missing, on.both])
+        await page.getByRole('button', { name: 'Add to…' }).click()
+        await expect(page.getByRole('menuitem', { name: /^Codex/ })).toBeVisible()
+      },
+    },
+    {
+      name: 'picked-remove',
+      about: 'the dialog for two ticked rows, Codex ticked: one goes, one stays',
+      go: async (page) => {
+        await pick(page, [on.missing, on.both])
+        await page.getByRole('region', { name: 'Selection' }).getByRole('button', { name: /^Remove/ }).click()
+        await page.getByRole('alertdialog').getByRole('checkbox', { name: /^Codex/ }).click()
       },
     },
     { name: 'no-match', about: 'a filter nothing matches', go: (page) => page.getByRole('textbox', { name: filter }).fill('zzz') },

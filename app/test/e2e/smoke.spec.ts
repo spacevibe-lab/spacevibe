@@ -11,13 +11,13 @@ test('the app starts its core on the fixture home', async () => {
     const page = await app.firstWindow()
     await expect(page.locator('main[data-core]')).toHaveAttribute('data-core', 'ready', { timeout: 20_000 })
     const nav = page.locator('[data-slot="sidebar-menu-button"]')
-    await expect(nav).toHaveCount(12)
+    await expect(nav).toHaveCount(13)
     await expect(page.locator('[data-slot="sidebar-group-label"]')).toHaveText(['Control', 'Balance', 'Watch', 'Clean up', 'Setup'])
     // Group labels are 11px: `cn` must not drop the size beside the text colour.
     await expect(page.locator('[data-slot="sidebar-group-label"]').first()).toHaveCSS('font-size', '11px')
 
     // Every page shows in the sidebar without scrolling, from the smallest window up.
-    for (const height of [600, 660, 740, 741, 800]) {
+    for (const height of [600, 660, 780, 781, 800]) {
       await page.setViewportSize({ width: 960, height })
       await expect.poll(() => page.evaluate(() => innerHeight)).toBe(height)
       await expect.poll(() => page.locator('[data-slot="sidebar-content"]').evaluate((e) => e.scrollHeight - e.clientHeight), `hidden at ${height}`).toBeLessThanOrEqual(0)

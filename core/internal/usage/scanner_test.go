@@ -3,6 +3,7 @@ package usage
 import (
 	"context"
 	"errors"
+	"maps"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -541,6 +542,82 @@ func TestDeletedLogBeatsItsOlderArchive(t *testing.T) {
 		r := scan(t, h)
 		if r.Totals.Claude.Skill["foo"].Sessions != 1 || r.Totals.Claude.Skill["tdd"].Sessions != 1 || r.Files != 1 || r.Sessions.Claude != 1 {
 			t.Fatalf("%+v, files %d", r.Totals.Claude.Skill, r.Files)
+		}
+	}
+}
+
+// An Undo takes a record out of the archive while a scan runs, and its log is gone again: the scan that is about to write
+// the cache must not lose the record, and neither may the next one.
+func TestScanKeepsARecordRevertedMeanwhile(t *testing.T) {
+	h := newTempHome(t)
+	h.write(".claude/projects/p/s1.jsonl", lines(attach("2026-10-01", map[string]any{"type": "hook_success", "hookEvent": "Stop", "command": "c", "durationMs": 1, "exitCode": 0})))
+	other := h.write(".claude/projects/p/s2.jsonl", lines(attach("2026-10-02", map[string]any{"type": "hook_success", "hookEvent": "Stop", "command": "c", "durationMs": 1, "exitCode": 0})))
+	r := h.roots()
+	s := NewScanner(r)
+	path := filepath.Join(r.Claude.Logs, "p", "s1.jsonl")
+	noTokens := func(context.Context, string, CLI) ([]ModelTokens, bool, error) { return nil, true, nil }
+	records, err := s.ArchiveRecords(context.Background(), []LogRef{{path, Claude}}, noTokens, nil)
+	if err != nil || len(records) != 1 {
+		t.Fatalf("records %v %v", records, err)
+	}
+	if err := errors.Join(AddToArchive(r.Data, records), os.Remove(path)); err != nil {
+		t.Fatal(err)
+	}
+	runs := func(progress func(Progress)) int {
+		result, err := s.Scan(context.Background(), progress)
+		if err != nil {
+			t.Fatal(err)
+		}
+		hook, _ := hookOf(result, "Stop", "c")
+		return hook.Runs
+	}
+	if n := runs(nil); n != 2 {
+		t.Fatalf("%d runs with the record archived", n)
+	}
+	// The scan has a changed log to write to the cache.
+	if err := os.Chtimes(other, time.Now(), time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	n := runs(func(Progress) {
+		if _, err := RevertArchive(r.Data, map[string]string{path: records[path].Stamp()}, nil); err != nil {
+			t.Error(err)
+		}
+	})
+	if n != 2 {
+		t.Errorf("%d runs in the scan during the Undo", n)
+	}
+	if n := runs(nil); n != 2 {
+		t.Errorf("%d runs in the scan after it", n)
+	}
+}
+
+func TestOnceEach(t *testing.T) {
+	const id = "11111111-1111-4111-8111-111111111111"
+	h := newTempHome(t)
+	s := NewScanner(h.roots())
+	in := func(rel string) string { return filepath.Join(h.roots().Claude.Logs, rel) }
+	record := func(path, stamp string) cachedFile {
+		return cachedFile{V: ScanVersion, Stamp: stamp, CLI: Claude, Session: SessionID(path), First: ptr("2026-10-01")}
+	}
+	for name, c := range map[string]struct {
+		kept map[string]string // path to stamp
+		want []string
+	}{
+		"a renamed folder, the log grown":  {map[string]string{in("new/" + id + ".jsonl"): "9:2", in("old/" + id + ".jsonl"): "5:1"}, []string{in("new/" + id + ".jsonl")}},
+		"a name with no session id":        {map[string]string{in("a/main.jsonl"): "9:2", in("b/main.jsonl"): "5:1"}, []string{in("a/main.jsonl"), in("b/main.jsonl")}},
+		"the same file with no session id": {map[string]string{in("a/main.jsonl"): "9:2", in("b/main.jsonl"): "9:2"}, []string{in("a/main.jsonl")}},
+		"subagents in two folders of a session": {map[string]string{in("a/" + id + "/subagents/x/agent-1.jsonl"): "9:2", in("a/" + id + "/subagents/y/agent-1.jsonl"): "5:1"},
+			[]string{in("a/" + id + "/subagents/x/agent-1.jsonl"), in("a/" + id + "/subagents/y/agent-1.jsonl")}},
+		"another root": {map[string]string{in("a/" + id + ".jsonl"): "5:1", "/elsewhere/a/" + id + ".jsonl": "9:2"}, []string{"/elsewhere/a/" + id + ".jsonl", in("a/" + id + ".jsonl")}},
+	} {
+		kept := map[string]cachedFile{}
+		for path, stamp := range c.kept {
+			kept[path] = record(path, stamp)
+		}
+		got := slices.Sorted(maps.Keys(s.onceEach(kept)))
+		slices.Sort(c.want)
+		if !slices.Equal(got, c.want) {
+			t.Errorf("%s: %v", name, got)
 		}
 	}
 }

@@ -13,6 +13,11 @@ export const UNDO_MS = 10_000
 // keeps the entry (200 changes or 30 days).
 export const UNDO_TEXT = `You can undo this for ${UNDO_MS / 1000} seconds, and in Settings for up to 30 days`
 const SCAN_RUNNING = 409
+// The core refused with a reason, so nothing was written. Any other failure (a core that died, for one) may hide a write.
+const isRefusal = (error: unknown) => {
+  const status = (error as Partial<CoreFailure>)?.status
+  return status !== undefined && status >= 400 && status < 500
+}
 
 export interface LoadoutState {
   // `registry`, `rows` and `usage` are without the agents that are turned off, so no page but Agents has to ask.
@@ -41,6 +46,9 @@ export interface Loadout extends LoadoutState {
   // the whole toast of a write the journal does not hold, so it has no Undo.
   write(method: CoreMethod, params: Record<string, unknown>, about?: string, read?: ReadResult): Promise<boolean>
   undo(entry: JournalEntryRef): Promise<void>
+  // The newest change made since the window opened that is not undone, for ⌘Z. Null while a write or an Undo runs, because
+  // the newest is then not known, and after a write that may or may not have happened; Settings lists what did.
+  latest: JournalEntryRef | null
 }
 
 const EMPTY: LoadoutState = { registry: [], off: [], offProblem: null, found: [], foundProblems: [], rows: null, usage: null, scannedAt: null, scanning: false, loadError: null, scanError: null, moves: 0 }
@@ -71,6 +79,7 @@ async function isUndone(id: string): Promise<boolean> {
 export function useLoadout(): Loadout {
   const [state, setState] = useState(EMPTY)
   const [busy, setBusy] = useState(false)
+  const [made, setMade] = useState<JournalEntryRef[]>([]) // what this window wrote and did not undo, oldest first
   const writing = useRef(false)
   const last = useRef<Promise<unknown>>(Promise.resolve())
   const undone = useRef(new Set<string>())
@@ -182,6 +191,7 @@ export function useLoadout(): Loadout {
         const offer = offers.current.get(entry.id)
         if (offer !== undefined) toast.dismiss(offer)
         offers.current.delete(entry.id)
+        setMade((all) => all.filter((e) => e.id !== entry.id))
         toast(`Undone: ${entry.label}`, { description: about })
       })
       if (refused !== null) undone.current.delete(entry.id) // it can still be undone once the cause is gone
@@ -215,7 +225,7 @@ export function useLoadout(): Loadout {
   const undo = useCallback(
     async (entry: JournalEntryRef) => {
       const refused = await reverse(entry)
-      if (refused !== null) toast.error(`Not undone: ${entry.label}`, { description: refused })
+      if (refused !== null) toast.error(`Not undone: ${entry.label}`, { id: `refused:${entry.id}`, description: refused })
     },
     [reverse],
   )
@@ -225,7 +235,10 @@ export function useLoadout(): Loadout {
       if (writing.current) return false
       return exclusive(async () => {
         if (method === 'clean.move' || method === 'clean.putBack') moved() // also when it fails: a part can have moved
-        const result = await window.winch.call<{ entry?: JournalEntryRef | null }>(method, params)
+        const result = await window.winch.call<{ entry?: JournalEntryRef | null }>(method, params).catch((error: unknown) => {
+          if (!isRefusal(error)) setMade([]) // this write can be the newest change, so ⌘Z must not take the one before it
+          throw error
+        })
         const { entry } = result
         const said = readResult?.(result)
         if (said?.done) {
@@ -235,6 +248,7 @@ export function useLoadout(): Loadout {
         }
         if (!entry) throw { message: 'Nothing to change: the file already holds that.' }
         const label = coreText(entry.label)
+        setMade((all) => [...all, { ...entry, label }])
         offerUndo({ ...entry, label }, label, said?.about ?? about, undefined, said?.partial)
       })
     },
@@ -246,5 +260,6 @@ export function useLoadout(): Loadout {
   const roots = rows?.roots
   const usage = useMemo(() => scanned && usageWithout(scanned, idsOf(off), roots ?? {}), [scanned, off, roots])
 
-  return { ...state, usage, busy, reload, rescan, write, undo }
+  const latest = busy ? null : (made.at(-1) ?? null)
+  return { ...state, usage, busy, reload, rescan, write, undo, latest }
 }

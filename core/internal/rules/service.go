@@ -13,7 +13,7 @@ import (
 	"winch.spacevibe.dev/core/internal/textjs"
 )
 
-// Service holds the eight rules.* RPC methods: snapshot, preview, setCapability, add, remove, changeVerdict, changeVerdicts and check
+// Service holds the rules.* RPC methods, one per exported method
 // (docs/internals/core-protocol.md). A later wiring step registers them.
 //
 // It keeps the project list of the process: rules.snapshot with refreshProjects refreshes it, every other call reuses

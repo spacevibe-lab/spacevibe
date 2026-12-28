@@ -39,7 +39,7 @@ test.afterEach(async () => {
 
 test('lists the rules of each file on its own, and Codex as a read-only summary', async () => {
   await open()
-  await expect(page.getByText('Claude Code permission rules · each file is read on its own, never merged')).toBeVisible()
+  await expect(page.getByText('What Claude Code may do alone, must ask you about, or may never do')).toBeVisible()
   await expect(metric('All rules: 21, in 5 files')).toHaveAttribute('aria-pressed', 'true')
   await expect(metric('Whole tool: 3, no prompt')).toBeVisible()
   await expect(page.locator('main h2')).toHaveText(['Global', 'spacevibe-academy · shared', 'spacevibe-academy · local', 'spacevibe-api · shared', 'spacevibe-bench · shared', 'spacevibe-bench · local', 'Codex'])
@@ -58,6 +58,9 @@ test('lists the rules of each file on its own, and Codex as a read-only summary'
   await expect(page.getByRole('option')).toHaveCount(5)
   await button('File').click()
   await page.getByRole('menuitem', { name: /^spacevibe-bench · shared/ }).click()
+  await expect(page.getByRole('option')).toHaveCount(0) // that file denies nothing, and Deny stays picked
+  await expect(metric('Deny: 0')).toHaveAttribute('aria-pressed', 'true')
+  await metric('All rules: 2, of 21').click()
   await expect(page.getByRole('option')).toHaveCount(2)
   await page.getByRole('textbox', { name: 'Filter rules' }).fill('zzz')
   await expect(page.getByText('No rule matches this filter.')).toBeVisible()
@@ -221,6 +224,13 @@ test('never shows an unreadable or broken file as one without rules', async () =
   await expect(section('spacevibe-api · shared')).toContainText('Rules not known')
   await expect(page.getByRole('list', { name: 'Could not be read' })).toContainText('spacevibe-bench/.claude/settings.json is not valid JSON')
   await expect(metric('Whole tool: not known, no prompt')).toBeVisible()
+  await metric(/^Allow/).click()
+  await button('File').click()
+  await page.getByRole('menuitem', { name: /^spacevibe-bench · shared\s*\?$/ }).click()
+  await expect(section('spacevibe-bench · shared')).toContainText('Rules not known') // not "No rule matches this filter."
+  await metric(/^All rules: not known/).click()
+  await page.getByRole('button', { name: 'spacevibe-bench · shared', exact: true }).click()
+  await page.getByRole('menuitem', { name: 'Any file' }).click()
   await button('Add Rule').click()
   await page.getByRole('button', { name: 'File: Global' }).click()
   await expect(page.getByRole('menuitem', { name: /^spacevibe-bench · shared/ })).toHaveCount(0)

@@ -34,6 +34,15 @@ describe('coreText', () => {
     expect(coreText('Removed a copy of skill tdd')).toBe('Removed a copy of skill tdd')
   })
 
+  it.each([
+    ['Copied 2 skills, 1 agent and 2 hooks to Claude Code', 'Added 2 skills, 1 subagent and 2 hooks to Claude Code'],
+    ['Removed 3 agents from Claude Code and Codex', 'Removed 3 subagents from Claude Code and Codex'],
+    ['Changed 3 rules to ask in 2 files', 'Changed 3 rules to Ask in 2 files'],
+    ['Changed 1 rule to deny (project /h/my work/api)', 'Changed 1 rule to Deny (api · shared)'],
+    ['Removed 2 rules (global)', 'Removed 2 rules (Global)'],
+    ['Two of the picked items would both be named foo in Claude Code, so nothing was copied.', 'Two of the picked items would both be named foo in Claude Code, so nothing was added.'],
+  ])('says a batch in the words of the page: %s', (core, shown) => expect(coreText(core)).toBe(shown))
+
   it('ends a rule label with the file name the Rules page uses, not a whole path', () => {
     expect(coreText('Added ask rule Bash(x) (project /h/my work/api)')).toBe('Added ask rule Bash(x) (api · shared)')
     expect(coreText('Changed Read(/a/b) from allow to ask (local /h/api)')).toBe('Changed Read(/a/b) from Allow to Ask (api · local)')

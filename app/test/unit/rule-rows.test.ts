@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { CapabilityPreview, CodexPermissions, Rule, RulesSnapshot, RuleScope, Verdict } from '../../src/shared/wire'
-import { buildFiles, changesNothing, codexFacts, countRules, dropped, filterFiles, findRow, holdSections, nextVerdict, skippedAllow } from '../../src/renderer/src/rules/rule-rows'
+import { buildFiles, changesNothing, codexFacts, countRules, dropped, fileMoves, filterFiles, findRow, holdSections, nextVerdict, skippedAllow, tightened } from '../../src/renderer/src/rules/rule-rows'
 import { readAll } from '../../src/renderer/src/rules/use-rules'
 
 const HOME = '/h'
@@ -189,4 +189,20 @@ it('holds the rules in place while a hand is on the list', () => {
   expect(held([b, c, bAsk], [c, bAsk])).toEqual(['b ask', 'c allow'])
   expect(held([b, c, bAsk], [c, bAsk], 'allow')).toEqual(['b ask', 'c allow'])
   expect(holdSections(filterFiles(build(a), { kind: 'all' }, ''), [])).toEqual([])
+})
+
+describe('a batch of rules', () => {
+  const [global, shared] = buildFiles([snapshot('global', null, [rule('global', 'allow', 'Bash(a)'), rule('global', 'ask', 'Bash(b)'), rule('global', 'deny', 'Bash(c)')]), snapshot('project', '/h/w/api', [rule('project', 'allow', 'Bash(a)')])], GLOBAL)
+  const rows = [...global.rows, ...shared.rows]
+  it('only ever tightens', () => {
+    expect(tightened(rows, 'ask').map((r) => [r.verdict, r.rule])).toEqual([['allow', 'Bash(a)'], ['allow', 'Bash(a)']])
+    expect(tightened(rows, 'deny')).toHaveLength(3)
+    expect(tightened(rows, 'allow')).toEqual([])
+  })
+  it('names each file once, with its own rules', () => {
+    expect(fileMoves(rows)).toEqual([
+      { scope: 'global', dir: null, rules: [{ rule: 'Bash(a)', from: 'allow' }, { rule: 'Bash(b)', from: 'ask' }, { rule: 'Bash(c)', from: 'deny' }] },
+      { scope: 'project', dir: '/h/w/api', rules: [{ rule: 'Bash(a)', from: 'allow' }] },
+    ])
+  })
 })

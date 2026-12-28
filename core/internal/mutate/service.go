@@ -10,7 +10,7 @@ import (
 )
 
 // Service holds the write methods of the RPC surface: loadout.copyToOther, loadout.removeItem, loadout.removeDeadHooks,
-// loadout.copyTo, loadout.removeFrom, loadout.removeMany, journal.undo and journal.history
+// loadout.copyTo, loadout.copyMany, loadout.removeFrom, loadout.removeMany, journal.undo and journal.history
 // (docs/internals/core-protocol.md). AddSkill, AddAgent and AddHook are not methods (see the package comment).
 //
 // A write is short and ends in a journal entry, so ctx is looked at twice and never in between: before the write lock
@@ -81,10 +81,18 @@ type RemoveFromParams struct {
 }
 
 // IDsParams is the params of loadout.removeMany: item and hook ids, one per member. Dead says that they were shown as
-// hooks whose scripts are missing, and refuses when one is not any more.
+// hooks whose scripts are missing, and refuses when one is not any more. Expect is what the person was shown (optional).
 type IDsParams struct {
-	IDs  []string `json:"ids"`
-	Dead bool     `json:"dead,omitempty"`
+	IDs    []string     `json:"ids"`
+	Dead   bool         `json:"dead,omitempty"`
+	Expect []ItemExpect `json:"expect,omitempty"`
+}
+
+// CopyManyParams is the params of loadout.copyMany: item and hook ids, one per row, and the registry id of the CLI that
+// gets the copies.
+type CopyManyParams struct {
+	IDs []string `json:"ids"`
+	To  string   `json:"to"`
 }
 
 // CopyTo is loadout.copyTo (RB-E3).
@@ -108,7 +116,15 @@ func (s *Service) RemoveMany(ctx context.Context, p IDsParams) (RemoveManyResult
 	if err := ctx.Err(); err != nil {
 		return RemoveManyResult{}, err
 	}
-	return removeMany(ctx, s.roots, p.IDs, p.Dead)
+	return removeMany(ctx, s.roots, p.IDs, p.Dead, p.Expect)
+}
+
+// CopyMany is loadout.copyMany.
+func (s *Service) CopyMany(ctx context.Context, p CopyManyParams) (CopyToResult, error) {
+	if err := ctx.Err(); err != nil {
+		return CopyToResult{}, err
+	}
+	return copyMany(ctx, s.roots, p.IDs, p.To)
 }
 
 // RemoveDeadHooks is loadout.removeDeadHooks.

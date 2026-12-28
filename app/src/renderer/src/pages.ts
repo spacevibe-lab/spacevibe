@@ -1,5 +1,6 @@
 import {
   Activity,
+  BookOpen,
   Bot,
   ChartColumn,
   Gauge,
@@ -27,6 +28,7 @@ export type PageKey =
   | 'activity'
   | 'storage'
   | 'agents'
+  | 'how'
   | 'settings'
 
 export interface PageDef {
@@ -64,9 +66,11 @@ export const NAV_GROUPS: { label: string | null; pages: PageDef[] }[] = [
   { label: 'Setup', pages: [{ key: 'agents', label: 'Agents', icon: Terminal }] },
 ]
 
+// At the foot of the sidebar with Settings: it explains the pages above and belongs to no job (GD1).
+export const HOW_PAGE: PageDef = { key: 'how', label: 'How Agents Work', icon: BookOpen }
 export const SETTINGS_PAGE: PageDef = { key: 'settings', label: 'Settings', icon: Settings }
 
-export const ALL_PAGES: PageDef[] = [...NAV_GROUPS.flatMap((g) => g.pages), SETTINGS_PAGE]
+export const ALL_PAGES: PageDef[] = [...NAV_GROUPS.flatMap((g) => g.pages), HOW_PAGE, SETTINGS_PAGE]
 
 export function groupLabel(key: PageKey): string | null {
   return NAV_GROUPS.find((g) => g.pages.some((p) => p.key === key))?.label ?? null

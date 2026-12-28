@@ -18,13 +18,14 @@ export function MetricTabs({ metrics, selected, onSelect }: { metrics: Metric[];
     <div className="@container/metrics">
       <div className="flex divide-x overflow-hidden rounded-xl border bg-card" role="group" aria-label="Summary">
         {metrics.map(({ key, icon, label, short, value, text, hint }) => (
+          // "All" is the way out of another figure, so it stays on where it lists nothing.
           <button
             key={key}
             type="button"
             aria-pressed={selected === key}
             aria-label={`${label}: ${text ?? value ?? 'not known'}${hint ? `, ${hint}` : ''}`}
             title={short && label}
-            disabled={!value && selected !== key}
+            disabled={!value && selected !== key && key !== 'all'}
             className="relative flex min-w-0 flex-1 flex-col gap-1.5 px-4 py-3 text-left transition-colors duration-75 outline-none after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset enabled:hover:bg-raised aria-pressed:bg-raised aria-pressed:after:bg-foreground"
             onClick={() => onSelect(key)}
           >

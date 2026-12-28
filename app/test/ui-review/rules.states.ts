@@ -28,6 +28,8 @@ const addRule = (rule: string, verdict = 'Ask') => async (page: Page) => {
 }
 const codexConfig = (home: FixtureHome) => join(home.dir, '.codex', 'config.toml')
 
+const guide = (page: Page) => page.getByRole('button', { name: 'How It Works' }).click()
+
 export const rulesStates: PageStates = {
   label: 'Rules',
   ready: async (page) => {
@@ -36,6 +38,8 @@ export const rulesStates: PageStates = {
   },
   moving: () => [],
   states: [
+    { name: 'guide', about: 'How It Works open', go: guide },
+    { name: 'guide-small', about: 'the same over the list in the smallest window', size: [960, 600], go: guide },
     { name: 'list', about: 'the list, nothing selected', mock: 'rules-b-closed.html' },
     { name: 'panel', about: 'a rule that allows a whole tool selected', mock: 'rules-b.html', go: select('Read(*)') },
     { name: 'file', about: 'the Global file selected, the choice for Read files open', mock: 'rules-b-file.html', go: openCell('Global', 'Read files') },
@@ -124,6 +128,16 @@ export const rulesStates: PageStates = {
         await select(LONG_RULE)(page)
         await page.getByRole('button', { name: 'Remove…', exact: true }).click()
         await expect(page.getByRole('alertdialog')).toBeVisible()
+      },
+    },
+    {
+      name: 'picked',
+      about: 'every whole-tool rule ticked, the Change to menu open',
+      go: async (page) => {
+        await page.getByRole('group', { name: 'Summary' }).getByRole('button', { name: /^Whole tool/ }).click()
+        await page.getByRole('button', { name: 'Select', exact: true }).click()
+        await page.getByRole('checkbox', { name: 'Select every rule shown' }).click()
+        await page.getByRole('button', { name: 'Change to…' }).click()
       },
     },
     {
