@@ -111,6 +111,7 @@ Short ids repeat across documents. Cite an id together with its document unless 
 | `BL-<DOMAIN>-<n>` (before 2026-11-23: `BL<n>`, `M<n>`) | [backlog](BACKLOG.md) |
 | `MC<n>`, `MC-R<n>`, `MC-T<n>`, `MC-P<n>`, `W-T<n>` | the [multi-CLI spec](specs/2026-11-19-multi-cli.md) and its plan |
 | `PD<n>`, `PD-R<n>` | [product record rewrite](specs/2026-12-14-product-rewrite.md) |
+| `LR2-<n>`, `LR2-R<n>` | [landing spec](specs/2026-12-28-landing-from-scratch.md) |
 | `L<n>` | three owners: the landing spec's ledger, the launch plan's tasks, the Limits plan's tasks |
 | `C1` to `C3` | three owners: v5 conflicts, go-core conflicts, the review-fixes plan's owner calls |
 | `X1` | three owners: the UI v5 cut-over, the go-core cross-platform task, the workspace rule "one session, one repo" |

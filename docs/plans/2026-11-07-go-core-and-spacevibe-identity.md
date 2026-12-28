@@ -1038,7 +1038,7 @@ Unmapped: none
 
 ## Out of this plan, hand off
 
-- `spacevibe-hub`: its pages are dropped (LR2-5), so WEB2 waits for nothing there; the project and repository stay until the owner says otherwise.
+- `spacevibe-hub`: its pages are dropped (LR2-5), and WEB2 is done; the project and repository stay until the owner says otherwise.
 - Workspace session (SV17, X1):
   - the workspace `AGENTS.md` map and `docs/CONTEXT.md`/`docs/ARCHITECTURE.md` lines for this repo;
   - renaming the local folder `winch-workspace/spacevibe-reins`;
@@ -1089,7 +1089,7 @@ Checkout `main` at `a8bce31`, run 2026-11-08 on darwin/arm64, `go1.25.5`. Comman
   2. Create the Sparkle key pair for `dev.spacevibe.winch`, paste `SUPublicEDKey`, back it up, flip the two account constants; then the H7 check and AC7 (finish R2).
   3. Run A1 to A5 on the final identity build with both CLIs signed in; decide the Codex skills path from A1.
   4. Push so Linux CI can run `core.yml` (X1); run the Go tests on Windows hardware (X2).
-  5. F1 eye approval, then the gates (REL1, GH2, WEB1 to WEB3).
+  5. F1 eye approval, then the gates (REL1, GH2, WEB3; WEB1 and WEB2 are done).
 - Blockers:
 
 | Blocker | Blocks |
@@ -1099,7 +1099,7 @@ Checkout `main` at `a8bce31`, run 2026-11-08 on darwin/arm64, `go1.25.5`. Comman
 | X2 Windows hardware | X2 |
 | Push approval | the Linux CI result of X1 |
 | F1 eye approval | AC6, the end of the UI work |
-| Gates REL1, GH2, WEB1 to WEB3 | publishing |
+| Gates REL1, GH2, WEB3 | publishing |
 
 - Open owner decisions (each needs a spec or SV5 call; none is decided here):
   - The P1 "Owner" list above: Codex skills path, Secrets cell and `Write(path)` rules, usage "0 runs" hiding unreadable logs, undo of rule edits and `created`, trash pruning, statusline value over 100, "Push and deploy" rules, cancelled hooks, duplicate hook add, the stale Known-defect wording.
