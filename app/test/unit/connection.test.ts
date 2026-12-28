@@ -47,6 +47,27 @@ describe('CoreConnection against the built core', () => {
     expect(report).toBeTypeOf('object')
     await conn.call('activity.unsubscribe')
   })
+
+  it('ends a subscription that is still being answered, and does not give it to the next core', async () => {
+    const reports: unknown[] = []
+    const onNotification = (method: string) => method === 'activity/report' && reports.push(method)
+    conn.on('notification', onNotification)
+    const running = () => (conn as unknown as { session: { kill(): void } | null }).session
+    await Promise.all([conn.call('activity.subscribe', { intervalMs: 1000 }), conn.call('activity.unsubscribe')])
+    await new Promise((r) => setTimeout(r, 1500))
+    expect(reports).toEqual([])
+
+    await conn.call('activity.subscribe', { intervalMs: 1000 })
+    await expect.poll(() => reports.length, { timeout: 5000 }).toBeGreaterThan(0)
+    const leaving = conn.call('activity.unsubscribe').catch(() => {})
+    running()?.kill()
+    await leaving
+    await new Promise((r) => setTimeout(r, 500))
+    expect(running()).toBeNull()
+    expect(await conn.call('activity.unsubscribe')).toEqual({})
+    expect(running()).toBeNull()
+    conn.off('notification', onNotification)
+  })
 })
 
 describe('method list', () => {

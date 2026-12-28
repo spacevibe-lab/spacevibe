@@ -124,6 +124,13 @@ function createWindow(): BrowserWindow {
 
   win.on('closed', () => setMenu(null)) // on macOS the menu bar outlives the window
 
+  // A page that is closed, reloaded or crashed never says that it stopped following Activity, and on macOS the core
+  // outlives the window, so it would go on reading the logs for nobody.
+  const leaveActivity = () => void connection.call('activity.unsubscribe').catch(() => {})
+  win.on('closed', leaveActivity)
+  win.webContents.on('did-navigate', leaveActivity)
+  win.webContents.on('render-process-gone', leaveActivity)
+
   const devUrl = process.env.ELECTRON_RENDERER_URL
   if (!app.isPackaged && devUrl) void win.loadURL(devUrl)
   else void win.loadFile(join(__dirname, '../renderer/index.html'))

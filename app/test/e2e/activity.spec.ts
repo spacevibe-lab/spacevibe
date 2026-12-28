@@ -1,8 +1,9 @@
 // The Activity page of the built app on a synthetic home (LB7): what it lists, that it follows the core's reports, and that
 // Stop asks first and reports what the core answered. The process list is the fixture's, so no real process is signalled.
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
-import { cpSync, rmSync } from 'node:fs'
+import { cpSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { activityLogCore } from '../activity-log-core'
 import { addOddActivity, editProcesses, editStatus, makeStoppable, noSessions } from '../activity-home'
 import { makeFixtureHome, type FixtureHome } from '../fixture'
 import { launchApp } from '../launch'
@@ -20,8 +21,8 @@ const dialog = () => page.getByRole('alertdialog')
 const toast = (text: string) => page.locator('[data-sonner-toast]').filter({ hasText: text })
 const goTo = (label: string) => page.locator('[data-slot="sidebar-menu-button"]').filter({ has: page.getByText(label, { exact: true }) }).click()
 
-async function open() {
-  app = await launchApp(home.env)
+async function open(options?: { core: string }) {
+  app = await launchApp(home.env, options)
   page = await app.firstWindow()
   await page.setViewportSize({ width: 1280, height: 1024 })
   await goTo('Activity')
@@ -80,6 +81,41 @@ test('follows a session as its state changes, with no click', async () => {
   editStatus(home, 41001, { status: 'shell' })
   await goTo('Activity')
   await expect(metric('Running: 2')).toBeVisible()
+})
+
+test('stops following while the window is hidden, and once it is closed', async () => {
+  const log = join(home.dir, 'activity.log')
+  const core = join(home.dir, 'activity-log-core')
+  writeFileSync(core, activityLogCore(log), { mode: 0o755 })
+  // Inbox reads the sessions once too, so only the subscription counts.
+  const asked = () => readFileSync(log, 'utf8').trim().split('\n').filter((method) => method.endsWith('subscribe')).map((method) => method.slice('activity.'.length))
+  await open({ core })
+  await expect(metric('Running: 2')).toBeVisible()
+  expect(asked()).toEqual(['subscribe'])
+
+  // Playwright keeps every page visible, whatever its window does, so the page is told by hand.
+  const setHidden = (hidden: boolean) =>
+    page.evaluate((value) => {
+      Object.defineProperty(document, 'hidden', { configurable: true, get: () => value })
+      document.dispatchEvent(new Event('visibilitychange'))
+    }, hidden)
+  await setHidden(true)
+  await expect.poll(asked).toEqual(['subscribe', 'unsubscribe'])
+  editStatus(home, 41001, { status: 'idle' })
+  await page.waitForTimeout(4000) // longer than the core's 3 seconds between two reads
+  await expect(metric('Running: 2')).toBeVisible()
+  await setHidden(false)
+  await expect(metric('Running: 1')).toBeVisible()
+  expect(asked()).toEqual(['subscribe', 'unsubscribe', 'subscribe'])
+
+  // The page still believes that it is seen, so only the main process can end this one. A second window keeps the app
+  // open where closing the last one quits it, as macOS does by itself.
+  await app.evaluate(({ BrowserWindow }) => {
+    const [shown] = BrowserWindow.getAllWindows()
+    new BrowserWindow({ show: false })
+    shown.close()
+  })
+  await expect.poll(() => asked().slice(3).at(-1)).toBe('unsubscribe')
 })
 
 test('stops a session only after it asked', async () => {

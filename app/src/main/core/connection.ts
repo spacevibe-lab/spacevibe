@@ -28,6 +28,7 @@ export class CoreConnection extends EventEmitter {
   private failures = 0
   private nextId = 1
   private activityParams: Record<string, unknown> | null = null
+  private activityTurn: Promise<unknown> = Promise.resolve()
   private closed = false
 
   constructor(private readonly options: ConnectionOptions) {
@@ -39,9 +40,15 @@ export class CoreConnection extends EventEmitter {
     return this.identity as CoreIdentity
   }
 
+  call(method: string, params?: Record<string, unknown>, signal?: AbortSignal): Promise<unknown> {
+    if (method === 'activity.subscribe') return this.inTurn(() => this.subscribe(params, signal))
+    if (method === 'activity.unsubscribe') return this.inTurn(() => this.unsubscribe())
+    return this.send(method, params, signal)
+  }
+
   // Sends one request. A read in flight when the core dies is sent once more on a new core; a write is never sent
   // again and fails with RESTARTED. A request that never reached a live pipe is sent whatever it is.
-  async call(method: string, params?: Record<string, unknown>, signal?: AbortSignal): Promise<unknown> {
+  private async send(method: string, params?: Record<string, unknown>, signal?: AbortSignal): Promise<unknown> {
     const isRead = READ_METHODS.has(method)
     let resent = false
     for (;;) {
@@ -53,7 +60,6 @@ export class CoreConnection extends EventEmitter {
       try {
         const result = await this.withCancel(reply, session, id, isRead, signal)
         this.failures = 0
-        this.track(method, params)
         return result
       } catch (failure) {
         if (failure === RESTARTED && isRead && !resent) {
@@ -85,10 +91,26 @@ export class CoreConnection extends EventEmitter {
     })
   }
 
-  // Remembers the Activity subscription, so a restarted core gets it back and every window keeps getting reports.
-  private track(method: string, params?: Record<string, unknown>): void {
-    if (method === 'activity.subscribe') this.activityParams = params ?? {}
-    if (method === 'activity.unsubscribe') this.activityParams = null
+  // One Activity request after the other: the core answers side by side, so an unsubscribe could overtake the subscribe
+  // before it and leave the core reading the logs for nobody.
+  private inTurn<T>(request: () => Promise<T>): Promise<T> {
+    const result = this.activityTurn.then(request)
+    this.activityTurn = result.catch(() => {})
+    return result
+  }
+
+  // Remembers the Activity subscription, so a restarted core gets it back and the window keeps getting reports.
+  private async subscribe(params?: Record<string, unknown>, signal?: AbortSignal): Promise<unknown> {
+    const report = await this.send('activity.subscribe', params, signal)
+    this.activityParams = params ?? {}
+    return report
+  }
+
+  // Forgotten first, so a core that dies on this request is not given the subscription back. No core is started for it.
+  private async unsubscribe(): Promise<unknown> {
+    this.activityParams = null
+    const running = this.starting !== null || (this.session !== null && !this.session.isDead)
+    return this.closed || !running ? {} : this.send('activity.unsubscribe')
   }
 
   private async reach(): Promise<CoreSession> {
@@ -154,8 +176,10 @@ export class CoreConnection extends EventEmitter {
 
   private async resubscribe(): Promise<void> {
     try {
-      const report = await this.call('activity.subscribe', this.activityParams ?? {})
-      this.emit('notification', 'activity/report', report)
+      await this.inTurn(async () => {
+        if (!this.activityParams) return // given up while this waited its turn
+        this.emit('notification', 'activity/report', await this.send('activity.subscribe', this.activityParams))
+      })
     } catch {
       // The next request or subscribe starts the core again.
     }
