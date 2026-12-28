@@ -5,6 +5,7 @@ import {
 } from "@/components/content";
 import { PageIcon } from "@/components/icon";
 import { Shot } from "@/components/shot";
+import { SpacevibeLogo, SpacevibeMark } from "@/components/spacevibe-logo";
 import { Theme } from "@/components/theme";
 import { Tour } from "@/components/tour";
 import { WinchMark } from "@/components/winch-mark";
@@ -30,7 +31,7 @@ export default function LandingPage() {
     <>
       <header className="bar">
         <div className="wrap">
-          <a className="brand" href="#main" translate="no"><WinchMark />Winch</a>
+          <a className="brand" href="#main" translate="no"><SpacevibeLogo /><SpacevibeMark /><span>Winch</span></a>
           <nav aria-label="On this page">
             {NAV.map((link) => <a key={link.href} href={link.href}>{link.label}</a>)}
           </nav>
@@ -47,8 +48,8 @@ export default function LandingPage() {
           <a className="pill" href={BUILD_URL}><b>Pre-release</b>Build it from source today<ArrowRight size={14} aria-hidden="true" /></a>
           <h1>Your agents’ setup, in one app</h1>
           <p className="lead">
-            Skills, subagents, hooks, MCP servers and permission rules for Claude Code and Codex. See what runs, what never
-            ran and what is allowed, and change it with Undo.
+            Winch shows the skills, subagents, hooks, MCP servers and permission rules of Claude Code and Codex. See what
+            runs, what never ran and what is allowed, and change it with Undo.
           </p>
           <p className="actions">
             <a className="button" href={GITHUB_URL}>View on GitHub</a>
@@ -152,11 +153,11 @@ export default function LandingPage() {
         </section>
 
         <section className="wrap" id="pages" aria-labelledby="pages-title">
-          <h2 id="pages-title">Twelve pages, one window</h2>
-          <p className="lead">Each page answers one question about your agents.</p>
+          <h2 id="pages-title">Every page, in one window</h2>
+          <p className="lead">They follow the order of the app’s sidebar.</p>
           <ul className="cards three catalog">
             {PAGES.map((page) => (
-              <li className="card" key={page.key}>
+              <li className={page.key === "how" ? "card whole" : "card"} key={page.key}>
                 <span className="tile"><PageIcon page={page.key} /></span>
                 <div><h3>{page.name}</h3><p>{page.about}</p></div>
               </li>
@@ -214,7 +215,7 @@ export default function LandingPage() {
           <p className="lead">One version with every page in it. There is no paid plan.</p>
           <div className="card offer">
             <div>
-              <div className="offer-name"><WinchMark /><div><h3>Winch</h3><p>All twelve pages, for every Mac you use.</p></div></div>
+              <div className="offer-name"><WinchMark /><div><h3>Winch</h3><p>The whole app, for every Mac you use.</p></div></div>
               <p className="price">Free</p>
               <a className="button wide" href={GITHUB_URL}>View on GitHub</a>
               <p className="note">Pre-release: build it from source for now. <a href={RELEASES_URL}>Releases</a> is where the first download will be.</p>
@@ -260,7 +261,7 @@ export default function LandingPage() {
       <footer>
         <div className="wrap">
           <div className="foot-top">
-            <div className="offer-name"><WinchMark /><div><b translate="no">Winch</b><p>Your coding agents’ setup in one Mac app.</p></div></div>
+            <div className="foot-brand"><SpacevibeLogo /><p>Winch: your coding agents’ setup in one Mac app.</p></div>
             <nav aria-label="Page sections">{NAV.map((link) => <a key={link.href} href={link.href}>{link.label}</a>)}</nav>
           </div>
           <nav aria-label="Project">

@@ -502,8 +502,8 @@ Built on 2026-11-23: the owner approved the before/after review of this section 
   - [vercel.json](../site/vercel.json) holds redirects only. → Add the security headers.
 - [ ] **BL-LAND-45** Cache headers for static files · `P2` `perf` · from M7
   - No `Cache-Control` is set for `/app/**`, `/brand/**`, `/icon.svg` and `/og.jpg`. → Add it.
-- [ ] **BL-LAND-46** Canonical link and touch icon · `P2` `seo` · from M7
-  - [layout.tsx](../site/app/layout.tsx) sets `canonical` since 2026-12-28 but no `apple-touch-icon`. → Add it.
+- [x] **BL-LAND-46** Canonical link and touch icon · `P2` `seo` · from M7
+  - [layout.tsx](../site/app/layout.tsx) sets `canonical` and an `apple-touch-icon` since 2026-12-28.
 - [ ] **BL-LAND-47** `robots.txt` and `sitemap.xml` · `P2` `seo` · from M7
   - Neither exists. → Add both.
 - [ ] **BL-LAND-48** JSON-LD · `P2` `seo` · from M7

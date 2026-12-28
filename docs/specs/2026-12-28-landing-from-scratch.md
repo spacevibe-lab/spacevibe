@@ -1,7 +1,7 @@
 # Winch: landing page from scratch
 
 Started: 2026-12-28 · Owner: mxrsv · Repo: this one
-Status: built in `site/`, second look (LR2-2); waits for the owner's eye. Not deployed.
+Status: built in `site/`, second look with the spacevibe logo (LR2-2, LR2-3); waits for the owner's eye. Not deployed.
 Replaces the [landing spec of 2026-11-05](2026-11-05-spacevibe-landing.md), all of it: its look, structure, copy, drawings and ledger (L1 to L42) bind nothing here. Two facts were carried over because they are about the domain, not the page: the redirects of `site/vercel.json` (SV16) and the owner's deploy gates below.
 
 ## Goal
@@ -14,12 +14,15 @@ A developer who runs Claude Code or Codex understands in the first screen what W
 | --- | --- | --- |
 | LR2-1 | The whole landing page is built again from zero, with no tie to the old one. | "tôi cần build cả landing page lại từ đầu, không liên quan đến landingpage cũ gì nữa" (2026-12-28) |
 | LR2-2 | The page follows the layout, rhythm and style of [mactoolbox.app](https://mactoolbox.app/). This replaces the first look, a yellow page with a drawn winch, which the owner questioned. | "tại sao lại có màu vàng ở đây", then "https://mactoolbox.app/ làm theo giống landinpage này đi" (2026-12-28) |
+| LR2-3 | The page carries the spacevibe logo, set B1 of 2026-12-28 (a planet cut into four slices, with a drawn wordmark). | "giờ gắn vào landing page đi" (2026-12-28) |
+| LR2-4 | The page may move to `spacevibe.dev`. Open: the owner said "may", so `canonical`, the redirects and DNS stay on `winch.spacevibe.dev` until they decide. | "winch có thể tôi dùng domain là spacevibe.dev luôn" (2026-12-28) |
 
 Chosen by the agent, open to the owner's eye:
 
 - **What is taken from the reference and what is not.** Taken: the centred first screen with tabs over an app window, near-black ground, bold centred headlines, blue pill buttons, rounded grey cards, the order of the sections, the light and dark themes. Not taken: its words, logo, pictures and code. Every word, picture and line here is Winch's own.
 - **Left out because Winch has no such fact**: price, testimonials, user counts, badges, a download button, a film, site search. The pricing card became the open-source card; the table against macOS apps became a table against the agents' own files.
 - **Light, dark or system**, by three radio buttons that the stylesheet reads. No script sets it and nothing is stored, so a reload goes back to the system's choice. The app's pictures stay dark, because the app is dark only (PT4).
+- **spacevibe is the brand, Winch the product** (LR2-3): the logo is in the header, the footer, the favicon, the touch icon, the 404 page and `og.jpg`; the word Winch stands beside it, and the open-source card keeps the Winch mark. On a phone the header shows the mark alone, because the logo set allows the wordmark from 24 px up only.
 - **The system typeface**, as the reference has: San Francisco on a Mac. The app keeps Inter.
 - **Real pictures**: each one is the real app on a synthetic home, taken by [`scripts/site-shots.sh`](../../scripts/site-shots.sh).
 - **Plain CSS, no Tailwind.** One stylesheet for one page. Icons are Lucide, the ones of the app's sidebar.

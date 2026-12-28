@@ -1,4 +1,4 @@
-import { Activity, Bot, ChartColumn, Gauge, HardDrive, Inbox, Plug, Scale, Settings, Terminal, Webhook, Zap, type LucideIcon } from "lucide-react";
+import { Activity, BookOpen, Bot, ChartColumn, Gauge, HardDrive, Inbox, Plug, Scale, Settings, Terminal, Webhook, Zap, type LucideIcon } from "lucide-react";
 
 import type { PageKey } from "./content";
 
@@ -15,6 +15,7 @@ const ICONS: Record<PageKey, LucideIcon> = {
   activity: Activity,
   storage: HardDrive,
   agents: Terminal,
+  how: BookOpen,
   settings: Settings,
 };
 

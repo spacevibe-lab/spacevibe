@@ -42,6 +42,7 @@ export const PAGES = [
   { key: "storage", name: "Storage", about: "Old session logs and caches, and how much space they take." },
   { key: "agents", name: "Agents", about: "The agents found on this Mac. Turn one off to hide it in Winch." },
   { key: "settings", name: "Settings", about: "Open at login, the limits reading, and every change with its Undo." },
+  { key: "how", name: "How Agents Work", about: "One task followed through an agent in five steps, and the page of Winch that acts on each step." },
 ] as const;
 export type PageKey = (typeof PAGES)[number]["key"];
 

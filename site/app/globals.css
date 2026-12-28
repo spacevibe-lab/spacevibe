@@ -57,7 +57,10 @@ h4 { font-size: 15px; font-weight: 600; }
 /* Header */
 .bar { position: sticky; top: 0; z-index: 10; background: color-mix(in srgb, var(--ground) 86%, transparent); backdrop-filter: blur(18px); border-bottom: 1px solid var(--line); }
 .bar .wrap { display: flex; align-items: center; justify-content: space-between; gap: 24px; height: 56px; }
-.brand { display: flex; align-items: center; gap: 9px; font-weight: 600; }
+.spacevibe { height: 26px; width: auto; flex: none; }
+.spacevibe-mark { display: none; height: 22px; width: auto; flex: none; }
+.brand { display: flex; align-items: center; gap: 14px; font-weight: 500; }
+.brand span { padding-left: 14px; border-left: 1px solid var(--line); line-height: 24px; }
 .bar nav { display: flex; gap: 28px; font-size: 15px; color: var(--soft); }
 .bar nav a, .bar-link { padding: 6px 0; }
 .bar a:not(.button):hover, footer a:hover { color: var(--ink); }
@@ -135,6 +138,7 @@ section { padding-top: 144px; }
 .demo .key { padding: 4px 13px; border-radius: 999px; background: var(--blue); color: #fff; font-size: 14px; }
 
 .catalog .card { display: flex; gap: 16px; padding: 24px; border-radius: 20px; }
+.catalog .whole { grid-column: 1 / -1; }
 .catalog h3 { font-size: 17px; margin-bottom: 2px; }
 .catalog p { font-size: 15px; }
 
@@ -190,12 +194,12 @@ footer { margin-top: 128px; padding: 48px 0 56px; border-top: 1px solid var(--li
 footer nav { display: flex; flex-wrap: wrap; gap: 6px 26px; }
 footer nav a { padding: 4px 0; }
 .foot-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 24px; margin-bottom: 28px; }
-footer b { color: var(--ink); font-weight: 600; }
-footer .offer-name .mark { width: 30px; height: 30px; color: var(--ink); }
+.foot-brand { display: grid; gap: 14px; }
+.foot-brand .spacevibe { height: 30px; color: var(--ink); }
 .fine { margin-top: 28px; max-width: 62em; font-size: 13px; line-height: 1.6; }
 
 .lost { display: grid; place-content: center; justify-items: center; gap: 28px; min-height: 100vh; padding: 24px; text-align: center; }
-.lost .mark { width: 56px; height: 56px; }
+.lost .spacevibe { height: 40px; }
 
 @media (prefers-reduced-motion: no-preference) {
   html { scroll-behavior: smooth; }
@@ -219,6 +223,10 @@ footer .offer-name .mark { width: 30px; height: 30px; color: var(--ink); }
   .hero .lead, .lead { font-size: 18px; }
   .bar-link { display: none; }
   .bar .wrap { gap: 12px; }
+  .bar .spacevibe { display: none; }
+  .bar .spacevibe-mark { display: block; }
+  .brand { gap: 10px; }
+  .brand span { padding-left: 10px; }
   .tour { margin-top: 40px; }
   .tabs { width: auto; }
   .three, .two, .three.catalog, .feature, .places, .offer { grid-template-columns: minmax(0, 1fr); }
@@ -237,4 +245,12 @@ footer .offer-name .mark { width: 30px; height: 30px; color: var(--ink); }
   tbody th, tbody td, tbody td:nth-child(2) { width: auto; padding: 0; }
   tbody td { margin-top: 8px; }
   .table-end { flex-direction: column; align-items: flex-start; }
+}
+
+@media (max-width: 360px) {
+  .wrap { width: calc(100% - 24px); }
+  .bar .wrap, .bar-end, .brand { gap: 8px; }
+  .brand span { padding-left: 8px; }
+  .button.small { padding: 0 12px; }
+  .pill { gap: 7px; font-size: 13px; white-space: nowrap; }
 }

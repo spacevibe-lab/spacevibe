@@ -9,7 +9,7 @@ const read = (rel) => readFileSync(path(rel), "utf8");
 const css = read("../app/globals.css");
 const layout = read("../app/layout.tsx");
 const page = read("../app/page.tsx");
-const markup = page + ["shot", "tour", "theme", "icon"].map((name) => read(`../components/${name}.tsx`)).join("") + read("../app/not-found.tsx");
+const markup = page + ["shot", "tour", "theme", "icon", "spacevibe-logo"].map((name) => read(`../components/${name}.tsx`)).join("") + read("../app/not-found.tsx");
 // content.ts is plain TypeScript (no JSX), so Node reads it as it is.
 const { AGENTS, COMPARE, NAV, PAGES, QUESTIONS, ROWS, SITE, SIZES, SOURCES, TOUR } = await import("../components/content.ts");
 const copy = page + JSON.stringify([COMPARE, PAGES, QUESTIONS, ROWS, SITE, SOURCES, TOUR]);
@@ -39,7 +39,6 @@ test("the page lists the pages of the app's sidebar, by their names", () => {
   const source = read("../../app/src/renderer/src/pages.ts");
   const app = [...source.matchAll(/key: '(\w+)', label: '([^']+)'/g)].map(([, key, label]) => `${key} ${label}`);
   assert.deepEqual(PAGES.map(({ key, name }) => `${key} ${name}`).sort(), app.sort());
-  assert.equal(app.length, 12, "the page says twelve pages");
 });
 
 test("the page offers no download while there is no release of Winch (LR2-R3)", () => {
@@ -80,6 +79,11 @@ test("motion is opt-in, so reduced motion shows the finished page", () => {
   const outside = css.replace(/@media \(prefers-reduced-motion: no-preference\) \{[\s\S]*?\n\}/, "");
   assert.doesNotMatch(outside, /animation:|transition:|scroll-behavior:/);
   assert.doesNotMatch(css, /infinite/);
+});
+
+test("the icons the page names are there", () => {
+  for (const [, file] of layout.matchAll(/(?:url|apple): "\/([\w-]+\.(?:svg|png))"/g)) assert.ok(existsSync(path(`../public/${file}`)), `${file} is missing`);
+  assert.match(layout, /favicon\.svg[\s\S]*apple-touch-icon\.png/);
 });
 
 test("og.jpg is 1200 x 630", () => {

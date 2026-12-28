@@ -11,7 +11,7 @@ The public page for `winch.spacevibe.dev`: Next.js 16 (App Router, static export
 
 Layout: `app/` (layout, page, 404 and `globals.css`, the only stylesheet), `components/content.ts` (links, facts and picture sizes), `components/tour.tsx` (the tabs over the app window), `components/theme.tsx` (light, dark or system, read by the stylesheet), `components/shot.tsx` (a picture, with its own cut for a phone), `components/icon.tsx` (the icons of the app's sidebar), `public/app/` (the pictures), `public/brand/` (the agents' marks).
 
-The pictures are the real app on a synthetic home, never a real `~/.claude`. `scripts/site-shots.sh` retakes them (on Linux: `xvfb-run -a scripts/site-shots.sh`); which page, state and cut each one shows is in `app/test/site-shots/shots.spec.ts`. `public/og.jpg` is the first 1200 x 630 of the built page: in the dark theme: retake it when the hero changes.
+The pictures are the real app on a synthetic home, never a real `~/.claude`. `scripts/site-shots.sh` retakes them (on Linux: `xvfb-run -a scripts/site-shots.sh`); which page, state and cut each one shows is in `app/test/site-shots/shots.spec.ts`. `public/og.jpg` is `og/og.html` drawn at 1200 x 630: retake it when the headline, the logo or the Inbox picture changes. The spacevibe logo in `components/spacevibe-logo.tsx`, the favicons and the touch icon are the files of the logo set, unchanged.
 
 `vercel.json` holds the redirects (`output: "export"` rules out `next.config` ones): the `/live` family goes to `https://active.spacevibe.dev`, every other old Hub route goes to the same path on `https://kyant.dev`. Hub's own `/` is not redirected; this site serves it.
 
