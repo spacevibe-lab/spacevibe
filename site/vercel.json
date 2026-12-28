@@ -33,98 +33,43 @@
     },
     {
       "source": "/deck",
-      "destination": "https://kyant.dev/deck",
-      "permanent": true
-    },
-    {
-      "source": "/free-tier",
-      "destination": "https://kyant.dev/free-tier",
-      "permanent": true
-    },
-    {
-      "source": "/vote",
-      "destination": "https://kyant.dev/vote",
-      "permanent": true
-    },
-    {
-      "source": "/vote/privacy",
-      "destination": "https://kyant.dev/vote/privacy",
-      "permanent": true
-    },
-    {
-      "source": "/vote/opengraph-image",
-      "destination": "https://kyant.dev/vote/opengraph-image",
-      "permanent": true
+      "destination": "https://deck.spacevibe.dev/",
+      "permanent": false
     },
     {
       "source": "/en/deck",
-      "destination": "https://kyant.dev/en/deck",
-      "permanent": true
-    },
-    {
-      "source": "/en/free-tier",
-      "destination": "https://kyant.dev/en/free-tier",
-      "permanent": true
-    },
-    {
-      "source": "/en/vote",
-      "destination": "https://kyant.dev/en/vote",
-      "permanent": true
-    },
-    {
-      "source": "/en/vote/privacy",
-      "destination": "https://kyant.dev/en/vote/privacy",
-      "permanent": true
-    },
-    {
-      "source": "/en/vote/opengraph-image",
-      "destination": "https://kyant.dev/en/vote/opengraph-image",
-      "permanent": true
+      "destination": "https://deck.spacevibe.dev/",
+      "permanent": false
     },
     {
       "source": "/vi/deck",
-      "destination": "https://kyant.dev/vi/deck",
-      "permanent": true
-    },
-    {
-      "source": "/vi/free-tier",
-      "destination": "https://kyant.dev/vi/free-tier",
-      "permanent": true
-    },
-    {
-      "source": "/vi/vote",
-      "destination": "https://kyant.dev/vi/vote",
-      "permanent": true
-    },
-    {
-      "source": "/vi/vote/privacy",
-      "destination": "https://kyant.dev/vi/vote/privacy",
-      "permanent": true
-    },
-    {
-      "source": "/vi/vote/opengraph-image",
-      "destination": "https://kyant.dev/vi/vote/opengraph-image",
-      "permanent": true
+      "destination": "https://deck.spacevibe.dev/",
+      "permanent": false
     },
     {
       "source": "/en",
-      "destination": "https://kyant.dev/en",
-      "permanent": true
+      "destination": "/",
+      "permanent": false
     },
     {
       "source": "/vi",
-      "destination": "https://kyant.dev/vi",
-      "permanent": true
+      "destination": "/",
+      "permanent": false
     },
     {
-      "source": "/api/auth/:path*",
-      "destination": "https://kyant.dev/api/auth/:path*",
-      "permanent": true
+      "source": "/free-tier",
+      "destination": "/",
+      "permanent": false
     },
     {
-      "source": "/api/vote/:path*",
-      "destination": "https://kyant.dev/api/vote/:path*",
-      "permanent": true
+      "source": "/en/free-tier",
+      "destination": "/",
+      "permanent": false
+    },
+    {
+      "source": "/vi/free-tier",
+      "destination": "/",
+      "permanent": false
     }
   ]
 }

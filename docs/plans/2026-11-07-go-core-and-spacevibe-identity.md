@@ -629,8 +629,8 @@ The owner signs both CLIs in to that home; real sessions spend quota. H9: Claude
   - GH1: rename the GitHub repo (after D-1), then `git remote set-url`. Done 2026-11-21: `gh repo rename winch`; `gh repo view mxrsv/winch` → `PUBLIC`; the repository's earlier URL → `301` to the new URL, and the old `releases/latest/download/appcast.xml` still resolves to the `v0.1.0` asset.
   - REL1: a fresh notarization profile and key backup; `scripts/release.sh --notarize` on a clean `main`; then the printed tag, push and `gh release create` (feed asset name decided from the R2 H7 result).
   - GH2: `gh release edit v0.1.0` with the deprecation text and a link to the new download (SV14; after REL1).
-  - WEB1: Vercel project for `site/` and a preview deploy; `curl -sI <preview>/live/abc` → `308` with `location: https://active.spacevibe.dev/abc`; an old Hub route → `kyant.dev`. Done 2026-11-24 by the agent on the owner's word ("ok làm đi"): project `winch` in the team `mxrsv-dev` (Next.js preset, Root Directory `site`, Node 24.x, not connected to Git), one deployment of `a57a9a3` made with the CLI from an export of that commit. Through `vercel curl`: `/` → `200`, `/live/abc` → `308` to `https://active.spacevibe.dev/abc`, `/vi/live` → `308` to `https://active.spacevibe.dev/`, `/deck` → `308` to `https://kyant.dev/deck`, an unknown path → `404` with the page's own title. The CLI made that first deployment the production one and gave it a public `*.vercel.app` address for about two minutes; the address was removed from the project, so the deployment answers only behind Vercel login, and `winch.spacevibe.dev` still serves the Hub. The steps and that trap are in [site/README.md](../../site/README.md).
-  - WEB2: repoint `spacevibe.dev` (the domain since LR2-4), only after the Hub session confirms `kyant.dev` is verified (SV16 order). Checked 2026-11-24: `kyant.dev` answers `404` for all 17 old Hub routes that `site/vercel.json` sends there without a wildcard (`/deck`, `/free-tier`, `/vote`, `/en`, `/vi` and their locale forms), so the redirects would land on a missing page today.
+  - WEB1: Vercel project for `site/` and a preview deploy; `curl -sI <preview>/live/abc` → `308` with `location: https://active.spacevibe.dev/abc`; `/deck` → `307` to `https://deck.spacevibe.dev/` (since LR2-5; `kyant.dev` before). Done 2026-11-24 by the agent on the owner's word ("ok làm đi"): project `winch` in the team `mxrsv-dev` (Next.js preset, Root Directory `site`, Node 24.x, not connected to Git), one deployment of `a57a9a3` made with the CLI from an export of that commit. Through `vercel curl`: `/` → `200`, `/live/abc` → `308` to `https://active.spacevibe.dev/abc`, `/vi/live` → `308` to `https://active.spacevibe.dev/`, `/deck` → `308` to `https://kyant.dev/deck`, an unknown path → `404` with the page's own title. The CLI made that first deployment the production one and gave it a public `*.vercel.app` address for about two minutes; the address was removed from the project, so the deployment answers only behind Vercel login, and `winch.spacevibe.dev` still serves the Hub. The steps and that trap are in [site/README.md](../../site/README.md).
+  - WEB2: repoint `spacevibe.dev` (the domain since LR2-4), on the owner's word; it no longer waits for `kyant.dev` (LR2-5).
   - WEB3: `dig +short` on the retired product subdomain; a redirect is needed only if a record exists (SV16).
 
 ## Coverage ledger (filled during G tasks; it gates S.8)
@@ -1038,7 +1038,7 @@ Unmapped: none
 
 ## Out of this plan, hand off
 
-- `spacevibe-hub` session: build the Hub on `kyant.dev` and verify it before WEB2 (SV16); then retire `spacevibe-hub` (SV10).
+- `spacevibe-hub`: its pages are dropped (LR2-5), so WEB2 waits for nothing there; the project and repository stay until the owner says otherwise.
 - Workspace session (SV17, X1):
   - the workspace `AGENTS.md` map and `docs/CONTEXT.md`/`docs/ARCHITECTURE.md` lines for this repo;
   - renaming the local folder `winch-workspace/spacevibe-reins`;
@@ -1109,7 +1109,7 @@ Checkout `main` at `a8bce31`, run 2026-11-08 on darwin/arm64, `go1.25.5`. Comman
   - Secrets cell `Read(./.env)` anchoring and `Write(path)` rules: a `rules.json` golden fix.
   - Usage "never ran" hides unreadable logs: a `UsageResult` shape change.
   - Hook duplicate add (golden `add-hook-duplicate-command`): a golden fix.
-  - `/api/auth` and `/vote` redirects in `site/vercel.json` go to `kyant.dev`; login may break. The Hub session decides before WEB2.
+  - `/api/auth` and `/vote` have no redirect any more (LR2-5): both answered 404 on the Hub on 2026-12-28.
   - Copy changes not checked by eye, including the new Codex "not readable" sentence; F1 covers them.
 - Taken over from the launch plan (record removed 2026-11-22, in git history) on 2026-11-20, when it was marked historical: its L6, L7 and L12 are R2 and REL1 here (steps in the [release runbook](../operations/release.md)), its L9 is A1 to A5, its L13 is WEB1 to WEB3. One item had no home: L8's licence. No `LICENSE` exists and `README.md` says none is chosen; the owner picks one before the repository is announced (GH1, REL1).
 - Process incident: an agent amended another session's commit and then reset it back. The reflog was checked and is intact; no commit was lost. Agents must not amend or reset commits they did not make (W11).

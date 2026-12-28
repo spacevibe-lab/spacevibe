@@ -105,7 +105,9 @@ Owner, in chat: "tôi muốn chuyển đổi repo này chỉ tên là winch, kh�
 
 ## Owner answer on the domain (2026-12-28)
 
-Asked to choose between `winch.spacevibe.dev` and `spacevibe.dev`, the owner answered "spacevibe.dev". It is LR2-4 of the [landing spec](2026-12-28-landing-from-scratch.md#decisions): the domain named in SV10 and SV16 is now `spacevibe.dev`. The redirects, the order of SV16 and the Go module path (D-7) stay.
+Asked to choose between `winch.spacevibe.dev` and `spacevibe.dev`, the owner answered "spacevibe.dev". It is LR2-4 of the [landing spec](2026-12-28-landing-from-scratch.md#decisions): the domain named in SV10 and SV16 is now `spacevibe.dev`. The Go module path (D-7) stays.
+
+Asked whether to move `/deck` and `/free-tier` to `kyant.dev` first or drop them, the owner answered "bỏ luôn". That is LR2-5: the `kyant.dev` redirects and the order of SV16 no longer apply, and the `/live` redirects do.
 
 ## Owner answer on the former name (2026-11-22)
 
