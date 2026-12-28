@@ -468,7 +468,9 @@ export function planRemoval(row: PlainRow, copies: Copies, agentIds: string[]): 
     })
     const kept = going.find((m) => !m.writable)
     if (kept) return plan(kept.scope === 'project' ? 'a project uses it too' : 'a plugin provides it')
-    if (going.some((m) => m.behindLink)) return plan('its file is in a linked folder')
+    // One whose file goes with another copy, such as the skill its folder leads into, has nothing of its own to remove.
+    const along = new Set(going.filter((m) => !m.behindLink).flatMap((m) => copies.on.get(m.trail[0]) ?? []))
+    if (going.some((m) => m.behindLink && !along.has(m))) return plan('its file is in a linked folder')
     if (going.some((m) => copies.folders.has(m.trail[0]))) return plan('a whole folder of an agent is reached through it')
     const more = going.flatMap((m) => m.readers).filter((r) => !agents.has(r))
     if (more.length === 0) return plan(null)

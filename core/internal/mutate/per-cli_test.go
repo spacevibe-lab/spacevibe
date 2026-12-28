@@ -546,6 +546,10 @@ func TestSubagentInASubfolder(t *testing.T) {
 		if exists(h.path(".claude/agents/review/rev.md")) {
 			t.Fatal("the file is still there")
 		}
+		// git drops a folder that is left empty; Undo makes it again.
+		if err := os.Remove(h.path(".claude/agents/review")); err != nil {
+			t.Fatal(err)
+		}
 		must(Undo(r, entry))
 	}
 

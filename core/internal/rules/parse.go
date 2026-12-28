@@ -125,14 +125,24 @@ func coversWholeTool(rule ParsedRule) bool { return specifierTools[rule.Tool] &&
 // match", read on 2026-12-28).
 var pathRuleTools = map[string]string{"Write": "Edit", "NotebookEdit": "Edit", "MultiEdit": "Edit", "Glob": "Read", "Grep": "Read"}
 
-// parameterSpecifier is Tool(parameter:value), which matches an input of the tool and not a path.
-var parameterSpecifier = regexp.MustCompile(`^\s*\w+\s*:`)
+// parameterSpecifier is Tool(parameter:value), which matches an input of the tool and not a path. pathParameter is the one
+// input that is the path: Claude Code ignores a rule for it too.
+var (
+	parameterSpecifier = regexp.MustCompile(`^\s*\w+\s*:`)
+	pathParameter      = regexp.MustCompile(`^\s*(?:file_path|notebook_path|path)\s*:\s*(.+)$`)
+)
 
 // useInstead is the rule to write in place of one that has no effect, because Claude Code does not match a path for its
 // tool; "" for every other rule. A whole-tool rule (Write, Write(*)) does count, and so can a parameter rule.
 func useInstead(rule ParsedRule) string {
 	tool, ok := pathRuleTools[rule.Tool]
-	if !ok || isWide(rule) || parameterSpecifier.MatchString(*rule.Specifier) {
+	if !ok || isWide(rule) {
+		return ""
+	}
+	if m := pathParameter.FindStringSubmatch(*rule.Specifier); m != nil {
+		return tool + "(" + m[1] + ")"
+	}
+	if parameterSpecifier.MatchString(*rule.Specifier) {
 		return ""
 	}
 	return tool + "(" + *rule.Specifier + ")"

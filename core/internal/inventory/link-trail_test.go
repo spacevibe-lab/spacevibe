@@ -41,7 +41,7 @@ func TestTrails(t *testing.T) {
 		"d/foo":    {at("d/foo"), at("d/foo/SKILL.md"), at("d"), at("a/foo"), file},
 		"e":        {at("e"), at("a/foo"), at("real/foo"), file},
 	} {
-		if got := new(trails).item(at(path), at(path+"/SKILL.md")); !slices.Equal(got, want) {
+		if got := new(trails).item(filepath.Dir(at(path)), at(path), at(path+"/SKILL.md")); !slices.Equal(got, want) {
 			t.Errorf("%s: %q, want %q", path, got, want)
 		}
 	}
@@ -51,5 +51,5 @@ func TestTrails(t *testing.T) {
 	if got := new(trails).folder(at("a")); got != nil {
 		t.Errorf("a folder with no link: %q", got)
 	}
-	new(trails).item(at("a/loop"), at("a/loop")) // a loop of links ends
+	new(trails).item(at("a"), at("a/loop"), at("a/loop")) // a loop of links ends
 }

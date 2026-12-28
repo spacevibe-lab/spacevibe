@@ -220,10 +220,21 @@ func (tx *Tx) memberBase(item inventory.Item) error {
 	return fail("Refusing a path outside the CLI folder.", coreerr.StatusForbidden)
 }
 
-// removeMembers removes the members, every check first: each path must pass memberBase. Then every place goes once, the
+// goesAlong is true for a subagent behind a linked subfolder whose file goes with another of the members, such as a skill
+// the link leads into: nothing is removed at its own path.
+func (tx *Tx) goesAlong(item inventory.Item, members []inventory.Item) bool {
+	linked := func(m inventory.Item) bool { return behindLinkedFolder(m, tx.cliRoots(m.CLI).Agents) }
+	return linked(item) && slices.ContainsFunc(members, func(m inventory.Item) bool {
+		return !linked(m) && standsOn(item.Trail, item.RealPath, m)
+	})
+}
+
+// removeMembers removes the members, every check first: each path must pass memberBase, but for one that goesAlong. Then every place goes once, the
 // links first (unlinked, their text kept), then the files and folders (to the trash). Other spellings of a place
 // go along. A failed step puts back what this call already removed.
 func (tx *Tx) removeMembers(members []inventory.Item) ([]Op, error) {
+	all := members
+	members = slices.DeleteFunc(slices.Clone(all), func(item inventory.Item) bool { return tx.goesAlong(item, all) })
 	for _, item := range members {
 		if err := tx.memberBase(item); err != nil {
 			return nil, err

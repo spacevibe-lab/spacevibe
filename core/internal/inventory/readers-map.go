@@ -113,7 +113,7 @@ func readersMap(global []Folder, items, extra []Item, hooks []Hook, registry []c
 			// The folder the reader used, byte for byte: an entry can be in a subfolder of it (a subagent).
 			item.Folder = strings.TrimSuffix(item.Path, "/"+item.Entry)
 			item.RealPath = roots.ResolvedPath(item.Path)
-			item.Trail = trail.item(item.Path, item.File)
+			item.Trail = trail.item(item.Folder, item.Path, item.File)
 			add(item.Folder, item.Kind, item.CLI)
 			out[i] = item
 		}

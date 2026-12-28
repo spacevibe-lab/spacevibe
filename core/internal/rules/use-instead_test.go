@@ -7,6 +7,7 @@ func TestUseInstead(t *testing.T) {
 	for text, want := range map[string]string{
 		"Write(docs/**)": "Edit(docs/**)", "Write(**)": "Edit(**)", "NotebookEdit(*.ipynb)": "Edit(*.ipynb)", "MultiEdit(src/**)": "Edit(src/**)",
 		"Grep(docs/**)": "Read(docs/**)", "Glob(~/x/**)": "Read(~/x/**)",
+		"Write(file_path:secrets/**)": "Edit(secrets/**)", "Grep(path: docs/**)": "Read(docs/**)",
 		"Write": "", "Write(*)": "", "Grep()": "", "Edit(docs/**)": "", "Read(docs/**)": "", "Bash(ls)": "", "mcp__x__Write": "", "nope!": "",
 		"Grep(output_mode:content)": "", "NotebookEdit(edit_mode : delete)": "",
 	} {
