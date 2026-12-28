@@ -145,8 +145,8 @@ func hookAdding(doc *ojson.Document, file, event string, matcher *string, hook o
 // none matched.
 //
 // No matcher and an empty one mean the same to the CLI, and another program may have written the one as the other since.
-// So when no group has the matcher as given, the other spelling is looked for too: a hook that still runs must never
-// count as gone.
+// So when no group has the matcher as given, the other spelling is looked for too, or Undo would
+// say done and leave the hook running.
 func hookRemoving(doc *ojson.Document, file, event string, matcher *string, command string) (*ojson.Document, ojson.Value, bool, error) {
 	next, removed, ok, err := hookRemovingExact(doc, file, event, matcher, command)
 	if ok || err != nil || !isMatchAll(matcher) {
