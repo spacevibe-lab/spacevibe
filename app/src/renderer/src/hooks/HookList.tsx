@@ -29,7 +29,7 @@ const PROBLEMS = 'w-20 shrink-0 @[880px]/list:w-32'
 const ACTIONS = 'hidden w-14 shrink-0 @[880px]/list:flex'
 
 export const HIDES = {
-  code: 'Winch masked something that may run together with a password, where ⟨…⟩ stands',
+  code: 'Winch masked something that may run together with a password',
   chars: 'It holds characters that do not show, written here as their codes',
 }
 
