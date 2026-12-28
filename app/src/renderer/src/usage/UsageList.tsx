@@ -4,7 +4,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import type { RegistryAgent, UsageRow } from '@shared/wire'
 import { Short } from '../equipment/cells'
 import { AgentFrame } from '../limits/LimitList'
-import { age, amount, byCost, costHint, money } from './usage-rows'
+import { age, amount, byCost, costHint, money, when } from './usage-rows'
 
 export type Group = 'projects' | 'models' | 'days'
 
@@ -13,7 +13,6 @@ const AGENTS = 'w-48 shrink-0 @[760px]/list:w-72'
 const TOKENS = 'w-18 shrink-0 @[760px]/list:w-24'
 const LAST = 'w-14 shrink-0 @[760px]/list:w-20'
 const HEAD: Record<Group, string> = { projects: 'Project', models: 'Model', days: 'Day' }
-const when = new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
 
 // What was used by project, model or day, the most expensive first and the days newest first. A table to a screen reader:
 // it holds every figure of the chart.

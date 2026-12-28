@@ -116,7 +116,7 @@ func (s *Service) Scan(ctx context.Context, progress func(Progress)) (ScanResult
 	result := ScanResult{Logs: len(sources), ScannedAt: at}
 	read := map[string]entry{}
 	done := 0
-	err = readChanged(ctx, sources, known, at, func(src source, e entry, ok bool) {
+	err = s.readChanged(ctx, sources, known, at, func(src source, e entry, ok bool) {
 		if len(e.Stamp) > 0 {
 			read[src.key] = e
 		}
@@ -154,7 +154,7 @@ func readers() int { return max(1, min(maxReaders, runtime.GOMAXPROCS(0)/2)) }
 
 // readChanged reads the logs that changed since the ledger, several at once, and calls each once for every log, one call
 // at a time but in no fixed order. e has no stamp when nothing was read. The error is only the context's.
-func readChanged(ctx context.Context, sources []source, known ledgerFile, at float64, each func(src source, e entry, ok bool)) error {
+func (s *Service) readChanged(ctx context.Context, sources []source, known ledgerFile, at float64, each func(src source, e entry, ok bool)) error {
 	reading, stop := context.WithCancel(ctx)
 	defer stop()
 	var next atomic.Int64
@@ -182,9 +182,9 @@ func readChanged(ctx context.Context, sources []source, known ledgerFile, at flo
 				var e entry
 				stamp, ok := stampOf(src.paths)
 				old, had := known.Logs[src.key]
-				if ok && !(had && old.V == FoldVersion && old.Stamp == stamp) {
+				if ok && !(had && old.V == FoldVersion && old.DV == detailVersion && old.Stamp == stamp) {
 					var err error
-					if e, ok, err = readSource(reading, src, stamp, at); err != nil {
+					if e, ok, err = s.readSource(reading, src, stamp, at); err != nil {
 						return
 					}
 				}
@@ -249,11 +249,11 @@ const partlyRead = "partly read"
 // readSource folds a log with the fold Activity and Clean use, so a log never has two token counts. ok is false when a
 // file of it cannot be read to the end; the entry then holds the others, or has no stamp when there is none. err is
 // only the context's.
-func readSource(ctx context.Context, src source, stamp string, nowMs float64) (out entry, ok bool, err error) {
+func (s *Service) readSource(ctx context.Context, src source, stamp string, nowMs float64) (out entry, ok bool, err error) {
 	ok = true
 	whole := true
 	for _, path := range src.paths {
-		e, read, err := readFile(ctx, src, path, nowMs)
+		e, read, err := s.readFile(ctx, src, path, nowMs)
 		if err != nil {
 			return entry{}, false, err
 		}
@@ -268,6 +268,12 @@ func readSource(ctx context.Context, src source, stamp string, nowMs float64) (o
 			if out.Project == nil || (first.unhinted != "" && out.unhinted == "") {
 				out.Project, out.unhinted = first.Project, first.unhinted
 			}
+			if out.ADE == "" {
+				out.ADE = first.ADE
+			}
+			if out.Start == nil {
+				out.Start = first.Start
+			}
 		} else {
 			out = e
 		}
@@ -279,17 +285,23 @@ func readSource(ctx context.Context, src source, stamp string, nowMs float64) (o
 	return out, ok, nil
 }
 
-func readFile(ctx context.Context, src source, path string, nowMs float64) (entry, bool, error) {
-	e := entry{V: FoldVersion, CLI: src.cli, Session: src.session}
+func (s *Service) readFile(ctx context.Context, src source, path string, nowMs float64) (entry, bool, error) {
+	e := entry{V: FoldVersion, DV: detailVersion, CLI: src.cli, Session: src.session}
 	all := map[uint64]use{}
-	sane := true
-	log, ok, err := activity.EachUsage(ctx, path, activity.CLI(src.cli), nowMs, func(model, id string, at float64, added pricing.Usage) {
+	sane, firstClient := true, ""
+	log, ok, err := activity.EachUsage(ctx, path, activity.CLI(src.cli), nowMs, func(model, id, client string, at float64, added pricing.Usage) {
 		if !(at > 0 && at <= maxTime) {
 			at = 0
 		}
 		u := use{ID: useID(src.key, model, id, at), At: at, Model: model}
 		if had, ok := all[u.ID]; ok {
 			u = had
+		}
+		if u.Client == "" {
+			u.Client = clientName(client)
+		}
+		if firstClient == "" {
+			firstClient = u.Client
 		}
 		u.Usage.Input += added.Input
 		u.Usage.Output += added.Output
@@ -302,8 +314,19 @@ func readFile(ctx context.Context, src source, path string, nowMs float64) (entr
 	if !ok || !sane || err != nil {
 		return entry{}, false, err
 	}
+	for _, r := range log.Replies {
+		id := useID(src.key, r.Model, r.ID, r.At)
+		if u, ok := all[id]; ok {
+			u.Wait, u.Took = max(u.Wait, int(r.Wait)), max(u.Took, int(r.Took))
+			all[id] = u
+		}
+	}
+	if s := log.Start; s.MS >= 1 && s.At <= maxTime {
+		e.Start = &start{At: s.At, MS: int(s.MS), Client: firstClient}
+	}
 	e.setUses(all)
 	e.forking = log.Forking
+	e.ADE = adeOfFolder(s.roots.Home, log.CWD)
 	if name, ok := activity.ProjectName(log.CWD, log.Worktree); ok {
 		e.Project = &project{Name: name, Path: activity.ProjectFolder(log.CWD, log.Worktree)}
 		if log.Worktree != "" {

@@ -1,5 +1,7 @@
 // How the Usage page writes and draws what one `tokens.query` answered. The core does every sum.
-import type { UsageAmount, UsageRow } from '@shared/wire'
+import type { AdeSpeed, UsageAmount, UsageRow } from '@shared/wire'
+
+export const when = new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
 
 export type Measure = 'cost' | 'tokens' | 'sessions'
 
@@ -64,7 +66,47 @@ export function age(at: number, now: number): string {
 
 export const nameOf = (row: UsageRow) => row.name ?? 'Unknown project'
 
-export function matching(rows: UsageRow[], text: string, written: (row: UsageRow) => string): UsageRow[] {
+// The rows of the ADE list: the app that ran the agents, or what the log says in place of one.
+const ADE_ABOUT: Record<string, string> = {
+  'command-line': 'Terminal app not known',
+  sdk: 'Run by a program',
+  vscode: 'In VS Code or an editor built on it',
+  '': 'The logs name no app',
+}
+
+export function adeText(row: UsageRow): { name: string; about?: string } {
+  return { name: row.name ?? 'Unknown', about: ADE_ABOUT[row.key] ?? (row.key.startsWith('log:') ? 'The name its logs give' : undefined) }
+}
+
+export type Timing = 'latency' | 'rate' | 'start'
+
+const seconds = (ms: number) => `${ms < 9950 ? (ms / 1000).toFixed(1) : Math.round(ms / 1000)}s`
+const timingText = (timing: Timing, value: number) => (timing === 'rate' ? String(Math.round(value)) : seconds(value))
+
+const WHAT: Record<Timing, (codex: boolean) => string> = {
+  latency: (codex) => (codex ? 'from the prompt to the first token, measured by Codex' : 'from the request to the end of the first block, thinking included'),
+  rate: () => 'output tokens a second, waiting included',
+  start: (codex) => (codex ? 'from the new session to its first turn' : 'from the start of the process to its first record'),
+}
+
+// One speed of one agent in an ADE. "~" marks what is worked out from the times in the logs; only Codex measures its own
+// latency. The model weighs more than the app, so the hint has each model's own figure.
+export function speedText(speed: AdeSpeed, timing: Timing, agent: string): { text: string; hint: string; known: boolean } {
+  const { value, count } = speed[timing]
+  const codex = speed.cli === 'codex'
+  const [one, many] = timing === 'start' ? ['session', 'sessions'] : timing === 'latency' && codex ? ['turn', 'turns'] : ['reply', 'replies']
+  const things = `${count.toLocaleString('en')} ${count === 1 ? one : many}`
+  if (value === null) return { text: 'n/a', hint: `${agent}: ${count === 0 ? 'the logs give no time for this' : `only ${things} timed, too few to say`}`, known: false }
+  const measured = codex && timing === 'latency'
+  const models = timing === 'start' ? [] : speed.models.flatMap((m) => (m[timing].value === null ? [] : [`${m.model} ${timingText(timing, m[timing].value)}`])).slice(0, 4)
+  return {
+    text: `${measured ? '' : '~'}${timingText(timing, value)}`,
+    hint: `${agent}: ${measured ? '' : 'estimate, '}${WHAT[timing](codex)}. Median of ${things}${models.length > 0 ? `. ${models.join(', ')}` : ''}`,
+    known: true,
+  }
+}
+
+export function matching<R extends UsageRow>(rows: R[], text: string, written: (row: UsageRow) => string): R[] {
   const wanted = text.trim().toLowerCase()
   return wanted ? rows.filter((row) => written(row).toLowerCase().includes(wanted)) : rows
 }

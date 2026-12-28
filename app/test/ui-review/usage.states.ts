@@ -23,6 +23,11 @@ export const usageStates: PageStates = {
       await page.getByRole('button', { name: 'Models' }).click()
       await page.getByRole('button', { name: /^Tokens/ }).click()
     } },
+    { name: 'ades', about: 'by the app that ran the agents', home: writeTypicalUsage, go: (page) => page.getByRole('button', { name: 'ADEs' }).click() },
+    { name: 'ades-small', about: 'the same in the smallest window, scrolled to the last row', size: [960, 600], home: writeTypicalUsage, go: async (page) => {
+      await page.getByRole('button', { name: 'ADEs' }).click()
+      await page.locator('[data-usage]').last().scrollIntoViewIfNeeded()
+    } },
     { name: 'days-90', about: 'ninety days, by day', home: writeTypicalUsage, go: async (page) => {
       await page.getByRole('button', { name: 'Days', exact: true }).click()
       await page.getByRole('button', { name: '90 days' }).click()

@@ -93,3 +93,67 @@ func TestTokensOnlyAgreesWithTheWholeFold(t *testing.T) {
 		t.Fatalf("only %d logs had tokens", used)
 	}
 }
+
+func timesOf(t *testing.T, cli CLI, text string) LogUse {
+	t.Helper()
+	path := filepath.Join(t.TempDir(), "log.jsonl")
+	if err := os.WriteFile(path, []byte(text), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	use, ok, err := EachUsage(context.Background(), path, cli, math.Inf(1), func(string, string, string, float64, pricing.Usage) {})
+	if !ok || err != nil {
+		t.Fatal(ok, err)
+	}
+	return use
+}
+
+func TestClaudeReplyTimes(t *testing.T) {
+	use := timesOf(t, CLIClaude, `{"type":"attachment","timestamp":"2026-12-22T09:59:50Z","cwd":"/w"}
+{"type":"user","message":{"content":[{"type":"tool_result","content":"\"timestamp\":\"2020-01-01T00:00:00Z\" \\"}],"timestamp":"2020-01-01T00:00:00Z"},"timestamp":"2026-12-22T10:00:00Z"}
+{"type":"attachment","timestamp":"2026-12-22T10:00:01Z"}
+{"type":"assistant","timestamp":"2026-12-22T10:00:03Z","message":{"id":"a","model":"m","usage":{"output_tokens":200},"content":[{"type":"tool_use","input":{"type":"user"}}]}}
+{"type":"user","timestamp":"2026-12-22T10:00:04Z","message":{"content":"a tool that ended while the reply went on"}}
+{"type":"assistant","timestamp":"2026-12-22T10:00:05Z","message":{"id":"a","model":"m","usage":{"output_tokens":200}}}
+{"type":"assistant","timestamp":"2026-12-22T10:00:06Z","message":{"id":"b","model":"m","usage":{"output_tokens":1}}}
+{"type":"user","timestamp":"2026-12-22T10:10:00Z","message":{"content":"and then the Mac slept"}}
+{"type":"assistant","timestamp":"2026-12-22T11:10:06Z","message":{"id":"c","model":"m","usage":{"output_tokens":1}}}
+{"type":"cost-state","startTime":1797933588500}
+`)
+	got := ""
+	for _, r := range use.Replies {
+		got += fmt.Sprintln(r.ID, r.Wait, r.Took)
+	}
+	if want := "a 3000 5000\nb 2000 2000\nc 0 0\n"; got != want {
+		t.Fatalf("got\n%swant\n%s", got, want)
+	}
+	if use.Start.MS != 1500 {
+		t.Fatalf("start %+v", use.Start)
+	}
+	if again := timesOf(t, CLIClaude, `{"type":"user","timestamp":"2026-12-22T10:00:00Z"}
+{"type":"cost-state","startTime":"2026-12-22T12:00:00Z"}
+`); again.Start.MS != 0 {
+		t.Fatalf("a resumed session has a start: %+v", again.Start)
+	}
+}
+
+func TestCodexReplyTimes(t *testing.T) {
+	use := timesOf(t, CLICodex, `{"timestamp":"2026-12-22T10:00:00.300Z","type":"session_meta","payload":{"timestamp":"2026-12-22T10:00:00Z"}}
+{"timestamp":"2026-12-22T10:00:01Z","type":"event_msg","payload":{"type":"task_started"}}
+{"timestamp":"2026-12-22T10:00:01Z","type":"turn_context","payload":{"model":"g"}}
+{"timestamp":"2026-12-22T10:00:02Z","type":"event_msg","payload":{"type":"token_count","info":null}}
+{"timestamp":"2026-12-22T10:00:05Z","type":"response_item","payload":{"type":"function_call","name":"x"}}
+{"timestamp":"2026-12-22T10:01:00Z","type":"response_item","payload":{"type":"function_call_output"}}
+{"timestamp":"2026-12-22T10:01:00Z","type":"event_msg","payload":{"type":"token_count","info":{"total_token_usage":{"input_tokens":9,"output_tokens":2}}}}
+{"timestamp":"2026-12-22T10:01:07Z","type":"response_item","payload":{"type":"message","role":"assistant"}}
+{"timestamp":"2026-12-22T10:01:07Z","type":"event_msg","payload":{"type":"token_count","info":{"total_token_usage":{"input_tokens":19,"output_tokens":4}}}}
+{"timestamp":"2026-12-22T10:01:08Z","type":"event_msg","payload":{"type":"task_complete","time_to_first_token_ms":1234}}
+`)
+	got := ""
+	for _, r := range use.Replies {
+		got += fmt.Sprintln(r.Model, r.Wait, r.Took)
+	}
+	// The tool ran for 55 seconds, which are no part of the reply before it.
+	if want := "g 1234 4000\ng 0 7000\n"; got != want || use.Start.MS != 1000 {
+		t.Fatalf("start %v, got\n%swant\n%s", use.Start, got, want)
+	}
+}
