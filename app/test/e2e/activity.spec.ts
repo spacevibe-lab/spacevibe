@@ -57,6 +57,7 @@ test('lists the open sessions by what they need, with filters and a panel', asyn
   await page.getByRole('button', { name: 'Project', exact: true }).click()
   await page.getByRole('menuitem', { name: /^spacevibe-bench/ }).click()
   await expect(page.getByRole('option')).toHaveCount(2)
+  await expect(metric('Open sessions: 2, of 6')).toBeVisible()
   await page.getByRole('button', { name: 'spacevibe-bench', exact: true }).click()
   await page.getByRole('menuitem', { name: 'Any project' }).click()
 

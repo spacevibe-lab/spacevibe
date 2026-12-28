@@ -70,7 +70,15 @@ test('lists the servers, what runs without asking and when each was used', async
   await expect(page.getByRole('menuitem', { name: /^Remote\s*5$/ })).toBeVisible()
   await page.getByRole('menuitem', { name: /^Missing in Codex\s*3$/ }).click()
   await expect(page.getByRole('option')).toHaveCount(3)
-  await page.getByRole('button', { name: /^All servers/ }).click()
+  await expect(page.getByRole('button', { name: 'All servers: 3, of 12' })).toBeVisible()
+  await page.getByRole('button', { name: 'Missing in Codex', exact: true }).click()
+  await page.getByRole('menuitem', { name: /^Local\s*7$/ }).click()
+  await page.getByRole('button', { name: /^Script missing: 1/ }).click()
+  await expect(page.getByRole('option')).toHaveCount(1)
+  await expect(row('jira')).toBeVisible()
+  await page.getByRole('button', { name: /^All servers: 7/ }).click()
+  await page.getByRole('button', { name: 'Local', exact: true }).click()
+  await page.getByRole('menuitem', { name: 'Any server' }).click()
   await expect(row('asana')).toContainText('Remote · SSE · mcp.asana.com')
   await expect(row('jira')).toContainText('script missing · Local · node ~/tools/jira-mcp/dist/index.js · 1 hidden value')
   await expect(row('linear')).toContainText('off in spacevibe-academy')
@@ -273,6 +281,17 @@ test('shows the servers also when the page is opened while a write runs', async 
   await expect(row('linear').getByRole('button', { name: 'Remove linear from Codex' })).toBeEnabled({ timeout: 10_000 })
 })
 
+test('says in the menu what the strip says once the choice is made, also with a file unread', async () => {
+  writeFileSync(join(mcpPaths(home).bench, '.claude', 'settings.json'), '{ broken')
+  await open()
+  await page.getByRole('button', { name: /^Runs without asking: 1/ }).click()
+  await page.getByRole('button', { name: 'Show', exact: true }).click()
+  await expect(page.getByRole('menuitem', { name: /^Local\s*\?$/ })).toBeVisible() // the unread file can hold a rule
+  await page.getByRole('menuitem', { name: /^Remote\s*1$/ }).click() // not "1+": it can also hold the one that forbids it
+  await expect(page.getByRole('button', { name: /^Runs without asking: 1,/ })).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByRole('option')).toHaveCount(1)
+})
+
 test('keeps the rows in place under a still pointer, and the panel on a row that left the filter', async () => {
   await open()
   await page.getByRole('button', { name: 'Show', exact: true }).click()
@@ -285,6 +304,8 @@ test('keeps the rows in place under a still pointer, and the panel on a row that
   await page.locator('main h1').hover()
   await expect(row('jira')).toHaveCount(0)
 
+  await page.getByRole('button', { name: 'Missing in Codex', exact: true }).click()
+  await page.getByRole('menuitem', { name: 'Any server' }).click()
   await page.getByRole('button', { name: /^Turned off/ }).click()
   await row('linear').click({ position: { x: 40, y: 20 } })
   await panel('linear').getByRole('switch', { name: 'linear in spacevibe-academy' }).click()

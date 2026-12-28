@@ -154,7 +154,7 @@ Many items were written for the SwiftUI shell, which was deleted on 2026-12-12 (
 - [x] **BL-SKILLS-4** `Never ran` count shows once · `P2` `ui` `decision` ([#8](https://github.com/spacevibe-lab/winch/issues/8), `RD15`, `RD-R2`, `RD-R12`, `RD48`) · from BL6
   - Skills and Subagents stack about 234 pt of chrome before row 1, repeat `N never ran` in `PageHero` and in `GroupHead` (against "a number shows once" in [PRODUCT.md](../PRODUCT.md)), and put `Never ran N` right above the most used rows in `All`. → Remove the repeated count on list pages; the 40 pt hero stays on Clean and Limits. Closed by LB4 and LB5 ([#37](https://github.com/spacevibe-lab/winch/pull/37)): the count stands once, in the strip of figures, and the list is grouped by what is missing.
 - [ ] **BL-SKILLS-5** Figures follow the search · `P2` `bug` · from BL6
-  - LB4 made the figures the filter, so they no longer combine with an agent. They still ignore the search: with a word typed, a figure is not the number of rows a click on it lists ([ItemPage.tsx](../app/src/renderer/src/equipment/ItemPage.tsx)). → Count within the search.
+  - The figures count within the menu's choice (LB10). They still ignore the search: with a word typed, a figure is not the number of rows a click on it lists ([ItemPage.tsx](../app/src/renderer/src/equipment/ItemPage.tsx)). → Count within the search.
 - [ ] **BL-SKILLS-6** The log scan shows its progress · `P2` `ui` · from BL8
   - The core sends `usage/progress`, but no page listens to it; the subtitle says only "Scanning session logs…" ([ItemPage.tsx](../app/src/renderer/src/equipment/ItemPage.tsx)). → Show `done / total` there.
 - [x] **BL-SKILLS-7** `Never ran` names its evidence window · `P2` `ui` · from BL8
@@ -169,8 +169,8 @@ Many items were written for the SwiftUI shell, which was deleted on 2026-12-12 (
   - At 100 or more items and 3 to 10 CLIs, Balance is hard to scan: Inbox shows one Balance finding and the lists have no such filter. → Add "Missing in pinned" (or "Missing in <CLI>"). Shipped with the Electron page ([#22](https://github.com/spacevibe-lab/winch/pull/22), [#37](https://github.com/spacevibe-lab/winch/pull/37)): the strip has "Missing in <agent>" for each agent that lacks something.
 - [x] **BL-SKILLS-12** Sortable column heads · `P3` `feature` `decision` (`RD22`) · from BL13
   - The `Sessions ▾` head looks sortable and does nothing. → Make `Sessions`, `Last ran` and `Name` sort on click. Shipped with the Electron page ([#22](https://github.com/spacevibe-lab/winch/pull/22)): Name, Agents (sessions) and Last used sort on a click.
-- [ ] **BL-SKILLS-13** Hide read-only rows under `Never ran` · `P3` `feature` · from BL13
-  - Read-only plugin and project rows stand in a group of their own at the end, but still count and show under `Never ran`, and the Where menu cannot be combined with that figure. → Add an optional toggle that hides them.
+- [x] **BL-SKILLS-13** Hide read-only rows under `Never ran` · `P3` `feature` · from BL13
+  - Read-only plugin and project rows stand in a group of their own at the end, but still count and show under `Never ran`, and the Where menu cannot be combined with that figure. → Add an optional toggle that hides them. Shipped 2026-12-27 without a toggle: the menu and the figure now add up (LB10), so Where = Global under `Never ran` leaves them out.
 
 ## Hooks
 

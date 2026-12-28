@@ -15,7 +15,7 @@ const row = (name: string) => page.locator(`[role="option"][data-name="${name}"]
 const NAME = { position: { x: 40, y: 20 } } // on the row's name: its middle can be a logo, which is a switch
 const panel = (name: string) => page.getByRole('complementary', { name })
 const toast = (text: string) => page.locator('[data-sonner-toast]').filter({ hasText: text })
-const metric = (name: string) => page.getByRole('group', { name: 'Summary' }).getByRole('button', { name, exact: true })
+const metric = (name: string | RegExp) => page.getByRole('group', { name: 'Summary' }).getByRole('button', { name, exact: true })
 const dialog = () => page.getByRole('alertdialog')
 const goingFrom = (file: string) => dialog().getByRole('list', { name: `From ${file}`, exact: true }).getByRole('listitem')
 const settings = () => join(home.dir, '.claude', 'settings.json')
@@ -89,9 +89,10 @@ test('lists the hooks by event, with errors, missing scripts and what cannot be 
   await page.getByRole('button', { name: /^Errors/ }).click()
   await expect(page.getByRole('option')).toHaveCount(2)
   await page.getByRole('button', { name: 'Event', exact: true }).click()
-  await page.getByRole('menuitem', { name: /^Notification/ }).click()
+  await page.getByRole('menuitem', { name: /^Notification\s*0$/ }).click() // the errors stay picked
+  await expect(page.getByText('No hook matches this filter.')).toBeVisible()
+  await page.getByRole('button', { name: 'All hooks: 1, of 12' }).click()
   await expect(page.getByRole('option')).toHaveCount(1)
-  await page.getByRole('button', { name: /^All hooks/ }).click()
   await page.getByRole('textbox', { name: 'Filter hooks' }).fill('zzz')
   await expect(page.getByText('No hook matches this filter.')).toBeVisible()
   await page.getByRole('button', { name: 'Clear Filters' }).click()
@@ -252,12 +253,36 @@ test('removes every hook whose script is missing, and one Undo brings them back'
   expect([settings(), codexHooks()].map((f) => readFileSync(f))).toEqual(before)
 })
 
+test('removes only the hooks the filters leave when their scripts are missing', async () => {
+  await open()
+  await page.getByRole('button', { name: /^Script missing/ }).click()
+  // The search narrows the removal too.
+  await expect(page.getByText('The scripts of 2 hooks are missing.')).toBeVisible()
+  await page.getByRole('textbox', { name: 'Filter hooks' }).fill('tsc-watch')
+  await expect(page.getByRole('button', { name: 'Remove 1 hook…' })).toBeVisible()
+  await page.getByRole('textbox', { name: 'Filter hooks' }).fill('')
+  await page.getByRole('button', { name: 'Event', exact: true }).click()
+  await page.getByRole('menuitem', { name: /^Stop\s*1$/ }).click()
+  await expect(page.getByText('The script of 1 hook is missing.')).toBeVisible()
+  await page.getByRole('button', { name: 'Remove 1 hook…' }).click()
+  await expect(goingFrom('~/.claude/settings.json')).toHaveText(['notify.shRuns on Stop'])
+  await dialog().getByRole('button', { name: 'Remove' }).click()
+  await expect(toast('notify.sh')).toBeVisible()
+  expect(readFileSync(settings(), 'utf8')).toContain('tsc-watch.sh')
+  expect(readFileSync(settings(), 'utf8')).not.toContain('/notify.sh')
+})
+
 test('offers no write on a plugin hook, and says when a hook file cannot be read', async () => {
   chmodSync(codexHooks(), 0o000)
   await open()
   await expect(page.getByRole('list', { name: 'Could not be read' })).toContainText('~/.codex/hooks.json cannot be read (permission denied), so its hooks cannot be shown.')
   await expect(metric('Script missing: 2')).toBeVisible()
   await expect(row('load-context.sh').getByRole('img', { name: /^Codex: not known/ })).toBeVisible()
+  await metric('Script missing: 2').click()
+  await page.getByRole('button', { name: 'Event', exact: true }).click()
+  await expect(page.getByRole('menuitem', { name: /^SessionStart\s*\?$/ })).toBeVisible() // the unread file can hold one
+  await page.keyboard.press('Escape')
+  await metric(/^All hooks/).click()
   await expect(row('security_reminder.py').getByRole('button')).toHaveCount(0)
   await row('security_reminder.py').click(NAME)
   await expect(panel('security_reminder.py')).toContainText('Read-only: it belongs to a plugin.')

@@ -12,7 +12,7 @@ import { ItemList } from './ItemList'
 import { MetricTabs, type Metric } from './MetricTabs'
 import { dayText, NoMatch, Note, Notices, problemsOf } from './page-parts'
 import { RemoveDialog } from './RemoveDialog'
-import { allCopies, buildItemRows, countFilters, filterRows, groupRows, holdGroups, holds, measuredCount, planRemoval, shortPath, sortRows, type Copies, type Filter, type Group, type ItemRow, type Slot, type Sort } from './item-rows'
+import { allCopies, buildItemRows, countFilters, filterRows, groupRows, holdGroups, holds, measuredCount, planRemoval, shortPath, sortRows, type Copies, type Filter, type Group, type ItemRow, type Slot, type Sort, type Source } from './item-rows'
 import { KIND_WORDS } from './kind-words'
 import { SOURCES, SourceIcon } from './SourceIcon'
 import { useHands } from './use-hands'
@@ -24,6 +24,7 @@ const NO_COPIES: Copies = { members: [], on: new Map(), folders: new Set(), off:
 export function ItemPage({ kind, start, loadout, now, home }: { kind: ItemKind; start?: Filter; loadout: Loadout; now: Date; home: string | null }) {
   const words = KIND_WORDS[kind]
   const [filter, setFilter] = useState<Filter>(start ?? { kind: 'all' })
+  const [source, setSource] = useState<Source | null>(null)
   const [query, setQuery] = useState('')
   const [sort, setSort] = useState<Sort | null>(null)
   const [selected, setSelected] = useState<string | null>(null)
@@ -34,14 +35,18 @@ export function ItemPage({ kind, start, loadout, now, home }: { kind: ItemKind; 
     () => (loadout.rows ? buildItemRows(loadout.rows, loadout.registry, kind, scanFailed) : []),
     [loadout.rows, loadout.registry, kind, scanFailed],
   )
-  const counts = useMemo(() => countFilters(all, now), [all, now])
+  // The strip, the menu and the field narrow the list together (LB10). A figure counts in the place that is picked, and the
+  // menu in the figure that is picked, so each is the number of rows a click on it lists.
+  const within = useMemo(() => (source ? filterRows(all, { kind: 'from', source }, '', now) : all), [all, source, now])
+  const totals = useMemo(() => countFilters(all, now), [all, now])
+  const counts = useMemo(() => countFilters(within, now), [within, now])
   // Until the person picks an order: the most used first, all agents together, once the logs are scanned.
   const byUse = loadout.rows?.usage === 'ready'
   const newOrder = useMemo((): Sort => sort ?? (byUse ? { by: 'sessions', dir: 'desc' } : { by: 'name', dir: 'asc' }), [sort, byUse])
-  const newGroups = useMemo(() => groupRows(sortRows(filterRows(all, filter, query, now), newOrder, now)), [all, filter, query, newOrder, now])
+  const newGroups = useMemo(() => groupRows(sortRows(filterRows(within, filter, query, now), newOrder, now)), [within, filter, query, newOrder, now])
   // While a hand is on the list, only what the person picks (a filter, a word, an order) may move its rows.
   const { track, left, holding } = useHands()
-  const view = JSON.stringify([filter, query, sort])
+  const view = JSON.stringify([filter, source, query, sort])
   const shown = useRef<{ view: string; order: Sort; groups: Group[] } | null>(null)
   const { order, groups } = useMemo(() => {
     const last = shown.current
@@ -58,7 +63,7 @@ export function ItemPage({ kind, start, loadout, now, home }: { kind: ItemKind; 
   // The panel stays on a row that a write took out of the filter; a filter picked later that hides the row closes it.
   const seenIn = useRef<string | null>(null)
   const listed = rows.some((r) => r.key === selected)
-  const filtered = JSON.stringify([filter, query])
+  const filtered = JSON.stringify([filter, source, query])
   useEffect(() => {
     if (listed) seenIn.current = filtered
     else if (seenIn.current !== filtered) seenIn.current = null // back in the first filter, it must not open by itself
@@ -84,22 +89,32 @@ export function ItemPage({ kind, start, loadout, now, home }: { kind: ItemKind; 
     ? loadout.scanError ? 'Usage is not known: the session logs could not be scanned' : 'Scanning session logs…'
     : since ? `Usage from logs since ${since} · ${sessions} ${sessions === 1 ? 'session' : 'sessions'} scanned` : 'No session logs found'
 
-  const cells = all.flatMap((r) => r.slots.filter(holds).map((s) => s.cell))
   const unread = Object.values(loadout.rows?.unreadable ?? {}).some((kinds) => kinds.includes(kind))
-  const measured = (count: number) => (all.length === 0 ? count : measuredCount(count, cells, unread))
+  const measured = (count: number, own = within) =>
+    own.length === 0 ? (unread ? null : count) : measuredCount(count, own.flatMap((r) => r.slots.filter(holds).map((s) => s.cell)), unread)
+  // What the menu says of a place: null where the picked figure would not be known there.
+  const inPlace = (source: Source) => {
+    const own = filterRows(all, { kind: 'from', source }, '', now)
+    const count = filterRows(own, filter, '', now).length
+    if (filter.kind === 'missingIn') return own.some((r) => !r.readOnly && r.slots.some((s) => s.agent.id === filter.agent && s.state === 'unknown')) ? null : count
+    return filter.kind === 'all' ? count : measured(count, own)
+  }
 
-  // The figures over the list, each the number of rows it lists. An agent that lacks nothing has none.
-  const lacking = counts.agents.filter((c) => c.missing > 0 || c.unknown > 0 || (filter.kind === 'missingIn' && filter.agent === c.agent.id))
+  // An agent that lacks nothing has no figure. Which ones have one does not depend on the place that is picked.
+  const lacking = totals.agents.filter((c) => c.missing > 0 || c.unknown > 0 || (filter.kind === 'missingIn' && filter.agent === c.agent.id))
   const metrics: Metric[] = [
-    { key: 'all', label: `All ${words.many}`, value: all.length, hint: lacking.length === 0 && counts.agents.length > 1 ? 'nothing missing' : `${counts.from.global} global` },
-    ...lacking.map(({ agent, missing, copyable, unknown }) => ({
-      key: `missing:${agent.id}`,
-      icon: <span className="shrink-0 text-foreground"><AgentMark id={agent.id} name={agent.name} /></span>,
-      label: `Missing in ${agent.name}`,
-      short: 'Missing',
-      value: unknown > 0 ? null : missing,
-      hint: unknown > 0 ? 'some files unreadable' : copyable === missing ? 'can be added' : `${copyable} can be added`,
-    })),
+    { key: 'all', label: `All ${words.many}`, value: within.length, hint: source ? `of ${all.length}` : lacking.length === 0 && totals.agents.length > 1 ? 'nothing missing' : `${totals.from.global} global` },
+    ...lacking.map(({ agent }) => {
+      const { missing = 0, copyable = 0, unknown = 0 } = counts.agents.find((c) => c.agent.id === agent.id) ?? {}
+      return {
+        key: `missing:${agent.id}`,
+        icon: <span className="shrink-0 text-foreground"><AgentMark id={agent.id} name={agent.name} /></span>,
+        label: `Missing in ${agent.name}`,
+        short: 'Missing',
+        value: unknown > 0 ? null : missing,
+        hint: unknown > 0 ? 'some files unreadable' : missing === 0 ? undefined : copyable === missing ? 'can be added' : `${copyable} can be added`,
+      }
+    }),
     { key: 'neverRan', label: 'Never ran', value: measured(counts.neverRan), icon: <Clock className="size-3.5 shrink-0 text-warn" strokeWidth={1.75} aria-hidden /> },
     { key: 'addedRecently', label: 'Added recently', short: 'New', value: measured(counts.addedRecently), icon: <CalendarPlus className="size-3.5 shrink-0" strokeWidth={1.75} aria-hidden /> },
   ]
@@ -156,18 +171,18 @@ export function ItemPage({ kind, start, loadout, now, home }: { kind: ItemKind; 
                       <DropdownMenu>
                         <DropdownMenuTrigger
                           render={
-                            <Chip size="lg" pressed={filter.kind === 'from'} menu>
-                              {filter.kind === 'from' ? <><SourceIcon source={filter.source} />{SOURCES[filter.source].label}</> : 'Where'}
+                            <Chip size="lg" pressed={source !== null} menu>
+                              {source ? <><SourceIcon source={source} />{SOURCES[source].label}</> : 'Where'}
                             </Chip>
                           }
                         />
                         <DropdownMenuContent align="end" className="w-auto min-w-44">
-                          <DropdownMenuItem onClick={() => setFilter({ kind: 'all' })}>Anywhere</DropdownMenuItem>
+                          <DropdownMenuItem onClick={() => setSource(null)}>Anywhere</DropdownMenuItem>
                           {(['global', 'project', 'plugin'] as const).map((source) => (
-                            <DropdownMenuItem key={source} onClick={() => setFilter({ kind: 'from', source })}>
+                            <DropdownMenuItem key={source} onClick={() => setSource(source)}>
                               <SourceIcon source={source} />
                               {SOURCES[source].label}
-                              <span className="ml-auto pl-4 text-muted-foreground tabular-nums">{counts.from[source]}</span>
+                              <span className="ml-auto pl-4 text-muted-foreground tabular-nums">{inPlace(source) ?? '?'}</span>
                             </DropdownMenuItem>
                           ))}
                         </DropdownMenuContent>
@@ -194,6 +209,7 @@ export function ItemPage({ kind, start, loadout, now, home }: { kind: ItemKind; 
                         noun={words.one}
                         onClear={() => {
                           setFilter({ kind: 'all' })
+                          setSource(null)
                           setQuery('')
                         }}
                       />

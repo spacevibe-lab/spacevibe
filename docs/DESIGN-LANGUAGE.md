@@ -1,6 +1,6 @@
 # Winch design language
 
-The look target is the approved page mocks (EP1 in the [equipment pages spec](specs/2026-12-22-equipment-pages.md), which says where they are). Where the app and a mock differ, the mock wins, except for LB1 to LB9 in the same spec, which are newer. PT4, PT7, PT8 and PT9 of the [dark mock port spec](specs/2026-12-05-dark-mock-to-swiftui.md) still hold. Colour meanings and copy rules are in [PRODUCT.md](../PRODUCT.md); how the app reaches the core is in [shell-data-flow.md](internals/shell-data-flow.md).
+The look target is the approved page mocks (EP1 in the [equipment pages spec](specs/2026-12-22-equipment-pages.md), which says where they are). Where the app and a mock differ, the mock wins, except for LB1 to LB10 in the same spec, which are newer. PT4, PT7, PT8 and PT9 of the [dark mock port spec](specs/2026-12-05-dark-mock-to-swiftui.md) still hold. Colour meanings and copy rules are in [PRODUCT.md](../PRODUCT.md); how the app reaches the core is in [shell-data-flow.md](internals/shell-data-flow.md).
 
 ## Tokens
 
@@ -22,7 +22,7 @@ Icons are Lucide through `lucide-react` (1.87.0, the set the mock uses; PT8), dr
 - A list has no card and no lines between rows; only the selected row has a frame (LB1). Every equipment page is built so, from the shared row and cells in [`cells.tsx`](../app/src/renderer/src/equipment/cells.tsx) (LB5).
 - Rows are grouped by what there is to do: what an agent lacks first, what is read-only last (LB3, Skills and Subagents); Hooks are grouped by event, Rules by file, Activity by state and Storage by whether it can be moved. A group's name is `GROUP_TITLE`, one size above the row names (LB6). An action on a row shows under the pointer; the detail panel is its keyboard path.
 - Agents never get a column each: one "Agents" column holds every logo, in the same order in every row (LB8, LB9). `AgentStrip` draws it: the logos overlap by 4 px at rest and stand 6 px apart (3 px for more than six) while the pointer is on the row, in a width kept free for that, so that nothing beside them moves. Their figures are added up in a column of their own, and whose they are is in its hint.
-- What is text, icon, figure, tab, button or field follows LB4 in the [equipment pages spec](specs/2026-12-22-equipment-pages.md). `MetricTabs` is the strip of figures that is also a page's main filter.
+- What is text, icon, figure, tab, button or field follows LB4 in the [equipment pages spec](specs/2026-12-22-equipment-pages.md). `MetricTabs` is the strip of figures that is also a page's main filter; the menu and the field beside it narrow the list further, and the figures count within the menu's choice (LB10).
 - Page content is at most 1040 px wide and centred (LB1).
 - Green, amber and red mean state only (`--ok`, `--warn`, `--destructive`); category and CLI identity never reuse them ([PRODUCT.md](../PRODUCT.md)). An agent's colour is its brand's (`--agent-claude`, `--agent-codex`), and only its mark uses it (AT2).
 - Stop is the one red action, and its confirmation is the only red confirming button (PT9). Stop has no Undo; every other write answers with one toast whose Undo calls `journal.undo` on the entry the write returned, except Put Files Back, which only finishes a move that was cut short and has no entry.
