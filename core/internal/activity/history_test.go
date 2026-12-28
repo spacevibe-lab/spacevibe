@@ -142,3 +142,32 @@ func TestSettledHistoryIsReadAgainWhenWritten(t *testing.T) {
 		t.Error("a log written one second ago counts as settled")
 	}
 }
+
+// The list holds every failure up to its limit, the newest first, and the report says how many older ones it left out.
+func TestFailuresPastTheLimitAreCounted(t *testing.T) {
+	sb := newSandbox(t)
+	const failed = 260 // more than one page of a busy fortnight, and more than the list once held
+	for i := range failed {
+		failedDaysAgo(t, sb, i, "part-"+activityUUID(i), 1+float64(i)/1000)
+	}
+	read := func(limit int) Report {
+		t.Helper()
+		opts := DefaultOptions()
+		opts.HistoryBatch = failed
+		if limit > 0 {
+			opts.FailureLimit = limit
+		}
+		report, err := NewEngine().Read(context.Background(), sb.roots, activityNow, newFakeProc(nil, nil, nil), opts)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return report
+	}
+	all := read(0)
+	eq(t, "failures", len(all.Failures), failed)
+	eq(t, "left out", all.Stats.FailuresLeftOut, 0)
+	cut := read(failed - 3)
+	eq(t, "failures under a limit", len(cut.Failures), failed-3)
+	eq(t, "left out under a limit", cut.Stats.FailuresLeftOut, 3)
+	eq(t, "newest first", cut.Failures[0].Title, "part-"+activityUUID(0))
+}

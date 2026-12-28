@@ -142,5 +142,7 @@ describe('older logs', () => {
     expect(historyNote(stats)).toBe('')
     expect(historyNote({ ...stats, pending: 1682, skipped: 3 })).toBe('Reading 1,682 older logs…')
     expect(historyNote({ ...stats, skipped: 1 })).toBe('1 older log not read.')
+    expect(historyNote({ ...stats, failuresLeftOut: 1234 })).toBe('1,234 older failures not shown.')
+    expect(historyNote({ ...stats, pending: 2, failuresLeftOut: 1 })).toBe('Reading 2 older logs… 1 older failure not shown.')
   })
 })

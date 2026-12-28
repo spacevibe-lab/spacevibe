@@ -55,8 +55,9 @@ type failureGroup struct {
 	lastAt   float64
 }
 
-// groupFailures groups failures by CLI plus command (hooks by CLI plus hook hash).
-func groupFailures(logs []logEntry, limit int, masks *maskMemo) []Failure {
+// groupFailures groups failures by CLI plus command (hooks by CLI plus hook hash). It returns the newest limit of them and
+// how many older ones it left out.
+func groupFailures(logs []logEntry, limit int, masks *maskMemo) ([]Failure, int) {
 	var order []string
 	groups := map[string]*failureGroup{}
 	seen := map[string]bool{}
@@ -133,9 +134,8 @@ func groupFailures(logs []logEntry, limit int, masks *maskMemo) []Failure {
 		}
 		return rows[i].Count > rows[j].Count
 	})
-	if len(rows) > limit {
-		rows = rows[:limit]
-	}
+	leftOut := max(len(rows)-limit, 0)
+	rows = rows[:len(rows)-leftOut]
 	for i := range rows {
 		row := &rows[i]
 		row.Title = failureTitle(row.Title, masks)
@@ -145,7 +145,7 @@ func groupFailures(logs []logEntry, limit int, masks *maskMemo) []Failure {
 			row.Reason = textjs.Prefix(masks.command(row.Reason), previewLen)
 		}
 	}
-	return rows
+	return rows, leftOut
 }
 
 func derefOrEmpty(s *string) string {
