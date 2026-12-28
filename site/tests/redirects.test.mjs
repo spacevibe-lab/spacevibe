@@ -10,7 +10,7 @@ const { redirects } = JSON.parse(readFileSync(join(root, "vercel.json"), "utf8")
 
 const SITE_HOSTS = new Set(["spacevibe.dev", "www.spacevibe.dev"]);
 const LIVE_TARGET = "https://active.spacevibe.dev";
-const KYANT = "https://kyant.dev";
+const DECK = "https://deck.spacevibe.dev/";
 
 /** The subset of path-to-regexp that vercel.json sources here use: literals, `:name`, `:name*`. */
 function toRegExp(source) {
@@ -63,27 +63,17 @@ test("the live family goes to active.spacevibe.dev with a 308", () => {
   }
 });
 
-test("old Hub routes keep their path on kyant.dev", () => {
-  for (const path of ["/deck", "/free-tier", "/vote", "/vote/privacy", "/en", "/en/deck", "/en/free-tier", "/vi/deck", "/vi/free-tier", "/vi/vote", "/vi/vote/privacy", "/vote/opengraph-image"]) {
-    const rule = redirectFor(path);
-    assert.ok(rule, `${path} has a rule`);
-    assert.equal(rule.permanent, true, path);
-    assert.equal(rule.destination, `${KYANT}${path}`, path);
-  }
-  for (const path of ["/api/vote", "/api/vote/me", "/api/auth/callback/google"]) {
-    assert.ok(redirectFor(path)?.destination.startsWith(`${KYANT}/api/`), path);
-  }
-});
-
-test("the rules are exactly the live family and the old Hub routes", () => {
+test("the rules are exactly the live family and the old Hub pages (LR2-5)", () => {
   const locales = ["", "/en", "/vi"];
   const live = locales.flatMap((l) => [`${l}/live`, `${l}/live/:slug*`]);
-  const hub = locales.flatMap((l) => ["/deck", "/free-tier", "/vote", "/vote/privacy", "/vote/opengraph-image"].map((p) => l + p));
-  hub.push("/en", "/vi", "/api/auth/:path*", "/api/vote/:path*");
-  assert.deepEqual(redirects.map((r) => r.source).sort(), [...live, ...hub].sort());
+  const deck = locales.map((l) => `${l}/deck`);
+  const home = ["/en", "/vi", ...locales.map((l) => `${l}/free-tier`)];
+  assert.deepEqual(redirects.map((r) => r.source).sort(), [...live, ...deck, ...home].sort());
   for (const { source, destination, permanent } of redirects) {
-    assert.equal(permanent, true, source);
-    if (hub.includes(source)) assert.equal(destination, `${KYANT}${source}`, source);
+    if (live.includes(source)) continue;
+    assert.equal(destination, deck.includes(source) ? DECK : "/", source);
+    // A browser keeps a permanent redirect, which would break these pages if the domain went back to the Hub.
+    assert.equal(permanent, false, source);
   }
 });
 
@@ -98,6 +88,10 @@ test("no rule shadows a route the site serves", () => {
 
 test("no redirect loops", () => {
   for (const { source, destination } of redirects) {
+    if (destination === "/") {
+      assert.equal(redirectFor("/"), undefined, `${source} goes to a page that is itself redirected`);
+      continue;
+    }
     const url = new URL(destination);
     assert.equal(url.protocol, "https:", source);
     assert.ok(!SITE_HOSTS.has(url.hostname), `${source} sends traffic back to this site`);
