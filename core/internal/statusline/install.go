@@ -97,7 +97,7 @@ func editSettings(r roots.Roots) (*mutate.Entry, error) {
 // Uninstall takes capture out of Claude's settings.json in one journaled edit: statusLine.command goes back to the
 // command the user had before install (every wrapper unwrapped), or statusLine is removed when that command was empty.
 // Every other settings member is kept, so it works after any later edit; Undo-by-id does not (its conflict checks refuse
-// a changed file). The entry is nil, and nothing is written, when the settings carry no Winch wrapper. The installed
+// a changed file). The entry is nil, and nothing is written, when the settings carry no SpaceVibe wrapper. The installed
 // copy of the executable is kept.
 func Uninstall(r roots.Roots) (*mutate.Entry, error) {
 	return mutate.EditJSON(r, r.Claude.HookFile, UninstallLabel, nil, func(doc *ojson.Document) (*ojson.Document, error) {

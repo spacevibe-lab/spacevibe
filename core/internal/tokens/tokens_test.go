@@ -598,7 +598,7 @@ func TestACancelledScanChangesNothing(t *testing.T) {
 	}
 }
 
-// Another Winch published while this one read: both are kept.
+// Another SpaceVibe published while this one read: both are kept.
 func TestPublishAddsToTheLedgerAsItIsNow(t *testing.T) {
 	h := newHome(t)
 	h.write(claudeLog(uuidA), said("2026-12-22T10:00:00Z", "a", "priced", 1))

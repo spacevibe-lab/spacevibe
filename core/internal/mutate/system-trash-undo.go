@@ -52,8 +52,12 @@ func parseTrashMove(op Op) (trashMove, error) {
 	return trashMove{trash: trash, staging: staging, list: list}, nil
 }
 
+func hasTrashPrefix(name string) bool {
+	return strings.HasPrefix(name, trashFolderPrefix) || strings.HasPrefix(name, oldTrashPrefix)
+}
+
 // checkTrashMove is the containment rule of the op (journal.json is user-editable): the Trash folder is a direct child
-// of the Trash with the Winch Clean prefix, staging a direct child of <data>/clean named like a slot, the list that
+// of the Trash with a Clean prefix (hasTrashPrefix), staging a direct child of <data>/clean named like a slot, the list that
 // staging path plus ".json". The list's own paths are checked when it is read (readCleanList).
 func (c *containment) checkTrashMove(op Op) error {
 	bad := fail(outsideManagedMessage, coreerr.StatusBadRequest)
@@ -64,7 +68,7 @@ func (c *containment) checkTrashMove(op Op) error {
 	trash, ok1 := absoluteClean(m.trash)
 	staging, ok2 := absoluteClean(m.staging)
 	list, ok3 := absoluteClean(m.list)
-	if !ok1 || !ok2 || !ok3 || !slices.Contains(spellings(c.r.Trash), filepath.Dir(trash)) || !strings.HasPrefix(filepath.Base(trash), trashFolderPrefix) ||
+	if !ok1 || !ok2 || !ok3 || !slices.Contains(spellings(c.r.Trash), filepath.Dir(trash)) || !hasTrashPrefix(filepath.Base(trash)) ||
 		!inDirectly(spellings(filepath.Join(c.r.Data, cleanStagingName)), filepath.Dir(staging)) || !cleanSlotPattern.MatchString(filepath.Base(staging)) ||
 		list != staging+cleanListSuffix {
 		return bad

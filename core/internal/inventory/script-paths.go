@@ -309,7 +309,7 @@ func (in interpreter) runsText(option string) bool {
 	return slices.ContainsFunc(in.code, func(c string) bool { return len(c) == 1 && strings.Contains(option[1:], c) })
 }
 
-// add takes w as what runs: a script Winch can look for, or something else.
+// add takes w as what runs: a script SpaceVibe can look for, or something else.
 func (s *scriptFinder) add(w word) {
 	if w.open || !path.IsAbs(w.text) || !slices.Contains(scriptExtensions, path.Ext(w.text)) {
 		s.others = true

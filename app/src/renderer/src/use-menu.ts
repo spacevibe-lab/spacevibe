@@ -1,5 +1,5 @@
 // ⌘F and ⌘Z, sent by the menu bar (src/main/menu.ts). In a field ⌘Z undoes the typing, everywhere else the newest change
-// Winch wrote; under a dialog or an open menu neither reaches the page behind it.
+// SpaceVibe wrote; under a dialog or an open menu neither reaches the page behind it.
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { JournalEntryRef } from '@shared/wire'
 import { UNDO_MS, type Loadout } from './loadout'

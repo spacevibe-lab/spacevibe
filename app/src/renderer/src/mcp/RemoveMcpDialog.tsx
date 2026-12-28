@@ -49,7 +49,7 @@ export function RemoveMcpDialog({ row, asked, projects, busy, short, onClose, on
           `${list.format(going.map((s) => s.agent.name))} will no longer have it${where}.`,
           hidden && 'Its hidden values go with it.',
           `${UNDO_TEXT}.`,
-          signsIn.length > 0 && `Winch does not touch a sign-in ${list.format(signsIn.map((s) => s.agent.name))} may keep for it.`,
+          signsIn.length > 0 && `SpaceVibe does not touch a sign-in ${list.format(signsIn.map((s) => s.agent.name))} may keep for it.`,
         ]
           .filter(Boolean)
           .join(' ')

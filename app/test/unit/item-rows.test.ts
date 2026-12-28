@@ -102,7 +102,7 @@ describe('an agent that is turned off', () => {
     const folders = [folder('/h/.claude/skills', 'claude'), { ...folder('/h/.codex/skills', 'codex'), realPath: '/h/.claude/skills', readBy: ['claude', 'codex'] }]
     const l = off(loadout([item('explain', 'claude', cells)], [], folders))
     const [row] = buildItemRows(l, [CLAUDE], 'skill')
-    expect(row.slots[0].toggle).toEqual({ does: 'none', why: 'Cannot be removed: Codex, which is turned off in Winch, reads it too' })
+    expect(row.slots[0].toggle).toEqual({ does: 'none', why: 'Cannot be removed: Codex, which is turned off in SpaceVibe, reads it too' })
   })
 
   it('is named where a copy would reach it', () => {
@@ -311,7 +311,7 @@ describe('two copies under one name', () => {
 
 describe('copies the core would refuse', () => {
   const cells = { claude: ran(1, '2026-12-21'), codex: missing }
-  it('says so for a folder name Winch cannot write', () => {
+  it('says so for a folder name SpaceVibe cannot write', () => {
     const [row] = rowsOf(loadout([item('pdf', 'claude', cells, { entry: 'PDF_Tools' })]))
     expect(row.slots[1].copyTo).toBeNull()
     expect(row.slots[1].copyBlocked).toContain('lowercase')

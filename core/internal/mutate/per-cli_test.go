@@ -242,7 +242,7 @@ func TestRemoveFromOneCLIThenBothAndUndo(t *testing.T) {
 	}
 }
 
-// The files change outside Winch: a removal that is not the one the person was shown is refused, also when only the name
+// The files change outside SpaceVibe: a removal that is not the one the person was shown is refused, also when only the name
 // in the file is another one.
 func TestRemoveFromRefusesWhatWasNotShown(t *testing.T) {
 	h, r := twoCLIHome(t)
@@ -287,7 +287,7 @@ func TestUndoOfARemovalAfterACopyBack(t *testing.T) {
 }
 
 // Codex reads ~/.agents/skills beside its own folder: turning Codex off removes both copies (RD-R11 "removes every file
-// it reads the item from"), they go to the Winch trash, and one Undo brings both back (RB-E2 findings F1, F4).
+// it reads the item from"), they go to the SpaceVibe trash, and one Undo brings both back (RB-E2 findings F1, F4).
 func TestRemoveFromCodexTakesTheSharedCopyToo(t *testing.T) {
 	h, r := twoCLIHome(t)
 	h.write(".agents/skills/foo/SKILL.md", skillMd("foo", "shared copy"))

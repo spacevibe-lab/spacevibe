@@ -63,7 +63,7 @@ test('lists the open sessions by what they need, with filters and a panel', asyn
 
   await page.getByRole('listbox', { name: 'Sessions' }).focus()
   await page.keyboard.press('ArrowDown')
-  await expect(page.getByRole('complementary')).toContainText('Answer in the terminal. Winch only shows that it is waiting.')
+  await expect(page.getByRole('complementary')).toContainText('Answer in the terminal. SpaceVibe only shows that it is waiting.')
   await page.keyboard.press('Escape')
   await expect(page.getByRole('complementary')).toHaveCount(0)
 })

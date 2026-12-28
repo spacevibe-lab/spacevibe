@@ -1,16 +1,16 @@
 ---
 name: verify
-description: Prove a Winch change works, in the background and on synthetic homes — the test script, headless pictures of the Electron app's pages, the Go core CLI, and the site gates. Use before reporting a change done, before a commit or PR, or when the owner asks whether something works. Never shows a window to the owner and never reads the real ~/.claude or ~/.codex.
+description: Prove a SpaceVibe change works, in the background and on synthetic homes — the test script, headless pictures of the Electron app's pages, the Go core CLI, and the site gates. Use before reporting a change done, before a commit or PR, or when the owner asks whether something works. Never shows a window to the owner and never reads the real ~/.claude or ~/.codex.
 ---
 
-# Verify Winch
+# Verify SpaceVibe
 
 Run everything in the background. No window on the owner's screen, no real config (S-R1), no Keychain. A check that can only run in a visible window → stop and ask the owner first.
 
 ## Never, unless the owner asks
 
 - `scripts/dev.sh` or `cd app && npm run dev`: opens a window and reads the real `~/.claude` and `~/.codex`.
-- `scripts/dev-fixture.sh` with no flag (opens a window); opening a built `Winch.app` (reads the real config).
+- `scripts/dev-fixture.sh` with no flag (opens a window); opening a built `SpaceVibe.app` (reads the real config).
 - `scripts/build-app.sh` in any mode: signing uses the Keychain (B3). Anything that publishes a build, tag or release (B9), or deploys `site/`.
 - Writing into `/private/tmp/spacevibe-fixture-home` (shared, read-only; B6).
 

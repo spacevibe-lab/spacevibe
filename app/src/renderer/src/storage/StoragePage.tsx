@@ -148,7 +148,7 @@ export function StoragePage({ loadout, home, onOpenActivity }: { loadout: Loadou
               )}
               <Problems problems={scan.problems ?? []} home={home} />
               {nothing ? (
-                <p className="text-muted-foreground">{unread ? 'Winch found nothing it can move.' : 'Nothing to move. Session logs older than 30 days and caches show here.'}</p>
+                <p className="text-muted-foreground">{unread ? 'SpaceVibe found nothing it can move.' : 'Nothing to move. Session logs older than 30 days and caches show here.'}</p>
               ) : (
                 <>
                   <MetricTabs metrics={metrics} selected={filter} onSelect={(key) => setFilter(key as StorageFilter)} />

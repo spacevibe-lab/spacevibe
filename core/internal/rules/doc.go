@@ -1,4 +1,4 @@
-// Package rules is the Claude Code permission rules of Winch: list the rules of a scope, add, remove and change a
+// Package rules is the Claude Code permission rules of SpaceVibe: list the rules of a scope, add, remove and change a
 // verdict, derive the capability grid, replace a grid cell, and read the Codex permission keys (read-only).
 //
 // Ported from the retired Swift core's Rules*.swift (RulesTypes, RulesParse, RulesStore, RulesSettingsFile,

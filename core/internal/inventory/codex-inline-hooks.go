@@ -14,7 +14,7 @@ import (
 )
 
 // Codex loads the hooks of both hooks.json and the [hooks] tables of config.toml (codex-rs/hooks/src/engine/discovery.rs).
-// Winch writes only MCP servers into config.toml, so the hooks found there are not removable.
+// SpaceVibe writes only MCP servers into config.toml, so the hooks found there are not removable.
 
 // codexConfig is a config.toml of Codex: the global one or a project's.
 type codexConfig struct {
@@ -58,7 +58,7 @@ func codexInlineHooks(c codexConfig, project *string, problems *[]string, otherT
 	return readOnlyHooks(parseHooks(config, Codex, nil, c.file, nil, problems, otherTypes)), complete
 }
 
-// readOnlyHooks are hooks of a file Winch never writes. The same hook can stand in another file too, and an id names one of
+// readOnlyHooks are hooks of a file SpaceVibe never writes. The same hook can stand in another file too, and an id names one of
 // them, so the file is part of the id.
 func readOnlyHooks(hooks []Hook) []Hook {
 	for i := range hooks {

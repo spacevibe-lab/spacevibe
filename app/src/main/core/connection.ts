@@ -12,7 +12,7 @@ export const CANCELLED: CoreFailure = { code: -32800, message: 'Cancelled.' }
 
 // A request no live core ever took, or a read that got no answer twice. Unlike RESTARTED, this request changed nothing;
 // the message does not say so, because an earlier write may have.
-export const NO_ANSWER: CoreFailure = { code: -32000, status: 500, message: 'Winch could not start its core. Try again.' }
+export const NO_ANSWER: CoreFailure = { code: -32000, status: 500, message: 'SpaceVibe could not start its core. Try again.' }
 
 export interface ConnectionOptions {
   binary: string
@@ -141,7 +141,7 @@ export class CoreConnection extends EventEmitter {
       const f = failure as CoreFailure
       // A protocol-version mismatch is a stored startup problem, never a restart loop.
       if (f.code === -32001) {
-        this.startupProblem = { code: f.code, message: 'This Winch engine speaks another protocol version. Reinstall Winch.' }
+        this.startupProblem = { code: f.code, message: 'This SpaceVibe engine speaks another protocol version. Reinstall SpaceVibe.' }
         throw this.startupProblem
       }
       throw f

@@ -15,7 +15,7 @@ import (
 	"winch.spacevibe.dev/core/internal/toml"
 )
 
-// Project discovery. Winch looks where the agents already recorded a path:
+// Project discovery. SpaceVibe looks where the agents already recorded a path:
 //   - the cwd in the head of the newest session logs of each folder under claude/projects (the folder name is a
 //     lossy encoding of the path and cannot be decoded),
 //   - the [projects."<path>"] tables of Codex config.toml, and

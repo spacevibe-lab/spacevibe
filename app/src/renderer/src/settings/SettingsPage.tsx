@@ -50,7 +50,7 @@ function CopyButton({ label, text, copied }: { label: string; text: string; copi
       variant="outline"
       onClick={() => {
         if (copyText(text)) toast(copied, { description: text })
-        else toast.error('Winch could not write to the clipboard.', { description: text })
+        else toast.error('SpaceVibe could not write to the clipboard.', { description: text })
       }}
     >
       <ClipboardCopy strokeWidth={1.75} />
@@ -60,13 +60,13 @@ function CopyButton({ label, text, copied }: { label: string; text: string; copi
 }
 
 const LOGIN_TEXT: Record<LoginItem, string> = {
-  on: 'Winch opens when you log in to this Mac',
-  off: 'Winch opens only when you open it',
-  approval: 'Waiting for macOS. Allow Winch in System Settings › General › Login Items',
+  on: 'SpaceVibe opens when you log in to this Mac',
+  off: 'SpaceVibe opens only when you open it',
+  approval: 'Waiting for macOS. Allow SpaceVibe in System Settings › General › Login Items',
   unavailable: 'Only the installed Mac app can open at login',
 }
 
-// While macOS waits for the person's approval the switch is on: Winch is on the list, and the switch takes it off again.
+// While macOS waits for the person's approval the switch is on: SpaceVibe is on the list, and the switch takes it off again.
 function OpenAtLogin({ item }: { item: LoginItemState }) {
   const { value, error } = item
   return (
@@ -128,7 +128,7 @@ function Change({ row, now, busy, onUndo }: { row: ChangeRow; now: Date; busy: b
   )
 }
 
-// The Settings page (LB7): what Winch changed, with an Undo for each change, and the few facts about its own set-up. It
+// The Settings page (LB7): what SpaceVibe changed, with an Undo for each change, and the few facts about its own set-up. It
 // shows no control for what is not built yet: updates, the session widget and the countdown lead.
 export function SettingsPage({ loadout, identity, now }: { loadout: Loadout; identity: AppIdentity | null; now: Date }) {
   const { changes, reading, refresh } = useSettings(loadout.busy)
@@ -150,7 +150,7 @@ export function SettingsPage({ loadout, identity, now }: { loadout: Loadout; ide
         <div className="@container/settings mx-auto flex w-full max-w-260 flex-col gap-5">
           <div className="flex flex-col gap-1">
             <h1 className="text-xl font-medium">Settings</h1>
-            <p className="text-muted-foreground">{identity ? `Winch ${identity.core.version} · ` : ''}no account, no telemetry</p>
+            <p className="text-muted-foreground">{identity ? `SpaceVibe ${identity.core.version} · ` : ''}no account, no telemetry</p>
           </div>
           <div className="grid items-start gap-6 @[860px]/settings:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
             <div className="flex min-w-0 flex-col gap-6">
@@ -164,7 +164,7 @@ export function SettingsPage({ loadout, identity, now }: { loadout: Loadout; ide
               </Section>
               <Section title="On this Mac">
                 <OpenAtLogin item={login} />
-                <Setting title="Winch's own folder" text={<span className="font-mono text-2xs break-all">{dataDir ? shortPath(dataDir, identity.home) : '…'}</span>}>
+                <Setting title="SpaceVibe's own folder" text={<span className="font-mono text-2xs break-all">{dataDir ? shortPath(dataDir, identity.home) : '…'}</span>}>
                   {dataDir && <CopyButton label="Copy Path" text={dataDir} copied="Copied the path" />}
                 </Setting>
               </Section>
@@ -190,7 +190,7 @@ export function SettingsPage({ loadout, identity, now }: { loadout: Loadout; ide
               ) : changes.value === null ? (
                 <p className="p-4 text-muted-foreground">Reading changes…</p>
               ) : rows.length === 0 ? (
-                <p className="p-4 text-muted-foreground">No changes yet. What Winch writes shows here, with Undo.</p>
+                <p className="p-4 text-muted-foreground">No changes yet. What SpaceVibe writes shows here, with Undo.</p>
               ) : (
                 <ul className="p-1.5">
                   {shown.map((row) => (

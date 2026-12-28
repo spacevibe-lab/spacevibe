@@ -1,4 +1,4 @@
-/* Winch's one theme: shadcn/ui's variables carrying the values of the approved page mocks (EP1 in
+/* SpaceVibe's one theme: shadcn/ui's variables carrying the values of the approved page mocks (EP1 in
    docs/specs/2026-12-22-equipment-pages.md). Dark only (PT4), so the values sit on :root and <html> carries `dark` for
    the components' dark: variants. Screens use these tokens through Tailwind classes, never a raw value. */
 @import "tailwindcss";

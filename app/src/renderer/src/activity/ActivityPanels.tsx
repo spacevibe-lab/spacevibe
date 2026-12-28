@@ -22,7 +22,7 @@ function Field({ label, children }: { label: string; children: ReactNode }) {
 }
 
 const list = new Intl.ListFormat('en', { type: 'conjunction' })
-const WAITING = 'Answer in the terminal. Winch only shows that it is waiting.'
+const WAITING = 'Answer in the terminal. SpaceVibe only shows that it is waiting.'
 
 export function SessionPanel({ row, agent, short, busy, onClose, onStop }: { row: SessionRow; agent: string; short: (text: string) => string; busy: boolean; onClose: () => void; onStop: () => void }) {
   const { session: s, state, title } = row
@@ -77,11 +77,11 @@ function CopyCommand({ failure }: { failure: ActivityFailure }) {
     setBusy(true)
     try {
       const { command, masked } = await window.winch.call<ActivityCommand>('activity.command', { cli: failure.cli, kind: failure.kind, key: failure.key })
-      if (!copyText(command)) toast.error('Winch could not write to the clipboard.', { description: 'Try again.' })
+      if (!copyText(command)) toast.error('SpaceVibe could not write to the clipboard.', { description: 'Try again.' })
       else if (masked) toast.warning('Command copied without its password', { description: 'Put the real value in place of each ••• before you run it.' })
       else toast('Command copied')
     } catch (error) {
-      toast.error('The command was not copied', { description: (error as Partial<CoreFailure>)?.message ?? 'Winch could not reach its core.' })
+      toast.error('The command was not copied', { description: (error as Partial<CoreFailure>)?.message ?? 'SpaceVibe could not reach its core.' })
     } finally {
       setBusy(false)
     }
@@ -92,7 +92,7 @@ function CopyCommand({ failure }: { failure: ActivityFailure }) {
         <ClipboardCopy strokeWidth={1.75} />
         Copy Command
       </Button>
-      <p className="text-xs text-muted-foreground">Copies the last run in full. Passwords Winch recognizes are copied as •••, but it can miss one.</p>
+      <p className="text-xs text-muted-foreground">Copies the last run in full. Passwords SpaceVibe recognizes are copied as •••, but it can miss one.</p>
     </div>
   )
 }
