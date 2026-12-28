@@ -14,6 +14,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 
@@ -51,6 +52,8 @@ type use struct {
 	Usage pricing.Usage
 	// Client is what the log calls the program that ran the agent (ade.go), "" when it is not known.
 	Client string
+	// Wait and Took are those of activity.ReplyTime in whole ms, 0 when not known.
+	Wait, Took int
 }
 
 // project is what the working directory of a log belongs to.
@@ -58,6 +61,13 @@ type project struct {
 	Name string `json:"name"`
 	// Path is the project's folder, "" when it is not known.
 	Path string `json:"path,omitempty"`
+}
+
+// start is activity.StartTime, with the client of the first reply.
+type start struct {
+	At     float64 `json:"at"`
+	MS     int     `json:"ms"`
+	Client string  `json:"client,omitempty"`
 }
 
 // entry is the history of one log.
@@ -75,13 +85,18 @@ type entry struct {
 	Rows [][7]float64 `json:"rows"`
 	// IDs holds the hash of each row, eight bytes each (base64 in the file).
 	IDs []byte `json:"ids"`
-	// CV is clientVersion when the log was read: 0 before the history kept who ran a reply.
-	CV int `json:"cv,omitempty"`
+	// DV is detailVersion when the log was read: 0 before the history kept what follows.
+	DV int `json:"dv,omitempty"`
 	// Clients are the clients By refers to by index, one of them for each row. Both are left out when no row has one.
 	Clients []string `json:"clients,omitempty"`
 	By      []int    `json:"by,omitempty"`
 	// ADE is the app whose worktree folder the log ran in, or "".
 	ADE string `json:"ade,omitempty"`
+	// Waits and Tooks are activity.ReplyTime for each row, in whole ms, 0 where it is not known; left out when no row has one.
+	Waits []int `json:"waits,omitempty"`
+	Tooks []int `json:"tooks,omitempty"`
+	// Start is how long the session took to start, null when it is not known.
+	Start *start `json:"start,omitempty"`
 
 	// unhinted is set when the log itself names the folder its worktree came from: the folder it would have without.
 	unhinted string
@@ -146,8 +161,14 @@ func writeLedger(dataDir string, doc ledgerFile) error {
 }
 
 func (e entry) valid() bool {
-	if (e.CLI != usage.Claude && e.CLI != usage.Codex) || len(e.IDs) != 8*len(e.Rows) || (len(e.By) > 0 && len(e.By) != len(e.Rows)) {
+	if (e.CLI != usage.Claude && e.CLI != usage.Codex) || len(e.IDs) != 8*len(e.Rows) || (len(e.By) > 0 && len(e.By) != len(e.Rows)) ||
+		(e.Start != nil && (e.Start.MS <= 0 || !(e.Start.At > 0 && e.Start.At <= maxTime))) {
 		return false
+	}
+	for _, times := range [][]int{e.Waits, e.Tooks} {
+		if (len(times) > 0 && len(times) != len(e.Rows)) || slices.ContainsFunc(times, func(ms int) bool { return ms < 0 }) {
+			return false
+		}
 	}
 	for _, i := range e.By {
 		if i < 0 || i >= len(e.Clients) {
@@ -175,6 +196,12 @@ func (e entry) uses() []use {
 		if len(e.By) > 0 {
 			out[i].Client = e.Clients[e.By[i]]
 		}
+		if len(e.Waits) > 0 {
+			out[i].Wait = e.Waits[i]
+		}
+		if len(e.Tooks) > 0 {
+			out[i].Took = e.Tooks[i]
+		}
 	}
 	return out
 }
@@ -198,12 +225,22 @@ func (e *entry) setUses(all map[uint64]use) {
 		return list[i].ID < list[j].ID
 	})
 	e.Rows, e.IDs = make([][7]float64, len(list)), make([]byte, 0, 8*len(list))
+	e.Waits, e.Tooks = make([]int, len(list)), make([]int, len(list))
+	waits, tooks := 0, 0
 	for i, u := range list {
+		e.Waits[i], e.Tooks[i] = u.Wait, u.Took
+		waits, tooks = max(waits, u.Wait), max(tooks, u.Took)
 		e.Rows[i] = [7]float64{u.At, float64(models[u.Model]), u.Usage.Input, u.Usage.Output, u.Usage.CacheWrite, u.Usage.CacheWriteLong, u.Usage.CacheRead}
 		e.IDs = binary.BigEndian.AppendUint64(e.IDs, u.ID)
 		if e.Clients != nil {
 			e.By = append(e.By, clients[u.Client])
 		}
+	}
+	if waits == 0 {
+		e.Waits = nil
+	}
+	if tooks == 0 {
+		e.Tooks = nil
 	}
 }
 
@@ -229,6 +266,10 @@ func merge(a, b use) use {
 	if a.Client == "" {
 		a.Client = b.Client
 	}
+	if a.Wait == 0 {
+		a.Wait = b.Wait
+	}
+	a.Took = max(a.Took, b.Took) // a later read holds more of the reply
 	a.Usage = pricing.Usage{
 		Input: math.Max(a.Usage.Input, b.Usage.Input), Output: math.Max(a.Usage.Output, b.Usage.Output),
 		CacheWrite: math.Max(a.Usage.CacheWrite, b.Usage.CacheWrite), CacheWriteLong: math.Max(a.Usage.CacheWriteLong, b.Usage.CacheWriteLong),
@@ -245,6 +286,9 @@ func combine(old, read entry) entry {
 	}
 	if read.ADE == "" {
 		read.ADE = old.ADE
+	}
+	if read.Start == nil {
+		read.Start = old.Start
 	}
 	if old.V == read.V {
 		return union(old, read)

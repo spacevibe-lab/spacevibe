@@ -27,6 +27,9 @@ Found: Winch detected the agent on this Mac. Tracked: Winch reads its folders; o
 An app that runs agents for the person, such as Conductor, T3 Code or the Claude desktop app. The Usage page groups by it. A use whose log names no app is Command line, Script or SDK, or Unknown, and never guessed to be an ADE's.
 _Avoid_: agent, IDE, host, client (a client is what a log calls the program that ran the agent)
 
+**Latency**, **Tok/s**, **Start**:
+How fast an agent was in an ADE, as medians. Latency is the wait for the first thing the model gives back, Tok/s the output tokens a second with that wait included, Start the time an agent takes to begin a session. Each is an estimate from the times in the logs ("~"), except the latency Codex measures itself.
+
 **Agents**:
 The setup page that lists every agent and sets which are tracked and pinned. Skills, Subagents, Hooks and Rules are pages of their own. Names the page only, never an item.
 _Avoid_: Loadout (old page name; it survives only in the core's wire methods `loadout.*`)

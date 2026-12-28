@@ -182,7 +182,7 @@ func (s *Service) readChanged(ctx context.Context, sources []source, known ledge
 				var e entry
 				stamp, ok := stampOf(src.paths)
 				old, had := known.Logs[src.key]
-				if ok && !(had && old.V == FoldVersion && old.CV == clientVersion && old.Stamp == stamp) {
+				if ok && !(had && old.V == FoldVersion && old.DV == detailVersion && old.Stamp == stamp) {
 					var err error
 					if e, ok, err = s.readSource(reading, src, stamp, at); err != nil {
 						return
@@ -271,6 +271,9 @@ func (s *Service) readSource(ctx context.Context, src source, stamp string, nowM
 			if out.ADE == "" {
 				out.ADE = first.ADE
 			}
+			if out.Start == nil {
+				out.Start = first.Start
+			}
 		} else {
 			out = e
 		}
@@ -283,9 +286,9 @@ func (s *Service) readSource(ctx context.Context, src source, stamp string, nowM
 }
 
 func (s *Service) readFile(ctx context.Context, src source, path string, nowMs float64) (entry, bool, error) {
-	e := entry{V: FoldVersion, CV: clientVersion, CLI: src.cli, Session: src.session}
+	e := entry{V: FoldVersion, DV: detailVersion, CLI: src.cli, Session: src.session}
 	all := map[uint64]use{}
-	sane := true
+	sane, firstClient := true, ""
 	log, ok, err := activity.EachUsage(ctx, path, activity.CLI(src.cli), nowMs, func(model, id, client string, at float64, added pricing.Usage) {
 		if !(at > 0 && at <= maxTime) {
 			at = 0
@@ -297,6 +300,9 @@ func (s *Service) readFile(ctx context.Context, src source, path string, nowMs f
 		if u.Client == "" {
 			u.Client = clientName(client)
 		}
+		if firstClient == "" {
+			firstClient = u.Client
+		}
 		u.Usage.Input += added.Input
 		u.Usage.Output += added.Output
 		u.Usage.CacheWrite += added.CacheWrite
@@ -307,6 +313,16 @@ func (s *Service) readFile(ctx context.Context, src source, path string, nowMs f
 	})
 	if !ok || !sane || err != nil {
 		return entry{}, false, err
+	}
+	for _, r := range log.Replies {
+		id := useID(src.key, r.Model, r.ID, r.At)
+		if u, ok := all[id]; ok {
+			u.Wait, u.Took = max(u.Wait, int(r.Wait)), max(u.Took, int(r.Took))
+			all[id] = u
+		}
+	}
+	if s := log.Start; s.MS >= 1 && s.At <= maxTime {
+		e.Start = &start{At: s.At, MS: int(s.MS), Client: firstClient}
 	}
 	e.setUses(all)
 	e.forking = log.Forking

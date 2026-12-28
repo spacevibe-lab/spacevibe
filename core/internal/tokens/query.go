@@ -81,7 +81,7 @@ type QueryResult struct {
 	Models   []Row `json:"models"`
 	// ADEs are the apps that ran the agents (ade.go), sorted the same way. A session that went on in another app counts in
 	// both rows.
-	ADEs []Row `json:"ades"`
+	ADEs []ADERow `json:"ades"`
 	// UnpricedModels are the models in the period without a price.
 	UnpricedModels []string `json:"unpricedModels"`
 	// DatedByStart is how many logs of the period Clean moved before the history had read them: they are counted whole on
@@ -200,6 +200,7 @@ func (s *Service) Query(_ context.Context, p QueryParams) (QueryResult, error) {
 	}
 	res.From, res.To = order[0], order[p.Days-1]
 
+	speeds := speeds{}
 	add := func(e entry, day string, b use) {
 		key, name, path := projectOf(e)
 		if projects[key] == nil {
@@ -214,6 +215,7 @@ func (s *Service) Query(_ context.Context, p QueryParams) (QueryResult, error) {
 			ades[ade] = newTally()
 			ades[ade].name = label
 		}
+		speeds.reply(ade, e.CLI, b)
 		for _, t := range []*tally{total, days[day], projects[key], models[b.Model], ades[ade]} {
 			t.add(e.CLI, e.Session, b)
 		}
@@ -244,6 +246,12 @@ func (s *Service) Query(_ context.Context, p QueryParams) (QueryResult, error) {
 			add(*o.log, day, o.use)
 		}
 	}
+	for _, e := range doc.Logs {
+		if e.Start != nil && !slices.Contains(p.Without, e.CLI) && days[time.UnixMilli(int64(e.Start.At)).In(zone).Format(dayLayout)] != nil {
+			ade, _ := adeOf(e.Start.Client, e.ADE)
+			speeds.start(ade, e.CLI, e.Start.MS)
+		}
+	}
 	res.addArchived(s.roots.Data, doc, p.Without, days, since, add)
 
 	if at := s.lastScan(doc, found); at > 0 {
@@ -255,7 +263,10 @@ func (s *Service) Query(_ context.Context, p QueryParams) (QueryResult, error) {
 	}
 	res.Projects = ranked(projects, s.prices)
 	res.Models = ranked(models, s.prices)
-	res.ADEs = ranked(ades, s.prices)
+	res.ADEs = []ADERow{}
+	for _, row := range ranked(ades, s.prices) {
+		res.ADEs = append(res.ADEs, ADERow{Row: row, Speeds: speeds.of(row.Key)})
+	}
 	for _, m := range res.Models {
 		if m.UnpricedTokens > 0 {
 			res.UnpricedModels = append(res.UnpricedModels, m.Key)

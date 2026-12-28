@@ -4,25 +4,24 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import type { RegistryAgent, UsageRow } from '@shared/wire'
 import { Short } from '../equipment/cells'
 import { AgentFrame } from '../limits/LimitList'
-import { age, amount, byCost, costHint, money } from './usage-rows'
+import { age, amount, byCost, costHint, money, when } from './usage-rows'
 
-export type Group = 'projects' | 'models' | 'ades' | 'days'
+export type Group = 'projects' | 'models' | 'days'
 
 const COST = 'w-16 shrink-0 @[760px]/list:w-24'
 const AGENTS = 'w-48 shrink-0 @[760px]/list:w-72'
 const TOKENS = 'w-18 shrink-0 @[760px]/list:w-24'
 const LAST = 'w-14 shrink-0 @[760px]/list:w-20'
-const HEAD: Record<Group, string> = { projects: 'Project', models: 'Model', ades: 'ADE', days: 'Day' }
-const when = new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
+const HEAD: Record<Group, string> = { projects: 'Project', models: 'Model', days: 'Day' }
 
-// What was used by project, model, ADE or day, the most expensive first and the days newest first. A table to a screen reader:
+// What was used by project, model or day, the most expensive first and the days newest first. A table to a screen reader:
 // it holds every figure of the chart.
 export function UsageList({ group, rows, agents, now, write }: { group: Group; rows: UsageRow[]; agents: RegistryAgent[]; now: Date; write: (row: UsageRow) => { name: string; about?: string } }) {
   const byDay = group === 'days'
   const sorted = <ArrowDown className="size-3" strokeWidth={1.75} aria-hidden />
   const head = 'flex items-center gap-1 whitespace-nowrap'
   return (
-    <div className="@container/list tabular-nums" role="table" aria-label={`Usage by ${group === 'ades' ? HEAD.ades : HEAD[group].toLowerCase()}`}>
+    <div className="@container/list tabular-nums" role="table" aria-label={`Usage by ${HEAD[group].toLowerCase()}`}>
       <div role="row" className="flex h-9 items-center gap-3 border-b px-3 text-xs text-muted-foreground @[760px]/list:gap-4">
         <span role="columnheader" aria-sort={byDay ? 'descending' : undefined} className={cn(head, 'min-w-0 flex-1', byDay && 'text-foreground')}>{HEAD[group]}{byDay && sorted}</span>
         <span role="columnheader" aria-sort={byDay ? undefined : 'descending'} className={cn(head, COST, !byDay && 'text-foreground')}>Est. cost{!byDay && sorted}</span>

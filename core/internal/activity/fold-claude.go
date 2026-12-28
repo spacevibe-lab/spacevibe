@@ -126,6 +126,9 @@ func claudeAssistant(st *logState, r jv) {
 		}
 		st.metrics.Set(st.model, addUsage(metric, added))
 		st.used(st.model, id, at, added)
+		if st.watch != nil {
+			st.watch.claudeReply(st.model, id, at)
+		}
 		st.claudeUsageSeen[key] = usage{
 			Input: math.Max(values.Input, prev.Input), Output: math.Max(values.Output, prev.Output),
 			CacheWrite: math.Max(values.CacheWrite, prev.CacheWrite), CacheWriteLong: math.Max(values.CacheWriteLong, prev.CacheWriteLong),
@@ -176,6 +179,9 @@ func firstPresent(values ...jv) jv {
 }
 
 func foldClaude(st *logState, line []byte) {
+	if st.watch != nil {
+		st.watch.claudeLine(line)
+	}
 	// Until the log has named its folder every line goes the long way, because that way says which line names it.
 	if st.tokensOnly && st.cwd != "" && !textjs.Contains(line, `"type":"assistant"`) && !textjs.Contains(line, `"type":"worktree-state"`) {
 		return

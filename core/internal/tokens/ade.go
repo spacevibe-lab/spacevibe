@@ -11,9 +11,9 @@ import (
 // their own name; and an app that keeps worktrees keeps them in a folder of its own. Nothing else is read as a sign of
 // one: a hook command that names an app stands in the sessions of every other app too.
 
-// clientVersion is bumped when more is read of who ran a reply, so logs that are still there are read again. Unlike
-// FoldVersion it changes no count, so a new read only adds to the entry.
-const clientVersion = 1
+// detailVersion is bumped when more is read of who ran a reply and how long it took, so logs that are still there are
+// read again. Unlike FoldVersion it changes no count, so a new read only adds to the entry.
+const detailVersion = 1
 
 const (
 	adeCommandLine = "command-line"
@@ -32,6 +32,7 @@ var adeNames = map[string]string{
 	"conductor":    "Conductor",
 	"orca":         "Orca",
 	"paseo":        "Paseo",
+	"spacevibe":    "SpaceVibe",
 	"superset":     "Superset",
 	"synara":       "Synara",
 	"t3":           "T3 Code",
@@ -45,7 +46,8 @@ var adeClients = map[string]string{
 	"claude-desktop": "claude", "codex desktop": "codex",
 	"claude-vscode": "vscode", "codex_vscode": "vscode",
 	"t3-code": "t3", "t3 code": "t3", "t3code_desktop": "t3",
-	"synara_desktop": "synara", "synara": "synara",
+	"spacevibe_desktop": "spacevibe",
+	"synara_desktop":    "synara", "synara": "synara",
 	"conductor": "conductor", "orca": "orca", "paseo": "paseo", "superset": "superset",
 }
 

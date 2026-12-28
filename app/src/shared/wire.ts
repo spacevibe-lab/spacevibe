@@ -410,6 +410,26 @@ export interface UsageRow extends UsageAmount {
   lastAt: number | null // ms
 }
 
+// The middle of what was timed; `value` is null when `count` is too few to say one.
+export interface Median {
+  value: number | null
+  count: number
+}
+
+// How fast one agent was in one ADE: latency and start in ms, rate in output tokens a second with the wait included. Only
+// the latency of Codex is measured, by Codex; the rest is worked out from the times of log records.
+export interface AdeSpeed {
+  cli: string
+  latency: Median
+  rate: Median
+  start: Median
+  models: { model: string; latency: Median; rate: Median }[] // the most used first
+}
+
+export interface AdeRow extends UsageRow {
+  speeds: AdeSpeed[]
+}
+
 export interface TokensQueryResult {
   from: string // YYYY-MM-DD
   to: string
@@ -419,7 +439,7 @@ export interface TokensQueryResult {
   days: UsageRow[] // every day of the period, oldest first
   projects: UsageRow[] // by cost, then by tokens
   models: UsageRow[]
-  ades: UsageRow[] // the apps that ran the agents; the key of one Winch does not know starts with `log:`
+  ades: AdeRow[] // the apps that ran the agents; the key of one Winch does not know starts with `log:`
   unpricedModels: string[]
   datedByStart: number // logs Clean moved before the history read them, counted on the day they began
   undatedTokens: number // tokens whose records name no time, in no period

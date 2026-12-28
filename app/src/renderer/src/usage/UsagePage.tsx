@@ -9,6 +9,7 @@ import type { RegistryAgent, TokensProgress, UsageRow } from '@shared/wire'
 import { shortPath } from '../equipment/item-rows'
 import { MetricTabs, type Metric } from '../equipment/MetricTabs'
 import { NoMatch, Note } from '../equipment/page-parts'
+import { AdeList } from './AdeList'
 import { UsageChart } from './UsageChart'
 import { UsageList, type Group } from './UsageList'
 import { adeText, amount, dayName, matching, money, nameOf, type Measure } from './usage-rows'
@@ -16,7 +17,7 @@ import { useUsage, type TokenScan } from './use-usage'
 
 type Period = '7' | '30' | '90'
 const PERIODS = (['7', '30', '90'] as const).map((value) => ({ value, label: `${value} days` }))
-const GROUPS: { value: Group; label: string; noun: string }[] = [
+const GROUPS: { value: Group | 'ades'; label: string; noun: string }[] = [
   { value: 'projects', label: 'Projects', noun: 'project' },
   { value: 'models', label: 'Models', noun: 'model' },
   { value: 'ades', label: 'ADEs', noun: 'ADE' },
@@ -28,7 +29,7 @@ const GROUPS: { value: Group; label: string; noun: string }[] = [
 export function UsagePage({ scan, registry, off, now, home }: { scan: TokenScan; registry: RegistryAgent[]; off: RegistryAgent[]; now: Date; home: string | null }) {
   const [period, setPeriod] = useState<Period>('30')
   const [measure, setMeasure] = useState<Measure>('cost')
-  const [group, setGroup] = useState<Group>('projects')
+  const [group, setGroup] = useState<Group | 'ades'>('projects')
   const [text, setText] = useState('')
   const usage = useUsage(Number(period), now.toDateString(), scan.done, off.map((a) => a.id).join(' '))
   const { result } = usage
@@ -51,7 +52,8 @@ export function UsagePage({ scan, registry, off, now, home }: { scan: TokenScan;
     [group, home],
   )
   const all = result ? (group === 'days' ? result.days.filter((d) => d.tokens > 0).reverse() : result[group]) : []
-  const shown = matching(all, text, (row) => Object.values(write(row)).join(' '))
+  const words = (row: UsageRow) => Object.values(write(row)).join(' ')
+  const shown = matching(all, text, words)
   const { noun } = GROUPS.find((g) => g.value === group)!
 
   const tryAgain = async () => {
@@ -74,7 +76,12 @@ export function UsagePage({ scan, registry, off, now, home }: { scan: TokenScan;
     { key: 'sessions', icon: <MessagesSquare className="size-3.5 shrink-0" strokeWidth={1.75} aria-hidden />, label: 'Sessions', value: total.sessions, text: total.sessions.toLocaleString('en') },
   ]
   const notes = [
-    group === 'ades' && all.length > 0 && 'An ADE is known by the name its logs give, or by its worktree folder. Command line is claude or codex in any terminal. A session that moved to another ADE counts in both.',
+    ...(group === 'ades' && all.length > 0
+      ? [
+          'An ADE is known by the name its logs give, or by its worktree folder. Command line is claude or codex in any terminal. A session that moved to another ADE counts in both.',
+          'Speeds are medians, and ~ marks an estimate from the times in the logs. The model weighs more than the ADE: point at a figure for each model. Claude Code and Codex time their latency and start differently, so do not compare the two.',
+        ]
+      : []),
     result.since !== null && result.since > result.from && `The history begins on ${dayName(result.since)}. The agents delete their old logs, so earlier use is not known.`,
     unpriced.length > 0 && `No price is known for ${unpriced.join(', ')}, so the cost leaves out ${amount(total.unpricedTokens)} tokens.`,
     ...result.problems,
@@ -151,6 +158,8 @@ export function UsagePage({ scan, registry, off, now, home }: { scan: TokenScan;
           <p className="px-3 text-muted-foreground">Nothing used in these days.</p>
         ) : shown.length === 0 ? (
           <NoMatch noun={noun} onClear={() => setText('')} />
+        ) : group === 'ades' ? (
+          <AdeList rows={matching(result.ades, text, words)} agents={agents} now={now} />
         ) : (
           <UsageList group={group} rows={shown} agents={agents} now={now} write={write} />
         )}

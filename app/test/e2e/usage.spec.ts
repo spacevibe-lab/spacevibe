@@ -88,6 +88,31 @@ test('lists the app that ran the agents, by its name in the log or its worktree 
   await expect(page.locator('[data-usage]')).toHaveCount(1)
 })
 
+test('says how fast each agent was in an ADE, and only where enough replies were timed', async () => {
+  const at = Date.now() - 2 * HOUR
+  for (let n = 20; n < 30; n++) {
+    const use = { at: at + n * 1000, input: 1000, output: 1000, n }
+    writeClaudeUse(home, { ...use, model: 'claude-opus-5-5', cwd: join(home.dir, 'work', 'acme'), client: 't3-code', time: { wait: 3000, took: 10_000, start: 1500 } })
+    writeCodexUse(home, { ...use, model: 'gpt-6.1-sol', cwd: join(home.dir, 'work', 'docs'), client: 'T3 Code', time: { wait: 2000, took: 20_000, start: 300 } })
+  }
+  writeClaudeUse(home, { at, input: 1000, output: 1000, n: 31, model: 'claude-opus-5-5', cwd: join(home.dir, 'work', 'acme'), client: 'cli', time: { wait: 3000, took: 10_000, start: 1500 } })
+  await open()
+  await page.getByRole('button', { name: 'ADEs' }).click()
+  await expect(page.getByRole('columnheader')).toHaveText([/^ADE/, /^Est. cost/, 'Tokens', 'Agents', 'Latency', 'Tok/s', 'Start', 'Last used'])
+  await expect(row('t3').locator('[data-ade-mark]')).toBeVisible()
+  const agents = await row('t3').locator('[data-agent]').evaluateAll((all) => all.map((e) => e.getAttribute('data-agent')))
+  const figures = (key: string, timing: string) => row(key).locator(`[data-timing="${timing}"] > span`)
+  const claude = agents.indexOf('claude')
+  const codex = agents.indexOf('codex')
+  await expect(figures('t3', 'latency').nth(claude)).toContainText('~3.0s')
+  await expect(figures('t3', 'latency').nth(codex)).toContainText('measured by Codex')
+  await expect(figures('t3', 'latency').nth(codex)).not.toContainText('~')
+  await expect(figures('t3', 'rate').nth(claude)).toContainText('~100')
+  await expect(figures('t3', 'rate').nth(codex)).toContainText('~50')
+  await expect(figures('t3', 'start').nth(claude)).toContainText('~1.5s')
+  await expect(figures('command-line', 'latency')).toContainText('only 1 reply timed, too few to say')
+})
+
 test('keeps the history when the logs are gone', async () => {
   await open()
   await expect(figure('Tokens: 3.5M')).toBeVisible()

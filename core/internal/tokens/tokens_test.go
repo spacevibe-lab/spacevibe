@@ -710,7 +710,7 @@ func TestAnOldHistoryLearnsTheADE(t *testing.T) {
 		t.Fatal(err)
 	}
 	for key, e := range doc.Logs {
-		e.CV, e.Clients, e.By, e.ADE = 0, nil, nil, ""
+		e.DV, e.Clients, e.By, e.ADE = 0, nil, nil, ""
 		doc.Logs[key] = e
 	}
 	if err := writeLedger(h.s.roots.Data, doc); err != nil {
@@ -726,5 +726,36 @@ func TestAnOldHistoryLearnsTheADE(t *testing.T) {
 	h.wantADEs("t3|T3 Code 10/1, |? 1/1")
 	if res := h.scan(); res.Read != 0 {
 		t.Fatalf("read again: %+v", res)
+	}
+}
+
+func TestSpeedOfAnADE(t *testing.T) {
+	h := newHome(t)
+	log := ""
+	for i := range 11 { // each waits 1 to 11 s and takes a second more, for 300 tokens
+		at := func(s int) string { return fmt.Sprintf("2026-12-22T10:%02d:%02dZ", i, s) }
+		reply := strings.ReplaceAll(by("t3-code", said(at(i+1), fmt.Sprint("r", i), "priced", 1)), `"output_tokens":0`, `"output_tokens":300`)
+		log += `{"type":"user","timestamp":"` + at(0) + `"}` + "\n" + reply + strings.ReplaceAll(reply, at(i+1), at(i+2))
+	}
+	h.write(claudeLog(uuidA), log+`{"type":"cost-state","startTime":"2026-12-22T09:59:58Z"}`+"\n")
+	h.scan()
+	check := func(when string) {
+		t.Helper()
+		row := h.query(7, "UTC").ADEs[0]
+		if len(row.Speeds) != 1 {
+			t.Fatalf("%s: %+v", when, row)
+		}
+		s := row.Speeds[0]
+		// One session is too few to say how long a start takes.
+		if s.Latency.Count != 11 || *s.Latency.Value != 6000 || math.Abs(*s.Rate.Value-300.0/7) > 1e-9 || s.Start.Value != nil || s.Start.Count != 1 || len(s.Models) != 1 {
+			t.Fatalf("%s: %+v", when, s)
+		}
+	}
+	check("first read")
+	h.write(claudeLog(uuidA), log) // the ledger keeps the start when a rewrite drops it
+	h.scan()
+	check("second read")
+	if got := h.query(1, "UTC").ADEs; len(got) != 0 {
+		t.Fatalf("outside the period: %+v", got)
 	}
 }

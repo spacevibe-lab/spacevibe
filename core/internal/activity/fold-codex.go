@@ -205,6 +205,9 @@ func codexWanted(st *logState, line []byte) bool {
 }
 
 func foldCodexLine(st *logState, line []byte) {
+	if st.watch != nil {
+		st.watch.codexLine(line)
+	}
 	if !codexWanted(st, line) {
 		return
 	}
@@ -263,7 +266,11 @@ func foldCodexLine(st *logState, line []byte) {
 				st.firstPrompt = cleanTitle(message)
 			}
 		case "token_count":
+			before := len(st.codexTotalsSeen)
 			codexUsage(st, p.field("info"), st.model, at, false)
+			if st.watch != nil && p.field("info").truthy() {
+				st.watch.codexReply(st.model, at, len(st.codexTotalsSeen) > before)
+			}
 		}
 	case "response_item":
 		codexResponse(st, p, at)

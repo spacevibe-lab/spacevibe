@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { adeText, age, byCost, costHint, dayName, labelled, matching, money, nameOf, ticks, tickText, valueText } from '../../src/renderer/src/usage/usage-rows'
+import { adeText, age, byCost, costHint, dayName, labelled, matching, money, nameOf, speedText, ticks, tickText, valueText } from '../../src/renderer/src/usage/usage-rows'
 import type { UsageRow } from '../../src/shared/wire'
 
 const row = (over: Partial<UsageRow> = {}): UsageRow => ({ key: 'k', name: 'acme', path: '/w/acme', usd: 12, tokens: 1_200_000, unpricedTokens: 0, sessions: 2, clis: [], lastAt: null, ...over })
@@ -15,6 +15,29 @@ describe('figures', () => {
     expect(costHint(row())).toBe('Estimated $12')
     expect(costHint(row({ unpricedTokens: 200_000 }))).toBe('Estimated $12, without 200K tokens that have no known price')
     expect(costHint(row({ usd: null }))).toBe('Unmeasurable: no price is known for these 1.2M tokens')
+  })
+})
+
+describe('speeds', () => {
+  const none = { value: null, count: 0 }
+  const speed = { cli: 'claude', latency: { value: 3310, count: 40 }, rate: { value: 97.5, count: 38 }, start: { value: null, count: 2 }, models: [{ model: 'opus', latency: { value: 3000, count: 30 }, rate: none }] }
+
+  it('marks an estimate, and names the models behind it', () => {
+    const said = speedText(speed, 'latency', 'Claude Code')
+    expect(said.text).toBe('~3.3s')
+    expect(said.hint).toMatch(/^Claude Code: estimate, .* Median of 40 replies\. opus 3\.0s$/)
+    expect(speedText(speed, 'rate', 'Claude Code').text).toBe('~98')
+  })
+
+  it('writes the latency Codex measured without the mark, and no other', () => {
+    const codex = { ...speed, cli: 'codex' }
+    expect(speedText(codex, 'latency', 'Codex')).toMatchObject({ text: '3.3s', hint: expect.stringContaining('measured by Codex. Median of 40 turns') })
+    expect(speedText(codex, 'rate', 'Codex').text).toBe('~98')
+  })
+
+  it('never writes a figure that rests on too few', () => {
+    expect(speedText(speed, 'start', 'Claude Code')).toEqual({ text: 'n/a', hint: 'Claude Code: only 2 sessions timed, too few to say', known: false })
+    expect(speedText({ ...speed, start: none }, 'start', 'Claude Code').hint).toBe('Claude Code: the logs give no time for this')
   })
 })
 
