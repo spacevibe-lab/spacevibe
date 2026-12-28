@@ -1,12 +1,12 @@
 # SpaceVibe
 
-[![core](https://github.com/spacevibe-lab/winch/actions/workflows/core.yml/badge.svg)](https://github.com/spacevibe-lab/winch/actions/workflows/core.yml)
+[![core](https://github.com/spacevibe-lab/spacevibe/actions/workflows/core.yml/badge.svg)](https://github.com/spacevibe-lab/spacevibe/actions/workflows/core.yml)
 [![License: GPL-3.0-only](https://img.shields.io/badge/license-GPL--3.0--only-blue)](LICENSE)
 [![macOS 13+](https://img.shields.io/badge/macOS-13+-black?logo=apple)](#build-from-source)
 
 A macOS desktop app that shows and edits what your coding agents are equipped with: every skill, subagent, hook, MCP server and permission rule, with what the local logs say about when each skill, subagent, hook and server last ran. It answers what a pile of installed extras never tells you: which hook fires on which event and which permission is open, what one agent has and another lacks, how much usage is left, and what never ran. Today it reads Claude Code and Codex; eight more agents are planned ([multi-CLI spec](docs/specs/2026-11-19-multi-cli.md)). The full product record is [PRODUCT.md](PRODUCT.md).
 
-SpaceVibe was called Winch until 2026-12-28; the repository, the core binary and the bundle id keep that name (SV19).
+SpaceVibe was called Winch until 2026-12-28; the core binary and the bundle id keep that name (SV19).
 
 **Status: pre-release.** No public build exists yet. `v0.1.0` shipped under a former product name and is deprecated; it does not update to SpaceVibe ([B3, B9](AGENTS.md)). The app was rebuilt in Electron over the Go core ([spec](docs/specs/2026-12-12-electron-shell.md)); Windows and Linux follow after macOS.
 
@@ -55,7 +55,7 @@ Terms are fixed in [GLOSSARY.md](GLOSSARY.md): an agent is a coding tool such as
 
 ## Contributing
 
-A bug or an idea: [open an issue](https://github.com/spacevibe-lab/winch/issues/new/choose). A question: [Discussions](https://github.com/spacevibe-lab/winch/discussions). A security problem goes privately, as the [security policy](SECURITY.md) describes. Pull requests are welcome; read [CONTRIBUTING](CONTRIBUTING.md) first, because the interface follows recorded decisions and the tests must never touch a real configuration.
+A bug or an idea: [open an issue](https://github.com/spacevibe-lab/spacevibe/issues/new/choose). A question: [Discussions](https://github.com/spacevibe-lab/spacevibe/discussions). A security problem goes privately, as the [security policy](SECURITY.md) describes. Pull requests are welcome; read [CONTRIBUTING](CONTRIBUTING.md) first, because the interface follows recorded decisions and the tests must never touch a real configuration.
 
 ## Licence
 

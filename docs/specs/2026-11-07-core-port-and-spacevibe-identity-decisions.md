@@ -121,8 +121,10 @@ These keep `winch`, chosen by the agent and open to the owner:
 | Bundle id `dev.spacevibe.winch` | macOS keys folder consent on it (B3), so an installed copy keeps it. Not checked yet: whether "Open at login" survives the change from `Winch.app` to `SpaceVibe.app` |
 | The core binary `winch` and `<data>/bin/winch` | An installed status line runs that path |
 | The Go module path (D-7), `window.winch`, the `WINCH_*` variables of the scripts and tests | No one but a contributor sees them |
-| The GitHub repository `spacevibe-lab/winch`, the Vercel project `winch`, the checkout folder | Steps outside the repo, each needing the owner's word |
+| The Vercel project `winch`, the checkout folder | Steps outside the repo, each needing the owner's word |
 | Specs and plans written before this date | Dated records; "Winch" in them is this product |
+
+The GitHub repository was renamed the same day, from `spacevibe-lab/winch` to `spacevibe-lab/spacevibe`. That name belonged to an earlier app, also called SpaceVibe, which the owner has given up; its repository is now `spacevibe-lab/spacevibe-workspace`. Owner, in chat: "Đổi spacevibe-lab/spacevibe thành spacevibe-workspace, rồi đổi winch thành spacevibe". GitHub sends `spacevibe-lab/winch` links to the new name; what the earlier app's copies do is in the [release runbook](../operations/release.md#old-copies).
 
 The data folder was `~/.spacevibe` all along, so settings, history and Undo carry over. Undo also takes a Trash folder named `Winch Clean <date>`.
 

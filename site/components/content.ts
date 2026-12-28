@@ -2,7 +2,7 @@
  * Every fact and link on the page. The claims restate ../../PRODUCT.md, ../../README.md and docs/internals;
  * tests/landing-facts.test.mjs checks the ones that would mislead a visitor if they went stale.
  */
-export const GITHUB_URL = "https://github.com/spacevibe-lab/winch";
+export const GITHUB_URL = "https://github.com/spacevibe-lab/spacevibe";
 export const BUILD_URL = `${GITHUB_URL}#build-from-source`;
 export const RELEASES_URL = `${GITHUB_URL}/releases`;
 export const ISSUES_URL = `${GITHUB_URL}/issues`;

@@ -13,11 +13,13 @@ There is no release path today, so no SpaceVibe build ships (B9 in [AGENTS.md](.
 
 ## What the release layer still has to add
 
-1. **Updates.** `electron-updater` reading the GitHub releases of `spacevibe-lab/winch`. The repository must stay public under that name once a build has shipped, or installed copies stop updating.
+1. **Updates.** `electron-updater` reading the GitHub releases of `spacevibe-lab/spacevibe`. The repository must stay public under that name once a build has shipped, or installed copies stop updating.
 2. **Notarization and stapling** of the app and the DMG. `build-app.sh` passes `-c.mac.notarize=false` today.
 3. **Release steps.** Raise `version` in `app/package.json` and commit on a clean `main`; build the distribution DMG from that committed revision; then the owner tags, pushes and runs `gh release create` by hand with the assets electron-updater needs. Agents never publish.
 4. **This page and B9** rewritten to those steps once they exist.
 
 ## Old copies
+
+**An earlier app reads this repository's releases.** Until 2026-12-28 `spacevibe-lab/spacevibe` was the repository of another app named SpaceVibe (bundle id `dev.spacevibe.app`, last release `v0.1.6`), now `spacevibe-lab/spacevibe-workspace`. Its installed copies update from the releases of `spacevibe-lab/spacevibe`, so they look here. Before the first release, check on a Mac what such a copy does with it: our version 0.2.0 is higher than 0.1.6.
 
 `v0.1.0` copies (bundle id `dev.spacevibe.reins`) are not updated to SpaceVibe (SV11); that release stays, marked deprecated (SV14). No SpaceVibe build has shipped, so no installed copy needs a migration path.
