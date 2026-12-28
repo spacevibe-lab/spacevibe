@@ -106,7 +106,7 @@ export function McpPage({ loadout, now, home, onOpenRules }: { loadout: Loadout;
 
   const remove = (r: McpRow, agentIds: string[]) => {
     setRemoving(null)
-    // The files change outside Winch: the core refuses when other agents keep the server by now than the list says, so the
+    // The files change outside SpaceVibe: the core refuses when other agents keep the server by now than the list says, so the
     // last one never loses it unasked.
     const shown = Object.entries(r.server.cells).flatMap(([id, cell]) => (cell.definition && !agentIds.includes(id) ? id : []))
     const stillHave = [...shown, ...(r.server.offKeep ?? [])]
@@ -140,7 +140,7 @@ export function McpPage({ loadout, now, home, onOpenRules }: { loadout: Loadout;
                   ) : (
                     <Note
                       title="No MCP servers yet"
-                      text={`MCP servers give an agent more tools, from a program on this Mac or a service on the web. Winch looked in ${looked}.`}
+                      text={`MCP servers give an agent more tools, from a program on this Mac or a service on the web. SpaceVibe looked in ${looked}.`}
                     />
                   )
                 ) : (

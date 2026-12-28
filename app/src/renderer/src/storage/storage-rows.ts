@@ -153,7 +153,7 @@ export function progressText({ phase, done, total }: CleanProgress): string {
 export function putBackText({ files, trashed, left }: CleanPutBackResult): { done: string; partial: string | null } {
   const partial = [
     trashed > 0 && `${fileText(trashed)} had a newer one in its place and went to the Trash.`,
-    left > 0 && `${fileText(left)} could not go back and ${left === 1 ? 'stays' : 'stay'} in Winch's folder.`,
+    left > 0 && `${fileText(left)} could not go back and ${left === 1 ? 'stays' : 'stay'} in SpaceVibe's folder.`,
   ].filter(Boolean)
   const nothing = files + trashed + left === 0
   return { done: nothing ? 'The files are already back' : `Put back ${fileText(files)}`, partial: partial.join(' ') || null }

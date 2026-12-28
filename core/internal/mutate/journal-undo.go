@@ -349,7 +349,7 @@ func (tx *Tx) undoFileEditLocked(op Op, file string) (putBack, error) {
 	}
 	err = fsx.AtomicWrite(file, old, mode, fsx.AtomicWriteOptions{BeforeRename: func() error {
 		if !fsx.UnchangedSince(file, now) {
-			return fail(file+" changed while Winch was undoing, so it was left alone.", coreerr.StatusConflict)
+			return fail(file+" changed while SpaceVibe was undoing, so it was left alone.", coreerr.StatusConflict)
 		}
 		return nil
 	}})
@@ -360,7 +360,7 @@ func (tx *Tx) undoFileEditLocked(op Op, file string) (putBack, error) {
 		return tx.withFileLock(file, func() error {
 			return fsx.AtomicWrite(file, now, mode, fsx.AtomicWriteOptions{BeforeRename: func() error {
 				if !fsx.UnchangedSince(file, old) {
-					return fail(file+" changed while Winch was undoing, so it was left alone.", coreerr.StatusConflict)
+					return fail(file+" changed while SpaceVibe was undoing, so it was left alone.", coreerr.StatusConflict)
 				}
 				return nil
 			}})

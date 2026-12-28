@@ -46,7 +46,7 @@ type MCPRemoveParams struct {
 }
 
 // MCPRemovalExpect is what the person was shown before a removal: the agents that keep the server. The files change outside
-// Winch, so a removal that would leave it with others, or with none, is refused (409) instead of done unasked.
+// SpaceVibe, so a removal that would leave it with others, or with none, is refused (409) instead of done unasked.
 type MCPRemovalExpect struct {
 	StillHave []string `json:"stillHave"`
 }
@@ -128,7 +128,7 @@ func (tx *Tx) copyMCP(ctx context.Context, id string, to usage.CLI) (Entry, erro
 		return Entry{}, fail(label(to)+" already has an MCP server named "+server.Name+".", coreerr.StatusConflict)
 	}
 	if !understood {
-		return Entry{}, fail("Winch could not read all MCP servers of "+label(to)+", so nothing was copied.", coreerr.StatusConflict)
+		return Entry{}, fail("SpaceVibe could not read all MCP servers of "+label(to)+", so nothing was copied.", coreerr.StatusConflict)
 	}
 	if !slices.Contains(snap.Agents, to) || (to == usage.Claude && !pathExists(tx.r.ClaudeState)) {
 		return Entry{}, fail(label(to)+" has not been started on this Mac yet.", coreerr.StatusConflict)
@@ -196,7 +196,7 @@ func (tx *Tx) removeMCP(ctx context.Context, id string, agents []usage.CLI, expe
 		return Entry{}, err
 	}
 	if server.Source != mcp.User && server.Source != mcp.Local {
-		return Entry{}, fail("Winch does not remove the MCP servers of a plugin or a shared project file.", coreerr.StatusForbidden)
+		return Entry{}, fail("SpaceVibe does not remove the MCP servers of a plugin or a shared project file.", coreerr.StatusForbidden)
 	}
 	if err := expect.check(server, agents); err != nil {
 		return Entry{}, err
@@ -276,7 +276,7 @@ func (tx *Tx) switchMCP(ctx context.Context, id string, agent usage.CLI, project
 		had := ojson.Null()
 		if v, ok := server.Codex.Raw.Member("enabled"); ok {
 			if _, isBool := v.BoolValue(); !isBool {
-				return Entry{}, fail("Winch cannot read whether Codex has this MCP server turned on. Nothing was changed.", coreerr.StatusConflict)
+				return Entry{}, fail("SpaceVibe cannot read whether Codex has this MCP server turned on. Nothing was changed.", coreerr.StatusConflict)
 			}
 			had = v
 		}
@@ -297,7 +297,7 @@ func (tx *Tx) switchMCP(ctx context.Context, id string, agent usage.CLI, project
 	}
 
 	if server.Claude == nil || server.Source == mcp.Shared || (server.Source == mcp.Local && server.Project != project) {
-		return Entry{}, fail("Winch cannot turn this MCP server on or off there.", coreerr.StatusForbidden)
+		return Entry{}, fail("SpaceVibe cannot turn this MCP server on or off there.", coreerr.StatusForbidden)
 	}
 	if !slices.Contains(snap.Projects, project) {
 		return Entry{}, fail("Claude Code does not know that project.", coreerr.StatusNotFound)
@@ -375,7 +375,7 @@ func (tx *Tx) applyTOML(change func(data []byte) ([]byte, error), as func(edit O
 	return tx.applyAs(inventory.CodexConfig(tx.r), nil, func(text *string) (*string, error) {
 		next, err := change([]byte(deref(text)))
 		if err != nil {
-			return nil, fail("Winch cannot change this MCP server in Codex's config.toml safely, because of the way the file is written. Nothing was changed.", coreerr.StatusConflict)
+			return nil, fail("SpaceVibe cannot change this MCP server in Codex's config.toml safely, because of the way the file is written. Nothing was changed.", coreerr.StatusConflict)
 		}
 		if text == nil && len(next) == 0 {
 			return nil, nil // no file, and nothing to put in one
@@ -495,7 +495,7 @@ func (tx *Tx) refuseLastMCP(agent, name string) error {
 	}
 	const instead = " To take it out all the same, use Remove on the MCP servers page."
 	unread := func(cli usage.CLI, next string) error {
-		return fail("Winch could not read whether "+label(cli)+" still has "+name+", so Undo could take its last copy."+next, coreerr.StatusConflict)
+		return fail("SpaceVibe could not read whether "+label(cli)+" still has "+name+", so Undo could take its last copy."+next, coreerr.StatusConflict)
 	}
 	switch {
 	case own == nil: // the page has no row to remove it from

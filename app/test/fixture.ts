@@ -37,7 +37,7 @@ function takeCrashes(home: string): string[] {
     })
 }
 
-// An empty program: Winch only looks whether it is there and never starts it (S-R4).
+// An empty program: SpaceVibe only looks whether it is there and never starts it (S-R4).
 export function addProgram(home: string, name: string) {
   mkdirSync(join(home, '.local', 'bin'), { recursive: true })
   writeFileSync(join(home, '.local', 'bin', name), '', { mode: 0o755 })

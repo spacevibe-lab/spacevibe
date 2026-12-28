@@ -244,7 +244,7 @@ test('does not count a file its agent ignores, and asks before the last working 
   await shot('ignored-asks')
 })
 
-test('offers no write on plugin and project subagents, and leaves the slot Winch does not read blank', async () => {
+test('offers no write on plugin and project subagents, and leaves the slot SpaceVibe does not read blank', async () => {
   await open()
   await row('code-explorer').click(NAME)
   await expect(panel('code-explorer')).toContainText('From the neon plugin')
@@ -253,7 +253,7 @@ test('offers no write on plugin and project subagents, and leaves the slot Winch
   await expect(row('code-explorer').getByRole('button')).toHaveCount(0)
   await row('migration-reviewer').click(NAME)
   await expect(panel('migration-reviewer')).toContainText('Project subagent')
-  await expect(panel('migration-reviewer')).toContainText('Winch does not read its project folders')
+  await expect(panel('migration-reviewer')).toContainText('SpaceVibe does not read its project folders')
   await expect(row('migration-reviewer').getByRole('img', { name: 'Codex: missing' })).toHaveCount(0)
   await expect(panel('migration-reviewer').getByRole('button', { name: /Add|Remove/ })).toHaveCount(0)
   await shot('project')

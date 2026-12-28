@@ -138,7 +138,7 @@ func Build(r roots.Roots, snap Snapshot, in Input) Rows {
 				codex.File, codex.Copy = inventory.CodexConfig(r), copyOf(usage.Claude, s.Name, s.Claude)
 			}
 		} else if codex.State == Missing {
-			codex.Copy = &Copy{Reason: "Winch does not copy a plugin's servers"}
+			codex.Copy = &Copy{Reason: "SpaceVibe does not copy a plugin's servers"}
 		}
 		rules, free := shownRules(in, s, snap.Trusted)
 		out.Servers = append(out.Servers, Row{

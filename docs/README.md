@@ -27,7 +27,7 @@ One current document per topic. When two documents disagree, the one named here 
 
 ## Specs and plans
 
-A spec owns requirements and acceptance; a plan owns tasks, progress, verification and handoff, and links to its spec instead of copying it. Each record's own `Status` line is the truth; this table only says where to look. Paths are not renamed; the one exception was 2026-11-22, when the former product name left every file name (SV9).
+A spec owns requirements and acceptance; a plan owns tasks, progress, verification and handoff, and links to its spec instead of copying it. Each record's own `Status` line is the truth; this table only says where to look. Records dated before 2026-12-28 call the product Winch, its name from 2026-12-08 to 2026-12-28 (SV19). Paths are not renamed; the one exception was 2026-11-22, when the former product name left every file name (SV9).
 
 | Feature or track | Spec | Plan | State |
 | --- | --- | --- | --- |
@@ -58,7 +58,7 @@ Frozen and historical records were removed from the tree on 2026-11-22 and live 
 A new spec, in `docs/specs/YYYY-MM-DD-<slug>.md`:
 
 ```markdown
-# Winch: <topic>
+# SpaceVibe: <topic>
 
 Date: YYYY-MM-DD
 Status: <draft | decided | built | frozen>, YYYY-MM-DD. <What is and is not built or accepted; for a frozen spec, what replaced it.>
@@ -76,7 +76,7 @@ Parent: <PRODUCT.md job or parent spec>. Plan: <link, once one exists>.
 A new plan, in `docs/plans/YYYY-MM-DD-<slug>.md`:
 
 ```markdown
-# Winch: <topic>, build plan
+# SpaceVibe: <topic>, build plan
 
 Started YYYY-MM-DD. Status: <in progress | waiting for … | historical: completed YYYY-MM-DD, commits …>.
 Spec: <link> (<IDs>). This plan does not repeat the requirements.

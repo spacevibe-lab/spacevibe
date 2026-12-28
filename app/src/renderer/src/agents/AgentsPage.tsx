@@ -49,7 +49,7 @@ function Group({ title, note, children }: { title: string; note?: string; childr
   )
 }
 
-// The Agents page (LB7) as far as the core goes: the agents found on this Mac, those Winch reads with their figures and a
+// The Agents page (LB7) as far as the core goes: the agents found on this Mac, those SpaceVibe reads with their figures and a
 // switch that hides one from every other page (MC3). Pinning is not drawn until the core can do it (EP-R1).
 export function AgentsPage({ loadout, home, onOpen }: { loadout: Loadout; home: string | null; onOpen: (page: FigureKey) => void }) {
   const { rows, registry, off, found, usage, scanning } = loadout
@@ -82,7 +82,7 @@ export function AgentsPage({ loadout, home, onOpen }: { loadout: Loadout; home: 
       {r.figures === null && <span className="col-span-4 text-xs text-muted-foreground">Turned off: hidden from every other page</span>}
       {r.figures !== undefined && (
         <Switch
-          aria-label={`Show ${r.agent.name} in Winch`}
+          aria-label={`Show ${r.agent.name} in SpaceVibe`}
           checked={r.figures !== null}
           readOnly={loadout.busy}
           onCheckedChange={(on) => void loadout.write('clis.setOn', { cli: r.agent.id, on }, on ? 'Every page shows it again' : 'Its files stay as they are')}
@@ -117,12 +117,12 @@ export function AgentsPage({ loadout, home, onOpen }: { loadout: Loadout; home: 
                 </div>
                 {here.length > 0 && <Group title="On this Mac">{here.map(row)}</Group>}
                 {laterHere.length > 0 && (
-                  <Group title="On this Mac, not read yet" note="Winch does not read the files of these agents">
+                  <Group title="On this Mac, not read yet" note="SpaceVibe does not read the files of these agents">
                     {laterHere.map((r) => row({ agent: r, path: r.path }))}
                   </Group>
                 )}
                 {folder.length + laterFolder.length > 0 && (
-                  <Group title="Only a folder found" note="No program found: left over, or installed where Winch does not look">
+                  <Group title="Only a folder found" note="No program found: left over, or installed where SpaceVibe does not look">
                     {folder.map(row)}
                     {laterFolder.map((r) => row({ agent: r, path: r.path }))}
                   </Group>

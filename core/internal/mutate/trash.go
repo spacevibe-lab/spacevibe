@@ -38,7 +38,7 @@ func trashDir(r roots.Roots) string { return filepath.Join(r.Data, "trash") }
 
 func ensureDataFolders(r roots.Roots) error {
 	if err := fsx.MkdirAll(trashDir(r), 0o700); err != nil {
-		return fail("Could not create the Winch data folder "+r.Data+".", coreerr.StatusInternalFailure)
+		return fail("Could not create the SpaceVibe data folder "+r.Data+".", coreerr.StatusInternalFailure)
 	}
 	return nil
 }
@@ -57,11 +57,11 @@ func stampedName() (string, bool) {
 func slot(r roots.Roots, name string) (string, error) {
 	stamped, ok := stampedName()
 	if !ok {
-		return "", fail("Could not create the Winch trash folder.", coreerr.StatusInternalFailure)
+		return "", fail("Could not create the SpaceVibe trash folder.", coreerr.StatusInternalFailure)
 	}
 	folder := filepath.Join(trashDir(r), stamped)
 	if err := fsx.MkdirAll(folder, 0o700); err != nil {
-		return "", fail("Could not create the Winch trash folder.", coreerr.StatusInternalFailure)
+		return "", fail("Could not create the SpaceVibe trash folder.", coreerr.StatusInternalFailure)
 	}
 	return filepath.Join(folder, filepath.Base(name)), nil
 }
@@ -114,7 +114,7 @@ func removeAs(op Op) error {
 	path, _ := op.str("path")
 	target, _ := op.str("target")
 	if now, err := os.Readlink(path); err != nil || now != target {
-		return fail(path+" changed while Winch was removing it, so it was left alone. Try again.", coreerr.StatusConflict)
+		return fail(path+" changed while SpaceVibe was removing it, so it was left alone. Try again.", coreerr.StatusConflict)
 	}
 	return fsx.RemoveFile(path)
 }

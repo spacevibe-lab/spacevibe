@@ -3,7 +3,7 @@
 What a code review of this repository flags, and how hard. The project rules are in [AGENTS.md](AGENTS.md), whose ids (S-R1, B3)
 are cited here. When a review is needed and who runs it: [review guide](docs/operations/review.md).
 
-Winch edits the files that make a person's coding agents work. A failure is one of three things: **it damages or loses their
+SpaceVibe edits the files that make a person's coding agents work. A failure is one of three things: **it damages or loses their
 configuration**, **it says something about an agent that is not true**, or **it leaks a secret**.
 
 ## How to report
@@ -30,7 +30,7 @@ calls a write method. All important:
   ([mutations](docs/internals/mutations.md#rules-that-are-easy-to-get-wrong)).
 - A write that skips the lock, the re-check right before the rename, or the journal entry its Undo needs.
 - An Undo that writes over a newer change, or half succeeds and reports success.
-- A path from a file, the journal or the shell used without checking that it is inside the folders Winch may touch, with links
+- A path from a file, the journal or the shell used without checking that it is inside the folders SpaceVibe may touch, with links
   resolved.
 - A write method listed as a read in `READ_METHODS`: it would be sent twice after a core restart.
 - A test that can reach the real home (S-R1).
@@ -40,7 +40,7 @@ calls a write method. All important:
 Applies when the diff changes the inventory, usage, limits, activity, rules display, or text about any of them.
 
 - important: a file or folder that could not be read shown as missing, empty, dead or "not installed".
-- important: Winch says an agent has something that agent ignores, or lacks something it still loads. The agent's own loading
+- important: SpaceVibe says an agent has something that agent ignores, or lacks something it still loads. The agent's own loading
   rules decide, not the file's presence.
 - important: a rule cell worded as what the agent will do. A grid describes one file.
 - important: Claude Code's behavior assumed for Codex, or the other way, with no source.

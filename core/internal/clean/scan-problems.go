@@ -24,7 +24,7 @@ func unread(ctx context.Context, cli string, r roots.CLIRoots, logState string) 
 	}
 	for _, folder := range folders {
 		if info, err := os.Lstat(folder); err == nil && info.Mode()&fs.ModeSymlink != 0 {
-			out = append(out, folder+" is a link to another place, so Winch does not count or move its files.")
+			out = append(out, folder+" is a link to another place, so SpaceVibe does not count or move its files.")
 			continue
 		}
 		err := filepath.WalkDir(folder, func(path string, d fs.DirEntry, err error) error {

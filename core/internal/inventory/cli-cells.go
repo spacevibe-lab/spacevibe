@@ -19,7 +19,7 @@ const (
 	CLICellCounted = "counted"
 	// CLICellScanning: installed, and the usage scan of this process has not finished yet.
 	CLICellScanning = "scanning"
-	// CLICellUnmeasurable: installed (loaded), but the CLI keeps no log Winch can count it from, or no use was found while
+	// CLICellUnmeasurable: installed (loaded), but the CLI keeps no log SpaceVibe can count it from, or no use was found while
 	// some of its logs could not be read (Partial). Never 0.
 	CLICellUnmeasurable = "unmeasurable"
 	// CLICellMissing: the CLI has the concept and its folder was read; the item is not installed there.
@@ -37,7 +37,7 @@ const (
 	// Cells report the same sentence as a pending reason.
 	NoLogsScanned = "No logs scanned for this CLI yet"
 	// NoCountableLog is why an installed item of a CLI whose registry entry has no logs is unmeasurable.
-	NoCountableLog = "This CLI keeps no log Winch can count"
+	NoCountableLog = "This CLI keeps no log SpaceVibe can count"
 	// LogsUnread is why an item with no use found is unmeasurable instead of Never ran.
 	LogsUnread = "Some session logs could not be read"
 )
