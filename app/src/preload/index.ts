@@ -1,6 +1,7 @@
 // The only door between the renderer and the core. It exposes `window.winch` with a fixed method list and no Node
 // API (EL-R2, EL-R3); the main process checks the list again.
 import { contextBridge, ipcRenderer } from 'electron'
+import { isMenuCommand } from '../shared/menu'
 import { CORE_NOTIFICATIONS, isCoreMethod, type CoreFailure, type WinchBridge } from '../shared/methods'
 
 type Reply = { ok: true; result: unknown } | { ok: false; failure: CoreFailure }
@@ -31,6 +32,16 @@ const bridge: WinchBridge = {
     }
     ipcRenderer.on('core:notification', handler)
     return () => ipcRenderer.removeListener('core:notification', handler)
+  },
+  onMenu(listener) {
+    const handler = (_event: unknown, command: unknown) => {
+      if (isMenuCommand(command)) listener(command)
+    }
+    ipcRenderer.on('menu:command', handler)
+    return () => ipcRenderer.removeListener('menu:command', handler)
+  },
+  setMenuUndo(target) {
+    ipcRenderer.send('menu:undo', target)
   },
 }
 

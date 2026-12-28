@@ -302,8 +302,8 @@ Many items were written for the SwiftUI shell, which was deleted on 2026-12-12 (
 
 - [x] **BL-UNDO-1** Toasts in the Journal window keep their width · `P1` `bug` · from BL1
   - `JournalWindow.swift` uses the default `windowMargin: 160` inside a `660 pt` window, which crushes toasts to `340 pt`. → Pass `BlockRole.settingsToastWindowMargin` to `FrameToastHost`. Obsolete: the SwiftUI shell was deleted on 2026-12-12 (EL3), and the Journal window with it.
-- [ ] **BL-UNDO-2** `Edit › Undo` undoes the newest write and names it · `P2` `ui` · from BL7
-  - The Electron app has only the default menu, so `Edit › Undo` and `⌘Z` undo typing, never a write. → Show "Undo: <label>" there for the newest write, disabled when there is none.
+- [x] **BL-UNDO-2** `Edit › Undo` undoes the newest write and names it · `P2` `ui` · from BL7
+  - The Electron app had only the default menu, so `Edit › Undo` and `⌘Z` undid typing, never a write. → Show "Undo: <label>" there for the newest write, disabled when there is none. In a field it still undoes typing.
 - [x] **BL-UNDO-3** Write toast shows the shortcut (`RD39`) · `P2` `ui` · from BL7
   - Shipped with the toast card of the dark mock port (layer 4a): Undo carries its `⌘Z` hint (`FrameToastHost.swift`).
 - [x] **BL-UNDO-4** Journal has a menu item · `P2` `ui` · from BL7

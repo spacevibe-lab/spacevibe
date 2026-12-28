@@ -18,10 +18,12 @@ import { McpPage } from './mcp/McpPage'
 import { ALL_PAGES, type PageKey } from './pages'
 import { RulesPage } from './rules/RulesPage'
 import { SettingsPage } from './settings/SettingsPage'
+import { UndoDialog } from './settings/UndoDialog'
 import { AppSidebar } from './Sidebar'
 import { StoragePage } from './storage/StoragePage'
 import { UsagePage } from './usage/UsagePage'
 import { useTokenScan } from './usage/use-usage'
+import { useMenu } from './use-menu'
 
 type CoreState = { kind: 'starting' } | { kind: 'ready'; identity: AppIdentity } | { kind: 'failed'; message: string }
 
@@ -35,6 +37,7 @@ export function App() {
   const today = useMemo(() => new Date(day), [day])
   const loadout = useLoadout()
   const tokenScan = useTokenScan(loadout.scannedAt)
+  const { asking, close: closeAsking } = useMenu(loadout)
   const inbox = useInbox(loadout, page === 'inbox', now)
   const setPage = useCallback((next: PageKey) => {
     setTarget(null)
@@ -127,6 +130,7 @@ export function App() {
           )}
         </main>
       </SidebarProvider>
+      {asking && <UndoDialog row={asking} onClose={closeAsking} onUndo={() => void loadout.undo(asking.entry)} />}
       {/* Above the detail panel's footer, so a toast never covers Remove. */}
       <Toaster position="bottom-right" offset={{ bottom: 68 }} />
     </TooltipProvider>
