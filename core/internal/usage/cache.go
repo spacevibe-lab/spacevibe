@@ -126,7 +126,8 @@ func loadCache(dataDir string) map[string]cachedFile {
 	return cache
 }
 
-// loadCacheReporting is loadCache; stuck says the cache is damaged and could not be set aside.
+// loadCacheReporting is loadCache; stuck says the cache is damaged and could not be set
+// aside; it must not be written over then.
 func loadCacheReporting(dataDir string) (cache map[string]cachedFile, stuck bool) {
 	before := cacheInfo(dataDir)
 	var data []byte
@@ -170,7 +171,8 @@ func setAside(dataDir string) bool {
 		}
 	}
 	aside := filepath.Join(dataDir, damagedPrefix+strconv.FormatInt(time.Now().UnixMilli(), 10)+".json")
-	return fsx.HardLink(cache, aside) == nil || fsx.RenameSameVolume(cache, aside) == nil // no hard links on this volume
+	// Where a hard link cannot be made (the volume has none, or the cache is a link to another volume) the name itself moves.
+	return fsx.HardLink(cache, aside) == nil || fsx.RenameSameVolume(CachePath(dataDir), aside) == nil
 }
 
 // decodeCache adds the entries of data to out, in order, up to the first byte that is no JSON; whole says there is none.
@@ -253,7 +255,10 @@ var recordsMu sync.Mutex
 // rememberInCache adds the records to the cache, except where the cache has the same reading of the log or a later one,
 // and says whether the cache holds them all now. The caller holds recordsMu.
 func rememberInCache(dataDir string, records map[string]ArchivedLog) bool {
-	cache := loadCache(dataDir)
+	cache, stuck := loadCacheReporting(dataDir)
+	if stuck {
+		return false
+	}
 	changed := false
 	for path, a := range records {
 		if had, ok := cache[path]; ok && (had.Stamp == a.file.Stamp && had.V >= a.file.V || (ArchivedLog{file: had}).Continues(a)) {

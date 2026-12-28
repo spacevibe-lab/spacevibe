@@ -149,7 +149,7 @@ func (s *Scanner) scan(ctx context.Context, progress func(Progress)) (Result, er
 	}
 	// CL-R3: the logs Clean moved still count, from their archived records; a parsed live log at the same path, or a
 	// twin of it (same folder and base name), wins.
-	merged, archived, problems, kept := s.settle(cache, cacheBefore, next, reparsed)
+	merged, archived, problems, kept := s.settle(cache, cacheBefore, next, reparsed, stuck)
 	found := len(targets) + archived
 	listed := make(map[string]bool, len(targets)+archived)
 	for _, t := range targets {
@@ -191,15 +191,16 @@ func (s *Scanner) scan(ctx context.Context, progress func(Progress)) (Result, er
 	return result, nil
 }
 
-// settle adds the archive and the kept records to what a scan read, and saves the cache when it changed.
-func (s *Scanner) settle(cache map[string]cachedFile, cacheBefore os.FileInfo, next map[string]cachedFile, reparsed bool) (merged map[string]cachedFile, archived int, problems []string, kept map[string]cachedFile) {
+// settle adds the archive and the kept records to what a scan read, and saves the cache when it changed. stuck is
+// loadCacheReporting's.
+func (s *Scanner) settle(cache map[string]cachedFile, cacheBefore os.FileInfo, next map[string]cachedFile, reparsed, stuck bool) (merged map[string]cachedFile, archived int, problems []string, kept map[string]cachedFile) {
 	recordsMu.Lock()
 	defer recordsMu.Unlock()
 	addRemembered(cache, s.roots.Data, cacheBefore) // an Undo during this scan
 	merged, archived, problems = withArchive(next, s.roots.Data)
 	kept = s.onceEach(keptRecords(cache, next, merged))
 	// Every entry reused and none dropped: the cache on disk already says this, so it is not rewritten.
-	if reparsed || len(next)+len(kept) != len(cache) {
+	if !stuck && (reparsed || len(next)+len(kept) != len(cache)) {
 		saved := maps.Clone(next)
 		maps.Copy(saved, kept)
 		saveCache(saved, s.roots.Data)
@@ -363,6 +364,7 @@ func scanFile(ctx context.Context, t target, stamp, fallbackDay string, maxLine 
 	if readErr != nil {
 		return cachedFile{}, false, ctx.Err()
 	}
+	rec.settleAwaiting()
 	return cachedFile{V: ScanVersion, Stamp: stamp, CLI: t.cli, Session: SessionID(t.path), First: first, Rec: rec}, true, nil
 }
 

@@ -23,6 +23,9 @@ type fileRecord struct {
 	HookDays map[string]HookDays   `json:"hookDays"`
 	MCP      map[string][]string   `json:"mcp,omitempty"`
 	SkillAt  map[string][]string   `json:"skillAt,omitempty"`
+	// awaiting holds, while a rollout is read, the skills of calls that do not say the folder: the record of the finished
+	// command may (codexSkills).
+	awaiting map[string][]string
 }
 
 func newFileRecord() fileRecord {
