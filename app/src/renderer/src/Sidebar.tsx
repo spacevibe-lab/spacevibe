@@ -54,7 +54,7 @@ export function AppSidebar({ active, onSelect, scan, findings, now }: {
           <span className="grid size-7 place-items-center rounded-lg border bg-card text-foreground">
             <Terminal className="size-4" strokeWidth={1.75} aria-hidden />
           </span>
-          <span className="font-medium text-foreground">Winch</span>
+          <span className="font-medium text-foreground">SpaceVibe</span>
         </div>
       </SidebarHeader>
       <SidebarContent className="gap-4 pt-1 short:gap-2 short:pt-0 short:[&_[data-slot=sidebar-group-label]]:pb-0 short:[&_[data-slot=sidebar-menu-button]]:h-6.5">

@@ -136,11 +136,11 @@ func cleanCases(t *testing.T) {
 			break
 		}
 		c.norm.mask(res.Entry.ID, "$ENTRY_ID")
-		c.norm.mask(filepath.Base(res.Trash), "Winch Clean $DATE")
+		c.norm.mask(filepath.Base(res.Trash), "SpaceVibe Clean $DATE")
 		if res.Moved.Files == 0 || res.Cancelled || res.Entry.Count != 2 || len(res.Groups) != 3 || phases["reading"] == 0 || phases["moving"] == 0 {
 			t.Fatalf("move %+v, progress %v", res, phases)
 		}
-		if !strings.HasPrefix(res.Trash, filepath.Join(home, ".spacevibe", "test-trash")+"/Winch Clean ") {
+		if !strings.HasPrefix(res.Trash, filepath.Join(home, ".spacevibe", "test-trash")+"/SpaceVibe Clean ") {
 			t.Fatalf("trash %q is not the test stand-in", res.Trash)
 		}
 		var hist struct{ Entries []json.RawMessage }

@@ -20,9 +20,9 @@ import (
 // that stands on that place goes with it, because it would dangle.
 
 // msgNotAKnownCLI is the 400 for a CLI id the write methods cannot write for.
-const msgNotAKnownCLI = "That CLI is not one Winch can change."
+const msgNotAKnownCLI = "That CLI is not one SpaceVibe can change."
 
-// writableCLIs checks the CLI ids of a call: at least one, each a registry CLI Winch has folders for (Claude Code
+// writableCLIs checks the CLI ids of a call: at least one, each a registry CLI SpaceVibe has folders for (Claude Code
 // and Codex today), in the order given with repeats dropped.
 func writableCLIs(ids []string) ([]usage.CLI, error) {
 	if err := need(len(ids) > 0, "Pick at least one CLI."); err != nil {
@@ -170,7 +170,7 @@ func requireMemberRemovable(item inventory.Item) error {
 	if item.Scope == inventory.ScopeProject {
 		return requireRemovable(false, item.Scope)
 	}
-	return fail(label(item.CLI)+" also reads "+hashes.Bare(item.Name)+" from a plugin, so Winch cannot take it away. Remove the plugin instead.", coreerr.StatusForbidden)
+	return fail(label(item.CLI)+" also reads "+hashes.Bare(item.Name)+" from a plugin, so SpaceVibe cannot take it away. Remove the plugin instead.", coreerr.StatusForbidden)
 }
 
 // folderIn is the path from base to the folder that holds the item, "" for base itself. False when the item is not in base:
@@ -187,14 +187,14 @@ func directlyIn(item inventory.Item, base string) bool {
 }
 
 // behindLinkedFolder is true for a subagent Claude Code reads through a linked subfolder: its file is somewhere else, so
-// it is not Winch's to remove.
+// it is not SpaceVibe's to remove.
 func behindLinkedFolder(item inventory.Item, base string) bool {
 	rel, ok := folderIn(item, base)
 	return ok && rel != "" && !directlyIn(item, base)
 }
 
 func linkedFolderRefusal(item inventory.Item) error {
-	return fail(item.Path+" is reached through a linked folder, so Winch does not remove it. Nothing was changed.", coreerr.StatusForbidden)
+	return fail(item.Path+" is reached through a linked folder, so SpaceVibe does not remove it. Nothing was changed.", coreerr.StatusForbidden)
 }
 
 // memberBase checks that the member sits in a folder of its CLI: the CLI's own skills or agents folder, or for a Codex

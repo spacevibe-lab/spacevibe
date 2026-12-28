@@ -205,7 +205,7 @@ test('hides a credential in a rule and still changes that rule', async () => {
   expect(readFileSync(file)).toEqual(before)
 })
 
-test('says when a file changed outside Winch, and shows it as it is now', async () => {
+test('says when a file changed outside SpaceVibe, and shows it as it is now', async () => {
   await open()
   await row('Bash(git diff:*)').click()
   editPermissions(globalSettings(home), (p) => (p.allow = p.allow.filter((r) => r !== 'Bash(git diff:*)')))
@@ -291,7 +291,7 @@ test('never moves a new rule to another file than the one chosen', async () => {
   await expect(dialog.getByRole('button', { name: 'Add Rule' })).toBeEnabled()
   writeFileSync(own, '{ broken')
   await page.evaluate(() => window.dispatchEvent(new Event('focus')))
-  await expect(dialog).toContainText('Winch cannot write to that file now. Choose another one.')
+  await expect(dialog).toContainText('SpaceVibe cannot write to that file now. Choose another one.')
   await expect(dialog.getByRole('button', { name: 'Add Rule' })).toBeDisabled()
   await dialog.getByRole('textbox', { name: 'Rule' }).press('Enter')
   expect(readFileSync(globalSettings(home))).toEqual(before)

@@ -1,6 +1,6 @@
 ---
 name: ui-review
-description: Review a built Winch page by evidence before the owner looks at it — pictures of every state, measurements read from the running app, pairs beside the approved mock, a reviewer that did not build the page, and a check of every finding. Use after a page or a visible change is built, before asking for the owner's eye, or when the owner asks for a UI review of a page, in any language. Reports only; fixes wait for a pick. Not for a mock (mock-review) or for logic (build-review).
+description: Review a built SpaceVibe page by evidence before the owner looks at it — pictures of every state, measurements read from the running app, pairs beside the approved mock, a reviewer that did not build the page, and a check of every finding. Use after a page or a visible change is built, before asking for the owner's eye, or when the owner asks for a UI review of a page, in any language. Reports only; fixes wait for a pick. Not for a mock (mock-review) or for logic (build-review).
 argument-hint: "<page> [mock folder]"
 ---
 

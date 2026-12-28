@@ -7,7 +7,7 @@ export interface RegistryAgent {
   supports: { skill: boolean; agent: boolean; hook: boolean; rule: boolean; logs: boolean; limits: boolean }
 }
 
-// What the core found on this Mac of each agent Winch is built for. A folder with no program can be left over from an
+// What the core found on this Mac of each agent SpaceVibe is built for. A folder with no program can be left over from an
 // agent that was removed, so it is not said to be here.
 export interface FoundAgent {
   id: string
@@ -65,7 +65,7 @@ export interface InventoryHook {
   command: string // credentials masked, characters that do not show written as ⟨U+…⟩
   hides?: ('code' | 'chars')[] // something that may run was masked too; there are such characters
   off?: HookOff
-  place?: HookPlace // a Codex hook in the file Winch changes
+  place?: HookPlace // a Codex hook in the file SpaceVibe changes
   timeout?: number | null
   async: boolean
   owner: string // "user" or a plugin name
@@ -151,7 +151,7 @@ export type McpState =
   | 'skipped' // Claude Code does not load it: `McpCell.skipped` says why
   | 'missing'
   | 'unknown' // the agent's file could not be read
-  | 'notRead' // Winch does not read this agent's project servers
+  | 'notRead' // SpaceVibe does not read this agent's project servers
 
 export interface McpHidden {
   kind: 'env' | 'header'
@@ -360,7 +360,7 @@ export interface CleanScan {
   interrupted?: { path: string; files: number }[] // folders a move that was cut short left files in, for clean.putBack
 }
 
-// Files back in their place, sent on to the Trash because their place was taken again, and still in Winch's folder.
+// Files back in their place, sent on to the Trash because their place was taken again, and still in SpaceVibe's folder.
 export interface CleanPutBackResult {
   files: number
   trashed: number

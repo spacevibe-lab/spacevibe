@@ -34,7 +34,7 @@ export function RemoveRulesDialog({ rows, busy, short, onClose, onRemove }: {
   const masked = rows.filter((r) => r.masked).length
   const invalid = rows.filter((r) => !r.masked && !r.valid).length
   const after = [
-    masked > 0 && `After that, you need the hidden value to write ${some(masked)} again. Winch keeps a copy of the old ${files.length > 1 ? 'files' : 'file'}, with that value, for up to 30 days.`,
+    masked > 0 && `After that, you need the hidden value to write ${some(masked)} again. SpaceVibe keeps a copy of the old ${files.length > 1 ? 'files' : 'file'}, with that value, for up to 30 days.`,
     invalid > 0 && `After that, you can write ${some(invalid)} again only in the file itself.`,
     masked + invalid === 0 && `After that, you can write ${them} again with Add Rule.`,
   ].filter(Boolean).join(' ')
@@ -189,7 +189,7 @@ export function AddRuleDialog({ files, first, busy, short, onClose, onAdd }: {
                 ))}
               </DropdownMenuContent>
             </DropdownMenu>
-            <p className="text-xs text-destructive-text empty:hidden" role="status">{!file && 'Winch cannot write to that file now. Choose another one.'}</p>
+            <p className="text-xs text-destructive-text empty:hidden" role="status">{!file && 'SpaceVibe cannot write to that file now. Choose another one.'}</p>
           </div>
         </div>
         <AlertDialogFooter>

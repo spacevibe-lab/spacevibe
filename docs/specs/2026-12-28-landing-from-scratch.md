@@ -18,13 +18,14 @@ A developer who runs Claude Code or Codex understands in the first screen what W
 | LR2-4 | The page is served at `spacevibe.dev`, not at `winch.spacevibe.dev`. This replaces the domain in SV10 and SV16; the Go module path (D-7) stays. | "winch có thể tôi dùng domain là spacevibe.dev luôn", then "spacevibe.dev" when asked to choose between the two (2026-12-28) |
 | LR2-5 | The old Hub pages `/deck` and `/free-tier` are dropped, not moved to `kyant.dev`. This replaces the `kyant.dev` redirects and the order of SV16; the `/live` family stays. | "bỏ luôn", asked whether to move the two pages first or drop them (2026-12-28) |
 | LR2-6 | The page goes live at `spacevibe.dev` now, without waiting for a Winch release (WEB0b dropped). `spacevibe.dev` is the only address: `www` leads to it, and `winch.spacevibe.dev` is not used. | "Chuyển ngay" on the card that named the move, the lost pages and the dropped gate, then "không dùng winch nữa, tất cả dùng spacevibe.dev" (2026-12-28) |
+| LR2-7 | The page names the product SpaceVibe, not Winch (SV19), so the brand and the product are one name: the logo stands alone in the header, and the open-source card carries its mark. | "đổi thành spacevibe luôn" (2026-12-28) |
 
 Chosen by the agent, open to the owner's eye:
 
 - **What is taken from the reference and what is not.** Taken: the centred first screen with tabs over an app window, near-black ground, bold centred headlines, blue pill buttons, rounded grey cards, the order of the sections, the light and dark themes. Not taken: its words, logo, pictures and code. Every word, picture and line here is Winch's own.
 - **Left out because Winch has no such fact**: price, testimonials, user counts, badges, a download button, a film, site search. The pricing card became the open-source card; the table against macOS apps became a table against the agents' own files.
 - **Light, dark or system**, by three radio buttons that the stylesheet reads. No script sets it and nothing is stored, so a reload goes back to the system's choice. The app's pictures stay dark, because the app is dark only (PT4).
-- **spacevibe is the brand, Winch the product** (LR2-3): the logo is in the header, the footer, the favicon, the touch icon, the 404 page and `og.jpg`; the word Winch stands beside it, and the open-source card keeps the Winch mark. On a phone the header shows the mark alone, because the logo set allows the wordmark from 24 px up only.
+- **The logo** (LR2-3) is in the header, the footer, the favicon, the touch icon, the 404 page and `og.jpg`; in the header it stands alone, and the open-source card carries its mark (LR2-7). On a phone the header shows the mark alone, because the logo set allows the wordmark from 24 px up only.
 - **The system typeface**, as the reference has: San Francisco on a Mac. The app keeps Inter.
 - **Real pictures**: each one is the real app on a synthetic home, taken by [`scripts/site-shots.sh`](../../scripts/site-shots.sh).
 - **Plain CSS, no Tailwind.** One stylesheet for one page. Icons are Lucide, the ones of the app's sidebar.

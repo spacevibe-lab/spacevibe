@@ -39,7 +39,7 @@ type Reply = { ok: true; result: unknown } | { ok: false; failure: CoreFailure }
 function toFailure(error: unknown): CoreFailure {
   const f = error as Partial<CoreFailure>
   if (typeof f?.code === 'number' && typeof f.message === 'string') return { code: f.code, status: f.status, message: f.message }
-  return { code: -32603, message: 'Winch could not reach its core.' }
+  return { code: -32603, message: 'SpaceVibe could not reach its core.' }
 }
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
@@ -70,7 +70,7 @@ function loginItemReply(run: () => LoginItem): Reply {
   try {
     return { ok: true, result: run() }
   } catch {
-    return { ok: false, failure: { code: -32603, message: 'Winch could not ask macOS about its login items.' } }
+    return { ok: false, failure: { code: -32603, message: 'SpaceVibe could not ask macOS about its login items.' } }
   }
 }
 ipcMain.handle('login-item:read', (): Reply => loginItemReply(() => readLoginItem(app)))
@@ -97,7 +97,7 @@ function createWindow(): BrowserWindow {
     minHeight: 600,
     show: false,
     backgroundColor: '#0f0f0f',
-    title: 'Winch',
+    title: 'SpaceVibe',
     ...(isMac ? { titleBarStyle: 'hiddenInset' as const, trafficLightPosition: { x: 18, y: 18 } } : {}),
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),

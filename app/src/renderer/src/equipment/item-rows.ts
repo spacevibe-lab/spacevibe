@@ -9,7 +9,7 @@ export type SlotState =
   | 'via' // reads it only through another agent's folder
   | 'missing'
   | 'unknown' // some of the agent's files could not be read, so it may have the item
-  | 'notRead' // a project item: Winch does not read this agent's project folders
+  | 'notRead' // a project item: SpaceVibe does not read this agent's project folders
 
 // What a click on an agent's logo does. `remove` acts at once, and `why` says what to know first; `ask` opens the Remove
 // dialog with `agents` ticked, because more goes than the one logo says; `none` is not a control, and says why.
@@ -103,7 +103,7 @@ const SUBAGENT_FILE: Record<string, { ext: string; drops: string }> = {
 }
 
 // An agent is on this Mac when the core lists a folder of its own, or says it could not read the agent's folders; the
-// registry alone names every agent Winch knows.
+// registry alone names every agent SpaceVibe knows.
 export function agentsOnMac(loadout: LoadoutRows, registry: RegistryAgent[], kind: ItemKind): RegistryAgent[] {
   return registry.filter(
     (a) =>
@@ -431,7 +431,7 @@ export interface RemovalPlan {
   paths: string[] // every folder, file and link that goes, as each agent reads it
   places: number // how many that is on disk: a linked skills folder gives one place two paths
   lost: string[] // agents that lose every copy the core lists for them
-  unsure: string[] // those of `lost` that may still have a copy where Winch could not read
+  unsure: string[] // those of `lost` that may still have a copy where SpaceVibe could not read
   stillHave: string[] // agents that keep it, one that is turned off too: the core checks this list
   also: string[] // the other rows that lose a copy, because it stands on one that goes: by name, with the kind when it is another
   blocked: string | null // why the core would refuse
@@ -475,7 +475,7 @@ export function planRemoval(row: PlainRow, copies: Copies, agentIds: string[]): 
     const more = going.flatMap((m) => m.readers).filter((r) => !agents.has(r))
     if (more.length === 0) return plan(null)
     const off = more.find((r) => copies.off.has(r))
-    if (off) return plan(`${copies.off.get(off)}, which is turned off in Winch, reads it too`)
+    if (off) return plan(`${copies.off.get(off)}, which is turned off in SpaceVibe, reads it too`)
     const other = more.find((r) => !row.members.some((m) => m.readers.includes(r)))
     if (other) return plan(`another agent reads it as ${named(going.find((m) => m.readers.includes(other))!)}`)
     for (const r of more) agents.add(r)

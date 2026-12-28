@@ -37,7 +37,7 @@ export function changeRows(entries: JournalEntryRef[], now: Date): ChangeRow[] {
 // How the core quotes a word for the shell (core/internal/statusline/quote.go).
 export const shellQuote = (text: string): string => `'${text.replaceAll("'", "'\\''")}'`
 
-// The install keeps the helper in Winch's own folder. The person runs this; Winch only copies it (RD24, S-R4).
+// The install keeps the helper in SpaceVibe's own folder. The person runs this; SpaceVibe only copies it (RD24, S-R4).
 export const removeCommand = (dataDir: string): string => `${shellQuote(`${dataDir}/bin/winch`)} statusline uninstall`
 
 // Seconds since 1970, the one place the core does not send ISO text.

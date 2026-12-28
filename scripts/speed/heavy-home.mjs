@@ -1,6 +1,6 @@
 // Writes a LARGE synthetic home for the speed check: the fixture home, plus the lists and logs of a heavy user, so that
 // slow code costs enough time to measure. Names and text are made up here; nothing is read from a real machine (S-R2).
-// The same `now` always writes the same bytes, so two versions of Winch are measured on the same work.
+// The same `now` always writes the same bytes, so two versions of SpaceVibe are measured on the same work.
 import { chmodSync, closeSync, mkdirSync, openSync, readFileSync, utimesSync, writeFileSync, writeSync } from 'node:fs'
 import { createHash } from 'node:crypto'
 import { dirname, join } from 'node:path'

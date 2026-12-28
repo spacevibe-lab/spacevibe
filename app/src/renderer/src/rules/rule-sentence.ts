@@ -52,7 +52,7 @@ const SAY: Record<Verdict, (verb: Verb) => [string, string]> = {
   deny: ([, , ing]) => [`Stops Claude Code from ${ing} `, ''],
 }
 
-// null for a rule whose effect Winch does not know: then the panel shows the rule alone, as before.
+// null for a rule whose effect SpaceVibe does not know: then the panel shows the rule alone, as before.
 export function ruleSentence(row: Pick<RuleRow, 'rule' | 'wide' | 'verdict' | 'valid' | 'masked'>): Words | null {
   const found = row.valid && !row.masked ? deed(row) : null
   if (!found) return null

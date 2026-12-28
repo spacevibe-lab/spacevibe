@@ -28,7 +28,7 @@ export function useLimits(off: string): Limits {
       setRead({ entries: limitsWithout(limits, off), registry: clis.filter((a) => !off.includes(a.id)) })
       setError(null)
     } catch (failure) {
-      if (turn === latest.current) setError((failure as Partial<CoreFailure>)?.message ?? 'Winch could not reach its core.')
+      if (turn === latest.current) setError((failure as Partial<CoreFailure>)?.message ?? 'SpaceVibe could not reach its core.')
     }
   }, [])
 

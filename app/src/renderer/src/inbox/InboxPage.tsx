@@ -96,7 +96,7 @@ export function InboxPage({ inbox, loadout, now, home, onOpen }: { inbox: Inbox;
     : view === 'kept' && inbox.keptIds.length > 0 ? (reading.length > 0 || anyUnknown ? 'Nothing you kept was found so far.' : 'Nothing you kept is on the list now.')
     : view === 'kept' ? 'Nothing is kept. Keep takes a finding off the open list without changing anything else.'
     : reading.length > 0 ? 'Nothing found so far.'
-    : anyUnknown ? 'Nothing found in what Winch could read.'
+    : anyUnknown ? 'Nothing found in what SpaceVibe could read.'
     : 'Nothing needs you.'
 
   return (

@@ -21,11 +21,11 @@ export function slotTitle(slot: TileSlot): string {
     case 'unknown':
       return `${slot.agent.name}: not known, some of its files could not be read`
     case 'notRead':
-      return `${slot.agent.name}: Winch does not read its project folders`
+      return `${slot.agent.name}: SpaceVibe does not read its project folders`
   }
 }
 
-// One agent's logo: bright on a filled square when it has the item, dim when not (LB9), "?" when Winch cannot say, and a
+// One agent's logo: bright on a filled square when it has the item, dim when not (LB9), "?" when SpaceVibe cannot say, and a
 // short line where it does not look.
 export function AgentTile({ slot, className }: { slot: TileSlot; className?: string }) {
   const has = holds(slot)

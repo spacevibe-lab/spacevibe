@@ -363,7 +363,7 @@ test('does not move the rows under the pointer when the person adds a skill', as
   await expect.poll(names).not.toEqual(before)
 })
 
-// A skill made outside Winch, which reads the folders again when its window comes to the front.
+// A skill made outside SpaceVibe, which reads the folders again when its window comes to the front.
 async function addOutside(name: string) {
   const dir = join(home.dir, '.claude', 'skills', name)
   mkdirSync(dir)

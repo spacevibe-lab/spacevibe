@@ -70,7 +70,7 @@ func TestScriptPaths(t *testing.T) {
 		{"echo '; sh /x.sh'", none, true},
 		{"for f in /a.sh /b.sh; do cat $f; done", none, true},
 
-		// It runs something Winch cannot place.
+		// It runs something SpaceVibe cannot place.
 		{"node ~/.claude/x.mjs --out /tmp/x.js", none, true},
 		{"sh \"$HOME/x.sh\"", none, true},
 		{"\"${CLAUDE_PLUGIN_ROOT}\"/x.sh /gone.sh", none, true},

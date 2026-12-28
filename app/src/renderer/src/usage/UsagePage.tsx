@@ -76,7 +76,7 @@ export function UsagePage({ scan, registry, off, now, home }: { scan: TokenScan;
     unpriced.length > 0 && `No price is known for ${unpriced.join(', ')}, so the cost leaves out ${amount(total.unpricedTokens)} tokens.`,
     ...result.problems,
     scan.unreadable > 0 && `${scan.unreadable} session ${scan.unreadable === 1 ? 'log' : 'logs'} could not be read, so new use in ${scan.unreadable === 1 ? 'it' : 'them'} is missing.${off.length > 0 ? ' That can be a log of an agent that is turned off.' : ''}`,
-    result.datedByStart > 0 && `${result.datedByStart} ${result.datedByStart === 1 ? 'log that was' : 'logs that were'} moved to the Trash before Winch kept this history ${result.datedByStart === 1 ? 'is' : 'are'} counted on the day ${result.datedByStart === 1 ? 'it' : 'they'} began.`,
+    result.datedByStart > 0 && `${result.datedByStart} ${result.datedByStart === 1 ? 'log that was' : 'logs that were'} moved to the Trash before SpaceVibe kept this history ${result.datedByStart === 1 ? 'is' : 'are'} counted on the day ${result.datedByStart === 1 ? 'it' : 'they'} began.`,
     result.undatedTokens > 0 && `${amount(result.undatedTokens)} tokens are left out, because their records name no time.`,
   ].filter((n) => n !== false)
 
@@ -95,7 +95,7 @@ export function UsagePage({ scan, registry, off, now, home }: { scan: TokenScan;
         {error ? (
           <Note title="Usage could not be read" text={error} action={{ label: 'Try Again', run: () => void tryAgain() }} />
         ) : (
-          <Note title="No usage yet" text={notes.length > 0 ? 'Winch has no use it can show yet.' : 'Winch found no session logs with token counts. Use an agent, and its cost and tokens appear here.'} />
+          <Note title="No usage yet" text={notes.length > 0 ? 'SpaceVibe has no use it can show yet.' : 'SpaceVibe found no session logs with token counts. Use an agent, and its cost and tokens appear here.'} />
         )}
         {about}
       </Frame>

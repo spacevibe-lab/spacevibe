@@ -10,7 +10,7 @@ import type { PageKey } from '../pages'
 import { useRules } from '../rules/use-rules'
 import { howCounts } from './how-counts'
 
-// `count` is left out where it is not known. Without `onOpen` Winch has no page for it.
+// `count` is left out where it is not known. Without `onOpen` SpaceVibe has no page for it.
 function Tile({ icon: Icon, name, count, text, onOpen }: { icon: LucideIcon; name: string; count?: number | null; text: string; onOpen?: () => void }) {
   const Box = onOpen ? 'button' : 'div'
   return (
@@ -42,12 +42,12 @@ function Step({ n, title, who, last = false, children }: { n: number; title: str
   )
 }
 
-// How Agents Work (GD1): the way of one task through an agent, and which page of Winch acts on which step.
+// How Agents Work (GD1): the way of one task through an agent, and which page of SpaceVibe acts on which step.
 export function HowPage({ loadout, findings, home, onOpen }: { loadout: Loadout; findings: number; home: string | null; onOpen: (page: PageKey) => void }) {
   const mcp = useMcp(loadout)
   const rules = useRules(loadout)
   const claudeOff = loadout.off.some((a) => a.id === 'claude')
-  // With every agent off the lists are empty because Winch does not show them, which is not a 0.
+  // With every agent off the lists are empty because SpaceVibe does not show them, which is not a 0.
   const allOff = loadout.registry.length === 0 && loadout.off.length > 0
   const counts = useMemo(
     () => (allOff ? howCounts(null, [], null, null, home) : howCounts(loadout.rows, loadout.registry, mcp.data, claudeOff ? null : rules.snapshots, home)),
@@ -73,7 +73,7 @@ export function HowPage({ loadout, findings, home, onOpen }: { loadout: Loadout;
           )}
           <ol className="flex flex-col gap-3">
             <Step n={1} title="You send a task" who="The agent loads what applies">
-              <Tile icon={FileText} name="CLAUDE.md, AGENTS.md" text="Your standing instructions. Winch does not show them." />
+              <Tile icon={FileText} name="CLAUDE.md, AGENTS.md" text="Your standing instructions. SpaceVibe does not show them." />
               <Tile icon={Webhook} name="Hooks at the start" count={counts.hooks.start} text="When a session starts or you send a prompt" onOpen={hooks} />
             </Step>
             <Step n={2} title="The model picks a step" who="It decides what to use">
@@ -98,7 +98,7 @@ export function HowPage({ loadout, findings, home, onOpen }: { loadout: Loadout;
             </Step>
           </ol>
           <section className="flex flex-col gap-3" aria-labelledby="how-more">
-            <h2 id="how-more" className={GROUP_TITLE}>Also in Winch</h2>
+            <h2 id="how-more" className={GROUP_TITLE}>Also in SpaceVibe</h2>
             <div className="flex flex-wrap gap-3">
               <Tile icon={Inbox} name="Inbox" count={findings || null} text="What needs a look" onOpen={() => onOpen('inbox')} />
               <Tile icon={Gauge} name="Limits" text="How much you have left" onOpen={() => onOpen('limits')} />

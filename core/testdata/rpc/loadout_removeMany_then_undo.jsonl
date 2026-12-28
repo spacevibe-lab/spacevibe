@@ -7,7 +7,7 @@
 {"dir":"send","json":{"id":2,"jsonrpc":"2.0","method":"loadout.removeMany","params":{"ids":["claude:skill:local:tdd","claude:skill:neon:neon-postgres"]}}}
 {"dir":"recv","json":{"error":{"code":-32000,"data":{"message":"This one belongs to a plugin. Remove the plugin instead.","status":403},"message":"This one belongs to a plugin. Remove the plugin instead."},"id":2,"jsonrpc":"2.0"}}
 {"dir":"send","json":{"id":3,"jsonrpc":"2.0","method":"loadout.removeMany","params":{"ids":["claude:skill:local:tdd","$HOOK_ID_8"]}}}
-{"dir":"recv","json":{"error":{"code":-32000,"data":{"message":"This one belongs to a project folder, so Winch only shows it. Change it in the project.","status":403},"message":"This one belongs to a project folder, so Winch only shows it. Change it in the project."},"id":3,"jsonrpc":"2.0"}}
+{"dir":"recv","json":{"error":{"code":-32000,"data":{"message":"This one belongs to a project folder, so SpaceVibe only shows it. Change it in the project.","status":403},"message":"This one belongs to a project folder, so SpaceVibe only shows it. Change it in the project."},"id":3,"jsonrpc":"2.0"}}
 {"dir":"send","json":{"id":4,"jsonrpc":"2.0","method":"loadout.removeMany","params":{"ids":["claude:skill:local:tdd","claude:agent:local:no-such.md"]}}}
 {"dir":"recv","json":{"error":{"code":-32000,"data":{"message":"This item no longer exists. Refresh the list.","status":404},"message":"This item no longer exists. Refresh the list."},"id":4,"jsonrpc":"2.0"}}
 {"dir":"send","json":{"id":5,"jsonrpc":"2.0","method":"loadout.removeMany","params":{"ids":"claude:skill:local:tdd"}}}

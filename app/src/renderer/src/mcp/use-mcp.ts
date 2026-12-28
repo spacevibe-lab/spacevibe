@@ -23,7 +23,7 @@ export function useMcp({ rows, busy, off }: Loadout) {
       read.current = true
     } catch (error) {
       if (turn !== latest.current) return
-      const message = (error as Partial<CoreFailure>)?.message ?? 'Winch could not reach its core.'
+      const message = (error as Partial<CoreFailure>)?.message ?? 'SpaceVibe could not reach its core.'
       setState((s) => ({ data: s.data, error: message }))
     }
     if (!writing.current) setBehind(false) // a read that ends while a write runs is not the one after it

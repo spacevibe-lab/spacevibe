@@ -310,7 +310,7 @@ func TestMCPUndoOfACopyKeepsTheLastOne(t *testing.T) {
 		want         string // "" when the Undo goes through
 	}{
 		{"both have it", "linear", usage.Codex, func(mcpHome) {}, ""},
-		{"removed in Winch", "linear", usage.Codex, func(h mcpHome) {
+		{"removed in SpaceVibe", "linear", usage.Codex, func(h mcpHome) {
 			must(h.s.MCPRemove(ctx, MCPRemoveParams{ID: h.id(mcp.User, "linear"), Agents: []usage.CLI{usage.Claude}}))
 		}, "Only Codex has linear now, "},
 		{"taken out by hand", "linear", usage.Codex, noLinear, "Only Codex has linear now, "},
@@ -323,11 +323,11 @@ func TestMCPUndoOfACopyKeepsTheLastOne(t *testing.T) {
 			noExa(h)
 			h.write(claudeState, strings.Replace(h.read(claudeState), `"numStartups": 3`, `"numStartups": 4`, 1))
 		}, "Only Claude Code has exa now, "},
-		{"the other file cannot be read", "linear", usage.Codex, func(h mcpHome) { h.write(claudeState, "{") }, "Winch could not read whether Claude Code still has linear, "},
+		{"the other file cannot be read", "linear", usage.Codex, func(h mcpHome) { h.write(claudeState, "{") }, "SpaceVibe could not read whether Claude Code still has linear, "},
 		{"the copy's own file is too large to read", "exa", usage.Claude, func(h mcpHome) {
 			noExa(h)
 			h.write(claudeState, h.read(claudeState)+strings.Repeat(" ", 16<<20))
-		}, "Winch could not read whether Claude Code still has exa, "},
+		}, "SpaceVibe could not read whether Claude Code still has exa, "},
 		{"the copy is gone already", "linear", usage.Codex, func(h mcpHome) {
 			noLinear(h)
 			h.write(codexFile, "model = \"gpt\"\n")

@@ -33,7 +33,7 @@ export function useStorage(writing: boolean): StorageState {
       if (turn !== latest.current) return
       setScan(next)
     } catch (failure) {
-      if (turn === latest.current) setError((failure as Partial<CoreFailure>)?.message ?? 'Winch could not reach its core.')
+      if (turn === latest.current) setError((failure as Partial<CoreFailure>)?.message ?? 'SpaceVibe could not reach its core.')
     } finally {
       if (turn === latest.current) setScanning(false)
     }

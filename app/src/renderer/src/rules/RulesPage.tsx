@@ -150,7 +150,7 @@ export function RulesPage({ start = null, loadout, home, onOpen }: { start?: Sel
     })
   }
 
-  // A file Winch could not read may hold what is behind a 0.
+  // A file SpaceVibe could not read may hold what is behind a 0.
   const known = (kind: 'all' | 'open' | 'noEffect' | Verdict) => (counts.unknown && counts[kind] === 0 ? null : counts[kind])
   const metrics: Metric[] = [
     { key: 'all', label: 'All rules', value: known('all'), hint: fileKey ? `of ${totals.all}` : `in ${counts.files} ${counts.files === 1 ? 'file' : 'files'}` },
@@ -165,7 +165,7 @@ export function RulesPage({ start = null, loadout, home, onOpen }: { start?: Sel
   const problems = [...new Set(files.flatMap((f) => f.problems))]
   const codex = isOff('codex') ? undefined : rules.snapshots?.[0]?.codex
   const codexCard = codex && <CodexCard codex={codex} path={`${roots?.codex ?? `${home ?? '~'}/.codex`}/config.toml`} short={shortText} />
-  // A rule cannot go into a file Winch could not read: the core would refuse it.
+  // A rule cannot go into a file SpaceVibe could not read: the core would refuse it.
   const targets = files.filter((f) => f.known)
 
   return (
@@ -191,7 +191,7 @@ export function RulesPage({ start = null, loadout, home, onOpen }: { start?: Sel
                   {totals.all === 0 ? (
                     <Note
                       title={totals.unknown ? 'No rules found' : 'No rules yet'}
-                      text="A rule makes Claude Code allow, ask about or deny something, such as a command, a folder or a website. Write one with Add Rule, or set a file's Capabilities in the list. Winch looked in the global settings file and in each project's shared and local one."
+                      text="A rule makes Claude Code allow, ask about or deny something, such as a command, a folder or a website. Write one with Add Rule, or set a file's Capabilities in the list. SpaceVibe looked in the global settings file and in each project's shared and local one."
                     />
                   ) : (
                     <div className="flex flex-col gap-1">
@@ -208,7 +208,7 @@ export function RulesPage({ start = null, loadout, home, onOpen }: { start?: Sel
                   </div>
                 </div>
                 <Notices loadout={{ ...loadout, loadError: rules.error ?? loadout.loadError, scanError: null, reload: async () => void (await Promise.all([loadout.reload(), rules.reload()])) }} problems={problems} home={home} />
-                {problems.length > 0 && <p className="-mt-3 text-xs text-muted-foreground">Winch changes nothing in {problems.length === 1 ? 'that file' : 'those files'}. Fix {problems.length === 1 ? 'it' : 'them'} and come back to this window: Winch reads the files again.</p>}
+                {problems.length > 0 && <p className="-mt-3 text-xs text-muted-foreground">SpaceVibe changes nothing in {problems.length === 1 ? 'that file' : 'those files'}. Fix {problems.length === 1 ? 'it' : 'them'} and come back to this window: SpaceVibe reads the files again.</p>}
                 {totals.all > 0 && (
                   <>
                     <MetricTabs metrics={metrics} selected={filter.kind} onSelect={(key) => setFilter({ kind: key as typeof filter.kind })} />

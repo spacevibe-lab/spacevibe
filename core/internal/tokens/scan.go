@@ -203,7 +203,7 @@ func readChanged(ctx context.Context, sources []source, known ledgerFile, at flo
 	return ctx.Err()
 }
 
-// publish adds what was read to the ledger as it is now: another Winch may have written it since the scan began.
+// publish adds what was read to the ledger as it is now: another SpaceVibe may have written it since the scan began.
 func (s *Service) publish(ctx context.Context, read map[string]entry, at float64) error {
 	return fsx.WithWriteLockContext(ctx, s.roots.Data, func() error {
 		doc, found, err := loadLedger(s.roots.Data)

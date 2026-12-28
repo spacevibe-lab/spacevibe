@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Runs Winch against a SYNTHETIC home, never the real ~/.claude and ~/.codex.
+# Runs SpaceVibe against a SYNTHETIC home, never the real ~/.claude and ~/.codex.
 #
 #   scripts/dev-fixture.sh                    build the core, then open the app (electron-vite dev) on a fresh synthetic home
 #   scripts/dev-fixture.sh --shots <dir>      build, then write headless screenshots (no window) into <dir>, one per page
@@ -46,7 +46,7 @@ esac
 
 echo "==> synthetic home ${FIX}"
 node scripts/fixture-home.mjs "${FIX}" >/dev/null
-# Empty programs, so the Agents page finds both agents. Winch only looks whether they are there.
+# Empty programs, so the Agents page finds both agents. SpaceVibe only looks whether they are there.
 mkdir -p "${FIX}/.local/bin"
 install -m 755 /dev/null "${FIX}/.local/bin/claude"
 install -m 755 /dev/null "${FIX}/.local/bin/codex"
@@ -67,6 +67,6 @@ case "${MODE}" in
     case "${SHOT_DIR}" in /*) ;; *) SHOT_DIR="${PWD}/${SHOT_DIR}" ;; esac
     (cd app && npm run --silent build && WINCH_SHOT_DIR="${SHOT_DIR}" WINCH_FIXTURE_HOME="${FIX}" npx playwright test -c playwright.shots.config.ts) ;;
   run)
-    echo "==> starting Winch (the home is deleted when it quits)"
+    echo "==> starting SpaceVibe (the home is deleted when it quits)"
     (cd app && npm run dev) ;;
 esac
