@@ -6,6 +6,7 @@ import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync }
 import { join } from 'node:path'
 import { makeFixtureHome, type FixtureHome } from '../fixture'
 import { launchApp } from '../launch'
+import { spreadToasts } from '../toasts'
 
 let home: FixtureHome
 let app: ElectronApplication
@@ -189,15 +190,15 @@ test('says before "off" that a new copy is the other version, and a refused Undo
   await expect(off).toBeVisible()
   expect(readFileSync(files[0], 'utf8')).not.toBe(before[0])
 
-  await toast('Added subagent security-reviewer').hover() // the older toast is under it until the pointer is there
+  await spreadToasts(toast('Added subagent security-reviewer')) // the older toast is under it until the pointer is there
   await toast('Removed subagent security-reviewer').getByRole('button', { name: 'Undo' }).click()
   const refused = toast('Not undone: Removed subagent security-reviewer from Claude Code')
   await expect(refused).toContainText('If a later change put it there, undo that one first.')
   await shot('undo-refused')
-  await refused.hover()
+  await spreadToasts(refused)
   await toast('Added subagent security-reviewer').getByRole('button', { name: 'Undo' }).click()
   await expect(row('security-reviewer').getByRole('button', { name: 'Add security-reviewer to Claude Code' })).toBeVisible()
-  await toast('Undone: Added subagent security-reviewer').hover()
+  await spreadToasts(toast('Undone: Added subagent security-reviewer'))
   await refused.getByRole('button', { name: 'Undo' }).click()
   await expect(off).toBeVisible()
   expect(files.map((f) => readFileSync(f, 'utf8'))).toEqual(before)

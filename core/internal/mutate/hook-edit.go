@@ -59,6 +59,9 @@ func sameGroup(group ojson.Value, matcher *string) bool {
 	return ok && matcher != nil && *matcher == own
 }
 
+// isMatchAll reports whether the matcher is missing, null or empty: the CLI runs such a group for everything.
+func isMatchAll(matcher *string) bool { return matcher == nil || *matcher == "" }
+
 // commandOf is the command string of a hook object, and whether it has one.
 func commandOf(hook ojson.Value) (string, bool) {
 	c, ok := hook.Member("command")
@@ -140,7 +143,24 @@ func hookAdding(doc *ojson.Document, file, event string, matcher *string, hook o
 // hookRemoving removes the first hook with this command from the first group with this matcher that has it. An empty
 // group goes with it, and so does an event left with no group. It returns the hook that was removed, and false when
 // none matched.
+//
+// No matcher and an empty one mean the same to the CLI, and another program may have written the one as the other since.
+// So when no group has the matcher as given, the other spelling is looked for too: a hook that still runs must never
+// count as gone.
 func hookRemoving(doc *ojson.Document, file, event string, matcher *string, command string) (*ojson.Document, ojson.Value, bool, error) {
+	next, removed, ok, err := hookRemovingExact(doc, file, event, matcher, command)
+	if ok || err != nil || !isMatchAll(matcher) {
+		return next, removed, ok, err
+	}
+	var other *string
+	if matcher == nil {
+		empty := ""
+		other = &empty
+	}
+	return hookRemovingExact(doc, file, event, other, command)
+}
+
+func hookRemovingExact(doc *ojson.Document, file, event string, matcher *string, command string) (*ojson.Document, ojson.Value, bool, error) {
 	groups := groupsOf(doc, event)
 	for groupIndex, group := range groups {
 		if !sameGroup(group, matcher) {
