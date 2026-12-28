@@ -30,21 +30,35 @@ const phone = (height: number, width = 440): Cut => async (page) => {
 /** The detail panel, from its top. */
 const panel = (height: number): Cut => async (page) => ({ ...(await box(page, '[role="complementary"], aside')), height })
 
-const SHOTS: { page: string; state: string; size: [number, number]; then?: (page: Page) => Promise<void>; cuts: Record<string, Cut> }[] = [
-  { page: 'inbox', state: 'inbox', size: [1280, 860], cuts: { inbox: whole, 'inbox-phone': phone(620) } },
-  { page: 'hooks', state: 'panel', size: [1280, 860], cuts: { hooks: content(808), 'hooks-phone': panel(470) } },
-  { page: 'rules', state: 'file', size: [1280, 860], cuts: { rules: panel(640) } },
-  { page: 'skills', state: 'panel', size: [1280, 860], cuts: { skills: content(640), 'skills-phone': panel(330) } },
-  { page: 'skills', state: 'never-ran', size: [1100, 860], cuts: { never: content(640) } },
-  {
-    page: 'skills',
-    state: 'never-ran',
-    size: [1280, 860],
-    then: (page) => page.locator('[role="option"][data-name="webapp-testing"]').click({ position: { x: 40, y: 20 } }),
-    cuts: { 'never-phone': panel(330) },
-  },
-  { page: 'usage', state: 'list-small', size: [960, 860], cuts: { usage: content(590), 'usage-phone': phone(560) } },
-  { page: 'limits', state: 'list', size: [1100, 860], cuts: { limits: content(808), 'limits-phone': phone(460) } },
+/** The states of a page the site shows: the whole window of the first screen, and the page alone beside its text. */
+const TOUR: { page: string; state: string }[] = [
+  { page: 'inbox', state: 'inbox' },
+  { page: 'skills', state: 'panel' },
+  { page: 'hooks', state: 'panel' },
+  { page: 'mcp', state: 'panel' },
+  { page: 'rules', state: 'file' },
+  { page: 'limits', state: 'list' },
+  { page: 'usage', state: 'list' },
+  { page: 'activity', state: 'session' },
+  { page: 'storage', state: 'picked' },
+]
+const ROWS: { page: string; state: string }[] = [
+  { page: 'hooks', state: 'list' },
+  { page: 'rules', state: 'list' },
+  { page: 'mcp', state: 'list' },
+  { page: 'skills', state: 'never-ran' },
+  { page: 'limits', state: 'list' },
+  { page: 'usage', state: 'list' },
+  { page: 'activity', state: 'failures' },
+  { page: 'storage', state: 'picked' },
+]
+
+type Shot = { page: string; state: string; size: [number, number]; cuts: Record<string, Cut> }
+const SHOTS: Shot[] = [
+  ...TOUR.map(({ page, state }): Shot => ({ page, state, size: [1280, 800], cuts: { [`window-${page}`]: whole } })),
+  ...ROWS.map(({ page, state }): Shot => ({ page, state, size: [960, 800], cuts: { [`row-${page}`]: content(480), [`phone-${page}`]: phone(400) } })),
+  { page: 'inbox', state: 'inbox', size: [960, 800], cuts: { 'phone-inbox': phone(400) } },
+  { page: 'skills', state: 'panel', size: [1280, 800], cuts: { add: panel(330) } },
 ]
 
 for (const shot of SHOTS) {
@@ -66,7 +80,6 @@ for (const shot of SHOTS) {
       await page.locator('[data-slot="sidebar-menu-button"]').filter({ has: page.getByText(target.label, { exact: true }) }).click()
       await target.ready(page)
       await state.go?.(page)
-      await shot.then?.(page)
       await page.mouse.move(0, 0)
       await page.waitForTimeout(500)
       for (const [name, cut] of Object.entries(shot.cuts)) {

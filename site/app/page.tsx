@@ -1,165 +1,279 @@
-import { BUILD_URL, GITHUB_URL, LICENSE_URL, NAV, PLATE, QUESTIONS, RELEASES_URL, SOURCES } from "@/components/content";
-import { Rig } from "@/components/rig";
+import { ArrowRight, Check, CircleSlash, Code, FolderOpen, Laptop, Plus, Undo2, UserX } from "lucide-react";
+
+import {
+  AGENTS, BUILD_URL, COMPARE, GITHUB_URL, ISSUES_URL, LICENSE_URL, NAV, PAGES, QUESTIONS, RELEASES_URL, ROWS, SIZES, SOURCES,
+} from "@/components/content";
+import { PageIcon } from "@/components/icon";
 import { Shot } from "@/components/shot";
+import { Theme } from "@/components/theme";
+import { Tour } from "@/components/tour";
 import { WinchMark } from "@/components/winch-mark";
+
+const icon = { size: 17, strokeWidth: 1.75, "aria-hidden": true } as const;
+
+function WorksWith() {
+  return (
+    <ul className="chips">
+      {AGENTS.map((agent) => (
+        <li key={agent.name}>
+          {/* eslint-disable-next-line @next/next/no-img-element -- a small static mark */}
+          <span className="agent-mark"><img src={agent.mark} width={14} height={14} alt="" /></span>
+          {agent.name}
+        </li>
+      ))}
+    </ul>
+  );
+}
 
 export default function LandingPage() {
   return (
     <>
       <header className="bar">
-        <a className="brand" href="#main" translate="no"><WinchMark />Winch</a>
-        <nav aria-label="On this page">
-          {NAV.map((link) => <a key={link.href} href={link.href}>{link.label}</a>)}
-        </nav>
-        <a className="bar-github" href={GITHUB_URL}>GitHub</a>
+        <div className="wrap">
+          <a className="brand" href="#main" translate="no"><WinchMark />Winch</a>
+          <nav aria-label="On this page">
+            {NAV.map((link) => <a key={link.href} href={link.href}>{link.label}</a>)}
+          </nav>
+          <div className="bar-end">
+            <Theme />
+            <a className="bar-link" href={BUILD_URL}>Build</a>
+            <a className="button small" href={GITHUB_URL}>GitHub</a>
+          </div>
+        </div>
       </header>
 
       <main id="main">
-        <div className="hero">
-          <div className="hero-words">
-            <h1>Winch pulls your agents’ setup into view.</h1>
-            <div className="hero-lead">
-              <p>
-                Skills, subagents, hooks, MCP servers and permission rules for Claude Code and Codex, in one Mac app. See
-                what runs, what never ran and what is allowed. Change it there, with Undo.
-              </p>
-              <p className="actions">
-                <a className="button" href={GITHUB_URL}>View on GitHub</a>
-                <a className="link" href={BUILD_URL}>Build from source</a>
-              </p>
-              <p className="note">Pre-release: there is no download yet. For macOS 13 or later on Apple silicon.</p>
-            </div>
-          </div>
-          <Rig />
+        <div className="hero wrap">
+          <a className="pill" href={BUILD_URL}><b>Pre-release</b>Build it from source today<ArrowRight size={14} aria-hidden="true" /></a>
+          <h1>Your agents’ setup, in one app</h1>
+          <p className="lead">
+            Skills, subagents, hooks, MCP servers and permission rules for Claude Code and Codex. See what runs, what never
+            ran and what is allowed, and change it with Undo.
+          </p>
+          <p className="actions">
+            <a className="button" href={GITHUB_URL}>View on GitHub</a>
+            <a className="button quiet" href={BUILD_URL}>Build from source</a>
+          </p>
+          <p className="note">Free and open source · macOS 13 or later, Apple silicon · there is no download yet</p>
+          <div className="works"><span>Works with</span><WorksWith /></div>
+          <Tour />
         </div>
 
-        <section className="sources" aria-labelledby="sources-title">
-          <div className="sources-words">
-            <h2 id="sources-title">Your agents’ setup is spread across your home folder</h2>
-            <p>
-              Each agent keeps its own files, in its own format, and your projects and plugins add more. Winch reads them
-              where they are and shows them in one place.
-            </p>
-          </div>
-          {SOURCES.map((source) => (
-            <div className="source" key={source.agent}>
-              <h3>
-                {/* eslint-disable-next-line @next/next/no-img-element -- a small static mark */}
-                <span className="agent-mark"><img src={source.mark} width={18} height={18} alt="" /></span>
-                {source.agent}
-              </h3>
-              <dl>
-                {source.places.map(([path, holds]) => (
-                  <div key={path}><dt>{path}</dt><dd>{holds}</dd></div>
-                ))}
-              </dl>
+        <section className="wrap" aria-labelledby="add-title">
+          <h2 id="add-title">Give Codex the skill you only gave Claude Code</h2>
+          <p className="lead">Winch puts both agents side by side, so what one of them lacks is at the top of the list.</p>
+          <div className="card feature">
+            {/* eslint-disable-next-line @next/next/no-img-element -- the export serves the file as it is */}
+            <img className="panel" src="/app/add.webp" width={SIZES.add[0]} height={SIZES.add[1]} loading="lazy" alt="The panel of the skill diagnosing-bugs: 23 sessions in Claude Code, missing in Codex, with an Add button." />
+            <div>
+              <h3>Added in one click</h3>
+              <ol>
+                <li>Open Skills. What Codex lacks is listed first.</li>
+                <li>Pick a skill to see where it is and how often it ran.</li>
+                <li>Press Add. Winch writes it where Codex looks for it.</li>
+              </ol>
+              <h4>Works with</h4>
+              <WorksWith />
             </div>
+          </div>
+          <div className="cards three">
+            <div className="card">
+              <span className="tile"><PageIcon page="skills" /></span>
+              <h3>Skills</h3>
+              <p>The whole folder goes over, with the scripts and files the skill brings along.</p>
+            </div>
+            <div className="card">
+              <span className="tile"><PageIcon page="subagents" /></span>
+              <h3>Subagents</h3>
+              <p>Rewritten in the format the other agent reads, from Claude Code to Codex or back.</p>
+            </div>
+            <div className="card">
+              <span className="tile"><PageIcon page="mcp" /></span>
+              <h3>MCP servers</h3>
+              <p>Address, command and hidden values are carried over. The values are never shown.</p>
+            </div>
+          </div>
+        </section>
+
+        <section className="wrap" id="inside" aria-labelledby="inside-title">
+          <div className="center">
+            <h2 id="inside-title">See what each page tells you</h2>
+            <p className="lead">These are pictures of the real app, on made-up data.</p>
+          </div>
+          {ROWS.map((row) => (
+            <article className="row" key={row.key}>
+              <div className="row-words">
+                <p className="row-name"><span className="tile"><PageIcon page={row.key} /></span><b>{PAGES.find((page) => page.key === row.key)?.name}</b><span>· {row.job}</span></p>
+                <h3>{row.title}</h3>
+                <p>{row.text}</p>
+              </div>
+              <div className="frame"><Shot kind="row" page={row.key} alt={row.alt} /></div>
+            </article>
           ))}
         </section>
 
-        <section className="control" id="control" aria-labelledby="control-title">
-          <div className="heading">
-            <h2 id="control-title">See which hook fires and what may run without asking</h2>
-          </div>
-          <div className="control-shots">
-            <div className="shot"><Shot name="hooks" phone="hooks-phone" alt="The Hooks page. Hooks are grouped by event with their runs and problems. The hook block-env-edit.sh is selected: 24 runs in the last 7 days, 3 of them errors." /></div>
-            <div className="shot"><Shot name="rules" alt="The capabilities of a settings file. Read files is set to Allow for the whole tool with no prompt, and a choice to change it to Ask is open." /></div>
-          </div>
-          <div className="three">
-            <div>
-              <h3>Hooks</h3>
-              <p>Grouped by the event that fires them, with runs and errors from Claude Code’s logs. A hook whose script is gone is marked.</p>
+        <section className="wrap" aria-labelledby="safe-title">
+          <h2 id="safe-title">Safe to look, safe to change</h2>
+          <p className="lead">Looking changes nothing. When you do change something, you can take it back.</p>
+          <div className="cards two">
+            <div className="card">
+              <div className="demo" aria-hidden="true">
+                <div className="line"><span><Check {...icon} />Skill added to Codex</span><b className="key">Undo</b></div>
+                <div className="line dim"><span><Undo2 {...icon} />Rule set back to Allow</span></div>
+              </div>
+              <h3>Undo for every change to your setup</h3>
+              <p>Winch keeps a copy of what was there before it writes. If the file changed since, Undo stops instead of overwriting your edit.</p>
             </div>
-            <div>
-              <h3>Rules</h3>
-              <p>Every allow, ask and deny in Claude Code’s settings, file by file. Change “read any file” from Allow to Ask without opening the file.</p>
+            <div className="card">
+              <div className="demo" aria-hidden="true">
+                <div className="line"><code>curl -H &quot;Authorization: Bearer •••&quot;</code></div>
+                <div className="line dim"><code>LINEAR_API_KEY</code><span>Hidden</span></div>
+              </div>
+              <h3>Secrets stay hidden</h3>
+              <p>The env and header values of MCP servers are never shown, and credentials Winch recognises in a command are masked.</p>
             </div>
-            <div>
-              <h3>MCP servers</h3>
-              <p>The command or address of each server, which agent has it, and which of its tools Claude Code runs without asking.</p>
+            <div className="card">
+              <div className="demo" aria-hidden="true">
+                <div className="line"><code>block-env-edit.sh</code><span>Shown</span></div>
+                <div className="line dim"><code>npx -y @upstash/context7-mcp</code><span>Shown</span></div>
+              </div>
+              <h3>Nothing of yours is run</h3>
+              <p>Winch shows and writes hooks, scripts and MCP server commands. It never starts one.</p>
+            </div>
+            <div className="card">
+              <div className="demo" aria-hidden="true">
+                <div className="line"><span>Claude Code</span><b>96 runs</b></div>
+                <div className="line dim"><span>Codex</span><span>Unmeasurable</span></div>
+              </div>
+              <h3>It says when it cannot know</h3>
+              <p>Codex does not record hook runs, so Winch says they cannot be measured. It does not call them zero.</p>
             </div>
           </div>
         </section>
 
-        <section className="balance" id="balance" aria-labelledby="balance-title">
-          <div className="balance-words">
-            <h2 id="balance-title">Give Codex the skill you only gave Claude Code</h2>
-            <p>Winch puts both agents side by side, so what one of them lacks is at the top of the list.</p>
-            <p>
-              Press Add and Winch writes the skill where the other agent looks for it. It works for skills, subagents and
-              MCP servers, in both directions.
-            </p>
-          </div>
-          <div className="shot"><Shot name="skills" phone="skills-phone" alt="The Skills page. Five skills are missing in Codex. The skill diagnosing-bugs is selected, with an Add button beside Codex." /></div>
+        <section className="wrap" id="pages" aria-labelledby="pages-title">
+          <h2 id="pages-title">Twelve pages, one window</h2>
+          <p className="lead">Each page answers one question about your agents.</p>
+          <ul className="cards three catalog">
+            {PAGES.map((page) => (
+              <li className="card" key={page.key}>
+                <span className="tile"><PageIcon page={page.key} /></span>
+                <div><h3>{page.name}</h3><p>{page.about}</p></div>
+              </li>
+            ))}
+          </ul>
         </section>
 
-        <section className="watch" id="watch" aria-labelledby="watch-title">
-          <div className="heading">
-            <h2 id="watch-title">Know what is left before you hit the limit</h2>
-          </div>
-          <figure className="watch-limits">
-            <div className="shot"><Shot name="limits" phone="limits-phone" alt="The Limits page. Each usage window of Claude Code and Codex has a bar for what is left and a mark for the time that is left. Weekly Opus has 12 percent left." /></div>
-            <figcaption>
-              <h3>Limits</h3>
-              <p>What is left of each 5-hour and weekly window, next to how much time is left in it.</p>
-            </figcaption>
-          </figure>
-          <figure className="watch-usage">
-            <div className="shot"><Shot name="usage" phone="usage-phone" alt="The Usage page. A bar chart of the estimated cost per day over 30 days, 391 dollars in total, above a list of projects." /></div>
-            <figcaption>
-              <h3>Usage</h3>
-              <p>Tokens and estimated cost by day, project and model, from the logs on your Mac.</p>
-            </figcaption>
-          </figure>
-          <div className="watch-activity">
-            <h3>Activity</h3>
-            <p>Every session that is running now, the ones waiting for you, and the commands that failed.</p>
+        <section className="wrap" aria-labelledby="compare-title">
+          <h2 id="compare-title">Already on your Mac, and what Winch adds</h2>
+          <p className="lead">Your agents write all of this down. Winch reads the files where they are and makes them readable.</p>
+          <div className="card table">
+            <table>
+              <thead><tr><th scope="col">The files</th><th scope="col">What they hold</th><th scope="col">What Winch adds</th></tr></thead>
+              <tbody>
+                {COMPARE.map(([name, files, hold, adds]) => (
+                  <tr key={name}><th scope="row">{name}</th><td>{hold}<code>{files}</code></td><td>{adds}</td></tr>
+                ))}
+              </tbody>
+            </table>
+            <div className="table-end">
+              <p>Editing the files by hand still works. Winch reads what is there.</p>
+              <a className="button" href={GITHUB_URL}>View on GitHub</a>
+            </div>
           </div>
         </section>
 
-        <section className="clean" id="clean-up" aria-labelledby="clean-title">
-          <div className="shot"><Shot name="never" phone="never-phone" alt="The Skills page showing only the three skills that never ran." /></div>
-          <div className="clean-words">
-            <h2 id="clean-title">Take out what never ran</h2>
-            <p>
-              Extras are easy to install and easy to forget. Winch checks your session logs and lists the skills,
-              subagents, hooks and MCP servers that appear in none of them.
-            </p>
-            <p>Remove what you no longer want. Winch keeps a copy, and Undo puts it back.</p>
-            <h3>Storage</h3>
-            <p>Move old session logs and caches to the macOS Trash. Your usage counts stay.</p>
+        <section className="wrap" id="privacy" aria-labelledby="privacy-title">
+          <h2 id="privacy-title">Private by default, with nothing to turn off</h2>
+          <p className="lead">Your session logs hold your code and your prompts. Winch reads them on your Mac and nowhere else.</p>
+          <div className="cards three">
+            <div className="card"><span className="tile"><Laptop {...icon} /></span><h3>Stays on this Mac</h3><p>The app makes no network requests. Everything it shows comes from files on your disk.</p></div>
+            <div className="card"><span className="tile"><UserX {...icon} /></span><h3>No account</h3><p>Nothing to sign up for, no telemetry and no analytics.</p></div>
+            <div className="card"><span className="tile"><Code {...icon} /></span><h3>Source you can read</h3><p>All of it is on GitHub under GPL-3.0, so you can check each of these claims.</p></div>
           </div>
-        </section>
-
-        <section className="facts" aria-labelledby="facts-title">
-          <div className="plate">
-            <i /><i /><i /><i />
-            <h2 id="facts-title"><WinchMark />Winch</h2>
-            <dl>
-              {PLATE.map(([name, value]) => <div key={name}><dt>{name}</dt><dd>{value}</dd></div>)}
-            </dl>
-          </div>
-          <div className="questions">
-            <h2>Questions</h2>
-            {QUESTIONS.map(({ q, a }) => (
-              <details key={q}><summary>{q}</summary><p>{a}</p></details>
+          <div className="card places">
+            <div className="places-head">
+              <h3>What Winch reads, file by file</h3>
+              <p>These are the places in your home folder. Your projects and plugins can add more, and Winch reads those too.</p>
+              <ul>
+                <li><FolderOpen {...icon} /><span><b>Writes</b> skills, subagents, hooks, MCP servers and Claude Code’s rules, only when you ask.</span></li>
+                <li><CircleSlash {...icon} /><span><b>Never writes</b> CLAUDE.md, AGENTS.md or model settings.</span></li>
+              </ul>
+            </div>
+            {SOURCES.map((source) => (
+              <div className="source" key={source.agent}>
+                <h4>{source.agent}</h4>
+                <dl>{source.places.map(([path, holds]) => <div key={path}><dt>{path}</dt><dd>{holds}</dd></div>)}</dl>
+              </div>
             ))}
           </div>
         </section>
+
+        <section className="wrap" id="open-source" aria-labelledby="open-title">
+          <h2 id="open-title">Free and open source</h2>
+          <p className="lead">One version with every page in it. There is no paid plan.</p>
+          <div className="card offer">
+            <div>
+              <div className="offer-name"><WinchMark /><div><h3>Winch</h3><p>All twelve pages, for every Mac you use.</p></div></div>
+              <p className="price">Free</p>
+              <a className="button wide" href={GITHUB_URL}>View on GitHub</a>
+              <p className="note">Pre-release: build it from source for now. <a href={RELEASES_URL}>Releases</a> is where the first download will be.</p>
+            </div>
+            <div>
+              <ul>
+                {["Every page, nothing locked", "Undo for changes to your setup", "Works offline", "No account and no telemetry", "Source on GitHub"].map((line) => (
+                  <li key={line}><Check {...icon} />{line}</li>
+                ))}
+              </ul>
+              <dl>
+                <div><dt>Requires</dt><dd>macOS 13 or later, Apple silicon</dd></div>
+                <div><dt>Licence</dt><dd><a href={LICENSE_URL}>GPL-3.0</a></dd></div>
+              </dl>
+            </div>
+          </div>
+        </section>
+
+        <section className="wrap questions" id="questions" aria-labelledby="questions-title">
+          <div>
+            <h2 id="questions-title">Questions</h2>
+            <p className="lead">Something else? <a href={ISSUES_URL}>Ask on GitHub</a>.</p>
+          </div>
+          <div className="card">
+            {QUESTIONS.map(({ group, items }) => (
+              <div className="question-group" key={group}>
+                <h3>{group}</h3>
+                {items.map(([q, a]) => (
+                  <details key={q}><summary>{q}<span><Plus size={15} strokeWidth={1.75} aria-hidden="true" /></span></summary><p>{a}</p></details>
+                ))}
+              </div>
+            ))}
+          </div>
+        </section>
+
+        <section className="wrap center closing" aria-labelledby="closing-title">
+          <h2 id="closing-title">Winch for Mac</h2>
+          <p className="lead">Free · macOS 13 or later, Apple silicon</p>
+          <p className="actions"><a className="button" href={GITHUB_URL}>View on GitHub</a></p>
+        </section>
       </main>
 
-      <footer className="ending">
-        <h2>Winch is free and open source</h2>
-        <p className="actions">
-          <a className="button" href={GITHUB_URL}>View on GitHub</a>
-          <a className="link" href={RELEASES_URL}>See releases</a>
-        </p>
-        <div className="fine">
-          <p>
-            The pictures show the app with made-up data. Winch is not affiliated with Anthropic or OpenAI. Claude Code and
-            Codex are trademarks of their owners.
+      <footer>
+        <div className="wrap">
+          <div className="foot-top">
+            <div className="offer-name"><WinchMark /><div><b translate="no">Winch</b><p>Your coding agents’ setup in one Mac app.</p></div></div>
+            <nav aria-label="Page sections">{NAV.map((link) => <a key={link.href} href={link.href}>{link.label}</a>)}</nav>
+          </div>
+          <nav aria-label="Project">
+            <a href={GITHUB_URL}>GitHub</a>
+            <a href={BUILD_URL}>Build from source</a>
+            <a href={RELEASES_URL}>Releases</a>
+            <a href={ISSUES_URL}>Issues</a>
+            <a href={LICENSE_URL}>Licence</a>
+          </nav>
+          <p className="fine">
+            The pictures show the app with made-up data. Winch is not affiliated with Anthropic, OpenAI or Apple. Claude Code,
+            Codex, Mac and macOS are trademarks of their owners.
           </p>
-          <p><a href={LICENSE_URL}>GPL-3.0 licence</a></p>
         </div>
       </footer>
     </>

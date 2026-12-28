@@ -9,10 +9,10 @@ const read = (rel) => readFileSync(path(rel), "utf8");
 const css = read("../app/globals.css");
 const layout = read("../app/layout.tsx");
 const page = read("../app/page.tsx");
-const markup = page + read("../components/rig.tsx") + read("../app/not-found.tsx");
+const markup = page + ["shot", "tour", "theme", "icon"].map((name) => read(`../components/${name}.tsx`)).join("") + read("../app/not-found.tsx");
 // content.ts is plain TypeScript (no JSX), so Node reads it as it is.
-const { NAV, PLATE, QUESTIONS, SHOTS, SITE, SOURCES } = await import("../components/content.ts");
-const copy = page + JSON.stringify([PLATE, QUESTIONS, SITE, SOURCES]);
+const { AGENTS, COMPARE, NAV, PAGES, QUESTIONS, ROWS, SITE, SIZES, SOURCES, TOUR } = await import("../components/content.ts");
+const copy = page + JSON.stringify([COMPARE, PAGES, QUESTIONS, ROWS, SITE, SOURCES, TOUR]);
 
 /** Width and height of a WebP file, whichever of its three forms it has. */
 function webpSize(file) {
@@ -24,29 +24,35 @@ function webpSize(file) {
 }
 
 test("every picture is there at twice its drawn size, is used, and has words for it", () => {
-  for (const [name, [width, height]] of Object.entries(SHOTS)) {
-    const file = path(`../public/app/${name}.webp`);
-    assert.ok(existsSync(file), `${name}.webp is missing: run scripts/site-shots.sh`);
-    assert.deepEqual(webpSize(file), [width * 2, height * 2], `${name}: SHOTS in content.ts and the file differ`);
-    assert.match(markup, new RegExp(`(name|phone)="${name}"`), `${name} is on no part of the page`);
-  }
+  const used = ["add", ...TOUR.flatMap(({ key }) => [`window-${key}`, `phone-${key}`]), ...ROWS.flatMap(({ key }) => [`row-${key}`, `phone-${key}`])];
   const files = readdirSync(path("../public/app")).map((f) => f.replace(/\.webp$/, ""));
-  assert.deepEqual(files.sort(), Object.keys(SHOTS).sort(), "public/app holds a picture nothing shows");
-  const shots = [...markup.matchAll(/<Shot\b[\s\S]*?\/>/g)].map((m) => m[0]);
-  assert.ok(shots.length >= 7);
-  for (const shot of shots) assert.match(shot, /alt="[^"]{30,}"/);
+  assert.deepEqual(files.sort(), [...new Set(used)].sort(), "public/app and the page differ: run scripts/site-shots.sh");
+  for (const name of files) {
+    const [width, height] = SIZES[name.split("-")[0]];
+    assert.deepEqual(webpSize(path(`../public/app/${name}.webp`)), [width * 2, height * 2], `${name}: SIZES in content.ts and the file differ`);
+  }
+  for (const { alt } of [...TOUR, ...ROWS]) assert.ok(alt.length >= 30);
+  assert.match(page, /src="\/app\/add\.webp"[^>]*alt="[^"]{30,}"/);
+});
+
+test("the page lists the pages of the app's sidebar, by their names", () => {
+  const source = read("../../app/src/renderer/src/pages.ts");
+  const app = [...source.matchAll(/key: '(\w+)', label: '([^']+)'/g)].map(([, key, label]) => `${key} ${label}`);
+  assert.deepEqual(PAGES.map(({ key, name }) => `${key} ${name}`).sort(), app.sort());
+  assert.equal(app.length, 12, "the page says twelve pages");
 });
 
 test("the page offers no download while there is no release of Winch (LR2-R3)", () => {
   assert.doesNotMatch(copy, /releases\/latest|Download for/);
   assert.match(page, /there is no download yet/);
-  assert.match(QUESTIONS[0].a, /^Not yet\./);
+  assert.match(QUESTIONS[0].items[0][1], /^Not yet\./);
 });
 
 test("the agents on the page are the ones the core reads", () => {
   const registry = read("../../core/internal/cliregistry/registry.go");
-  for (const { agent, mark } of SOURCES) {
-    assert.ok(registry.includes(`"${agent}"`), `${agent} is not in cliregistry`);
+  assert.deepEqual(SOURCES.map(({ agent }) => agent), AGENTS.map(({ name }) => name));
+  for (const { name, mark } of AGENTS) {
+    assert.ok(registry.includes(`"${name}"`), `${name} is not in cliregistry`);
     assert.ok(existsSync(path(`../public${mark}`)), `${mark} is missing`);
   }
 });
@@ -57,21 +63,22 @@ test("the header links lead to sections of the page", () => {
 
 test("the licence on the page is the repository's", () => {
   assert.match(read("../../LICENSE"), /GNU GENERAL PUBLIC LICENSE\s+Version 3/);
-  assert.match(PLATE.find(([name]) => name === "Licence")[1], /GPL-3\.0/);
+  assert.match(page, /<dt>Licence<\/dt><dd><a href=\{LICENSE_URL\}>GPL-3\.0</);
 });
 
 test("nothing on the page collects anything or loads from another host", () => {
-  assert.doesNotMatch(markup, /<(form|input|iframe|script)\b/);
+  assert.doesNotMatch(markup, /<(form|iframe|script|textarea)\b|<input(?! type="radio" name="theme")/);
   assert.doesNotMatch(css + markup, /(src|url)\(?["'=(]+https?:/);
 });
 
-test("the browser chrome takes the hero's colour", () => {
-  assert.equal(layout.match(/themeColor: "(#[0-9a-f]{6})"/)?.[1], css.match(/--yellow: (#[0-9a-f]{6});/)?.[1]);
+test("the browser chrome takes the page's colour in both themes", () => {
+  const ground = css.match(/--ground: light-dark\((#[0-9a-f]{6}), (#[0-9a-f]{6})\);/);
+  assert.deepEqual([...layout.matchAll(/color: "(#[0-9a-f]{6})"/g)].map((m) => m[1]), [ground[1], ground[2]]);
 });
 
 test("motion is opt-in, so reduced motion shows the finished page", () => {
   const outside = css.replace(/@media \(prefers-reduced-motion: no-preference\) \{[\s\S]*?\n\}/, "");
-  assert.doesNotMatch(outside, /animation:/);
+  assert.doesNotMatch(outside, /animation:|transition:|scroll-behavior:/);
   assert.doesNotMatch(css, /infinite/);
 });
 
