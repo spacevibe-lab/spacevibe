@@ -22,11 +22,13 @@ git worktree add --quiet --detach "${BASE_TREE}" "${BASE}"
 
 for tree in "${BASE_TREE}" "${HEAD_TREE}"; do
   # Each tree gets its own packages: a shared folder makes Vite build a different bundle from the same source.
-  [ -d "${tree}/app/node_modules" ] || (cd "${tree}/app" && npm ci --prefer-offline --no-audit --no-fund)
+  # Packages older than the lockfile are those of another branch.
+  [ "${tree}/app/node_modules/.package-lock.json" -nt "${tree}/app/package-lock.json" ] || (cd "${tree}/app" && npm ci --prefer-offline --no-audit --no-fund)
   "${tree}/scripts/build-core.sh" "${tree}/.build/winch-core/winch"
   # A fresh npm ci holds no Electron binary; the package fetches it here, before anything is timed.
   (cd "${tree}/app" && node node_modules/electron/install.js && npm run --silent build)
 done
 
 echo "==> $(git rev-parse --short "${BASE}") against this tree"
-node scripts/speed/compare.mjs "${BASE_TREE}" "${HEAD_TREE}"
+# Its synthetic home goes into the folder that the trap removes, also after Ctrl-C.
+TMPDIR="${TMP}" node scripts/speed/compare.mjs "${BASE_TREE}" "${HEAD_TREE}"

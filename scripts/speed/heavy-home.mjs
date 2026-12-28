@@ -8,7 +8,7 @@ import { writeFixtureHome } from '../fixture-home.mjs'
 
 const DAY = 86_400_000
 const HOUR = 3_600_000
-const COUNT = { skills: 150, agents: 60, hooks: 60, rules: 80, projects: 20, sessions: 500, subagents: 350, rollouts: 200 }
+const COUNT = { skills: 150, agents: 60, hooks: 60, rules: 80, projects: 20, servers: 40, sessions: 500, subagents: 350, rollouts: 200 }
 const LIVE_PID = 41004 // made up; only the fake process list answers for it
 const LIVE_BYTES = 15e6
 const PROSE = 'the quick brown function returns a value from module index and then export const type string number error at line path src components render state '.repeat(60)
@@ -42,6 +42,8 @@ export function writeHeavyHome(dir, now = Date.now()) {
   for (const { event, command } of hooks) (settings.hooks[event] ??= []).push({ matcher: 'Bash', hooks: [{ type: 'command', command }] })
   for (let i = 0; i < COUNT.rules; i++) settings.permissions.allow.push(`Bash(tool${i}:*)`)
   writeFileSync(settingsPath, JSON.stringify(settings, null, 2))
+  const servers = Array.from({ length: COUNT.servers }, (_, i) => [`big-server-${i}`, { command: 'npx', args: ['-y', `synthetic-server-${i}`] }])
+  put(join(claude, '.claude.json'), JSON.stringify({ mcpServers: Object.fromEntries(servers) }))
   const projects = Array.from({ length: COUNT.projects }, (_, i) => join(dir, 'work', `big-project-${i}`))
   projects.forEach((project, i) => {
     put(join(project, '.claude', 'settings.json'), JSON.stringify({ permissions: { allow: Array.from({ length: 10 }, (_, j) => `Bash(p${i}t${j}:*)`) } }))
