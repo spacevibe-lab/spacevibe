@@ -100,9 +100,8 @@ export function countSessions(rows: SessionRow[]) {
   }
 }
 
-// What the open sessions cost together, and how many of them that covers.
+// What the open sessions cost together (there is at least one), and how many of them that covers.
 export function costSummary(rows: SessionRow[]): string {
-  if (rows.length === 0) return 'What your agents are doing now'
   const costs = rows.flatMap((r) => r.session.cost?.usd ?? [])
   const sessions = `${rows.length} ${rows.length === 1 ? 'session' : 'sessions'}`
   if (costs.length === 0) return `Cost is not known for ${sessions}`

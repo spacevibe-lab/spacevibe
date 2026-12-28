@@ -4,6 +4,7 @@ import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { FixtureHome } from '../fixture'
 import { addChanges, addReading } from '../settings-home'
+import { guideStates } from './guide'
 import type { PageStates } from './states'
 
 const full = (home: FixtureHome) => {
@@ -20,6 +21,7 @@ export const settingsStates: PageStates = {
   },
   moving: () => [],
   states: [
+    ...guideStates(),
     { name: 'full', about: 'changes and a status-line reading', home: full },
     { name: 'all', about: 'every change listed', home: full, go: (page) => page.getByRole('button', { name: /^Show All/ }).click() },
     { name: 'full-small', about: 'the smallest window', size: [960, 600], home: full },

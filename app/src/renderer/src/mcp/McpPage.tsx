@@ -7,18 +7,21 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { InputGroup, InputGroupAddon, InputGroupInput } from '@/components/ui/input-group'
 import { MetricTabs, type Metric } from '../equipment/MetricTabs'
 import type { Sort } from '../equipment/item-rows'
-import { dayText, NoMatch, Note, Notices } from '../equipment/page-parts'
+import { dayText, NoMatch, Note, Notices, Origin, PageTitle } from '../equipment/page-parts'
+import { GuideButton, useGuide } from '../guide/Guide'
 import type { Loadout } from '../loadout'
+import type { PageKey } from '../pages'
+import { McpGuide } from './McpGuide'
 import { McpList } from './McpList'
 import { McpPanel } from './McpPanel'
 import { RemoveMcpDialog } from './RemoveMcpDialog'
-import { buildMcpRows, countServers, countText, figure, filterServers, mayBeMore, runsWhere, sortServers, subtitle, type FigureKind, type McpFilter, type McpRow, type McpSlot } from './mcp-rows'
+import { buildMcpRows, countServers, countText, figure, filterServers, mayBeMore, runsWhere, serverOrigin, sortServers, type FigureKind, type McpFilter, type McpRow, type McpSlot } from './mcp-rows'
 import { useHeldRows } from './use-held-rows'
 import { useMcp } from './use-mcp'
 
 // The MCP servers page (MS1 to MS4): which server an agent has, which runs a tool without asking and which was never used,
 // laid out as the other lists are (LB1 to LB6).
-export function McpPage({ loadout, now, home, onOpenRules }: { loadout: Loadout; now: Date; home: string | null; onOpenRules: () => void }) {
+export function McpPage({ loadout, now, home, onOpen }: { loadout: Loadout; now: Date; home: string | null; onOpen: (page: PageKey) => void }) {
   const mcp = useMcp(loadout)
   const [filter, setFilter] = useState<{ kind: 'all' | FigureKind }>({ kind: 'all' })
   const [show, setShow] = useState<McpFilter | null>(null) // the menu's
@@ -44,6 +47,7 @@ export function McpPage({ loadout, now, home, onOpenRules }: { loadout: Loadout;
     else if (seenIn.current !== filtered) seenIn.current = null // back in the first filter, it must not open by itself
   }, [listed, filtered])
   const row = (listed || seenIn.current === filtered ? all.find((r) => r.key === selected) : null) ?? null
+  const guide = useGuide(row !== null, () => setSelected(null))
   // The server can go away under an open dialog; the dialog must not come back later, or for another server.
   const dialogRow = all.find((r) => r.key === removing?.key) ?? null
   useEffect(() => {
@@ -135,19 +139,21 @@ export function McpPage({ loadout, now, home, onOpenRules }: { loadout: Loadout;
             ) : (
               <div className="flex flex-col gap-5">
                 {all.length === 0 ? (
-                  problems.length > 0 ? (
-                    <Note title="No MCP servers found" />
-                  ) : (
-                    <Note
-                      title="No MCP servers yet"
-                      text={`MCP servers give an agent more tools, from a program on this Mac or a service on the web. SpaceVibe looked in ${looked}.`}
-                    />
-                  )
-                ) : (
-                  <div className="flex flex-col gap-1 tabular-nums">
-                    <h1 className="text-xl font-medium">MCP servers</h1>
-                    <p className="text-muted-foreground">{subtitle(all, mcp.data.agents, usage)}</p>
+                  <div className="flex items-start justify-between gap-6">
+                    {problems.length > 0 ? (
+                      <Note title="No MCP servers found" />
+                    ) : (
+                      <Note
+                        title="No MCP servers yet"
+                        text={`MCP servers give an agent more tools, from a program on this Mac or a service on the web. SpaceVibe looked in ${looked}.`}
+                      />
+                    )}
+                    <GuideButton guide={guide} />
                   </div>
+                ) : (
+                  <PageTitle title="MCP servers" text="Programs and web services that give an agent more tools">
+                    <GuideButton guide={guide} />
+                  </PageTitle>
                 )}
                 <Notices loadout={{ ...loadout, loadError: mcp.error ?? loadout.loadError, reload }} problems={problems} home={home} />
                 {all.length > 0 && (
@@ -205,12 +211,14 @@ export function McpPage({ loadout, now, home, onOpenRules }: { loadout: Loadout;
                         }}
                       />
                     )}
+                    <Origin>{serverOrigin(all, mcp.data.agents, usage)}</Origin>
                   </>
                 )}
               </div>
             )}
           </div>
         </div>
+        {guide.open && <McpGuide guide={guide} onOpen={onOpen} />}
         {row && (
           <>
             <div className="absolute inset-0 z-20 bg-scrim @[920px]:hidden" aria-hidden onClick={(e) => e.detail < 2 && setSelected(null)} />
@@ -224,7 +232,7 @@ export function McpPage({ loadout, now, home, onOpenRules }: { loadout: Loadout;
               onToggle={(slot) => toggle(row, slot)}
               onEnabled={(slot, enabled, project) => setEnabled(row, slot, enabled, project)}
               onRemove={() => setRemoving({ key: row.key, agents: [] })}
-              onOpenRules={onOpenRules}
+              onOpenRules={() => onOpen('rules')}
             />
           </>
         )}

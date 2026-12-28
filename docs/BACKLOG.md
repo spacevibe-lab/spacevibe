@@ -156,7 +156,7 @@ Many items were written for the SwiftUI shell, which was deleted on 2026-12-12 (
 - [ ] **BL-SKILLS-5** Figures follow the search · `P2` `bug` · from BL6
   - The figures count within the menu's choice (LB10). They still ignore the search: with a word typed, a figure is not the number of rows a click on it lists ([ItemPage.tsx](../app/src/renderer/src/equipment/ItemPage.tsx)). → Count within the search.
 - [ ] **BL-SKILLS-6** The log scan shows its progress · `P2` `ui` · from BL8
-  - The core sends `usage/progress`, but no page listens to it; the subtitle says only "Scanning session logs…" ([ItemPage.tsx](../app/src/renderer/src/equipment/ItemPage.tsx)). → Show `done / total` there.
+  - The core sends `usage/progress`, but no page listens to it; the line under the list says only "Scanning session logs…" ([ItemPage.tsx](../app/src/renderer/src/equipment/ItemPage.tsx)). → Show `done / total` there.
 - [x] **BL-SKILLS-7** `Never ran` names its evidence window · `P2` `ui` · from BL8
   - `FrameStore` discards `UsageResult` (`sessions`, `windows.oldest/newest`, `files`), so the user cannot see what `Never ran` was counted across. → Show a quiet footnote, for example "Counted across 1,240 sessions since Oct 2025". Shipped with the Electron page ([#22](https://github.com/spacevibe-lab/spacevibe/pull/22)): the subtitle says "Usage from logs since <day> · N sessions scanned".
 - [ ] **BL-SKILLS-8** Daily usage sparkline in the inspector · `P2` `ui` · from BL8

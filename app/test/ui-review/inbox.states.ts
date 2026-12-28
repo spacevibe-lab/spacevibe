@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import type { FixtureHome } from '../fixture'
 import { addFindings, addRepeatedHooks, clearHome, REPEATED } from '../inbox-home'
 import { writeEdgeLimits } from '../limits-home'
+import { guideStates } from './guide'
 import type { PageStates } from './states'
 
 const row = (page: Page, text: string) => page.getByRole('main').getByRole('listitem').filter({ hasText: text }).first()
@@ -27,6 +28,7 @@ export const inboxStates: PageStates = {
   },
   moving: () => [],
   states: [
+    ...guideStates(),
     { name: 'inbox', about: 'every kind of finding', home: addFindings },
     { name: 'inbox-tall', about: 'every kind of finding in a tall window', size: [1440, 1290], home: addFindings },
     { name: 'inbox-small', about: 'the smallest window', size: [960, 600], home: addFindings },

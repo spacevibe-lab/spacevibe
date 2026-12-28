@@ -1,10 +1,9 @@
 import { CircleQuestionMark, FileText, Webhook } from 'lucide-react'
-import { Elsewhere, GuidePanel, Mono, Part, Pieces, Quiet, Stop, type GuideState } from '../guide/Guide'
-import type { PageKey } from '../pages'
+import { Elsewhere, GuidePanel, Mono, Part, Pieces, Quiet, Stop, type GuideProps } from '../guide/Guide'
 import { VerdictTile } from './VerdictIcon'
 
 // The order is Claude Code's own (its permissions page, 2026-12-25): deny, then ask, then allow, over all files together.
-export function RulesGuide({ guide, onOpen }: { guide: GuideState; onOpen: (page: PageKey) => void }) {
+export function RulesGuide({ guide, onOpen }: GuideProps) {
   return (
     <GuidePanel guide={guide} name="How rules work">
       <Part title="Example">

@@ -4,6 +4,7 @@ import { chmodSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fiveAgentsItems } from '../five-agents-items'
 import type { FixtureHome } from '../fixture'
+import { guideStates } from './guide'
 import type { PageStates, State } from './states'
 
 const NAME = { position: { x: 40, y: 20 } } // the row's name: its middle can be a logo, which is a switch
@@ -39,6 +40,7 @@ function states(kind: Kind, on: { noun: string; missing: string; both: string; r
   const filter = `Filter ${on.noun}s`
   const long = (home: FixtureHome) => write(home, kind, LONG, LONG_TEXT)
   return [
+    ...guideStates(),
     { name: 'list', about: 'the list, nothing selected' },
     { name: 'panel', about: `a ${on.noun} Codex lacks selected: Add is offered`, go: select(on.missing) },
     { name: 'panel-both', about: `a ${on.noun} both agents have selected`, go: select(on.both) },

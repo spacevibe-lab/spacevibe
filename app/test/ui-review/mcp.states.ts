@@ -4,6 +4,7 @@ import { chmodSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { FixtureHome } from '../fixture'
 import { addMockMcp, mcpPaths } from '../mcp-home'
+import { guideStates } from './guide'
 import type { PageStates } from './states'
 
 const row = (page: Page, name: string) => page.locator(`[role="option"][data-name="${name}"]`)
@@ -69,6 +70,7 @@ export const mcpStates: PageStates = {
   },
   moving: (page) => [page.getByText(/usage since/), page.getByRole('option').getByText(/^(Today|\d+(d|mo|y)|Last used .*)$/)],
   states: [
+    ...guideStates(),
     { name: 'list', about: 'the list, nothing selected', mock: 'mcp-b-closed.html', home: addMockMcp },
     { name: 'panel', about: 'linear selected, its panel open', mock: 'mcp-b.html', home: addMockMcp, go: select('linear') },
     { name: 'list-small', about: 'the list in the smallest window', size: [960, 600], mock: 'mcp-b-closed.html', home: addMockMcp },

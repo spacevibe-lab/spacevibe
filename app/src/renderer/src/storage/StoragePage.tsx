@@ -5,10 +5,13 @@ import type { CleanMoveResult, CleanPutBackResult } from '@shared/wire'
 import { PageHeader } from '@/components/page-header'
 import { Button } from '@/components/ui/button'
 import { MetricTabs, type Metric } from '../equipment/MetricTabs'
-import { Note, Problems, sentence } from '../equipment/page-parts'
+import { Note, Origin, PageTitle, Problems, sentence } from '../equipment/page-parts'
 import { shortPath } from '../equipment/item-rows'
+import { GuideButton, GuidedPage, useGuide } from '../guide/Guide'
 import type { Loadout } from '../loadout'
+import type { PageKey } from '../pages'
 import { idsOf, storageWithout } from '../switched-off'
+import { StorageGuide } from './StorageGuide'
 import { CacheList, LogList } from './StorageLists'
 import {
   allOf,
@@ -38,8 +41,9 @@ const icon = (Icon: typeof Lock) => <Icon className="size-3.5 shrink-0" strokeWi
 
 // The Storage page (LB7): the old session logs and the caches the agents leave behind, and one move to the Trash with
 // Undo. What may be moved, and what is locked, is the core's answer; nothing is ticked until the person ticks it (RD41).
-export function StoragePage({ loadout, home, onOpenActivity }: { loadout: Loadout; home: string | null; onOpenActivity: () => void }) {
+export function StoragePage({ loadout, home, onOpen }: { loadout: Loadout; home: string | null; onOpen: (page: PageKey) => void }) {
   const { scan: whole, scanning, error, progress, rescan, clearProgress } = useStorage(loadout.busy)
+  const guide = useGuide()
   const [filter, setFilter] = useState<StorageFilter>('all')
   const [tried, setTried] = useState<string[]>([]) // the interrupted folders a put-back has answered for
   const [picked, setPicked] = useState<Picks>(NO_PICKS)
@@ -104,67 +108,61 @@ export function StoragePage({ loadout, home, onOpenActivity }: { loadout: Loadou
   return (
     <>
       <PageHeader page="storage" />
-      <div className="min-h-0 flex-1 overflow-y-auto px-6 pt-6 pb-8">
-        <div className="mx-auto flex w-full max-w-260 flex-col gap-5">
-          {!scan ? (
-            error ? <Note title="Storage could not be measured" text={error} action={{ label: 'Try Again', run: () => void rescan() }} /> : <Note title="Measuring logs and caches…" />
-          ) : (
-            <>
-              <div className="flex items-start justify-between gap-4">
+      <GuidedPage panel={guide.open && <StorageGuide guide={guide} onOpen={onOpen} />}>
+        {!scan ? (
+          error ? <Note title="Storage could not be measured" text={error} action={{ label: 'Try Again', run: () => void rescan() }} /> : <Note title="Measuring logs and caches…" />
+        ) : (
+          <>
+            <PageTitle title="Storage" text="Old logs and caches you can move to the Trash">
+              <GuideButton guide={guide} />
+              <Button size="lg" variant="ghost" disabled={busy} onClick={() => void rescan()}>
+                <RefreshCw className={cn(scanning && 'animate-spin motion-reduce:animate-none')} strokeWidth={1.75} />
+                {scanning ? 'Scanning…' : 'Scan Again'}
+              </Button>
+              {!nothing && (
+                <Button size="lg" disabled={!anyPicked || busy || interrupted.some((i) => !tried.includes(i.path))} onClick={(e) => e.detail < 2 && void move()}>
+                  <Trash2 strokeWidth={1.75} />
+                  {loadout.busy ? (progress ? progressText(progress) : 'Working…') : anyPicked ? `Move ${byteText(size.bytes)} to Trash` : 'Move to Trash'}
+                </Button>
+              )}
+            </PageTitle>
+            {error && <p className="text-destructive-text">These sizes may be out of date. {error}</p>}
+            {interrupted.length > 0 && (
+              <section className="flex items-center justify-between gap-4 rounded-xl border bg-card px-4 py-3" aria-label="Interrupted move">
                 <div className="flex min-w-0 flex-col gap-1">
-                  <h1 className="text-xl font-medium">Storage</h1>
-                  <p className="text-muted-foreground">Moves to the macOS Trash, with Undo · usage counts stay</p>
+                  <h2 className="font-medium">A move was cut short</h2>
+                  {interrupted.map(({ path, files }) => (
+                    <p key={path} className="text-xs break-words text-muted-foreground">
+                      {fileText(files)} {files === 1 ? 'is' : 'are'} held in <span className="font-mono text-2xs">{shortPath(path, home)}</span>
+                    </p>
+                  ))}
+                  <p className="text-xs text-muted-foreground">Put everything back before the next move. None of it is counted below.</p>
                 </div>
-                <div className="flex shrink-0 items-center gap-2 tabular-nums">
-                  <Button size="lg" variant="ghost" disabled={busy} onClick={() => void rescan()}>
-                    <RefreshCw className={cn(scanning && 'animate-spin motion-reduce:animate-none')} strokeWidth={1.75} />
-                    {scanning ? 'Scanning…' : 'Scan Again'}
-                  </Button>
-                  {!nothing && (
-                    <Button size="lg" disabled={!anyPicked || busy || interrupted.some((i) => !tried.includes(i.path))} onClick={(e) => e.detail < 2 && void move()}>
-                      <Trash2 strokeWidth={1.75} />
-                      {loadout.busy ? (progress ? progressText(progress) : 'Working…') : anyPicked ? `Move ${byteText(size.bytes)} to Trash` : 'Move to Trash'}
-                    </Button>
-                  )}
-                </div>
-              </div>
-              {error && <p className="text-destructive-text">These sizes may be out of date. {error}</p>}
-              {interrupted.length > 0 && (
-                <section className="flex items-center justify-between gap-4 rounded-xl border bg-card px-4 py-3" aria-label="Interrupted move">
-                  <div className="flex min-w-0 flex-col gap-1">
-                    <h2 className="font-medium">A move was cut short</h2>
-                    {interrupted.map(({ path, files }) => (
-                      <p key={path} className="text-xs break-words text-muted-foreground">
-                        {fileText(files)} {files === 1 ? 'is' : 'are'} held in <span className="font-mono text-2xs">{shortPath(path, home)}</span>
-                      </p>
-                    ))}
-                    <p className="text-xs text-muted-foreground">Put everything back before the next move. None of it is counted below.</p>
-                  </div>
-                  <Button variant="outline" className="shrink-0" disabled={busy} onClick={(e) => e.detail < 2 && void putBack()}>
-                    <Undo2 strokeWidth={1.75} />
-                    Put Files Back
-                  </Button>
-                </section>
-              )}
-              <Problems problems={scan.problems ?? []} home={home} />
-              {nothing ? (
-                <p className="text-muted-foreground">{unread ? 'SpaceVibe found nothing it can move.' : 'Nothing to move. Session logs older than 30 days and caches show here.'}</p>
-              ) : (
-                <>
-                  <MetricTabs metrics={metrics} selected={filter} onSelect={(key) => setFilter(key as StorageFilter)} />
-                  {shown.logs.length > 0 && (
-                    <LogList rows={shown.logs} picks={picks} agentName={agentName} home={home} busy={busy} onPick={(cli, age) => setPicked((p) => pickAge(p, cli, age))} />
-                  )}
-                  {shown.caches.length > 0 && (
-                    <CacheList rows={shown.caches} picks={picks} agentName={agentName} home={home} busy={busy} onPick={(id) => setPicked((p) => pickCache(p, id))} onOpenActivity={onOpenActivity} />
-                  )}
-                  {shown.logs.length + shown.caches.length === 0 && <p className="text-muted-foreground">Nothing is left in this group.</p>}
-                </>
-              )}
-            </>
-          )}
-        </div>
-      </div>
+                <Button variant="outline" className="shrink-0" disabled={busy} onClick={(e) => e.detail < 2 && void putBack()}>
+                  <Undo2 strokeWidth={1.75} />
+                  Put Files Back
+                </Button>
+              </section>
+            )}
+            <Problems problems={scan.problems ?? []} home={home} />
+            {nothing ? (
+              <p className="text-muted-foreground">{unread ? 'SpaceVibe found nothing it can move.' : 'Nothing to move. Session logs older than 30 days and caches show here.'}</p>
+            ) : (
+              <>
+                <MetricTabs metrics={metrics} selected={filter} onSelect={(key) => setFilter(key as StorageFilter)} />
+                {shown.logs.length > 0 && (
+                  <LogList rows={shown.logs} picks={picks} agentName={agentName} home={home} busy={busy} onPick={(cli, age) => setPicked((p) => pickAge(p, cli, age))} />
+                )}
+                {shown.caches.length > 0 && (
+                  <CacheList rows={shown.caches} picks={picks} agentName={agentName} home={home} busy={busy} onPick={(id) => setPicked((p) => pickCache(p, id))} onOpenActivity={() => onOpen('activity')} />
+                )}
+                {shown.logs.length + shown.caches.length === 0 && <p className="text-muted-foreground">Nothing is left in this group.</p>}
+              </>
+            )}
+            {!nothing && <Origin>Moves to the macOS Trash, with Undo · usage counts stay</Origin>}
+          </>
+        )}
+      </GuidedPage>
     </>
   )
 }

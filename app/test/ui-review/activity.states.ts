@@ -4,6 +4,7 @@ import { rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { addOddActivity, makeStoppable, noSessions, ODD_TITLE } from '../activity-home'
 import type { FixtureHome } from '../fixture'
+import { guideStates } from './guide'
 import type { PageStates } from './states'
 
 const RUNNING = 'Fix leaderboard rank tie'
@@ -34,6 +35,7 @@ export const activityStates: PageStates = {
   },
   moving: () => [],
   states: [
+    ...guideStates(),
     { name: 'sessions', about: 'the open sessions, nothing selected' },
     { name: 'session', about: 'a running session selected', go: select(RUNNING) },
     { name: 'waiting', about: 'the waiting session selected', go: select('spacevibe-academy') },
