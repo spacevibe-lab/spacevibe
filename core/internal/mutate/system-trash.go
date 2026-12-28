@@ -18,12 +18,12 @@ import (
 )
 
 // Clean's move to the macOS Trash (clean.move, CL-R5; docs/internals/clean.md). Logs and caches leave their CLI folder
-// for the Trash, never for Winch's own trash, and nothing is ever copied: every step is a rename on one volume.
+// for the Trash, never for SpaceVibe's own trash, and nothing is ever copied: every step is a rename on one volume.
 //
 // The core can rename into ~/.Trash, Lstat a name it knows and rename back out, without Full Disk Access; it cannot
 // list the Trash (plan RB-T0 (b)). So the files go first into a staging folder <data>/clean/<slot>, keeping their path
 // under the CLI root (<staging>/<cli>/<rel>), and the whole folder is renamed into the Trash at the end as one item,
-// "Winch Clean <date>", under a name picked free by Lstat. Undo renames that folder back to the staging path, then
+// "SpaceVibe Clean <date>", under a name picked free by Lstat. Undo renames that folder back to the staging path, then
 // each file back to where it was. Only proven operations touch the Trash: one rename in, one rename out.
 //
 // The list of what a move takes lives in <data>/clean/<slot>.json (clean-list.go), written before the first rename, so
@@ -31,7 +31,8 @@ import (
 
 const (
 	cleanStagingName   = "clean"
-	trashFolderPrefix  = "Winch Clean "
+	trashFolderPrefix  = "SpaceVibe Clean "
+	oldTrashPrefix     = "Winch Clean " // moves made under the app's former name must stay undoable
 	maxTrashNameTries  = 1000
 	opSystemTrashMoved = "system-trash-moved"
 	opUsageArchived    = "usage-archived"
@@ -185,7 +186,7 @@ func MoveToSystemTrash(ctx context.Context, tx *Tx, plan TrashPlan, progress fun
 		return out, err
 	}
 	if !same {
-		return out, fail("The CLI folder, the Winch data folder and the Trash are not on one volume, so nothing was moved.", coreerr.StatusConflict)
+		return out, fail("The CLI folder, the SpaceVibe data folder and the Trash are not on one volume, so nothing was moved.", coreerr.StatusConflict)
 	}
 
 	// Owner check (H1): a record already in the archive belongs to whoever wrote it, so this call adds only the others,
@@ -464,7 +465,7 @@ func (tx *Tx) dropStaging(staging string) {
 	}
 }
 
-// freeTrashName is the first "Winch Clean <date>[ n]" that nothing in the Trash holds, found by Lstat alone (the
+// freeTrashName is the first "SpaceVibe Clean <date>[ n]" that nothing in the Trash holds, found by Lstat alone (the
 // Trash cannot be listed without Full Disk Access).
 func (tx *Tx) freeTrashName(now time.Time) (string, error) {
 	base := trashFolderPrefix + now.Format("2006-01-02 15.04.05")

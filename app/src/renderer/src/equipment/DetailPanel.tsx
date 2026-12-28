@@ -35,7 +35,7 @@ function SlotLine({ slot, item, copyFrom, max, compares, busy, short, onToggle }
             ) : slot.copyBlocked ? `Missing · ${slot.copyBlocked}` : 'Missing')}
           {slot.copyDrops && <span className="mt-0.5 block">Keeps the name, description and instructions. Other fields, such as {slot.copyDrops}, are dropped.</span>}
           {slot.state === 'unknown' && 'Not known: some of its files could not be read'}
-          {slot.state === 'notRead' && 'Winch does not read its project folders'}
+          {slot.state === 'notRead' && 'SpaceVibe does not read its project folders'}
         </span>
       </span>
       {slot.copyTo && (

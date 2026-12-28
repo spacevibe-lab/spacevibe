@@ -154,7 +154,7 @@ export function McpPage({ loadout, now, home, onOpenRules }: { loadout: Loadout;
                   ) : (
                     <Note
                       title="No MCP servers yet"
-                      text={`MCP servers give an agent more tools, from a program on this Mac or a service on the web. Winch looked in ${looked}.`}
+                      text={`MCP servers give an agent more tools, from a program on this Mac or a service on the web. SpaceVibe looked in ${looked}.`}
                     />
                   )
                 ) : (

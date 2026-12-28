@@ -11,12 +11,12 @@ export interface HookSlot {
   state: SlotState // `notRead` is the empty slot: no such event, or a project hook of another agent
   title?: string // says which of the two an empty slot is
   file: string | null // where the agent has it
-  removable: boolean // it stands in a file Winch changes
-  keeps: string | null // Codex's config.toml when the hook stands there: Winch only reads that file, so a removal leaves it
+  removable: boolean // it stands in a file SpaceVibe changes
+  keeps: string | null // Codex's config.toml when the hook stands there: SpaceVibe only reads that file, so a removal leaves it
   partlyRead: boolean // another of its hook files could not be read, so it may have the hook there too
   copies: number // how often it stands there
   sameFile: string[] // other agents whose hook file is this very file, through a link: they lose the hook too
-  offToo: string[] // names of agents turned off in Winch that read this very file: they lose the hook too
+  offToo: string[] // names of agents turned off in SpaceVibe that read this very file: they lose the hook too
   cell: HookCell
   copyTo: string | null // the file a copy would go into
   hint?: string
@@ -35,12 +35,12 @@ export interface HookRow {
   project: string | null
   readOnly: 'plugin' | 'project' | 'config' | null // config: only in Codex's config.toml
   file: string
-  offHas: boolean // an agent that is turned off in Winch has it too
+  offHas: boolean // an agent that is turned off in SpaceVibe has it too
   missingScripts: string[] // the scripts of a hook that has none left
   slots: HookSlot[]
   members: InventoryHook[]
   realFile: Record<string, string> // each hook file with links followed
-  codexHooks: InventoryHook[] // every Codex hook whose place is known, also when Codex is turned off in Winch
+  codexHooks: InventoryHook[] // every Codex hook whose place is known, also when Codex is turned off in SpaceVibe
   hash: string
   countShared: boolean // the logs cannot tell its runs from those of another row with this event and command
 }
@@ -155,7 +155,7 @@ export function buildHookRows(loadout: Rows, registry: RegistryAgent[], scanFail
       if (first.project) return { ...base, state: 'notRead', title: 'set up for another agent in this project' }
       if (!loadout.events[agent.id]?.includes(first.event)) return { ...base, state: 'notRead', title: 'no such event' }
       if (cell.state === 'unknown') return { ...base, state: 'unknown' }
-      // Winch copies hooks into Claude Code only (HK1).
+      // SpaceVibe copies hooks into Claude Code only (HK1).
       const target = agent.id === 'claude' && isOwn(first) ? loadout.folders.find((f) => f.kind === 'hook' && f.ownedBy === agent.id && f.copyTarget) : undefined
       return { ...base, state: 'missing', copyTo: target?.path ?? null, copyDrops: target && first.async ? 'async' : null }
     })
@@ -226,24 +226,24 @@ export function stoppedText(going: Removal[]): string | null {
   return `Codex will also stop running ${one ? '1 other hook' : `${hooks.length} other hooks`} until you review ${one ? 'it' : 'them'} again with /hooks in Codex: ${rowNames(hooks.map((h) => ({ name: hookName(h) })))}.`
 }
 
-export const CONFIG_READ_ONLY = "Read-only: Winch does not change Codex's config.toml"
+export const CONFIG_READ_ONLY = "Read-only: SpaceVibe does not change Codex's config.toml"
 
 function toggleOf(slot: Omit<HookSlot, 'toggle'>, slots: Omit<HookSlot, 'toggle'>[], readOnly: HookRow['readOnly'], offHas: boolean, stops: boolean): Toggle {
   if (readOnly === 'plugin' || readOnly === 'project') return { does: 'none', why: `Read-only: it belongs to a ${readOnly}` }
   if (slot.state === 'unknown' || slot.state === 'notRead') return { does: 'none', why: 'Some of its hook files could not be read' }
-  if (slot.state === 'missing') return slot.copyTo ? { does: 'copy' } : { does: 'none', why: `Winch does not add hooks to ${slot.agent.name}` }
+  if (slot.state === 'missing') return slot.copyTo ? { does: 'copy' } : { does: 'none', why: `SpaceVibe does not add hooks to ${slot.agent.name}` }
   if (!slot.removable) return { does: 'none', why: CONFIG_READ_ONLY }
   // AT3 and AT6: the last agent that has it, and a click that takes more than one, ask first.
   if (slot.sameFile.length > 0) return { does: 'ask', agents: [slot.agent.id, ...slot.sameFile], why: 'another agent reads the same file' }
-  if (slot.offToo.length > 0) return { does: 'ask', agents: [slot.agent.id], why: `${slot.offToo.join(', ')}, turned off in Winch, reads the same file` }
+  if (slot.offToo.length > 0) return { does: 'ask', agents: [slot.agent.id], why: `${slot.offToo.join(', ')}, turned off in SpaceVibe, reads the same file` }
   if (slot.copies > 1) return { does: 'ask', agents: [slot.agent.id], why: `${slot.copies} copies go` }
   if (stops) return { does: 'ask', agents: [slot.agent.id], why: 'Codex will stop running other hooks too' }
   if (slot.partlyRead && !slot.keeps) return { does: 'ask', agents: [slot.agent.id], why: 'some of its hook files could not be read' }
-  if (slot.keeps) return { does: 'remove', why: 'it stays in config.toml, which Winch does not change' }
+  if (slot.keeps) return { does: 'remove', why: 'it stays in config.toml, which SpaceVibe does not change' }
   if (slots.filter(holds).length === 1) {
     return { does: 'ask', agents: [slot.agent.id], why: slots.some((s) => s.state === 'unknown') ? 'no other agent is known to have it' : offHas ? 'no other agent that is on has it' : 'no other agent has it' }
   }
-  return slot.agent.id === 'claude' ? { does: 'remove' } : { does: 'remove', why: `only Undo brings it back, Winch does not add hooks to ${slot.agent.name}` }
+  return slot.agent.id === 'claude' ? { does: 'remove' } : { does: 'remove', why: `only Undo brings it back, SpaceVibe does not add hooks to ${slot.agent.name}` }
 }
 
 // The ids a removal names. One hook that two agents read from one file is named once: it goes once.
@@ -341,7 +341,7 @@ export function filterHooks(rows: HookRow[], filter: HookFilter, query: string, 
   )
 }
 
-// What `Remove N hooks…` takes: the hooks with a missing script that Winch may edit.
+// What `Remove N hooks…` takes: the hooks with a missing script that SpaceVibe may edit.
 export const removableDead = (rows: HookRow[]) => rows.filter((r) => r.missingScripts.length > 0 && !r.readOnly)
 
 const CHART_HEIGHT = 56

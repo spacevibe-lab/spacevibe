@@ -350,8 +350,8 @@ test('never loosens a picked rule, and walks the files with the keyboard', async
   await expect(page.getByRole('listbox').last()).toBeFocused()
 })
 
-// A folder that is a link loop: Winch cannot say what Codex has.
-test('does not call a skill gone where Winch could not look', async () => {
+// A folder that is a link loop: SpaceVibe cannot say what Codex has.
+test('does not call a skill gone where SpaceVibe could not look', async () => {
   rmSync(file('.agents'), { recursive: true, force: true })
   mkdirSync(file('.agents'))
   symlinkSync('skills', file('.agents/skills'))
@@ -443,7 +443,7 @@ test('removes picked MCP servers from the ticked agents, says which are then in 
   await shot('mcp-remove-one-agent')
   await dialog().getByRole('checkbox', { name: /^Claude Code/ }).click()
   await expect(dialog()).toContainText('Remove 3 servers?')
-  await expect(dialog()).toContainText('Claude Code and Codex will no longer have them. They are then in no agent. Their hidden values go with them.')
+  await expect(dialog()).toContainText('Claude Code and Codex will no longer have them. 2 of them are then in no agent. Their hidden values go with them.')
   await expect(dialog().getByRole('list', { name: /^Servers to remove/ })).toContainText('Only in spacevibe-bench')
   await expect(dialog()).not.toContainText('fixture-secret')
   await shot('mcp-remove-both')
@@ -465,7 +465,7 @@ test('keeps every picked MCP server when one of them would lose its last copy un
   await inBar('Remove…').click()
   await dialog().getByRole('checkbox', { name: /^Claude Code/ }).click()
   await expect(dialog()).toContainText('1 of them is then in no agent.')
-  // Codex loses its memory server behind Winch's back, so Claude Code's is the last one by now.
+  // Codex loses its memory server behind SpaceVibe's back, so Claude Code's is the last one by now.
   const { codex } = mcpPaths(home)
   writeFileSync(codex, readFileSync(codex, 'utf8').replace('[mcp_servers.memory]', '[mcp_servers.other]'))
   const before = disk()
@@ -473,6 +473,23 @@ test('keeps every picked MCP server when one of them would lose its last copy un
   await expect(toast('memory changed since the list was read, so nothing was removed')).toBeVisible()
   expect(disk()).toEqual(before)
   await expect(ticked()).toHaveCount(2)
+})
+
+test('never ticks an agent for the person when the ticked one lost the MCP servers meanwhile', async () => {
+  addMockMcp(home)
+  await open('MCP servers')
+  await select().click()
+  await row('memory').click()
+  await inBar('Remove…').click()
+  await dialog().getByRole('checkbox', { name: /^Codex/ }).click()
+  await expect(confirm()).toBeEnabled()
+  const { codex } = mcpPaths(home)
+  writeFileSync(codex, readFileSync(codex, 'utf8').replace('[mcp_servers.memory]', '[mcp_servers.other]'))
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')))
+  await expect(dialog()).toContainText('Choose where to remove them from.')
+  await expect(dialog().getByRole('checkbox')).toHaveCount(1)
+  await expect(dialog().getByRole('checkbox', { name: /^Claude Code/ })).not.toBeChecked()
+  await expect(confirm()).toBeDisabled()
 })
 
 test('picks MCP servers with the keyboard in the order of the list', async () => {

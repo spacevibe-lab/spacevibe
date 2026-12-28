@@ -34,7 +34,7 @@ export function freeStorage(home: FixtureHome): void {
   noSessions(home)
 }
 
-// What a core that died during a move leaves: a log in Winch's staging folder, and gone from its own. It answers that folder.
+// What a core that died during a move leaves: a log in SpaceVibe's staging folder, and gone from its own. It answers that folder.
 export function interruptMove(home: FixtureHome): string {
   freeStorage(home)
   const staging = join(home.dir, '.spacevibe', 'clean', '1700000000000-0a1b2c3d')

@@ -139,6 +139,9 @@ func (tx *Tx) Undo(id string) (string, error) {
 			var restored []ojson.Value
 			for _, op := range slices.Backward(entry.Ops) {
 				group := editGroup(entry.Ops, op)
+				if group == nil && op.Type() == opMCP {
+					group = []Op{op}
+				}
 				if group == nil {
 					back, err := tx.undoOp(op)
 					if err != nil {
@@ -154,7 +157,7 @@ func (tx *Tx) Undo(id string) (string, error) {
 				restored = append(restored, restore)
 				undoGroup := tx.undoHooks
 				if op.Type() == opMCP {
-					undoGroup = tx.undoMCP
+					undoGroup = func(ops []Op) (putBack, error) { return tx.undoMCP(ops, severalMCP(entry.Ops)) }
 				}
 				back, err := undoGroup(group)
 				if err != nil {
@@ -291,7 +294,7 @@ func (tx *Tx) undoOp(op Op) (putBack, error) {
 		return tx.undoHooks([]Op{op})
 
 	case opMCP:
-		return tx.undoMCP([]Op{op})
+		return tx.undoMCP([]Op{op}, false)
 
 	case opUsageArchived:
 		return tx.undoUsageArchived(op)
@@ -351,7 +354,7 @@ func (tx *Tx) undoFileEditLocked(op Op, file string) (putBack, error) {
 	}
 	err = fsx.AtomicWrite(file, old, mode, fsx.AtomicWriteOptions{BeforeRename: func() error {
 		if !fsx.UnchangedSince(file, now) {
-			return fail(file+" changed while Winch was undoing, so it was left alone.", coreerr.StatusConflict)
+			return fail(file+" changed while SpaceVibe was undoing, so it was left alone.", coreerr.StatusConflict)
 		}
 		return nil
 	}})
@@ -362,7 +365,7 @@ func (tx *Tx) undoFileEditLocked(op Op, file string) (putBack, error) {
 		return tx.withFileLock(file, func() error {
 			return fsx.AtomicWrite(file, now, mode, fsx.AtomicWriteOptions{BeforeRename: func() error {
 				if !fsx.UnchangedSince(file, old) {
-					return fail(file+" changed while Winch was undoing, so it was left alone.", coreerr.StatusConflict)
+					return fail(file+" changed while SpaceVibe was undoing, so it was left alone.", coreerr.StatusConflict)
 				}
 				return nil
 			}})

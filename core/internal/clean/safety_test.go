@@ -97,7 +97,7 @@ func TestUndoContainment(t *testing.T) {
 		name, from, to string
 		inList         bool
 	}{
-		{"trash outside the Trash", `"trash": "`, `"trash": "/private/tmp/elsewhere/Winch Clean x", "was": "`, false},
+		{"trash outside the Trash", `"trash": "`, `"trash": "/private/tmp/elsewhere/SpaceVibe Clean x", "was": "`, false},
 		{"staging outside the data folder", `"staging": "`, `"staging": "/private/tmp/stage", "was": "`, false},
 		{"a list beside another staging", `"list": "`, `"list": "/private/tmp/1-abcdef01.json", "was": "`, false},
 		{"an archive file elsewhere", `"file": "`, `"file": "/private/tmp/usage-archive.json", "was": "`, false},

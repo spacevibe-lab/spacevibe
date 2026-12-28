@@ -47,7 +47,7 @@ func (s *Services) noteFailure(name string, err error) {
 }
 
 // registryResult is the `clis.registry` result: the agents the core reads, and what was found on this Mac of every
-// agent Winch is built for.
+// agent SpaceVibe is built for.
 type registryResult struct {
 	CLIs []cliregistry.CLI `json:"clis"`
 	// Off is the ids the user turned off; the shell hides them. OffProblem says why the list could not be read.

@@ -58,7 +58,7 @@ type MCPRemoveManyParams struct {
 }
 
 // MCPRemovalExpect is what the person was shown before a removal: the agents that keep the server. The files change outside
-// Winch, so a removal that would leave it with others, or with none, is refused (409) instead of done unasked.
+// SpaceVibe, so a removal that would leave it with others, or with none, is refused (409) instead of done unasked.
 type MCPRemovalExpect struct {
 	StillHave []string `json:"stillHave"`
 }
@@ -270,7 +270,7 @@ func (tx *Tx) mcpCopyOf(server mcp.Server, snap mcp.Snapshot, to usage.CLI) (mcp
 		return refuse(label(to) + " already has an MCP server named " + server.Name + ".")
 	}
 	if !understood {
-		return refuse("Winch could not read all MCP servers of " + label(to) + ", so nothing was copied.")
+		return refuse("SpaceVibe could not read all MCP servers of " + label(to) + ", so nothing was copied.")
 	}
 	if !slices.Contains(snap.Agents, to) || (to == usage.Claude && !pathExists(tx.r.ClaudeState)) {
 		return refuse(label(to) + " has not been started on this Mac yet.")
@@ -309,7 +309,7 @@ func mcpRemovals(snap mcp.Snapshot, picks []MCPRemoveParams) ([]mcp.Server, erro
 			return nil, fail(mcpChangedMessage, coreerr.StatusConflict)
 		}
 		if server.Source != mcp.User && server.Source != mcp.Local {
-			return nil, amongMany(server.Name, len(picks) > 1, fail("Winch does not remove the MCP servers of a plugin or a shared project file.", coreerr.StatusForbidden))
+			return nil, amongMany(server.Name, len(picks) > 1, fail("SpaceVibe does not remove the MCP servers of a plugin or a shared project file.", coreerr.StatusForbidden))
 		}
 		if err := pick.Expect.check(server, pick.Agents); err != nil {
 			return nil, err // it names the server
@@ -403,7 +403,7 @@ func (tx *Tx) removeMCP(ctx context.Context, picks []MCPRemoveParams) (Entry, er
 				for _, path := range paths {
 					var err error
 					if data, _, err = toml.RemoveTable(data, path); err != nil {
-						return nil, err
+						return nil, amongMany(path[len(path)-1], len(picks) > 1, unsafeTOMLError())
 					}
 				}
 				return data, nil
@@ -439,7 +439,7 @@ func (tx *Tx) switchMCP(ctx context.Context, id string, agent usage.CLI, project
 		had := ojson.Null()
 		if v, ok := server.Codex.Raw.Member("enabled"); ok {
 			if _, isBool := v.BoolValue(); !isBool {
-				return Entry{}, fail("Winch cannot read whether Codex has this MCP server turned on. Nothing was changed.", coreerr.StatusConflict)
+				return Entry{}, fail("SpaceVibe cannot read whether Codex has this MCP server turned on. Nothing was changed.", coreerr.StatusConflict)
 			}
 			had = v
 		}
@@ -460,7 +460,7 @@ func (tx *Tx) switchMCP(ctx context.Context, id string, agent usage.CLI, project
 	}
 
 	if server.Claude == nil || server.Source == mcp.Shared || (server.Source == mcp.Local && server.Project != project) {
-		return Entry{}, fail("Winch cannot turn this MCP server on or off there.", coreerr.StatusForbidden)
+		return Entry{}, fail("SpaceVibe cannot turn this MCP server on or off there.", coreerr.StatusForbidden)
 	}
 	if !slices.Contains(snap.Projects, project) {
 		return Entry{}, fail("Claude Code does not know that project.", coreerr.StatusNotFound)
@@ -533,12 +533,20 @@ func mcpLayout(doc *ojson.Document, err error) (*ojson.Document, error) {
 	return doc, nil
 }
 
-// applyTOML edits Codex's config.toml. Whatever the editor cannot do safely is refused with one sentence.
+func unsafeTOMLError() error {
+	return fail("SpaceVibe cannot change this MCP server in Codex's config.toml safely, because of the way the file is written. Nothing was changed.", coreerr.StatusConflict)
+}
+
+// applyTOML edits Codex's config.toml. Whatever the editor cannot do safely is refused with one sentence; a refusal of this
+// package keeps its own.
 func (tx *Tx) applyTOML(change func(data []byte) ([]byte, error), as func(edit Op) []Op) (*Op, error) {
 	return tx.applyAs(inventory.CodexConfig(tx.r), nil, func(text *string) (*string, error) {
 		next, err := change([]byte(deref(text)))
 		if err != nil {
-			return nil, fail("Winch cannot change this MCP server in Codex's config.toml safely, because of the way the file is written. Nothing was changed.", coreerr.StatusConflict)
+			if _, ours := coreerr.As(err); ours {
+				return nil, err
+			}
+			return nil, unsafeTOMLError()
 		}
 		if text == nil && len(next) == 0 {
 			return nil, nil // no file, and nothing to put in one
@@ -578,10 +586,34 @@ type mcpChange struct {
 
 func (c mcpChange) name() string { return c.path[len(c.path)-1] }
 
+// severalMCP: the ops are about more than one server. One server removed from both agents is two ops of one server.
+func severalMCP(ops []Op) bool {
+	first := ""
+	for _, op := range ops {
+		path, _ := op.JSON.Member("path")
+		keys, _ := path.ArrayValue()
+		if op.Type() != opMCP || len(keys) < 2 {
+			continue
+		}
+		name, _ := keys[len(keys)-1].StringValue()
+		id := "/" + name
+		if len(keys) == 4 { // a project's own server
+			project, _ := keys[1].StringValue()
+			id = project + id
+		}
+		if first != "" && id != first {
+			return true
+		}
+		first = id
+	}
+	return false
+}
+
 // undoMCP reverses the ops of one edit. It puts the file back byte for byte while it still holds what the edit wrote. Claude
 // Code rewrites ~/.claude.json all the time, so after that only these changes are reversed, and only when each server is still
 // as the edit left it. Undo of a copy never takes the last copy: Remove asks about that one first (AT3).
-func (tx *Tx) undoMCP(ops []Op) (putBack, error) {
+// `many`: the entry is about several servers, so a refusal has to name its own.
+func (tx *Tx) undoMCP(ops []Op, many bool) (putBack, error) {
 	restore, ok := ops[0].restoreOp()
 	if !ok {
 		return nil, fail(unknownEntryMessage, coreerr.StatusBadRequest)
@@ -638,13 +670,20 @@ func (tx *Tx) undoMCP(ops []Op) (putBack, error) {
 		}
 		return data, nil
 	})
-	many := len(changes) > 1
+	// Parsed once for all of them: Claude Code's lock is held meanwhile, and its file can be large.
+	savedState := sync.OnceValues(func() (*ojson.Document, error) {
+		data, err := savedCopy()
+		if err != nil {
+			return nil, err
+		}
+		return ParseObject(strings.ToValidUTF8(string(data), ""), "The saved copy")
+	})
 	return tx.reversible(func() (*Op, error) {
 		if agent == string(usage.Codex) {
 			if err := notLast(); err != nil {
 				return nil, err
 			}
-			return tx.applyTOMLUndo(changes, savedCopy)
+			return tx.applyTOMLUndo(changes, many, savedCopy)
 		}
 		return tx.ApplyJSON(tx.r.ClaudeState, nil, func(doc *ojson.Document) (*ojson.Document, error) {
 			if err := notLast(); err != nil {
@@ -652,7 +691,7 @@ func (tx *Tx) undoMCP(ops []Op) (putBack, error) {
 			}
 			for _, c := range changes {
 				var err error
-				if doc, err = undoMCPJSON(doc, c, savedCopy); err != nil {
+				if doc, err = undoMCPJSON(doc, c, savedState); err != nil {
 					return nil, amongMany(c.name(), many, err)
 				}
 			}
@@ -688,7 +727,7 @@ func refuseLast(snap mcp.Snapshot, agent, name string) error {
 	}
 	const instead = " To take it out all the same, use Remove on the MCP servers page."
 	unread := func(cli usage.CLI, next string) error {
-		return fail("Winch could not read whether "+label(cli)+" still has "+name+", so Undo could take its last copy."+next, coreerr.StatusConflict)
+		return fail("SpaceVibe could not read whether "+label(cli)+" still has "+name+", so Undo could take its last copy."+next, coreerr.StatusConflict)
 	}
 	switch {
 	case own == nil: // the page has no row to remove it from
@@ -715,7 +754,7 @@ func mcpPath(agent, change string, path []string) bool {
 	return false
 }
 
-func undoMCPJSON(doc *ojson.Document, c mcpChange, savedCopy func() ([]byte, error)) (*ojson.Document, error) {
+func undoMCPJSON(doc *ojson.Document, c mcpChange, savedState func() (*ojson.Document, error)) (*ojson.Document, error) {
 	op, change, path := c.op, c.change, c.path
 	at := steps(path)
 	now, there := doc.Get(at...)
@@ -732,11 +771,7 @@ func undoMCPJSON(doc *ojson.Document, c mcpChange, savedCopy func() ([]byte, err
 		if there {
 			return nil, mcpBackError()
 		}
-		data, err := savedCopy()
-		if err != nil {
-			return nil, err
-		}
-		old, err := ParseObject(strings.ToValidUTF8(string(data), ""), "The saved copy")
+		old, err := savedState()
 		if err != nil {
 			return nil, err
 		}
@@ -753,25 +788,20 @@ func undoMCPJSON(doc *ojson.Document, c mcpChange, savedCopy func() ([]byte, err
 	return listed(doc, path, token, change == mcpOn)
 }
 
-func (tx *Tx) applyTOMLUndo(changes []mcpChange, savedCopy func() ([]byte, error)) (*Op, error) {
-	var refusal error
-	edit, err := tx.applyTOML(func(data []byte) ([]byte, error) {
+func (tx *Tx) applyTOMLUndo(changes []mcpChange, many bool, savedCopy func() ([]byte, error)) (*Op, error) {
+	return tx.applyTOML(func(data []byte) ([]byte, error) {
 		for _, c := range changes {
-			var err error
-			if data, refusal, err = undoMCPTOML(data, c, savedCopy); refusal != nil {
-				refusal = amongMany(c.name(), len(changes) > 1, refusal)
-				return nil, refusal
+			next, refusal, err := undoMCPTOML(data, c, savedCopy)
+			if refusal == nil && err != nil {
+				refusal = unsafeTOMLError()
 			}
-			if err != nil {
-				return nil, err
+			if refusal != nil {
+				return nil, amongMany(c.name(), many, refusal)
 			}
+			data = next
 		}
 		return data, nil
 	}, nil)
-	if err != nil && refusal != nil {
-		return nil, refusal
-	}
-	return edit, err
 }
 
 // undoMCPTOML reverses one change. A refusal has its own sentence; any other error is the editor's.

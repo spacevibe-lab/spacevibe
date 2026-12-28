@@ -176,7 +176,9 @@ func TestMCPRemoveManyRollsBack(t *testing.T) {
 	if err == nil {
 		t.Fatal("not refused")
 	}
-	wantErr(t, err, coreerr.StatusConflict)
+	if got := wantErr(t, err, coreerr.StatusConflict); !strings.HasPrefix(got, "exa: SpaceVibe cannot change this MCP server") {
+		t.Errorf("message %q", got)
+	}
 	if h.read(claudeState) != claude || h.read(codexConfig) != codex {
 		t.Error("a part of the removal stayed")
 	}
@@ -185,7 +187,34 @@ func TestMCPRemoveManyRollsBack(t *testing.T) {
 	}
 }
 
-// While Winch waits for Claude Code's lock, Codex's file loses the other copy of one of them: all stay, in both files.
+// Only one of the picked servers is in the file that refuses: the message still has to say which.
+func TestMCPManyNamesTheOneServerOfAFile(t *testing.T) {
+	h := newManyHome(t)
+	picks := []MCPRemoveParams{h.pick(mcp.User, "linear", nil, usage.Claude), h.pick(mcp.User, "exa", nil, usage.Codex)}
+	h.write(codexConfig, "mcp_servers.exa.cwd = \"/x\"\n"+codexMCP)
+	_, err := h.removeMany(picks...)
+	if err == nil {
+		t.Fatal("not refused")
+	}
+	if got := wantErr(t, err, coreerr.StatusConflict); !strings.HasPrefix(got, "exa: ") {
+		t.Errorf("removal: %q", got)
+	}
+	h.write(codexConfig, codexMCP)
+	res, err := h.removeMany(picks...)
+	if err != nil {
+		t.Fatal(err)
+	}
+	h.write(codexConfig, h.read(codexConfig)+"\n[mcp_servers.exa]\ncommand = \"other\"\n")
+	_, err = h.s.Undo(context.Background(), IDParams{ID: res.Entry.ID})
+	if err == nil {
+		t.Fatal("Undo was not refused")
+	}
+	if got := wantErr(t, err, coreerr.StatusConflict); !strings.HasPrefix(got, "exa: ") {
+		t.Errorf("undo: %q", got)
+	}
+}
+
+// While SpaceVibe waits for Claude Code's lock, Codex's file loses the other copy of one of them: all stay, in both files.
 func TestMCPRemoveManyChecksAgainAfterTheWait(t *testing.T) {
 	h := newManyHome(t)
 	lock := h.path(claudeState + ".lock")

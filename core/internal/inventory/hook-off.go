@@ -52,7 +52,7 @@ type HookPlace struct {
 	Handlers int `json:"handlers"`
 }
 
-// wire is nil for a hook no removal of Winch moves: another agent's, or one in a file Winch only reads.
+// wire is nil for a hook no removal of SpaceVibe moves: another agent's, or one in a file SpaceVibe only reads.
 func (p *hookPlace) wire(h Hook) *HookPlace {
 	if p == nil || h.CLI != Codex || !h.Removable {
 		return nil

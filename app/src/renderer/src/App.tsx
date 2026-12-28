@@ -90,7 +90,7 @@ export function App() {
               <PageHeader page={page} />
               <div className="min-h-0 flex-1 overflow-y-auto px-6 pt-6 pb-8">
                 <div className="mx-auto w-full max-w-260">
-                  <Note title="Every agent is turned off" text="Winch shows nothing here until one is turned on." action={{ label: 'Open Agents', run: () => setPage('agents') }} />
+                  <Note title="Every agent is turned off" text="SpaceVibe shows nothing here until one is turned on." action={{ label: 'Open Agents', run: () => setPage('agents') }} />
                 </div>
               </div>
             </>

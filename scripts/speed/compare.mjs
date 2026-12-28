@@ -1,4 +1,4 @@
-// Compares the speed of two built copies of Winch on one large synthetic home and fails when the second is slower.
+// Compares the speed of two built copies of SpaceVibe on one large synthetic home and fails when the second is slower.
 // Run it through scripts/speed.sh, which builds both. How to read and change it: docs/operations/speed.md.
 //
 //   node scripts/speed/compare.mjs <base tree> <head tree>

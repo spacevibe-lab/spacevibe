@@ -41,8 +41,8 @@ test("the page lists the pages of the app's sidebar, by their names", () => {
   assert.deepEqual(PAGES.map(({ key, name }) => `${key} ${name}`).sort(), app.sort());
 });
 
-test("the page offers no download while there is no release of Winch (LR2-R3)", () => {
-  assert.doesNotMatch(copy, /releases\/latest|Download (for|Winch)/);
+test("the page offers no download while there is no release of SpaceVibe (LR2-R3)", () => {
+  assert.doesNotMatch(copy, /releases\/latest|Download (for|SpaceVibe)/);
   assert.match(page, /there is no download yet/);
   assert.match(QUESTIONS[0].items[0][1], /^Not yet\./);
 });

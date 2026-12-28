@@ -28,7 +28,7 @@ const (
 	jsonMissing jsonStatus = iota
 	// jsonUnreadable: exists but cannot be opened or read (a folder, a FIFO, an I/O error).
 	jsonUnreadable
-	// jsonDenied: exists but its permissions, or a folder's on the way to it, keep Winch out.
+	// jsonDenied: exists but its permissions, or a folder's on the way to it, keep SpaceVibe out.
 	jsonDenied
 	jsonTooLarge
 	jsonInvalid

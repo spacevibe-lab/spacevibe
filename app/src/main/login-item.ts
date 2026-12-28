@@ -1,5 +1,5 @@
 // Open at login. macOS keeps the list of login items (System Settings › General › Login Items) and is the only place that
-// holds this setting: Winch stores no copy, so what it shows is what macOS will do. Off until the person turns it on.
+// holds this setting: SpaceVibe stores no copy, so what it shows is what macOS will do. Off until the person turns it on.
 import type { App } from 'electron'
 import type { LoginItem } from '../shared/login-item'
 

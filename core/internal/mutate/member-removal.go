@@ -20,9 +20,9 @@ import (
 // that stands on that place goes with it, because it would dangle.
 
 // msgNotAKnownCLI is the 400 for a CLI id the write methods cannot write for.
-const msgNotAKnownCLI = "That CLI is not one Winch can change."
+const msgNotAKnownCLI = "That CLI is not one SpaceVibe can change."
 
-// writableCLIs checks the CLI ids of a call: at least one, each a registry CLI Winch has folders for (Claude Code
+// writableCLIs checks the CLI ids of a call: at least one, each a registry CLI SpaceVibe has folders for (Claude Code
 // and Codex today), in the order given with repeats dropped.
 func writableCLIs(ids []string) ([]usage.CLI, error) {
 	if err := need(len(ids) > 0, "Pick at least one CLI."); err != nil {
@@ -166,7 +166,7 @@ func requireMemberRemovable(item inventory.Item) error {
 	if item.Scope == inventory.ScopeProject {
 		return requireRemovable(false, item.Scope)
 	}
-	return fail(label(item.CLI)+" also reads "+hashes.Bare(item.Name)+" from a plugin, so Winch cannot take it away. Remove the plugin instead.", coreerr.StatusForbidden)
+	return fail(label(item.CLI)+" also reads "+hashes.Bare(item.Name)+" from a plugin, so SpaceVibe cannot take it away. Remove the plugin instead.", coreerr.StatusForbidden)
 }
 
 // memberBase is the CLI folder the member sits directly in: the CLI's own skills or agents folder, or for a Codex skill

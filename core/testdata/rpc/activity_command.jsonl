@@ -3,7 +3,7 @@
 {"dir":"send","json":{"id":1,"jsonrpc":"2.0","method":"activity.command","params":{"cli":"claude","key":"dc7f82cdf720","kind":"command"}}}
 {"dir":"recv","json":{"id":1,"jsonrpc":"2.0","result":{"command":"cd /work \u0026\u0026 \\\n deploy --token •••","masked":true}}}
 {"dir":"send","json":{"id":2,"jsonrpc":"2.0","method":"activity.command","params":{"cli":"codex","key":"dc7f82cdf720","kind":"command"}}}
-{"dir":"recv","json":{"error":{"code":-32000,"data":{"message":"That failure is no longer in the logs Winch reads.","status":404},"message":"That failure is no longer in the logs Winch reads."},"id":2,"jsonrpc":"2.0"}}
+{"dir":"recv","json":{"error":{"code":-32000,"data":{"message":"That failure is no longer in the logs SpaceVibe reads.","status":404},"message":"That failure is no longer in the logs SpaceVibe reads."},"id":2,"jsonrpc":"2.0"}}
 {"dir":"send","json":{"id":3,"jsonrpc":"2.0","method":"activity.command","params":{"cli":"gemini","key":"x","kind":"command"}}}
 {"dir":"recv","json":{"error":{"code":-32000,"data":{"message":"cli must be claude or codex.","status":400},"message":"cli must be claude or codex."},"id":3,"jsonrpc":"2.0"}}
 {"dir":"send","json":{"id":4,"jsonrpc":"2.0","method":"activity.command","params":{"cli":"claude","key":"x","kind":"session"}}}

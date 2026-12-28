@@ -1,7 +1,7 @@
 # The speed check
 
 The [`speed` workflow](../../.github/workflows/speed.yml) runs on every pull request that touches `core/`, `app/` or the check
-itself. It is red when a step of Winch got slower than on the branch the pull request merges into. The same check runs by hand:
+itself. It is red when a step of SpaceVibe got slower than on the branch the pull request merges into. The same check runs by hand:
 
 ```sh
 scripts/speed.sh [base]     # base is any commit, origin/main when left out

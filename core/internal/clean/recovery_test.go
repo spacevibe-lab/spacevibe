@@ -80,7 +80,7 @@ func TestRecoveryLeavesARefusedListAlone(t *testing.T) {
 	}
 }
 
-// A staged path whose place was taken again goes on into the Trash as its own "Winch Clean" folder; the others go
+// A staged path whose place was taken again goes on into the Trash as its own "SpaceVibe Clean" folder; the others go
 // back.
 func TestRecoveryTrashesWhatCannotGoBack(t *testing.T) {
 	h := newHome(t)
@@ -99,7 +99,7 @@ func TestRecoveryTrashesWhatCannotGoBack(t *testing.T) {
 		t.Fatal("the staging folder stayed")
 	}
 	items := h.trashItems()
-	if len(items) != 1 || !strings.HasPrefix(items[0], "Winch Clean ") {
+	if len(items) != 1 || !strings.HasPrefix(items[0], "SpaceVibe Clean ") {
 		t.Fatalf("trash %v", items)
 	}
 	if data, err := os.ReadFile(filepath.Join(h.r.Trash, items[0], "claude/projects/p/b.jsonl")); err != nil || string(data) != claudeLog("y") {
@@ -254,7 +254,7 @@ func TestUsageSurvivesAnUndoThatCannotWriteTheCache(t *testing.T) {
 	}
 }
 
-// The cache holds what an older Winch read of the log, and the archive what this one did.
+// The cache holds what an older SpaceVibe read of the log, and the archive what this one did.
 func TestUndoKeepsTheRecordOfTheNewerParser(t *testing.T) {
 	h := newHome(t)
 	h.write(".claude/projects/p/a.jsonl", `{"type":"assistant","timestamp":"2026-01-02T10:00:00.000Z","message":{"model":"m","id":"m1","content":[{"type":"tool_use","name":"mcp__srv__do","input":{}}]}}`+"\n", 100)

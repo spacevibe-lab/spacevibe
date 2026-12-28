@@ -103,7 +103,7 @@ func requireCopyable(item inventory.Item) error {
 		return requireRemovable(false, item.Scope)
 	}
 	if !item.Removable {
-		return fail("This one belongs to a plugin, so Winch does not copy it. Install the plugin in the other CLI instead.", coreerr.StatusForbidden)
+		return fail("This one belongs to a plugin, so SpaceVibe does not copy it. Install the plugin in the other CLI instead.", coreerr.StatusForbidden)
 	}
 	return nil
 }
@@ -160,9 +160,9 @@ func copyName(item inventory.Item) (string, error) {
 	}
 	if err := validName(name); err != nil {
 		if item.Kind == inventory.KindSkill {
-			return "", fail("The skill folder \""+name+"\" has a name Winch cannot use as a file name, so nothing was copied. Rename the folder in "+label(item.CLI)+" first.", coreerr.StatusConflict)
+			return "", fail("The skill folder \""+name+"\" has a name SpaceVibe cannot use as a file name, so nothing was copied. Rename the folder in "+label(item.CLI)+" first.", coreerr.StatusConflict)
 		}
-		return "", fail("The "+string(item.Kind)+" \""+item.Name+"\" has a name Winch cannot use as a file name, so nothing was copied. Rename it in "+label(item.CLI)+" first.", coreerr.StatusConflict)
+		return "", fail("The "+string(item.Kind)+" \""+item.Name+"\" has a name SpaceVibe cannot use as a file name, so nothing was copied. Rename it in "+label(item.CLI)+" first.", coreerr.StatusConflict)
 	}
 	return name, nil
 }
@@ -213,7 +213,7 @@ func (tx *Tx) alsoReaders(m inventory.Members, kind inventory.Kind, targets []us
 }
 
 // RemovalExpect is what the person was shown before a removal: the item's name, every path that goes and the CLIs that keep
-// the item. The files change outside Winch, so a removal of anything else is refused (409) instead of done unasked.
+// the item. The files change outside SpaceVibe, so a removal of anything else is refused (409) instead of done unasked.
 type RemovalExpect struct {
 	Name      string   `json:"name"`
 	Paths     []string `json:"paths"`

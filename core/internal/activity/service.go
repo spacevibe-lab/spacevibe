@@ -53,7 +53,7 @@ func (s *Service) Command(ctx context.Context, cli CLI, kind FailureKind, key st
 			return CommandText{}, err
 		}
 		if raw, found = s.engine.lastCommand(cli, kind, key); !found && report.Stats.Pending == 0 {
-			return CommandText{}, coreerr.NewStatus("That failure is no longer in the logs Winch reads.", coreerr.StatusNotFound)
+			return CommandText{}, coreerr.NewStatus("That failure is no longer in the logs SpaceVibe reads.", coreerr.StatusNotFound)
 		}
 	}
 	return commandText(raw)

@@ -107,7 +107,7 @@ export const mcpStates: PageStates = {
     },
     { name: 'missing-menu', about: 'the Show menu open', home: addMockMcp, go: (page) => page.getByRole('button', { name: 'Show', exact: true }).click() },
     { name: 'picking', about: 'Select pressed, nothing ticked yet', home: addMockMcp, go: (page) => pick(page, []) },
-    { name: 'picked', about: 'two servers ticked, the keys on the second one', home: addMockMcp, go: (page) => pick(page, ['linear', 'github']) },
+    { name: 'picked', about: 'two servers ticked with the pointer', home: addMockMcp, go: (page) => pick(page, ['linear', 'github']) },
     { name: 'picked-small', about: 'the same in the smallest window', size: [960, 600], home: addMockMcp, go: (page) => pick(page, ['linear', 'github']) },
     {
       name: 'picked-add-menu',

@@ -73,7 +73,7 @@ export function LimitsPage({ start = 'all', off }: { start?: string; off: Regist
               <Note title="Reading limits…" />
             )
           ) : agents.length === 0 ? (
-            <Note title="No limits yet" text={`Winch shows how much of each usage window is left for ${names.format(limits.registry.map((a) => a.name))}. It found ${limits.registry.length === 1 ? 'it not' : 'neither'} on this Mac.`} />
+            <Note title="No limits yet" text={`SpaceVibe shows how much of each usage window is left for ${names.format(limits.registry.map((a) => a.name))}. It found ${limits.registry.length === 1 ? 'it not' : 'neither'} on this Mac.`} />
           ) : (
             <div className="flex flex-col gap-5">
               <div className="flex flex-col gap-1">

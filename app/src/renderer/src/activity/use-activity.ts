@@ -32,7 +32,7 @@ export function useActivity(): ActivityState {
       setReport(first)
       setError(null)
     } catch (failure) {
-      if (open.current) setError((failure as Partial<CoreFailure>)?.message ?? 'Winch could not reach its core.')
+      if (open.current) setError((failure as Partial<CoreFailure>)?.message ?? 'SpaceVibe could not reach its core.')
     }
   }, [])
 

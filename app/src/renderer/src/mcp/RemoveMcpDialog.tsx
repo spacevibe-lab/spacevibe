@@ -53,7 +53,7 @@ export function RemoveMcpDialog({ row, asked, projects, busy, short, onClose, on
           `${list.format(going.map((s) => s.agent.name))} will no longer have it${where}.`,
           carriesHidden(going) && 'Its hidden values go with it.',
           `${UNDO_TEXT}.`,
-          signsIn.length > 0 && `Winch does not touch a sign-in ${list.format(signsIn.map((s) => s.agent.name))} may keep for it.`,
+          signsIn.length > 0 && `SpaceVibe does not touch a sign-in ${list.format(signsIn.map((s) => s.agent.name))} may keep for it.`,
         ]
           .filter(Boolean)
           .join(' ')
@@ -116,7 +116,8 @@ export function RemoveManyMcpDialog({ rows, projects, busy, short, onClose, onRe
   const removable = (s: McpSlot) => holds(s) && s.cell.removable
   const agents = (rows[0]?.slots ?? []).map((s) => s.agent)
   const choices = agents.map((agent) => ({ agent, count: rows.filter((r) => r.slots.some((s) => s.agent.id === agent.id && removable(s))).length })).filter((c) => c.count > 0)
-  const [ticked, setTicked] = useState<string[]>(() => (choices.length === 1 ? [choices[0].agent.id] : []))
+  const [onlyOne] = useState(choices.length === 1)
+  const [ticked, setTicked] = useState<string[]>(onlyOne ? [choices[0].agent.id] : [])
   // The list can refresh under the open dialog, so a tick counts only while its agent still has one of the servers.
   const asked = choices.map((c) => c.agent.id).filter((id) => ticked.includes(id))
   const batch = planMcpBatch(rows, asked)
@@ -134,7 +135,7 @@ export function RemoveManyMcpDialog({ rows, projects, busy, short, onClose, onRe
         unsure.length > 0 && `${list.format(unsure)} may still have ${them}, because ${unsure.length === 1 ? 'its file' : 'their files'} could not be read.`,
         carriesHidden(slots) && `${going.length === 1 ? 'Its' : 'Their'} hidden values go with ${them}.`,
         `${UNDO_TEXT}.`,
-        signsIn.length > 0 && `Winch does not touch a sign-in ${named(signsIn)} may keep for ${them}.`,
+        signsIn.length > 0 && `SpaceVibe does not touch a sign-in ${named(signsIn)} may keep for ${them}.`,
       ]
         .filter(Boolean)
         .join(' ')
@@ -146,7 +147,8 @@ export function RemoveManyMcpDialog({ rows, projects, busy, short, onClose, onRe
           <AlertDialogTitle>Remove {count} {count === 1 ? 'server' : 'servers'}?</AlertDialogTitle>
           <AlertDialogDescription>{text}</AlertDialogDescription>
         </AlertDialogHeader>
-        {choices.length > 1 && (
+        {/* A refresh can leave one agent of two. It keeps its box, and is never ticked for the person. */}
+        {(choices.length > 1 || !onlyOne || !chosen) && (
           <div className="flex flex-col gap-2">
             {choices.map(({ agent, count }) => (
               <label key={agent.id} className="flex items-center gap-2">
@@ -165,10 +167,10 @@ export function RemoveManyMcpDialog({ rows, projects, busy, short, onClose, onRe
                 {going.map(({ row, slots }) => (
                   <li key={row.key} className="flex flex-col gap-0.5 border-b px-3 py-2 wrap-anywhere last:border-b-0">
                     <span className="text-sm text-foreground">{row.name}</span>
-                    <span>{[row.server.project && `Only in ${projectName(row.server.project, projects, short)}`, kindText(slots[0])].filter(Boolean).join(' · ')}</span>
-                    {slots.map(({ agent, cell }) => (
-                      <span key={agent.id}>
-                        {agent.name} · <span className="font-mono">{short(cell.file ?? '')}</span>
+                    {row.server.project && <span>Only in {projectName(row.server.project, projects, short)}</span>}
+                    {slots.map((slot) => (
+                      <span key={slot.agent.id}>
+                        {slot.agent.name} · {kindText(slot)} · <span className="font-mono">{short(slot.cell.file ?? '')}</span>
                       </span>
                     ))}
                   </li>

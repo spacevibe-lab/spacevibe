@@ -34,6 +34,13 @@ describe('planMcpBatch', () => {
     expect(planMcpBatch(rows(server('a', has, unknown)), ['codex']).stays[0].why).toBe('the file of Codex could not be read')
   })
 
+  it('never says so of an agent it did not look at: a project\'s own server, or an agent that is off and unreadable', () => {
+    const notRead: McpCell = { state: 'notRead', removable: false, switchable: false }
+    expect(planMcpBatch(rows(server('mine', has, notRead, { source: 'local', project: '/w/bench' })), ['claude'])).toMatchObject({ nowhere: 0, unsure: [] })
+    const shown = mcpWithout(data(server('a', has, unknown)), ['codex'], {})
+    expect(planMcpBatch(buildMcpRows(shown, AGENTS), ['claude']).nowhere).toBe(0)
+  })
+
   it('counts an agent that is turned off as one that keeps the server', () => {
     const shown = mcpWithout(data(server('both', has, has)), ['codex'], {})
     const batch = planMcpBatch(buildMcpRows(shown, AGENTS), ['claude'])

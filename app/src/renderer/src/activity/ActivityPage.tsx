@@ -88,8 +88,8 @@ export function ActivityPage({ start = null, agents, off, hooks = NO_HOOKS, now,
   const stop = async ({ key, session: s, title }: SessionRow) => {
     setAsking(null)
     if (stopRunning) {
-      if (stopRunning === key) toast(`Winch is already stopping ${title}`)
-      else toast.warning(`${title} was not stopped`, { description: 'Winch is still stopping another session. Try again in a moment.' })
+      if (stopRunning === key) toast(`SpaceVibe is already stopping ${title}`)
+      else toast.warning(`${title} was not stopped`, { description: 'SpaceVibe is still stopping another session. Try again in a moment.' })
       return
     }
     stopRunning = key
@@ -97,9 +97,9 @@ export function ActivityPage({ start = null, agents, off, hooks = NO_HOOKS, now,
     try {
       const { exited } = await window.winch.call<{ exited: boolean }>('activity.stop', { cli: s.cli, id: s.id })
       if (exited) toast(`Stopped ${title}`)
-      else toast.warning(`${title} is still running`, { description: `Winch asked pid ${s.pid} to end, and it had not after 3 seconds.` })
+      else toast.warning(`${title} is still running`, { description: `SpaceVibe asked pid ${s.pid} to end, and it had not after 3 seconds.` })
     } catch (failure) {
-      toast.error((failure as Partial<CoreFailure>)?.message ?? 'Winch could not reach its core.', { description: title })
+      toast.error((failure as Partial<CoreFailure>)?.message ?? 'SpaceVibe could not reach its core.', { description: title })
     } finally {
       stopRunning = null
       await refresh()

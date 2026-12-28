@@ -1,4 +1,4 @@
-# Winch site
+# SpaceVibe site
 
 The public page for `spacevibe.dev`: Next.js 16 (App Router, static export) and one plain stylesheet. It has no server, no data fetching and no form; `next build` writes `out/`, which any static host serves as-is.
 
