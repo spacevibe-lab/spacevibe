@@ -19,7 +19,7 @@ One current document per topic. When two documents disagree, the one named here 
 | The Go core, one page per subsystem, and the shell-to-core protocol | [internals index](internals/README.md) |
 | How much review a pull request needs and how to run it; what a review flags | [review guide](operations/review.md); [REVIEW.md](../REVIEW.md) |
 | Releasing (no release path yet) | [release runbook](operations/release.md) |
-| The public site | [site/README.md](../site/README.md); requirements and deploy gates in the [landing spec](specs/2026-11-05-spacevibe-landing.md) |
+| The public site | [site/README.md](../site/README.md); requirements and deploy gates in the [landing spec](specs/2026-12-28-landing-from-scratch.md) |
 | Backlog of proposals, one section per domain ("backlog landing" means its Landing section) | [BACKLOG.md](BACKLOG.md) |
 
 [DESIGN-LANGUAGE.md](DESIGN-LANGUAGE.md) is this repo's `DESIGN.md` under the owner's global FE-rules (`~/.claude/rules/frontend.md`, skill `kyant-ui-rules`). Where it or [PRODUCT.md](../PRODUCT.md) differs from them, this repo wins; the icon sets were one such case (D72), until PT8 moved the frame to the one library Lucide ([port spec](specs/2026-12-05-dark-mock-to-swiftui.md)), which the Electron shell draws through `lucide-react`.
@@ -45,7 +45,7 @@ A spec owns requirements and acceptance; a plan owns tasks, progress, verificati
 | Design system of the redesign | [spec](specs/2026-11-21-spacevibe-design-system.md) | the redesign build plan (RB-S1, RB-S4) | built in SwiftUI and deleted with that shell on 2026-12-12; the Electron tokens live in `app/src/renderer/src/styles/globals.css` |
 | Clean | [spec](specs/2026-11-18-clean.md), absorbed by the redesign spec | none | draft |
 | Tokens page | [product spec, "Tab: Tokens"](specs/2026-11-02-spacevibe.md#tab-tokens) | [plan](plans/2026-11-03-spacevibe-tokens.md) | core and page built as US1 in the equipment pages spec; T7 (parity on real logs) and T8 open |
-| Landing page | [spec](specs/2026-11-05-spacevibe-landing.md) | none | built 2026-11-22, backlog round built 2026-11-23 and approved by eye on its review 2026-11-24; LP-A6 beside the app and the deploy gates open |
+| Landing page | [spec](specs/2026-12-28-landing-from-scratch.md) | none | built from scratch 2026-12-28, waits for the owner's eye; replaces the [2026-11-05 spec](specs/2026-11-05-spacevibe-landing.md) |
 | Internals pages | none | [plan](plans/2026-11-07-spacevibe-internals-docs.md) | active: the owner's check open |
 | Agents settings panels | [spec](specs/2026-11-05-spacevibe-agents.md) | [plan](plans/2026-11-05-spacevibe-agents.md) | on hold, partly superseded, not built |
 | Product record rewrite (PRODUCT.md, GLOSSARY.md) | [spec](specs/2026-12-14-product-rewrite.md) | none | decided 2026-12-14; the docs are rewritten and every page is built; installing equipment, choosing agents and reading more than Claude Code and Codex are not |
