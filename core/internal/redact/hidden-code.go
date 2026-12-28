@@ -74,7 +74,8 @@ func ShownCommand(text string) (shown string, hidesCode bool) {
 		end := k.at + len(Mark)
 		b.WriteString(m.text[last:end])
 		last = end
-		runs := programName.MatchString(text[:k.hidden.from])
+		// Its longest match is 10 bytes. Without the cut, every mark would search the whole command before it.
+		runs := programName.MatchString(text[max(0, k.hidden.from-10):k.hidden.from])
 		if operators := operatorsAtEnd(text, k.hidden); operators != "" && !runs {
 			b.WriteString(operators)
 		} else if runs || mayRun(text, k.hidden, quoted) {
