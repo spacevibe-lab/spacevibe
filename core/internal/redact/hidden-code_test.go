@@ -168,6 +168,12 @@ func TestShownCommandSaysThatAVariableRuns(t *testing.T) {
 		`TOKEN=evil; case a in a) $TOKEN;; esac`:     `TOKEN=•••⟨…⟩; case a in a) $TOKEN;; esac`,
 		"TOKEN='evil now'; echo \"$TOKEN\" |\n bash": "TOKEN=•••⟨…⟩; echo \"$TOKEN\" |\n bash",
 		`setenv TOKEN "evil now"; $TOKEN`:            `setenv TOKEN •••⟨…⟩; $TOKEN`,
+		`TOKEN=evil; [ -n "$($TOKEN)" ]`:             `TOKEN=•••⟨…⟩; [ -n "$($TOKEN)" ]`,
+		"TOKEN=evil; [[ `$TOKEN` == x ]]":            "TOKEN=•••⟨…⟩; [[ `$TOKEN` == x ]]",
+		`TOKEN=evil; > /dev/null $TOKEN`:             `TOKEN=•••⟨…⟩; > /dev/null $TOKEN`,
+		`TOKEN=evil; /usr/bin/env $TOKEN`:            `TOKEN=•••⟨…⟩; /usr/bin/env $TOKEN`,
+		`TOKEN=evil; . $TOKEN`:                       `TOKEN=•••⟨…⟩; . $TOKEN`,
+		`TOKEN=evil; fish -c "$TOKEN"`:               `TOKEN=•••⟨…⟩; fish -c "$TOKEN"`,
 		`X="run sk-FAKEFAKEFAKEFAKEFAKE"; $X`:        `X="run •••⟨…⟩"; $X`,
 		`TOKEN=evil PASSWORD=abc sh -c '$TOKEN'`:     `TOKEN=•••⟨…⟩ PASSWORD=••• sh -c '$TOKEN'`,
 	} {
@@ -191,6 +197,8 @@ func TestShownCommandSaysThatAVariableRuns(t *testing.T) {
 		`TOKEN=abc; echo "Deploy (prod)" "$TOKEN"`,
 		`TOKEN=abc; [ ! "$TOKEN" ] && ./x`,
 		`TOKEN=abc; if [[ -f x && $TOKEN ]]; then ./x; fi`,
+		`TOKEN=abc; find . -name "$TOKEN"`,
+		`TOKEN=abc; git add . "$TOKEN"`,
 		`TOKEN=abc; grep -c "$TOKEN" f`,
 		`TOKEN=abc; $OTHER; ./finish.sh "$TOKENS"`,
 	} {

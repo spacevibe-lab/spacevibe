@@ -18,20 +18,21 @@ var (
 		`|\|&?\s*(?:(?:\w+=\S*|sudo|env|exec|command|nohup|xargs|-\S*)\s+)*["']?(?:\$\{?SHELL\b|(?:[^\s"';|&]*/)?` + shell + `(?:["'\s;|&)]|$))` +
 		`|(?:^|[\s/;|&("'])` + shell + `\s[^\n;|&]*<<<`)
 	// startsNext is a word that the program to run follows. Options and numbers may stand between: timeout 5, sudo -n.
-	startsNext = regexp.MustCompile(`^(?:\.|!|\{|source|exec|command|builtin|nohup|time|timeout|nice|sudo|env|xargs|if|elif|then|else|while|until|do)$`)
-	between    = regexp.MustCompile(`^(?:-\S*|\d+[smhd]?|\d*[<>]\S+|&>\S+)$`)
+	startsNext = regexp.MustCompile(`^(?:!|\{|source|exec|command|builtin|nohup|time|timeout|nice|sudo|(?:\S*/)?env|xargs|if|elif|then|else|while|until|do)$`)
+	between    = regexp.MustCompile(`^(?:-\S*|\d*\.?\d+[smhd]?|\d*[<>]\S+|&>\S+)$`)
 	script     = regexp.MustCompile(`^-[a-z]*c$`)
 	// shellBefore is a shell, or su, in the same command as its -c. Other programs take a -c that runs nothing: grep -c.
 	shellBefore = regexp.MustCompile(`(?:^|[\s/;|&("'` + "`" + `])(?:` + shell + `|su)(?:\s[^;|&\n]*)?$`)
-	// inTest is an open [ or [[, where ! and && only join what is compared.
-	inTest  = regexp.MustCompile(`(?:^|[;&|(\n]|\b(?:if|elif|while|until)\s)\s*(?:\[\s[^;&|\n\]]*|\[\[\s[^;\n\]]*)$`)
+	// inTest is an open [ or [[, where ! and && only join what is compared. A substitution in one runs.
+	inTest  = regexp.MustCompile(`(?:^|[;&|(\n]|\b(?:if|elif|while|until)\s)\s*(?:\[\s[^;&|\n\](` + "`" + `]*|\[\[\s[^;\n\](` + "`" + `]*)$`)
 	caseArm = regexp.MustCompile(`(?:\sin|;;)\s+[^\s()]*\)\s*$`)
 	// plainQuotes is a value in quotes without anything to run, whose spaces would look like the end of the word.
+	redirect    = regexp.MustCompile(`([<>])[ \t]+`)
 	plainQuotes = regexp.MustCompile("(\\b[A-Za-z_]\\w*=)(?:\"[^\"$`\\\\]*\"|'[^'$`]*')")
 )
 
 const (
-	shell     = `(?:ba|z|da|k)?sh`
+	shell     = `(?:ba|z|da|k|fi)?sh`
 	operators = ";|&(`\n"
 	// maxWord is how far back a word is read. A longer one is no program's name, and without a limit $a$a$a… would be
 	// read from its start at every variable.
@@ -53,7 +54,7 @@ func runVariables(text string) map[string]bool {
 	out := map[string]bool{}
 	text = strings.ReplaceAll(text, "\\\n", " ") // the command goes on
 	all := runsText.MatchString(text)
-	text = plainQuotes.ReplaceAllString(text, "${1}x")
+	text = redirect.ReplaceAllString(plainQuotes.ReplaceAllString(text, "${1}x"), "$1")
 	for _, at := range reference.FindAllStringSubmatchIndex(text, -1) {
 		if name := text[at[2]:at[3]]; !out[name] && (all || startsCommand(text[:at[0]])) {
 			out[name] = true
@@ -83,6 +84,9 @@ func startsCommand(before string) bool {
 		}
 		word = strings.TrimLeft(word, `"'\`)
 		switch {
+		case word == ".": // the shell's source, or a folder: find . -name
+			before = strings.TrimRight(before, " \t\r\"'")
+			return before == "" || strings.IndexByte(operators, before[len(before)-1]) >= 0
 		case startsNext.MatchString(word):
 			return true
 		case script.MatchString(word) && shellBefore.MatchString(tail(before)):
