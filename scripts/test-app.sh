@@ -144,10 +144,18 @@ project_is_ours() { [ ! -L "${PROJECT}" ] && [ ! -L "${PROJECT}/.claude" ] && [ 
 # A folder that holds anything else stays.
 remove_project() {
   if project_is_ours; then
-    rm -f "${PROJECT}/.claude/settings.json"
+    rm -f "${PROJECT}/.claude/settings.json" "${PROJECT}/.claude/.DS_Store" "${PROJECT}/.DS_Store" # Finder leaves the last two
     rmdir "${PROJECT}/.claude" "${PROJECT}" 2>/dev/null || true
   fi
   if [ -e "${PROJECT}" ]; then echo "Left alone, it holds something this script did not write: ${PROJECT}"; fi
+}
+
+# Asked before anything is wiped. A folder without a settings file is fine: only that one file is ever written or deleted.
+need_project_free() {
+  if [ -L "${PROJECT}" ] || [ -L "${PROJECT}/.claude" ] || { [ -e "${PROJECT}/.claude/settings.json" ] && ! project_is_ours; }; then
+    echo "Refusing: ${PROJECT} holds settings this script did not write. Move it away first." >&2
+    exit 1
+  fi
 }
 
 fresh() { need_app; quit_app; remove_project; revoke; wipe_data; }
@@ -163,7 +171,6 @@ add_agents() {
 # Winch asks macOS for nothing by itself. macOS asks when Winch reads a project in a protected folder, and Winch finds a
 # project through the folder named in a session log.
 add_documents_project() {
-  [ ! -e "${PROJECT}" ] || { echo "Refusing to write into ${PROJECT}: it was there already." >&2; exit 1; }
   mkdir -p "${PROJECT}/.claude" "${TEST_HOME}/.claude/projects/-documents-winch-test"
   echo "${PROJECT_RULES}" >"${PROJECT}/.claude/settings.json"
   PROJECT="${PROJECT}" node -e 'console.log(JSON.stringify({ type: "user", timestamp: new Date().toISOString(), cwd: process.env.PROJECT, message: { role: "user", content: "Synthetic request" } }))' \
@@ -182,7 +189,7 @@ run() {
     first-launch) fresh; mkdir -p "${TEST_HOME}"; echo '{}' >"${PROCESSES}"; open_app ;;
     with-agents) fresh; add_agents; open_app ;;
     ask-permission)
-      fresh; add_agents; add_documents_project; open_app
+      need_project_free; fresh; add_agents; add_documents_project; open_app
       echo "macOS should ask whether ${NAME} may read Documents. After Allow, Rules can show 'Winch Test Project' and its one rule." ;;
     revoke) need_app; quit_app; revoke; open_app ;;
     open) need_app; open_app ;;
