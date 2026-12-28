@@ -271,9 +271,10 @@ func (e *Engine) Read(ctx context.Context, r roots.Roots, now time.Time, adapter
 		// ps failed: the Codex rows cannot be listed at all, so say that instead of showing none.
 		limits = append(limits, Limit{CLI: CLICodex, Code: ReasonCodexProcessUnknown, Text: ReasonCodexProcessUnknown.Text()})
 	}
+	failures, leftOut := groupFailures(listed, opts.FailureLimit, &e.masks)
 	return Report{
-		Sessions: nonNil(sessions), Failures: nonNil(groupFailures(listed, opts.FailureLimit, &e.masks)), Files: nonNil(groupFiles(listed, opts.FileLimit)),
-		Unmeasurable: limits, Stats: Stats{Logs: len(folded), Truncated: truncated, Pending: pending, Skipped: skipped},
+		Sessions: nonNil(sessions), Failures: nonNil(failures), Files: nonNil(groupFiles(listed, opts.FileLimit)),
+		Unmeasurable: limits, Stats: Stats{Logs: len(folded), Truncated: truncated, Pending: pending, Skipped: skipped, FailuresLeftOut: leftOut},
 	}, nil
 }
 

@@ -133,10 +133,12 @@ export function failureRows(report: ActivityReport, hooks: InventoryHook[], shor
 }
 
 // What the failure list does not hold yet, or never will: the core reads the newest logs first and goes on with each report.
-export function historyNote({ pending = 0, skipped = 0 }: ActivityReport['stats']): string {
+export function historyNote({ pending = 0, skipped = 0, failuresLeftOut = {} }: ActivityReport['stats']): string {
   const logs = (n: number) => `${n.toLocaleString('en-US')} older log${n === 1 ? '' : 's'}`
-  if (pending) return `Reading ${logs(pending)}…`
-  return skipped ? `${logs(skipped)} not read.` : ''
+  const unread = pending ? `Reading ${logs(pending)}…` : skipped ? `${logs(skipped)} not read.` : ''
+  const left = Object.values(failuresLeftOut).reduce((sum, n) => sum + n, 0)
+  const cut = left ? `${left.toLocaleString('en-US')} older failure${left === 1 ? '' : 's'} not shown.` : ''
+  return [unread, cut].filter(Boolean).join(' ')
 }
 
 export function countFailures(rows: FailureRow[]) {

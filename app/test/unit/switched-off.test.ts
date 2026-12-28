@@ -30,9 +30,9 @@ it('leaves out what is only about the agent that is off, and keeps a problem tha
 it('hides sessions, failures and why some are missing', () => {
   const report = {
     sessions: [{ cli: 'claude', id: 'a' }, { cli: 'codex', id: 'b' }], failures: [{ cli: 'codex', key: 'x' }],
-    unmeasurable: [{ cli: 'codex', code: 'codex-process-unknown', text: '' }], stats: { logs: 2, truncated: 0 },
+    unmeasurable: [{ cli: 'codex', code: 'codex-process-unknown', text: '' }], stats: { logs: 2, truncated: 0, failuresLeftOut: { claude: 3, codex: 7 } },
   } as unknown as ActivityReport
-  expect(activityWithout(report, ['codex'])).toEqual({ ...report, sessions: [report.sessions[0]], failures: [], unmeasurable: [] })
+  expect(activityWithout(report, ['codex'])).toEqual({ ...report, sessions: [report.sessions[0]], failures: [], unmeasurable: [], stats: { logs: 2, truncated: 0, failuresLeftOut: { claude: 3 } } })
 })
 
 it('keeps the files of a move that was cut short', () => {

@@ -130,6 +130,9 @@ type Stats struct {
 	Pending int `json:"pending,omitempty"`
 	// Skipped logs of the last HistoryDays are past MaxHistoryFiles and never read. Left out when 0.
 	Skipped int `json:"skipped,omitempty"`
+	// FailuresLeftOut counts by CLI the failures past FailureLimit, older than every one of that CLI in the list. A CLI
+	// with none is not in it.
+	FailuresLeftOut map[CLI]int `json:"failuresLeftOut,omitempty"`
 }
 
 // FailureKind tells a failed command from a failing hook.
@@ -197,8 +200,9 @@ type Options struct {
 	HistoryBatch     int
 	HistoryTailBytes int64
 	LiveTailBytes    int64
-	FailureLimit     int
-	FileLimit        int
+	// FailureLimit, for each CLI, keeps the page quick: it draws every row and takes a new report every 3 s.
+	FailureLimit int
+	FileLimit    int
 	// ToolQuietMs: an open tool call with no log write for this long is ambiguous (running, or waiting for approval).
 	ToolQuietMs float64
 	// EndedKeepMs: a dead Claude session is listed as "ended" for this long.
@@ -213,7 +217,7 @@ func DefaultOptions() Options {
 		HistoryBatch:     200,
 		HistoryTailBytes: 4 * 1024 * 1024,
 		LiveTailBytes:    64 * 1024 * 1024,
-		FailureLimit:     200,
+		FailureLimit:     1000,
 		FileLimit:        300,
 		ToolQuietMs:      30_000,
 		EndedKeepMs:      15 * 60_000,

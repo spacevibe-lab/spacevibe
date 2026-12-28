@@ -2,6 +2,7 @@ package activity
 
 import (
 	"math"
+	"slices"
 	"sort"
 	"strings"
 
@@ -55,8 +56,9 @@ type failureGroup struct {
 	lastAt   float64
 }
 
-// groupFailures groups failures by CLI plus command (hooks by CLI plus hook hash).
-func groupFailures(logs []logEntry, limit int, masks *maskMemo) []Failure {
+// groupFailures groups failures by CLI plus command (hooks by CLI plus hook hash). It returns the newest of them, up to
+// limit for each CLI, and how many older ones it left out.
+func groupFailures(logs []logEntry, limit int, masks *maskMemo) ([]Failure, map[CLI]int) {
 	var order []string
 	groups := map[string]*failureGroup{}
 	seen := map[string]bool{}
@@ -133,9 +135,15 @@ func groupFailures(logs []logEntry, limit int, masks *maskMemo) []Failure {
 		}
 		return rows[i].Count > rows[j].Count
 	})
-	if len(rows) > limit {
-		rows = rows[:limit]
-	}
+	listed, leftOut := map[CLI]int{}, map[CLI]int{}
+	rows = slices.DeleteFunc(rows, func(f Failure) bool {
+		if listed[f.CLI] == limit {
+			leftOut[f.CLI]++
+			return true
+		}
+		listed[f.CLI]++
+		return false
+	})
 	for i := range rows {
 		row := &rows[i]
 		row.Title = failureTitle(row.Title, masks)
@@ -145,7 +153,7 @@ func groupFailures(logs []logEntry, limit int, masks *maskMemo) []Failure {
 			row.Reason = textjs.Prefix(masks.command(row.Reason), previewLen)
 		}
 	}
-	return rows
+	return rows, leftOut
 }
 
 func derefOrEmpty(s *string) string {

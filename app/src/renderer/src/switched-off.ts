@@ -46,6 +46,7 @@ export const activityWithout = (report: ActivityReport, off: string[]): Activity
   sessions: report.sessions.filter((s) => !off.includes(s.cli)),
   failures: report.failures.filter((f) => !off.includes(f.cli)),
   unmeasurable: report.unmeasurable.filter((u) => !off.includes(u.cli)),
+  stats: report.stats.failuresLeftOut ? { ...report.stats, failuresLeftOut: without(report.stats.failuresLeftOut, off) } : report.stats,
 })
 
 // `interrupted` stays: those files belong to no agent until they are back.

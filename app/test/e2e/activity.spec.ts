@@ -3,7 +3,7 @@
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
 import { cpSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
-import { addOddActivity, editProcesses, editStatus, makeStoppable, noSessions } from '../activity-home'
+import { addFailures, addOddActivity, editProcesses, editStatus, makeStoppable, noSessions } from '../activity-home'
 import { makeFixtureHome, type FixtureHome } from '../fixture'
 import { launchApp } from '../launch'
 
@@ -132,6 +132,26 @@ test('lists the failures, and says of a hook only what the logs hold', async () 
   await expect(page.getByRole('option')).toHaveCount(1)
   await page.getByRole('button', { name: 'Sessions 6' }).click()
   await expect(metric('Open sessions: 6')).toHaveAttribute('aria-pressed', 'true')
+})
+
+test('lists up to 1000 failures of each agent, and says how many older ones it does not show', async () => {
+  addFailures(home, 900)
+  await open()
+  await page.getByRole('button', { name: 'Failures 905' }).click()
+  await expect(page.getByRole('listbox', { name: 'Failures' }).getByRole('option')).toHaveCount(905)
+  await expect(page.locator('main')).not.toContainText('not shown')
+  addFailures(home, 1010)
+  await expect(page.getByRole('button', { name: 'Failures 1001' })).toBeVisible({ timeout: 10_000 })
+  await expect(page.getByText('Failed commands and hooks in the logs of the last 14 days. 14 older failures not shown.')).toBeVisible()
+  if (process.env.WINCH_SHOT_DIR) await page.screenshot({ path: join(process.env.WINCH_SHOT_DIR, 'failures-many.png') })
+  // What was left out of an agent that is off is not counted.
+  await goTo('Agents')
+  await page.getByRole('switch', { name: 'Show Claude Code in Winch' }).click()
+  await expect(toast('Turned off Claude Code')).toBeVisible()
+  await goTo('Activity')
+  await page.getByRole('button', { name: 'Failures 1', exact: true }).click()
+  await expect(page.getByRole('option')).toHaveCount(1)
+  await expect(page.locator('main')).not.toContainText('not shown')
 })
 
 test('copies the whole command, and says when it left a password out', async () => {

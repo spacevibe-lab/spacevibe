@@ -48,3 +48,23 @@ export function addOddActivity(home: FixtureHome): void {
       bash('odd-2', `pnpm vitest run ${'test/checkout/webhooks/signing.test.ts '.repeat(4)}`),
   )
 }
+
+// Failed commands of finished sessions, each another command, the first one the newest.
+export function addFailures(home: FixtureHome, count: number): void {
+  const cwd = join(home.dir, 'work', 'many-checks')
+  const folder = join(home.dir, '.claude', 'projects', '-work-many-checks')
+  mkdirSync(folder, { recursive: true })
+  const perLog = 100
+  for (let from = 0; from < count; from += perLog) {
+    const sessionId = `d0000000-0000-4000-8000-${String(from).padStart(12, '0')}`
+    const lines: string[] = []
+    for (let i = from; i < Math.min(from + perLog, count); i++) {
+      const base = { timestamp: new Date(Date.now() - (i + 1) * 1000).toISOString(), cwd, sessionId }
+      lines.push(
+        JSON.stringify({ ...base, type: 'assistant', message: { id: `m-${i}`, content: [{ type: 'tool_use', id: `many-${i}`, name: 'Bash', input: { command: `pnpm check part-${i}` } }] } }),
+        JSON.stringify({ ...base, type: 'user', message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: `many-${i}`, is_error: true, content: `Exit code 1\npart ${i} did not pass` }] } }),
+      )
+    }
+    writeFileSync(join(folder, `${sessionId}.jsonl`), `${lines.join('\n')}\n`)
+  }
+}
