@@ -68,8 +68,10 @@ type logState struct {
 	model            string
 	metrics          textjs.OrderedMap[usage]
 	claudeUsageSeen  map[string]usage
-	codexTotalsSeen  map[string]bool
-	cumulative       *codexTokens
+	// longPrompts is the part of metrics from requests with a long prompt, for the models priced by it. Claude Code only.
+	longPrompts     map[string]usage
+	codexTotalsSeen map[string]bool
+	cumulative      *codexTokens
 	// forkCopy is Codex only: it tells which lines a fork copied from its parent (foldCodexCopied).
 	forkCopy logs.CodexForkCopy
 	// status is Codex only: "busy" after task_started, "idle" after task_complete or turn_aborted.
@@ -88,7 +90,7 @@ type logState struct {
 
 func newLogState(cli CLI) *logState {
 	return &logState{
-		cli: cli, model: "unknown", claudeUsageSeen: map[string]usage{}, codexTotalsSeen: map[string]bool{},
+		cli: cli, model: "unknown", claudeUsageSeen: map[string]usage{}, longPrompts: map[string]usage{}, codexTotalsSeen: map[string]bool{},
 		questions: map[string]bool{}, bash: map[string]string{}, editsPending: map[string]pendingEdit{}, passes: map[string][]float64{},
 	}
 }

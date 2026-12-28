@@ -4,7 +4,7 @@ import { expect, test, type ElectronApplication, type Page } from '@playwright/t
 import { appendFileSync, chmodSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { makeFixtureHome, type FixtureHome } from '../fixture'
-import { addInlineHooks, addMockHooks } from '../hooks-home'
+import { addInlineHooks, addMockHooks, reviewCodexHooks } from '../hooks-home'
 import { launchApp } from '../launch'
 
 let home: FixtureHome
@@ -197,6 +197,31 @@ test('takes a hook both agents have from one at once, and from the last one afte
   await toast('Removed SessionStart hook from Claude Code').getByRole('button', { name: 'Undo' }).click()
   await expect(row('load-context.sh')).toBeVisible()
   expect(readFileSync(settings())).toEqual(before[0])
+})
+
+test('says before a removal which other Codex hooks stop running', async () => {
+  const codex = JSON.parse(readFileSync(codexHooks(), 'utf8'))
+  codex.hooks.Stop.push({ hooks: [{ type: 'command', command: '~/.codex/log-session.sh' }] }, { hooks: [{ type: 'command', command: '~/.codex/play-sound.sh' }] })
+  writeFileSync(codexHooks(), JSON.stringify(codex))
+  reviewCodexHooks(home, 'hooks.json', ['stop:1:0', 'stop:2:0'])
+  const before = readFileSync(codexHooks())
+  const warning = 'Codex will also stop running 2 other hooks until you review them again with /hooks in Codex: log-session.sh, play-sound.sh.'
+  await open()
+  // Claude Code has the hook too, so without the warning this click would act at once.
+  await row('notify-done.sh').getByRole('button', { name: 'Remove notify-done.sh from Codex…' }).click()
+  await expect(dialog()).toContainText(warning)
+  await shot('remove-codex-moves-others')
+  await dialog().getByRole('checkbox', { name: 'Claude Code' }).click()
+  await dialog().getByRole('checkbox', { name: 'Codex' }).click()
+  await expect(dialog()).not.toContainText('Codex will also stop')
+  await dialog().getByRole('checkbox', { name: 'Codex' }).click()
+  await expect(dialog()).toContainText(warning)
+  expect(readFileSync(codexHooks())).toEqual(before)
+  await dialog().getByRole('button', { name: 'Cancel' }).click()
+  // Nothing stands behind the last one.
+  await row('play-sound.sh').getByRole('button', { name: 'Remove play-sound.sh from Codex…' }).click()
+  await expect(dialog()).toContainText('Codex will no longer run it on Stop.')
+  await expect(dialog()).not.toContainText('Codex will also stop')
 })
 
 test('removes every hook whose script is missing, and one Undo brings them back', async () => {

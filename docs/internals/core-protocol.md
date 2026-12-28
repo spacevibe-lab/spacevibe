@@ -229,6 +229,7 @@ type InventoryHook = {
   folder?: string,                                // loadout.rows only: equals file
   firstSeen?: string,                             // loadout.rows only, as on InventoryItem
   off?: { why: "all" | "hook" | "untrusted", file: string, runsIn?: string[] },   // loadout.rows only: its agent does not run it
+  place?: { group: number, handler: number, handlers: number },   // loadout.rows only, a Codex hook in hooks.json: where it stands in its event, and how many its group holds
   hides?: ("code" | "chars")[],                   // the command shown leaves out code masked with a credential, or has characters written as codes
   usage: HookUsage | null                         // usage is always present; null when unknown or not logged
 }
