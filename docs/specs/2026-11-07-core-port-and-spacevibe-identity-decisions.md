@@ -103,6 +103,10 @@ Owner, in chat: "tôi muốn chuyển đổi repo này chỉ tên là winch, kh�
 - `winch.spacevibe.dev` as this repo's domain restates SV10 and SV16. It does not waive the deploy gates: WEB0 to WEB3 of the [landing spec](2026-11-05-spacevibe-landing.md#deploy-gates) still stand, and on 2026-11-21 the domain still served the Hub.
 - Not decided here: the name of the local checkout folder (`spacevibe-reins` in the workspace) and the workspace `AGENTS.md` row, which belong to a workspace session.
 
+## Owner answer on the domain (2026-12-28)
+
+Asked to choose between `winch.spacevibe.dev` and `spacevibe.dev`, the owner answered "spacevibe.dev". It is LR2-4 of the [landing spec](2026-12-28-landing-from-scratch.md#decisions): the domain named in SV10 and SV16 is now `spacevibe.dev`. The redirects, the order of SV16 and the Go module path (D-7) stay.
+
 ## Owner answer on the former name (2026-11-22)
 
 The owner asked, in chat on 2026-11-22, that nothing related to the former product name remain in the repo, records and fixtures included (paraphrased, because the words name it). Asked first whether the fixture path, the fixture data folder, the old update account and the legacy status-line wrapper should stay, the owner answered that everything goes. This lifts the exceptions SV9 was read with (dated records, frozen fixtures) and the docs-map rule that paths are never renamed, for this one change.

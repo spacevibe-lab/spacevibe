@@ -42,7 +42,7 @@ Many items were written for the SwiftUI shell, which was deleted on 2026-12-12 (
 | [Instructions](#instructions) | `BL-INSTR` | `CLAUDE.md`, `AGENTS.md` | Showing instruction files, read-only; not built yet |
 | [Store and performance](#store-and-performance) | `BL-PERF` | perf, RPC | The shell's reads, the core connection and wasted work in the core |
 | [Cut-over and wire](#cut-over-and-wire) | `BL-CUT` | v5 removal, `RB-X1` | Cleaning what the deleted v5 shell left in the wire schema |
-| [Landing](#landing) | `BL-LAND` | landing page, site, `winch.spacevibe.dev` | The public page in `site/` |
+| [Landing](#landing) | `BL-LAND` | landing page, site, `spacevibe.dev` | The public page in `site/` |
 
 ---
 
@@ -384,7 +384,7 @@ The v5 shell was deleted on 2026-11-30 (`RB-X1`, owner's yes) and the rest of th
 
 ## Landing
 
-The public page for `winch.spacevibe.dev`, grounded in the [landing spec](specs/2026-11-05-spacevibe-landing.md) (`L1–L16`, `LP-R1–LP-R7`, `LP-A1–LP-A8`), [PRODUCT.md](../PRODUCT.md) and [GLOSSARY.md](../GLOSSARY.md). Nothing deploys before the gates `WEB0` (eye approval at 1440 and 390) and `WEB0b` (`REL1` replacing the deprecated `v0.1.0` at `releases/latest`).
+The public page for `spacevibe.dev`, rebuilt from scratch on 2026-12-28 ([spec](specs/2026-12-28-landing-from-scratch.md)), grounded in that spec, [PRODUCT.md](../PRODUCT.md) and [GLOSSARY.md](../GLOSSARY.md). Its [deploy gates](specs/2026-12-28-landing-from-scratch.md#deploy-gates) hold. Ticked items below describe the pages before it and files that are gone.
 
 Checked on 2026-11-23 against the code and the built page (`site/out`, measured from 320 to 1440 px). Four claims of the old bundles did not hold and are not items: the footer nav does not overflow at 320 px; `--color-ink-2` sits only on `bg` and `void`, where it reaches at least 4.68:1; the FAQ line about Gemini CLI is true, since Limits reports it as not measurable ([limits.go](../core/internal/limits/limits.go)); and "coding agents" in the headline was decided by the owner on 2026-11-22 (landing spec, "Hero round"). Items tagged `unmeasured` name an effect nobody has measured yet.
 
@@ -438,8 +438,8 @@ Built on 2026-11-23: the owner approved the before/after review of this section 
   - The readings in [hero.tsx](../site/components/landing/hero.tsx) put the state colour on the page icon ([PRODUCT.md](../PRODUCT.md), Colour). → Put the state on the figure or a state mark, and keep the page icon neutral.
 - [x] **BL-LAND-19** `og.jpg` `alt` matches the image · `P1` `a11y` · from M2
   - `SITE.ogImage.alt` describes the retired hero ("Which of your skills actually run?" above the Inbox); the image shows layout B. → Rewrite it.
-- [ ] **BL-LAND-20** `og.jpg` names Winch · `P2` `ui` · from M2
-  - Retaken 2026-12-26: the line under the headline says "Winch counts…". The image still has no Winch mark, and its bottom edge cuts through the first row of the drawing. → Show the brand and give it a clean bottom edge, and rewrite its `alt` with it.
+- [x] **BL-LAND-20** `og.jpg` names Winch · `P2` `ui` · from M2
+  - Closed 2026-12-28 with the new page ([spec](specs/2026-12-28-landing-from-scratch.md)): the new `og.jpg` carries the mark and the name.
 
 ### Hero
 
@@ -481,8 +481,8 @@ Built on 2026-11-23: the owner approved the before/after review of this section 
   - The lede and the FAQ say "Codex CLI"; the glossary names the CLI "Codex". On `/` only the FAQ shows it: the long lede is drawn by layout `now` alone, on `/hero-lab`. → Use the glossary name.
 - [x] **BL-LAND-36** No "dead" in an `alt` · `P2` `copy` · from M6
   - The Clean `alt` in `shots.ts` says "never-ran or dead skills"; the glossary avoids "dead". → Reword it. The redesign (spec L21–L39, 2026-11-27) removed `shots.ts`, the captures and the Clean band (L39).
-- [ ] **BL-LAND-37** Clean ledger says what differs per CLI · `P2` `copy` `blocked` (the Clean render, L39) · from M6
-  - The Clean band went with the redesign (L39) and comes back once its render exists. Its Codex row read "Moved, .jsonl.zst too", the one difference [clean.md](internals/clean.md) backs. → When the band returns, find a second true per-CLI difference for the Claude Code row, or close the item.
+- [x] **BL-LAND-37** Clean ledger says what differs per CLI · `P2` `copy` `blocked` (the Clean render, L39) · from M6
+  - Closed 2026-12-28 with the new page ([spec](specs/2026-12-28-landing-from-scratch.md)): the band is gone, and the new page has no per-CLI ledger.
 - [x] **BL-LAND-38** Limits ledger says what differs per CLI · `P2` `copy` · from M6
   - Both rows read "Read locally". → For example "Usage cache / status line" against "Last turn, with age".
 - [x] **BL-LAND-39** Skills band shows Balance and Hooks · `P2` `copy` · from M6
@@ -501,9 +501,9 @@ Built on 2026-11-23: the owner approved the before/after review of this section 
 - [ ] **BL-LAND-44** Security headers · `P2` `seo` · from M7
   - [vercel.json](../site/vercel.json) holds redirects only. → Add the security headers.
 - [ ] **BL-LAND-45** Cache headers for static files · `P2` `perf` · from M7
-  - No `Cache-Control` is set for `/landing/**`, `/icon.svg` and `/og.jpg`. → Add it.
-- [ ] **BL-LAND-46** Canonical link and touch icon · `P2` `seo` · from M7
-  - [layout.tsx](../site/app/layout.tsx) sets neither `canonical` nor `apple-touch-icon`. → Add both.
+  - No `Cache-Control` is set for `/app/**`, `/brand/**`, `/favicon.svg`, `/apple-touch-icon.png` and `/og.jpg`. → Add it.
+- [x] **BL-LAND-46** Canonical link and touch icon · `P2` `seo` · from M7
+  - [layout.tsx](../site/app/layout.tsx) sets `canonical` and an `apple-touch-icon` since 2026-12-28.
 - [ ] **BL-LAND-47** `robots.txt` and `sitemap.xml` · `P2` `seo` · from M7
   - Neither exists. → Add both.
 - [ ] **BL-LAND-48** JSON-LD · `P2` `seo` · from M7
@@ -512,18 +512,18 @@ Built on 2026-11-23: the owner approved the before/after review of this section 
   - There is no `not-found.tsx`. → Add a dark-only one.
 - [x] **BL-LAND-50** Heading paints at once · `P4` `perf` · from M7
   - Obsolete: the redesign (spec L21–L39, 2026-11-27) removed the planet scene and its raster, which the item measured against. The hero now rises in steps on purpose (the headline after 120 ms, L26), so the item no longer describes a defect.
-- [ ] **BL-LAND-51** Hero CLI marks load eagerly · `P2` `perf` · from M7
-  - The two brand SVGs under the heading render with `loading="lazy"`. → Load them eagerly.
+- [x] **BL-LAND-51** Hero CLI marks load eagerly · `P2` `perf` · from M7
+  - Closed 2026-12-28 with the new page ([spec](specs/2026-12-28-landing-from-scratch.md)): the marks in the hero have no `loading="lazy"`.
 - [x] **BL-LAND-52** Content already in view is visible at once on a mid-page load · `P4` `perf` · from M7
   - Done 2026-11-27 with the redesign: [motion.tsx](../site/components/landing/motion.tsx) marks every `[data-mask]`, `[data-slide]` and `[data-reveal]` node that is in or above the viewport `.in`, and lights the manifesto words already passed, before it sets `data-motion-ready`, so a reload mid-page or a restored scroll position never hides what the reader can see.
-- [ ] **BL-LAND-53** Plain `<img>` for unoptimized images · `P4` `refactor` · from M7
-  - `next/image` runs with `unoptimized: true`. → Replace the wrappers with `<img>`.
-- [ ] **BL-LAND-54** "opens in a new tab" reads as separate words · `P4` `a11y` `unmeasured` · from M7
-  - The screen-reader span in [button-link.tsx](../site/components/landing/button-link.tsx) and [site-footer.tsx](../site/components/landing/site-footer.tsx) has no leading space. Chromium's accessibility tree already names the links with the space ("Download for macOS (opens in a new tab)", "GitHub (opens in a new tab)"); Safari with VoiceOver is not measured. → Add one.
-- [ ] **BL-LAND-55** Tests assert `LP-A1`, `LP-A4` and `LP-A5` · `P2` `test` · from M7
-  - [landing-facts.test.mjs](../site/tests/landing-facts.test.mjs) checks none of the three. All three hold today: BL-LAND-22 removed `/hero-lab`, so `npm run build` lists `/` and `/_not-found` only. → Add them.
-- [ ] **BL-LAND-56** Tests cover the remaining files and redirects · `P2` `test` · from M7
-  - The drawings and `og.jpg` are checked, the brand marks are not; [redirects.test.mjs](../site/tests/redirects.test.mjs) checks `/vi/live` and `/vi/deck`, not `/vi/free-tier`, `/vi/vote` and `/vi/vote/privacy`. → Add the missing cases.
+- [x] **BL-LAND-53** Plain `<img>` for unoptimized images · `P4` `refactor` · from M7
+  - Closed 2026-12-28 with the new page ([spec](specs/2026-12-28-landing-from-scratch.md)): the page uses `<img>`.
+- [x] **BL-LAND-54** "opens in a new tab" reads as separate words · `P4` `a11y` `unmeasured` · from M7
+  - Closed 2026-12-28 with the new page ([spec](specs/2026-12-28-landing-from-scratch.md)): no link opens a new tab.
+- [x] **BL-LAND-55** Tests assert `LP-A1`, `LP-A4` and `LP-A5` · `P2` `test` · from M7
+  - Closed 2026-12-28 with the new page ([spec](specs/2026-12-28-landing-from-scratch.md)): those checks were for the old page.
+- [x] **BL-LAND-56** Tests cover the remaining files and redirects · `P2` `test` · from M7
+  - Closed 2026-12-28 with the new page ([spec](specs/2026-12-28-landing-from-scratch.md)): the tests cover every picture and mark, and every rule of `vercel.json`.
 
 ### Dead code
 
@@ -531,9 +531,9 @@ Built on 2026-11-23: the owner approved the before/after review of this section 
   - Done 2026-11-27 with the redesign (`6633a16`): `app-window.tsx`, `cli-bands.tsx` and `shots.ts` went with the captures, and with them `AppWindow`, its unused props, the `LIGHTS` list, `phoneShift` and the `--phone-offset` shift. The three `--color-light-*` tokens in [globals.css](../site/app/globals.css) stay: the title bar of [stage-window.tsx](../site/components/landing/app-stage/stage-window.tsx) and [app-stage.css](../site/components/landing/app-stage/app-stage.css) read them.
 - [x] **BL-LAND-58** Remove unused tokens · `P4` `refactor` · from housekeeping
   - Done 2026-11-27 with the redesign: removed `--font-mono`, `--color-danger`, `--color-claude`, `--color-codex`, `--radius-card` and `--color-stage-inset` (with its `--inset`) from [globals.css](../site/app/globals.css), and the "two CLI identities" sentence of the token comment. `--shadow-lift`, `--color-accent-text` and `--text-h1` stay: the redesign reads them.
-- [ ] **BL-LAND-59** Tidy the header markup · `P4` `refactor` · from housekeeping
-  - [site-header.tsx](../site/components/landing/site-header.tsx) has a redundant `aria-label` / `aria-hidden` pair on the brand link. → Remove it. The `sm:contents` wrapper went with BL-LAND-1.
-- [ ] **BL-LAND-60** Remove the `start` script · `P4` `refactor` · from housekeeping
-  - `"start": "next start"` in [package.json](../site/package.json) cannot serve an `output: "export"` build. → Remove it.
-- [ ] **BL-LAND-61** Fix stale comments · `P4` `refactor` · from housekeeping
-  - Comments in [globals.css](../site/app/globals.css) still name `ColorRole.swift` and the captures, which are gone. → Bring them up to date.
+- [x] **BL-LAND-59** Tidy the header markup · `P4` `refactor` · from housekeeping
+  - Closed 2026-12-28 with the new page ([spec](specs/2026-12-28-landing-from-scratch.md)): the header is new.
+- [x] **BL-LAND-60** Remove the `start` script · `P4` `refactor` · from housekeeping
+  - Closed 2026-12-28 with the new page ([spec](specs/2026-12-28-landing-from-scratch.md)): the script is removed.
+- [x] **BL-LAND-61** Fix stale comments · `P4` `refactor` · from housekeeping
+  - Closed 2026-12-28 with the new page ([spec](specs/2026-12-28-landing-from-scratch.md)): the stylesheet is new.
