@@ -118,7 +118,7 @@ These keep `winch`, chosen by the agent and open to the owner:
 
 | Kept | Why |
 | --- | --- |
-| Bundle id `dev.spacevibe.winch` | macOS keys folder consent and the login item on it (B3), so an installed copy keeps both |
+| Bundle id `dev.spacevibe.winch` | macOS keys folder consent on it (B3), so an installed copy keeps it. Not checked yet: whether "Open at login" survives the change from `Winch.app` to `SpaceVibe.app` |
 | The core binary `winch` and `<data>/bin/winch` | An installed status line runs that path |
 | The Go module path (D-7), `window.winch`, the `WINCH_*` variables of the scripts and tests | No one but a contributor sees them |
 | The GitHub repository `spacevibe-lab/winch`, the Vercel project `winch`, the checkout folder | Steps outside the repo, each needing the owner's word |

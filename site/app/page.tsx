@@ -214,7 +214,7 @@ export default function LandingPage() {
           <p className="lead">One version with every page in it. There is no paid plan.</p>
           <div className="card offer">
             <div>
-              <div className="offer-name"><SpacevibeMark /><div><h3>SpaceVibe</h3><p>The whole app, for every Mac you use.</p></div></div>
+              <div className="offer-name"><span aria-hidden="true"><SpacevibeMark /></span><div><h3>SpaceVibe</h3><p>The whole app, for every Mac you use.</p></div></div>
               <p className="price">Free</p>
               <a className="button wide" href={GITHUB_URL}>View on GitHub</a>
               <p className="note">Pre-release: build it from source for now. <a href={RELEASES_URL}>Releases</a> is where the first download will be.</p>
