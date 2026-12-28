@@ -2,7 +2,7 @@
 
 Record: Active task plan
 Started: 2026-11-07
-Status, checked 2026-11-20: active. Built and committed: the Go core, the protocol, the Swift shell's cut-over to it and the rename (phases P0, PR, G0 to G2, S, R1, R3 to R6, X1's workflow). Open, all the owner's: the Sparkle key (R2), the runtime checks A1 to A5, X2, F1 and the gates REL1, GH2 and WEB1 to WEB3 (D-1 was answered and GH1 ran on 2026-11-21); see "Next action" in the Handoff.
+Status, checked 2026-11-20: active. Built and committed: the Go core, the protocol, the Swift shell's cut-over to it and the rename (phases P0, PR, G0 to G2, S, R1, R3 to R6, X1's workflow). Open, all the owner's: the Sparkle key (R2), the runtime checks A1 to A5, X2, F1 and the gates REL1, GH2 and WEB3 (D-1 was answered and GH1 ran on 2026-11-21; WEB1 and WEB2 are done, the last on 2026-12-28); see "Next action" in the Handoff.
 Base revision: 39ff3f5 (main, clean at survey time)
 Open items of older plans that this plan now owns are listed in "What this plan takes over" and, for the launch plan, in the Handoff.
 
