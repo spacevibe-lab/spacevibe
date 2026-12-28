@@ -9,7 +9,7 @@ export const ISSUES_URL = `${GITHUB_URL}/issues`;
 export const LICENSE_URL = `${GITHUB_URL}/blob/main/LICENSE`;
 
 export const SITE = {
-  url: "https://winch.spacevibe.dev",
+  url: "https://spacevibe.dev",
   title: "Winch: your coding agents’ setup in one Mac app",
   description:
     "See the skills, subagents, hooks, MCP servers and permission rules of Claude Code and Codex in one Mac app: what runs, what never ran and what is allowed. Every change to them has Undo.",

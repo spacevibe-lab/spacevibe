@@ -48,9 +48,9 @@ Decided by the owner on 2026-11-07 (SV9 to SV17).
 - Names (SV12): bundle id `dev.spacevibe.winch`, CLI `winch`, environment prefix `SPACEVIBE_*`, data folder
   `~/.spacevibe`. The binary name, the env prefix and the data folder are one constant each. `initialize` returns the
   core's name and version, so a shell never depends on the binary name.
-- Domain (SV10, SV16): `winch.spacevibe.dev` is this product's landing page and download page. `spacevibe-hub` is retired and
+- Domain (SV10, SV16, changed by LR2-4): `spacevibe.dev` is this product's landing page and download page. `spacevibe-hub` is retired and
   its content moves to `kyant.dev`. The host is Vercel; the order is build the Hub on `kyant.dev`, verify, then repoint
-  `winch.spacevibe.dev`. Every DNS and deploy step needs the owner's approval when it runs. The retired product subdomain did not
+  `spacevibe.dev`. Every DNS and deploy step needs the owner's approval when it runs. The retired product subdomain did not
   answer HTTP on 2026-11-07, so it needs no redirect unless a DNS record for it exists.
 - Repository: renamed with the product (SV11). The repository is `mxrsv/winch` (settled 2026-11-21). The local checkout
   folder in `winch-workspace` still carries the old folder name until a workspace session renames it.

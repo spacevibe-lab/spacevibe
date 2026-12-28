@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
 const root = fileURLToPath(new URL("..", import.meta.url));
 const { redirects } = JSON.parse(readFileSync(join(root, "vercel.json"), "utf8"));
 
-const SITE_HOSTS = new Set(["winch.spacevibe.dev", "www.spacevibe.dev"]);
+const SITE_HOSTS = new Set(["spacevibe.dev", "www.spacevibe.dev"]);
 const LIVE_TARGET = "https://active.spacevibe.dev";
 const KYANT = "https://kyant.dev";
 
@@ -75,11 +75,15 @@ test("old Hub routes keep their path on kyant.dev", () => {
   }
 });
 
-test("every rule is one of the two families, and an old Hub route keeps its path", () => {
+test("the rules are exactly the live family and the old Hub routes", () => {
+  const locales = ["", "/en", "/vi"];
+  const live = locales.flatMap((l) => [`${l}/live`, `${l}/live/:slug*`]);
+  const hub = locales.flatMap((l) => ["/deck", "/free-tier", "/vote", "/vote/privacy", "/vote/opengraph-image"].map((p) => l + p));
+  hub.push("/en", "/vi", "/api/auth/:path*", "/api/vote/:path*");
+  assert.deepEqual(redirects.map((r) => r.source).sort(), [...live, ...hub].sort());
   for (const { source, destination, permanent } of redirects) {
     assert.equal(permanent, true, source);
-    if (destination.startsWith(`${LIVE_TARGET}/`)) assert.match(source, /^(\/(en|vi))?\/live(\/|$)/, source);
-    else assert.equal(destination, `${KYANT}${source}`, source);
+    if (hub.includes(source)) assert.equal(destination, `${KYANT}${source}`, source);
   }
 });
 

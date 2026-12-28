@@ -1,7 +1,7 @@
 # Winch: landing page from scratch
 
 Started: 2026-12-28 · Owner: mxrsv · Repo: this one
-Status: built in `site/`, second look with the spacevibe logo (LR2-2, LR2-3); waits for the owner's eye. Not deployed.
+Status: built in `site/`, look approved by the owner ("ok ổn", 2026-12-28). Not deployed.
 Replaces the [landing spec of 2026-11-05](2026-11-05-spacevibe-landing.md), all of it: its look, structure, copy, drawings and ledger (L1 to L42) bind nothing here. Two facts were carried over because they are about the domain, not the page: the redirects of `site/vercel.json` (SV16) and the owner's deploy gates below.
 
 ## Goal
@@ -15,7 +15,7 @@ A developer who runs Claude Code or Codex understands in the first screen what W
 | LR2-1 | The whole landing page is built again from zero, with no tie to the old one. | "tôi cần build cả landing page lại từ đầu, không liên quan đến landingpage cũ gì nữa" (2026-12-28) |
 | LR2-2 | The page follows the layout, rhythm and style of [mactoolbox.app](https://mactoolbox.app/). This replaces the first look, a yellow page with a drawn winch, which the owner questioned. | "tại sao lại có màu vàng ở đây", then "https://mactoolbox.app/ làm theo giống landinpage này đi" (2026-12-28) |
 | LR2-3 | The page carries the spacevibe logo, set B1 of 2026-12-28 (a planet cut into four slices, with a drawn wordmark). | "giờ gắn vào landing page đi" (2026-12-28) |
-| LR2-4 | The page may move to `spacevibe.dev`. Open: the owner said "may", so `canonical`, the redirects and DNS stay on `winch.spacevibe.dev` until they decide. | "winch có thể tôi dùng domain là spacevibe.dev luôn" (2026-12-28) |
+| LR2-4 | The page is served at `spacevibe.dev`, not at `winch.spacevibe.dev`. This replaces the domain in SV10 and SV16; the redirects and the order of SV16 stay, and so does the Go module path (D-7). | "winch có thể tôi dùng domain là spacevibe.dev luôn", then "spacevibe.dev" when asked to choose between the two (2026-12-28) |
 
 Chosen by the agent, open to the owner's eye:
 
@@ -45,8 +45,10 @@ Checks: `cd site && npm run lint && npm run build && node --test tests/*.test.mj
 An agent never deploys the page or changes DNS on its own. In this order:
 
 1. The owner approves the built page by eye.
-2. The owner says to deploy it, then to point `winch.spacevibe.dev` at it (WEB1 to WEB3 of the [go-core plan](../plans/2026-11-07-go-core-and-spacevibe-identity.md)).
+2. The owner says to deploy it, then to point `spacevibe.dev` at it (WEB1 to WEB3 of the [go-core plan](../plans/2026-11-07-go-core-and-spacevibe-identity.md)).
 
 Before step 2, `kyant.dev` must answer the old Hub routes that `site/vercel.json` sends there (SV16, WEB2).
+
+Seen from outside on 2026-12-28: `spacevibe.dev` is live on Vercel and serves the Hub: its home page (Deck, TinySift, Reins, Portfolio and the Discord link), `/deck` and `/free-tier`, each in Vietnamese and English. `/vote` already answers 404 there, `/live` already goes to `active.spacevibe.dev`, and `winch.spacevibe.dev` has no DNS record. `kyant.dev` answers 404 for `/deck`, `/free-tier`, `/vote`, `/en` and `/vi`, so pointing the domain here today would lose the first two pages and break both language addresses.
 
 Open for the owner: the [old landing spec](2026-11-05-spacevibe-landing.md) also held the page until a Winch build is the latest release (WEB0b), because its button led there. This page offers no download (LR2-R3), so the agent proposes to drop that gate; it stands until the owner says so. The change that adds a download button needs it either way.

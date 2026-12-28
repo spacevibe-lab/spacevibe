@@ -46,7 +46,7 @@ Every other command and the toolchain rules are in [AGENTS.md](AGENTS.md); why t
 | --- | --- |
 | [`core/`](core) | The core: the Go engine, built as the `winch` binary |
 | [`app/`](app) | The shell: the Electron app (main process, preload bridge, React renderer) and its tests |
-| [`site/`](site/README.md) | The public page for `winch.spacevibe.dev`, independent of the app's build |
+| [`site/`](site/README.md) | The public page for `spacevibe.dev`, independent of the app's build |
 | [`docs/`](docs/README.md) | [Internals](docs/internals/README.md), the design language, the release runbook, specs and plans |
 
 Terms are fixed in [GLOSSARY.md](GLOSSARY.md): an agent is a coding tool such as Claude Code or Codex, and a subagent is never called an agent.

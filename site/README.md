@@ -1,6 +1,6 @@
 # Winch site
 
-The public page for `winch.spacevibe.dev`: Next.js 16 (App Router, static export) and one plain stylesheet. It has no server, no data fetching and no form; `next build` writes `out/`, which any static host serves as-is.
+The public page for `spacevibe.dev`: Next.js 16 (App Router, static export) and one plain stylesheet. It has no server, no data fetching and no form; `next build` writes `out/`, which any static host serves as-is.
 
 | Command         | Purpose                                                   |
 | --------------- | --------------------------------------------------------- |
@@ -15,6 +15,6 @@ The pictures are the real app on a synthetic home, never a real `~/.claude`. `sc
 
 `vercel.json` holds the redirects (`output: "export"` rules out `next.config` ones): the `/live` family goes to `https://active.spacevibe.dev`, every other old Hub route goes to the same path on `https://kyant.dev`. Hub's own `/` is not redirected; this site serves it.
 
-Deploy: the Vercel project is `winch` in the team `mxrsv-dev` (Next.js preset, Root Directory `site`, Node 24.x), created 2026-11-24 and not connected to Git, so a push deploys nothing. A deployment is made with `vercel deploy` from the repository root of a clean export of the commit (`git archive <commit> | tar -x -C <folder>`, then `vercel link --yes --team mxrsv-dev --project winch` there, which keeps `.vercel/` and the `.env.local` it writes out of this checkout). Two traps: the first deployment of a project becomes its production deployment even without `--prod`, and Vercel then adds a `*.vercel.app` address that is public, because the project's protection covers every address except the project's own domains; that address was removed, and `vercel curl <url>` reads a protected deployment (it adds a bypass secret to the project: remove it afterwards). The gates before `winch.spacevibe.dev` points here are in the landing spec.
+Deploy: the Vercel project is `winch` in the team `mxrsv-dev` (Next.js preset, Root Directory `site`, Node 24.x), created 2026-11-24 and not connected to Git, so a push deploys nothing. A deployment is made with `vercel deploy` from the repository root of a clean export of the commit (`git archive <commit> | tar -x -C <folder>`, then `vercel link --yes --team mxrsv-dev --project winch` there, which keeps `.vercel/` and the `.env.local` it writes out of this checkout). Two traps: the first deployment of a project becomes its production deployment even without `--prod`, and Vercel then adds a `*.vercel.app` address that is public, because the project's protection covers every address except the project's own domains; that address was removed, and `vercel curl <url>` reads a protected deployment (it adds a bypass secret to the project: remove it afterwards). The gates before `spacevibe.dev` points here are in the landing spec.
 
 Routes: `/` only, plus `404.html` from `app/not-found.tsx`. Decisions, requirements and deploy gates are in the [landing spec](../docs/specs/2026-12-28-landing-from-scratch.md).

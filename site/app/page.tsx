@@ -123,7 +123,7 @@ export default function LandingPage() {
                 <div className="line dim"><span><Undo2 {...icon} />Rule set back to Allow</span></div>
               </div>
               <h3>Undo for every change to your setup</h3>
-              <p>Undo takes back that one change. If it would overwrite a newer edit to a settings file, it stops and tells you.</p>
+              <p>Undo takes back that one change. If a settings file has a newer edit it would overwrite, it stops and tells you. A skill you added is taken out as it is now, with any edits made since.</p>
             </div>
             <div className="card">
               <div className="demo" aria-hidden="true">
@@ -138,8 +138,8 @@ export default function LandingPage() {
                 <div className="line"><code>block-env-edit.sh</code><span>Shown</span></div>
                 <div className="line dim"><code>npx -y @upstash/context7-mcp</code><span>Shown</span></div>
               </div>
-              <h3>Hooks and scripts are never run</h3>
-              <p>Winch shows and writes hooks, scripts and MCP server commands. It never starts one.</p>
+              <h3>Shown, not run</h3>
+              <p>Winch never starts a hook, a skill or an MCP server. The one command it can pass on is your own status line, if you install the limits reading.</p>
             </div>
             <div className="card">
               <div className="demo" aria-hidden="true">
@@ -197,7 +197,7 @@ export default function LandingPage() {
               <h3>Where Winch reads</h3>
               <p>These are the main places in your home folder. Plugins, projects and caches add more, and Winch reads those too.</p>
               <ul>
-                <li><FolderOpen {...icon} /><span><b>Writes</b> skills, subagents, hooks, MCP servers and Claude Code’s rules, only when you ask. Storage moves old logs and caches to the Trash, and the limits reading you can install adds Claude Code’s status line entry.</span></li>
+                <li><FolderOpen {...icon} /><span><b>Writes</b> skills, subagents, hooks, MCP servers and Claude Code’s rules, only when you ask. Storage moves old logs and caches to the Trash, and the limits reading you can install sets Claude Code’s status line entry.</span></li>
                 <li><CircleSlash {...icon} /><span><b>Never writes</b> CLAUDE.md, AGENTS.md or model settings.</span></li>
               </ul>
             </div>
