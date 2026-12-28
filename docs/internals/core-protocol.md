@@ -297,9 +297,9 @@ type ActivityReport = {
   files: { path: string, label: string, edits: number, sessions: number, last: string | null, clis: Cli[], projects: string[] }[],
   unmeasurable: { cli: Cli, code: string, text: string }[],     // code: same values as reasonCode
   // known codes: codex-no-rollout, codex-rollout-unreadable (the rollout exists but could not be read), codex-tool-silent, claude-prompt-vs-busy, claude-unknown-status, codex-hook-runs, codex-process-unknown
-  // pending: logs of the last 14 days the next reads go on with; skipped: ones never read; failuresLeftOut: failures
-  // older than the 1000 listed. Each left out when 0.
-  stats: { logs: number, truncated: number, pending?: number, skipped?: number, failuresLeftOut?: number }
+  // pending: logs of the last 14 days the next reads go on with; skipped: ones never read; failuresLeftOut: by CLI, the
+  // failures older than the 1000 listed of it. Each left out when 0.
+  stats: { logs: number, truncated: number, pending?: number, skipped?: number, failuresLeftOut?: {[cli]: number} }
 }
 ```
 

@@ -4,6 +4,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -165,9 +166,27 @@ func TestFailuresPastTheLimitAreCounted(t *testing.T) {
 	}
 	all := read(0)
 	eq(t, "failures", len(all.Failures), failed)
-	eq(t, "left out", all.Stats.FailuresLeftOut, 0)
+	eq(t, "left out", len(all.Stats.FailuresLeftOut), 0)
 	cut := read(failed - 3)
 	eq(t, "failures under a limit", len(cut.Failures), failed-3)
-	eq(t, "left out under a limit", cut.Stats.FailuresLeftOut, 3)
+	eq(t, "left out under a limit", cut.Stats.FailuresLeftOut[CLIClaude], 3)
 	eq(t, "newest first", cut.Failures[0].Title, "part-"+activityUUID(0))
+}
+
+// Each CLI has its own limit, so the failures of one never push those of the other out of the list, also when the other
+// is turned off in Winch and its rows are not shown.
+func TestFailureLimitIsPerCLI(t *testing.T) {
+	failedAt := func(cli CLI, name string, at float64) logEntry {
+		return logEntry{state: &logState{cli: cli, failures: []failureEvent{{id: name, key: name, cmd: name, at: at}}}, session: name}
+	}
+	rows, leftOut := groupFailures([]logEntry{
+		failedAt(CLICodex, "x3", 30), failedAt(CLICodex, "x2", 20), failedAt(CLICodex, "x1", 10), failedAt(CLIClaude, "c1", 1),
+	}, 2, nil)
+	var names []string
+	for _, r := range rows {
+		names = append(names, r.Title)
+	}
+	eq(t, "rows", strings.Join(names, " "), "x3 x2 c1")
+	eq(t, "CLIs with failures left out", len(leftOut), 1)
+	eq(t, "left out of Codex", leftOut[CLICodex], 1)
 }

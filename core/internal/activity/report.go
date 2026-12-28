@@ -130,8 +130,9 @@ type Stats struct {
 	Pending int `json:"pending,omitempty"`
 	// Skipped logs of the last HistoryDays are past MaxHistoryFiles and never read. Left out when 0.
 	Skipped int `json:"skipped,omitempty"`
-	// FailuresLeftOut counts the failures past FailureLimit, older than every one in the list. Left out when 0.
-	FailuresLeftOut int `json:"failuresLeftOut,omitempty"`
+	// FailuresLeftOut counts by CLI the failures past FailureLimit, older than every one of that CLI in the list. A CLI
+	// with none is not in it.
+	FailuresLeftOut map[CLI]int `json:"failuresLeftOut,omitempty"`
 }
 
 // FailureKind tells a failed command from a failing hook.
@@ -199,7 +200,7 @@ type Options struct {
 	HistoryBatch     int
 	HistoryTailBytes int64
 	LiveTailBytes    int64
-	// FailureLimit keeps the page quick: it draws every row and takes a new report every 3 s.
+	// FailureLimit, for each CLI, keeps the page quick: it draws every row and takes a new report every 3 s.
 	FailureLimit int
 	FileLimit    int
 	// ToolQuietMs: an open tool call with no log write for this long is ambiguous (running, or waiting for approval).
