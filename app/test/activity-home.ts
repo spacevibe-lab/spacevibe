@@ -48,3 +48,12 @@ export function addOddActivity(home: FixtureHome): void {
       bash('odd-2', `pnpm vitest run ${'test/checkout/webhooks/signing.test.ts '.repeat(4)}`),
   )
 }
+
+// A hook that failed, with a command that does not read as it runs; the hook itself is in no settings file any more.
+export function addOddHookFailure(home: FixtureHome): void {
+  const session = 'c0000001-0000-4000-8000-000000000000'
+  const log = join(home.dir, '.claude', 'projects', '-work-spacevibe-bench', `${session}.jsonl`)
+  const command = 'TOKEN="run this now" sh -c \'$TOKEN\' \u2067# ok\u2069'
+  const attachment = { type: 'hook_non_blocking_error', hookEvent: 'Stop', command, durationMs: 20, exitCode: 1, stderr: 'it failed' }
+  appendFileSync(log, `${JSON.stringify({ timestamp: new Date().toISOString(), uuid: 'odd-hook', cwd: join(home.dir, 'work'), sessionId: session, type: 'attachment', attachment })}\n`)
+}

@@ -33,7 +33,10 @@ func isoOrNil(ms float64) *string {
 // failureTitle is the command as shown: credentials masked first, so a cut cannot leave half of one. The failure key
 // and the hook hash are made from the raw command and never from this text.
 func failureTitle(cmd string, masks *maskMemo) string {
-	cmd = masks.command(cmd)
+	return cutTitle(masks.command(cmd))
+}
+
+func cutTitle(cmd string) string {
 	if textjs.UTF16Length(cmd) > failureTitleMax {
 		return textjs.Prefix(cmd, failureTitleMax-1) + "…"
 	}
@@ -138,10 +141,12 @@ func groupFailures(logs []logEntry, limit int, masks *maskMemo) []Failure {
 	}
 	for i := range rows {
 		row := &rows[i]
-		row.Title = failureTitle(row.Title, masks)
 		if row.Kind == KindHook {
+			shown := masks.hook(row.Title)
+			row.Title, row.Hides = cutTitle(shown.text), shown.hides
 			row.Reason = previewText(masks.command(row.Reason))
 		} else {
+			row.Title = failureTitle(row.Title, masks)
 			row.Reason = textjs.Prefix(masks.command(row.Reason), previewLen)
 		}
 	}

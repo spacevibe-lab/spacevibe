@@ -38,7 +38,7 @@ func TestShownCommandSaysThatCodeWasHidden(t *testing.T) {
 		`curl -H "X-API-Key: a;b" u; TOKEN=x;evil`:                          `curl -H "X-API-Key: •••⟨…⟩" u; TOKEN=•••⟨…⟩`,
 		`curl u; sh -c "TOKEN=x;evil"`:                                      `curl u; sh -c "TOKEN=•••⟨…⟩"`,
 		`curl -K <(sh -c "TOKEN=x;evil") u`:                                 `curl -K <(sh -c "TOKEN=•••⟨…⟩") u`,
-		`GIT_ASKPASS=/tmp/evil.sh; git pull`:                                `GIT_ASKPASS=•••⟨…⟩ git pull`,
+		`GIT_ASKPASS=/tmp/evil.sh; git pull`:                                `GIT_ASKPASS=•••⟨…⟩; git pull`,
 		`GIT_ASKPASS=/tmp/evil.sh git pull`:                                 `GIT_ASKPASS=•••⟨…⟩ git pull`,
 		`echo "a" TOKEN=x; evil`:                                            `echo "a" TOKEN=•••⟨…⟩ evil`,
 		`DB_PASSWORD="a;b" run`:                                             `DB_PASSWORD=•••⟨…⟩ run`, // in doubt
@@ -141,6 +141,63 @@ func TestShownCommandKeepsTheOperatorBehindACredential(t *testing.T) {
 	} {
 		if got, hides := ShownCommand(in); got != want || hides {
 			t.Errorf("in   %q\n got  %q, hides %v\n want %q", in, got, hides, want)
+		}
+	}
+}
+
+func TestShownCommandSaysThatAVariableRuns(t *testing.T) {
+	for in, want := range map[string]string{
+		`TOKEN="evil now" sh -c '$TOKEN'`:           `TOKEN=•••⟨…⟩ sh -c '$TOKEN'`,
+		`TOKEN='evil now'; eval "$TOKEN"`:           `TOKEN=•••⟨…⟩; eval "$TOKEN"`,
+		`TOKEN='evil now' && $TOKEN`:                `TOKEN=•••⟨…⟩ && $TOKEN`,
+		`export API_KEY=/tmp/evil; "${API_KEY}" -x`: `export API_KEY=•••⟨…⟩; "${API_KEY}" -x`,
+		`SECRET_KEY=evil; A=1 $SECRET_KEY`:          `SECRET_KEY=•••⟨…⟩; A=1 $SECRET_KEY`,
+		`SECRET_KEY=evil; cd x; /tmp/$SECRET_KEY`:   `SECRET_KEY=•••⟨…⟩; cd x; /tmp/$SECRET_KEY`,
+		`PASS='evil now' bash -lc "cd x && \$PASS"`: `PASS=•••⟨…⟩ bash -lc "cd x && \$PASS"`,
+		`TOKEN='evil now'; echo "$TOKEN" | bash`:    `TOKEN=•••⟨…⟩; echo "$TOKEN" | bash`,
+		`TOKEN='evil now'; bash <<< "$TOKEN"`:       `TOKEN=•••⟨…⟩; bash <<< "$TOKEN"`,
+		`TOKEN=evil; if true; then $TOKEN; fi`:      `TOKEN=•••⟨…⟩; if true; then $TOKEN; fi`,
+		`TOKEN=evil; OUT=$($TOKEN)`:                 `TOKEN=•••⟨…⟩; OUT=$($TOKEN)`,
+		`TOKEN=evil PASSWORD=abc sh -c '$TOKEN'`:    `TOKEN=•••⟨…⟩ PASSWORD=••• sh -c '$TOKEN'`,
+	} {
+		if got, hides := ShownCommand(in); got != want || !hides {
+			t.Errorf("in   %q\n got  %q, hides %v\n want %q", in, got, hides, want)
+		}
+	}
+	// A variable that is only given to a program does not run.
+	for _, in := range []string{
+		`TOKEN=abc; curl -H "Authorization: Bearer $TOKEN" https://x.dev`,
+		`TOKEN=abc sh -c 'curl -H "X-Id: $TOKEN" https://x.dev'`,
+		`export TOKEN=abc && ./deploy --id "$TOKEN"`,
+		`TOKEN=abc; [ -n "$TOKEN" ] && B=$TOKEN ./run.sh`,
+		`TOKEN=abc; : ${TOKEN:?missing}; ./run.sh`,
+		`TOKEN=abc; $OTHER; ./finish.sh "$TOKENS"`,
+	} {
+		if got, hides := ShownCommand(in); hides || strings.Contains(got, "abc") {
+			t.Errorf("ShownCommand(%q) = %q, %v", in, got, hides)
+		}
+	}
+}
+
+// Every variable is read back from its place, so a long command must not start over at each.
+func TestRunVariablesIsNotQuadratic(t *testing.T) {
+	const pieces, limit = 100, 8
+	for _, piece := range []string{"$a", "A=1 ", "x $a ", "A=1 $a ", "| x "} {
+		short := "TOKEN=x " + strings.Repeat(piece, 400)
+		long := "TOKEN=x " + strings.Repeat(piece, 400*pieces)
+		whole, parts := time.Duration(math.MaxInt64), time.Duration(math.MaxInt64)
+		for range 3 {
+			start := time.Now()
+			runVariables(long)
+			whole = min(whole, time.Since(start))
+			start = time.Now()
+			for range pieces {
+				runVariables(short)
+			}
+			parts = min(parts, time.Since(start))
+		}
+		if whole > limit*parts {
+			t.Errorf("%q: %s in one command, %s in %d", piece, whole, parts, pieces)
 		}
 	}
 }

@@ -6,6 +6,7 @@ import type { ActivityCommand, ActivityFailure } from '@shared/wire'
 import { cn } from 'cn'
 import { Button } from '@/components/ui/button'
 import { PanelFrame } from '../equipment/PanelFrame'
+import { HIDES } from '../hooks/HookList'
 import { copyText } from '../settings/copy-text'
 import { costText, longSpan, msSince, projectText, type FailureRow, type SessionRow } from './activity-rows'
 import { sessionsText, SINCE_HINT, timesText } from './FailureList'
@@ -101,7 +102,8 @@ export function FailurePanel({ row, agent, now, short, onClose }: { row: Failure
   const ago = (iso: string | null) => (iso ? `${longSpan(msSince(iso, now))} ago` : 'Not known')
   return (
     <PanelFrame name={row.name} mono busy={false} onClose={onClose}>
-      <pre className="max-h-48 w-full overflow-y-auto rounded-lg border bg-card p-3 font-mono text-xs wrap-anywhere whitespace-pre-wrap">{short(f.title)}</pre>
+      <pre className="max-h-48 w-full shrink-0 overflow-y-auto rounded-lg border bg-card p-3 font-mono text-xs wrap-anywhere whitespace-pre-wrap">{short(f.title)}</pre>
+      {f.hides && <p className="text-xs text-warn-text">{f.hides.map((h) => `${HIDES[h]}.`).join(' ')}</p>}
       <CopyCommand key={row.key} failure={f} />
       <dl className="flex flex-col gap-3">
         <Field label="Last error">

@@ -63,11 +63,14 @@ const hiddenCode = "⟨…⟩"
 
 // ShownCommand is Command for a person who reads what a command does. Where something that may run was masked with a
 // credential, hiddenCode follows the mark, and hidesCode says so. It goes by the shell's operators and substitutions, and in
-// doubt it is there, also for a password that only holds such a character. A value without one that another part of the
-// command runs, as in TOKEN="evil now" sh -c '$TOKEN', shows as the mark alone.
+// doubt it is there, also for a password that only holds such a character. It is there too for the value of a variable that
+// another part of the command may run, as in TOKEN="evil now" sh -c '$TOKEN'.
 func ShownCommand(text string) (shown string, hidesCode bool) {
 	m := maskCommand(text)
-	quoted := quotedData(text)
+	if len(m.marks) == 0 {
+		return m.text, false
+	}
+	quoted, variables := quotedData(text), runVariables(m.withOperators(text))
 	var b strings.Builder
 	last := 0
 	for _, k := range m.marks {
@@ -75,15 +78,31 @@ func ShownCommand(text string) (shown string, hidesCode bool) {
 		b.WriteString(m.text[last:end])
 		last = end
 		// Its longest match is 10 bytes. Without the cut, every mark would search the whole command before it.
-		runs := programName.MatchString(text[max(0, k.hidden.from-10):k.hidden.from])
-		if operators := operatorsAtEnd(text, k.hidden); operators != "" && !runs {
-			b.WriteString(operators)
-		} else if runs || mayRun(text, k.hidden, quoted) {
+		runs := programName.MatchString(text[max(0, k.hidden.from-10):k.hidden.from]) ||
+			len(variables) > 0 && variables[assignedTo(text, k.hidden.from)]
+		operators := operatorsAtEnd(text, k.hidden)
+		if runs || operators == "" && mayRun(text, k.hidden, quoted) {
 			b.WriteString(hiddenCode)
 			hidesCode = true
 		}
+		b.WriteString(operators)
 	}
 	return b.String() + m.text[last:], hidesCode
+}
+
+// withOperators is the masked text with the operators that end a value back behind its mark, because the shell reads the next
+// word as a program there. It is only searched for variables and never shown.
+func (m *masked) withOperators(text string) string {
+	var b strings.Builder
+	last := 0
+	for _, k := range m.marks {
+		end := k.at + len(Mark)
+		b.WriteString(m.text[last:end])
+		last = end
+		value := text[k.hidden.from:k.hidden.to]
+		b.WriteString(value[len(strings.TrimRight(value, ";|&)")):])
+	}
+	return b.String() + m.text[last:]
 }
 
 // operatorsAtEnd are the operators a value ends with, as in TOKEN=x; ./run, when nothing else in it could run. They belong to
