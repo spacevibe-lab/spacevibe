@@ -104,7 +104,7 @@ func TestCLICellsUnknownWhenAgentsSkillsCannotBeRead(t *testing.T) {
 	if got := agent.CLICells["codex"].State; got != CLICellMissing {
 		t.Errorf("agent codex = %s, want missing", got)
 	}
-	want := h.path(".agents/skills") + " cannot be read, so its skills cannot be shown."
+	want := h.path(".agents/skills") + " cannot be read (permission denied), so its skills cannot be shown."
 	if !slices.Equal(rows.ExtraProblems, []string{want}) {
 		t.Errorf("extraProblems = %v, want %q", rows.ExtraProblems, want)
 	}

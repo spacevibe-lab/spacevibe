@@ -20,6 +20,7 @@ import { ALL_PAGES, type PageKey } from './pages'
 import { RulesPage } from './rules/RulesPage'
 import { SettingsPage } from './settings/SettingsPage'
 import { UndoDialog } from './settings/UndoDialog'
+import { CoreWaiting } from './CoreWaiting'
 import { AppSidebar } from './Sidebar'
 import { StoragePage } from './storage/StoragePage'
 import { UsagePage } from './usage/UsagePage'
@@ -85,6 +86,7 @@ export function App() {
       <SidebarProvider className="h-full min-h-0">
         <AppSidebar active={page} onSelect={setPage} scan={loadout} findings={inbox.open.length} now={now} />
         <main className="flex min-w-0 flex-1 flex-col" data-page={page} data-core={core.kind}>
+          <CoreWaiting />
           {allOff && page !== 'agents' && page !== 'settings' && page !== 'how' ? (
             <>
               <PageHeader page={page} />

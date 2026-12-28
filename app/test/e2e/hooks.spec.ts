@@ -275,7 +275,7 @@ test('removes only the hooks the filters leave when their scripts are missing', 
 test('offers no write on a plugin hook, and says when a hook file cannot be read', async () => {
   chmodSync(codexHooks(), 0o000)
   await open()
-  await expect(page.getByRole('list', { name: 'Could not be read' })).toContainText('~/.codex/hooks.json cannot be read (permission denied), so its hooks cannot be shown.')
+  await expect(page.getByRole('list', { name: 'Could not be read' })).toContainText('SpaceVibe has no permission to read ~/.codex/hooks.json')
   await expect(metric('Script missing: 2')).toBeVisible()
   await expect(row('load-context.sh').getByRole('img', { name: /^Codex: not known/ })).toBeVisible()
   await metric('Script missing: 2').click()

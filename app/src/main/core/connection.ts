@@ -2,7 +2,7 @@
 // cancellation, and the one Activity subscription shared by every window. Electron-free (EL-R2).
 import { EventEmitter } from 'node:events'
 import { CoreSession, RESTARTED } from './session'
-import { READ_METHODS, type CoreFailure, type CoreIdentity } from '../../shared/methods'
+import { READ_METHODS, type CoreFailure, type CoreIdentity, type CoreWait } from '../../shared/methods'
 
 export const PROTOCOL_VERSION = 1
 const HANDSHAKE_MS = 10_000
@@ -14,10 +14,26 @@ export const CANCELLED: CoreFailure = { code: -32800, message: 'Cancelled.' }
 // the message does not say so, because an earlier write may have.
 export const NO_ANSWER: CoreFailure = { code: -32000, status: 500, message: 'SpaceVibe could not start its core. Try again.' }
 
+// When a request has waited too long, in seconds. The core answers a probe at once whatever else it does, so one that says
+// nothing for SILENT_S is stuck. One that does answer can still have a request that never ends (a folder that does not
+// answer, for one): SLOW_S is for those, and LONG_S for the methods that walk or move every log.
+const PROBE_S = 5
+const SILENT_S = 10
+const SLOW_S = 10
+const LONG_S = 120
+const LONG_METHODS: ReadonlySet<string> = new Set(['usage.scan', 'tokens.scan', 'clean.scan', 'clean.move', 'clean.putBack'])
+
+interface Waiting {
+  isRead: boolean
+  limit: number
+  seconds: number
+}
+
 export interface ConnectionOptions {
   binary: string
   env: NodeJS.ProcessEnv
   client: { name: string; version: string }
+  secondMs?: number // how long a second of the waits above lasts; a test makes it shorter
 }
 
 export class CoreConnection extends EventEmitter {
@@ -29,6 +45,10 @@ export class CoreConnection extends EventEmitter {
   private nextId = 1
   private activityParams: Record<string, unknown> | null = null
   private closed = false
+  private readonly waits = new Map<number, Waiting>() // what the live core has not answered yet
+  private silent = 0 // seconds since the core last said something
+  private ticking: NodeJS.Timeout | null = null
+  private said: CoreWait = { waiting: false, write: false }
 
   constructor(private readonly options: ConnectionOptions) {
     super()
@@ -50,6 +70,7 @@ export class CoreConnection extends EventEmitter {
       if (session.isDead) continue
       const id = this.nextId++
       const reply = session.request(id, method, params)
+      this.watch(id, { isRead, limit: LONG_METHODS.has(method) ? LONG_S : SLOW_S, seconds: 0 })
       try {
         const result = await this.withCancel(reply, session, id, isRead, signal)
         this.failures = 0
@@ -62,8 +83,51 @@ export class CoreConnection extends EventEmitter {
         }
         if (failure === RESTARTED && isRead) throw NO_ANSWER
         throw failure
+      } finally {
+        this.waits.delete(id)
+        this.tell()
       }
     }
+  }
+
+  // Whether something has waited too long for the core. A change is emitted as `wait`.
+  get wait(): CoreWait {
+    return this.said
+  }
+
+  // Ends a core that does not answer. What it had not answered follows the rule of `call`: a read is sent again on a new
+  // core, a write is not and fails with RESTARTED.
+  restart(): void {
+    this.session?.abandon()
+  }
+
+  // Counts the seconds the app ran, not the time that passed: a Mac that slept must not wake up to a warning.
+  private watch(id: number, waiting: Waiting): void {
+    if (this.waits.size === 0) this.silent = 0
+    this.waits.set(id, waiting)
+    this.ticking ??= setInterval(() => this.tick(), this.options.secondMs ?? 1000)
+    this.ticking.unref()
+  }
+
+  private tick(): void {
+    if (this.waits.size === 0) {
+      if (this.ticking) clearInterval(this.ticking)
+      this.ticking = null
+      return
+    }
+    this.silent += 1
+    for (const waiting of this.waits.values()) waiting.seconds += 1
+    if (this.silent === PROBE_S) this.session?.probe(this.nextId++)
+    this.tell()
+  }
+
+  private tell(): void {
+    const all = [...this.waits.values()]
+    const waiting = all.length > 0 && (this.silent >= SILENT_S || all.some((w) => w.seconds >= w.limit))
+    const write = waiting && all.some((w) => !w.isRead)
+    if (waiting === this.said.waiting && write === this.said.write) return
+    this.said = { waiting, write }
+    this.emit('wait', this.said)
   }
 
   close(): void {
@@ -120,10 +184,18 @@ export class CoreConnection extends EventEmitter {
     const session = new CoreSession(
       this.options.binary,
       this.options.env,
-      (method, params) => this.emit('notification', method, params),
+      (method, params) => {
+        // Progress names its request: one that still moves is not waited for in vain.
+        const moving = this.waits.get((params as { id?: number } | undefined)?.id ?? -1)
+        if (moving) moving.seconds = 0
+        this.emit('notification', method, params)
+      },
       (dead) => {
         if (this.session === dead) this.session = null
         if (!this.closed && this.activityParams) void this.resubscribe()
+      },
+      () => {
+        this.silent = 0
       },
     )
     let timer: NodeJS.Timeout | undefined

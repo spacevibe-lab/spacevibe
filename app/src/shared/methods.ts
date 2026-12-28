@@ -86,6 +86,13 @@ export interface CoreFailure {
   message: string
 }
 
+// `waiting`: a request has waited too long for its answer. `write`: one of those still open is a write, which can have
+// happened or not.
+export interface CoreWait {
+  waiting: boolean
+  write: boolean
+}
+
 export interface CoreIdentity {
   protocolVersion: number
   core: { name: string; version: string }
@@ -102,6 +109,10 @@ export interface AppIdentity extends CoreIdentity {
 export interface WinchBridge {
   call<T = unknown>(method: CoreMethod, params?: Record<string, unknown>): Promise<T>
   identity(): Promise<AppIdentity>
+  onWait(listener: (wait: CoreWait) => void): () => void // called at once with how it is now
+  restartCore(): Promise<void>
+  showInFinder(path: string): Promise<void>
+  openPrivacySettings(): Promise<void>
   loginItem(): Promise<LoginItem>
   setLoginItem(on: boolean): Promise<LoginItem>
   on(name: CoreNotification, listener: (params: unknown) => void): () => void

@@ -6,7 +6,8 @@ import { app, BrowserWindow, ipcMain, Menu, shell, session } from 'electron'
 import { CoreConnection } from './core/connection'
 import { readLoginItem, setLoginItem } from './login-item'
 import { menuTemplate } from './menu'
-import { isCoreMethod, CORE_NOTIFICATIONS, type CoreFailure } from '../shared/methods'
+import { nearestThere, PRIVACY_SETTINGS } from './places'
+import { isCoreMethod, CORE_NOTIFICATIONS, type CoreFailure, type CoreWait } from '../shared/methods'
 import type { LoginItem } from '../shared/login-item'
 import { isUndoTarget, type MenuCommand, type UndoTarget } from '../shared/menu'
 
@@ -32,6 +33,22 @@ const connection = new CoreConnection({
 connection.on('notification', (method: string, params: unknown) => {
   if (!(CORE_NOTIFICATIONS as readonly string[]).includes(method)) return
   for (const win of BrowserWindow.getAllWindows()) win.webContents.send('core:notification', method, params)
+})
+
+connection.on('wait', (wait: CoreWait) => {
+  for (const win of BrowserWindow.getAllWindows()) win.webContents.send('core:wait', wait)
+})
+ipcMain.handle('core:wait', (): CoreWait => connection.wait)
+ipcMain.handle('core:restart', () => connection.restart())
+
+// The two ways to where a file problem is repaired. Finder only selects the file and never opens it (S-R4), and the
+// address of the settings pane is fixed here, so the page cannot name another one.
+ipcMain.handle('file:show', (_event, path: unknown) => {
+  const there = nearestThere(path)
+  if (there) shell.showItemInFolder(there)
+})
+ipcMain.handle('privacy:open', async () => {
+  if (process.platform === 'darwin') await shell.openExternal(PRIVACY_SETTINGS)
 })
 
 type Reply = { ok: true; result: unknown } | { ok: false; failure: CoreFailure }

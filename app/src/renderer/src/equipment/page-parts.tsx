@@ -1,7 +1,10 @@
 // What every equipment page says around its list: a title alone, what could not be read, and an empty filter.
+import { useMemo } from 'react'
+import { cn } from 'cn'
 import { Button } from '@/components/ui/button'
 import { coreText } from '../core-text'
 import type { Loadout } from '../loadout'
+import { groupProblems } from '../problem-groups'
 import { shortPath } from './item-rows'
 
 export const dayText = (day: string) => new Date(day).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' })
@@ -25,19 +28,55 @@ export const problemsOf = ({ rows, usage }: Loadout): string[] => [...(rows ? [.
 // The core's sentences hold absolute paths, so each path in one is shortened on its own.
 export const sentence = (text: string, home: string | null) => coreText(text).replace(/\/[^\s,;:"']+/g, (path) => shortPath(path, home))
 
-// Every file the core could not use.
+// Every file the core could not use, one entry per thing to repair, each with the way to where it is repaired.
 export function Problems({ problems, home }: { problems: string[]; home: string | null }) {
+  const groups = useMemo(() => groupProblems(problems, home), [problems, home])
+  if (groups.length === 0) return null
   return (
-    problems.length > 0 && (
-      <ul className="flex max-h-32 flex-col gap-1 overflow-y-auto rounded-xl border bg-card px-4 py-3 text-xs text-muted-foreground" aria-label="Could not be read">
-        {problems.map((p) => (
-          <li key={p} className="flex gap-2 break-words">
-            <span className="mt-1.25 size-1.5 shrink-0 rounded-full bg-warn" aria-hidden />
-            {sentence(p, home)}
+    <ul className="flex max-h-60 flex-col gap-3 overflow-y-auto rounded-xl border bg-card px-4 py-3 text-xs text-muted-foreground" aria-label="Could not be read">
+      {groups.map((p) => {
+        const [before, after = ''] = p.title.split('{0}')
+        const several = p.paths.length > 1
+        return (
+          <li key={p.key} className="flex items-start gap-2">
+            <span className="mt-2 size-1.5 shrink-0 rounded-full bg-warn" aria-hidden />
+            <div className="flex min-w-0 flex-1 flex-col gap-0.5 py-0.75 break-words">
+              <p className={cn(p.cause !== 'other' && 'text-foreground')}>
+                {before}
+                {p.title.includes('{0}') && shortPath(p.paths[0], home)}
+                {after}
+              </p>
+              {p.text && <p>{p.text}</p>}
+              {several && (
+                <ul className="flex flex-col">
+                  {p.paths.map((path) => (
+                    <li key={path} className="flex items-center justify-between gap-3">
+                      <span className="min-w-0 break-words">{shortPath(path, home)}</span>
+                      {p.cause === 'denied' && <ShowInFinder path={path} home={home} />}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+            {p.cause === 'blocked' ? (
+              <Button variant="outline" size="xs" onClick={() => void window.winch.openPrivacySettings()}>
+                Open System Settings
+              </Button>
+            ) : (
+              p.paths.length === 1 && <ShowInFinder path={p.paths[0]} home={home} />
+            )}
           </li>
-        ))}
-      </ul>
-    )
+        )
+      })}
+    </ul>
+  )
+}
+
+function ShowInFinder({ path, home }: { path: string; home: string | null }) {
+  return (
+    <Button variant="outline" size="xs" aria-label={`Show ${shortPath(path, home)} in Finder`} onClick={() => void window.winch.showInFinder(path)}>
+      Show in Finder
+    </Button>
   )
 }
 
