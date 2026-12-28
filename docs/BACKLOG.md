@@ -501,7 +501,7 @@ Built on 2026-11-23: the owner approved the before/after review of this section 
 - [ ] **BL-LAND-44** Security headers · `P2` `seo` · from M7
   - [vercel.json](../site/vercel.json) holds redirects only. → Add the security headers.
 - [ ] **BL-LAND-45** Cache headers for static files · `P2` `perf` · from M7
-  - No `Cache-Control` is set for `/app/**`, `/brand/**`, `/icon.svg` and `/og.jpg`. → Add it.
+  - No `Cache-Control` is set for `/app/**`, `/brand/**`, `/favicon.svg`, `/apple-touch-icon.png` and `/og.jpg`. → Add it.
 - [x] **BL-LAND-46** Canonical link and touch icon · `P2` `seo` · from M7
   - [layout.tsx](../site/app/layout.tsx) sets `canonical` and an `apple-touch-icon` since 2026-12-28.
 - [ ] **BL-LAND-47** `robots.txt` and `sitemap.xml` · `P2` `seo` · from M7
@@ -513,7 +513,7 @@ Built on 2026-11-23: the owner approved the before/after review of this section 
 - [x] **BL-LAND-50** Heading paints at once · `P4` `perf` · from M7
   - Obsolete: the redesign (spec L21–L39, 2026-11-27) removed the planet scene and its raster, which the item measured against. The hero now rises in steps on purpose (the headline after 120 ms, L26), so the item no longer describes a defect.
 - [x] **BL-LAND-51** Hero CLI marks load eagerly · `P2` `perf` · from M7
-  - Closed 2026-12-28 with the new page ([spec](specs/2026-12-28-landing-from-scratch.md)): the marks are no longer in the hero.
+  - Closed 2026-12-28 with the new page ([spec](specs/2026-12-28-landing-from-scratch.md)): the marks in the hero have no `loading="lazy"`.
 - [x] **BL-LAND-52** Content already in view is visible at once on a mid-page load · `P4` `perf` · from M7
   - Done 2026-11-27 with the redesign: [motion.tsx](../site/components/landing/motion.tsx) marks every `[data-mask]`, `[data-slide]` and `[data-reveal]` node that is in or above the viewport `.in`, and lights the manifesto words already passed, before it sets `data-motion-ready`, so a reload mid-page or a restored scroll position never hides what the reader can see.
 - [x] **BL-LAND-53** Plain `<img>` for unoptimized images · `P4` `refactor` · from M7
@@ -523,7 +523,7 @@ Built on 2026-11-23: the owner approved the before/after review of this section 
 - [x] **BL-LAND-55** Tests assert `LP-A1`, `LP-A4` and `LP-A5` · `P2` `test` · from M7
   - Closed 2026-12-28 with the new page ([spec](specs/2026-12-28-landing-from-scratch.md)): those checks were for the old page.
 - [x] **BL-LAND-56** Tests cover the remaining files and redirects · `P2` `test` · from M7
-  - Closed 2026-12-28 with the new page ([spec](specs/2026-12-28-landing-from-scratch.md)): the tests cover every picture and mark; the three redirects follow the pattern of the tested ones.
+  - Closed 2026-12-28 with the new page ([spec](specs/2026-12-28-landing-from-scratch.md)): the tests cover every picture and mark, and every rule of `vercel.json`.
 
 ### Dead code
 

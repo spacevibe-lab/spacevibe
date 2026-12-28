@@ -47,4 +47,6 @@ An agent never deploys the page or changes DNS on its own. In this order:
 1. The owner approves the built page by eye.
 2. The owner says to deploy it, then to point `winch.spacevibe.dev` at it (WEB1 to WEB3 of the [go-core plan](../plans/2026-11-07-go-core-and-spacevibe-identity.md)).
 
-The old gate WEB0b, a Winch build as the latest release, no longer holds the page back, because the page offers no download (LR2-R3). The change that adds the button needs it.
+Before step 2, `kyant.dev` must answer the old Hub routes that `site/vercel.json` sends there (SV16, WEB2).
+
+Open for the owner: the [old landing spec](2026-11-05-spacevibe-landing.md) also held the page until a Winch build is the latest release (WEB0b), because its button led there. This page offers no download (LR2-R3), so the agent proposes to drop that gate; it stands until the owner says so. The change that adds a download button needs it either way.

@@ -17,7 +17,7 @@ export function Tour() {
     setAt(next);
     tabs.current[next]?.focus();
   };
-  const { key, alt } = TOUR[at];
+  const { key, phone, alt } = TOUR[at];
   return (
     <div className="tour">
       <div className="tabs" role="tablist" aria-label="Pages of the app" onKeyDown={move}>
@@ -39,7 +39,7 @@ export function Tour() {
       </div>
       <div className="window" id="tour-window" role="tabpanel" aria-labelledby={`tab-${key}`}>
         <div className="titlebar" aria-hidden="true"><i /><i /><i /></div>
-        <Shot key={key} kind="window" page={key} alt={alt} eager />
+        <Shot key={key} kind="window" page={key} phone={phone} alt={alt} eager />
       </div>
     </div>
   );

@@ -55,7 +55,7 @@ export default function LandingPage() {
             <a className="button" href={GITHUB_URL}>View on GitHub</a>
             <a className="button quiet" href={BUILD_URL}>Build from source</a>
           </p>
-          <p className="note">Free and open source · macOS 13 or later, Apple silicon · there is no download yet</p>
+          <p className="note">Free and open source · macOS 13 or later · there is no download yet</p>
           <div className="works"><span>Works with</span><WorksWith /></div>
           <Tour />
         </div>
@@ -123,7 +123,7 @@ export default function LandingPage() {
                 <div className="line dim"><span><Undo2 {...icon} />Rule set back to Allow</span></div>
               </div>
               <h3>Undo for every change to your setup</h3>
-              <p>Winch keeps a copy of what was there before it writes. If the file changed since, Undo stops instead of overwriting your edit.</p>
+              <p>Undo takes back that one change. If it would overwrite a newer edit to a settings file, it stops and tells you.</p>
             </div>
             <div className="card">
               <div className="demo" aria-hidden="true">
@@ -138,7 +138,7 @@ export default function LandingPage() {
                 <div className="line"><code>block-env-edit.sh</code><span>Shown</span></div>
                 <div className="line dim"><code>npx -y @upstash/context7-mcp</code><span>Shown</span></div>
               </div>
-              <h3>Nothing of yours is run</h3>
+              <h3>Hooks and scripts are never run</h3>
               <p>Winch shows and writes hooks, scripts and MCP server commands. It never starts one.</p>
             </div>
             <div className="card">
@@ -154,7 +154,7 @@ export default function LandingPage() {
 
         <section className="wrap" id="pages" aria-labelledby="pages-title">
           <h2 id="pages-title">Every page, in one window</h2>
-          <p className="lead">They follow the order of the app’s sidebar.</p>
+          <p className="lead">What each one is for.</p>
           <ul className="cards three catalog">
             {PAGES.map((page) => (
               <li className={page.key === "how" ? "card whole" : "card"} key={page.key}>
@@ -194,10 +194,10 @@ export default function LandingPage() {
           </div>
           <div className="card places">
             <div className="places-head">
-              <h3>What Winch reads, file by file</h3>
-              <p>These are the places in your home folder. Your projects and plugins can add more, and Winch reads those too.</p>
+              <h3>Where Winch reads</h3>
+              <p>These are the main places in your home folder. Plugins, projects and caches add more, and Winch reads those too.</p>
               <ul>
-                <li><FolderOpen {...icon} /><span><b>Writes</b> skills, subagents, hooks, MCP servers and Claude Code’s rules, only when you ask.</span></li>
+                <li><FolderOpen {...icon} /><span><b>Writes</b> skills, subagents, hooks, MCP servers and Claude Code’s rules, only when you ask. Storage moves old logs and caches to the Trash, and the limits reading you can install adds Claude Code’s status line entry.</span></li>
                 <li><CircleSlash {...icon} /><span><b>Never writes</b> CLAUDE.md, AGENTS.md or model settings.</span></li>
               </ul>
             </div>
@@ -227,7 +227,7 @@ export default function LandingPage() {
                 ))}
               </ul>
               <dl>
-                <div><dt>Requires</dt><dd>macOS 13 or later, Apple silicon</dd></div>
+                <div><dt>Requires</dt><dd>macOS 13 or later</dd></div>
                 <div><dt>Licence</dt><dd><a href={LICENSE_URL}>GPL-3.0</a></dd></div>
               </dl>
             </div>
@@ -253,7 +253,7 @@ export default function LandingPage() {
 
         <section className="wrap center closing" aria-labelledby="closing-title">
           <h2 id="closing-title">Winch for Mac</h2>
-          <p className="lead">Free · macOS 13 or later, Apple silicon</p>
+          <p className="lead">Free · macOS 13 or later</p>
           <p className="actions"><a className="button" href={GITHUB_URL}>View on GitHub</a></p>
         </section>
       </main>

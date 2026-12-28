@@ -64,7 +64,7 @@ test("the live family goes to active.spacevibe.dev with a 308", () => {
 });
 
 test("old Hub routes keep their path on kyant.dev", () => {
-  for (const path of ["/deck", "/free-tier", "/vote", "/vote/privacy", "/en", "/en/deck", "/en/free-tier", "/vi/deck", "/vote/opengraph-image"]) {
+  for (const path of ["/deck", "/free-tier", "/vote", "/vote/privacy", "/en", "/en/deck", "/en/free-tier", "/vi/deck", "/vi/free-tier", "/vi/vote", "/vi/vote/privacy", "/vote/opengraph-image"]) {
     const rule = redirectFor(path);
     assert.ok(rule, `${path} has a rule`);
     assert.equal(rule.permanent, true, path);
@@ -72,6 +72,14 @@ test("old Hub routes keep their path on kyant.dev", () => {
   }
   for (const path of ["/api/vote", "/api/vote/me", "/api/auth/callback/google"]) {
     assert.ok(redirectFor(path)?.destination.startsWith(`${KYANT}/api/`), path);
+  }
+});
+
+test("every rule is one of the two families, and an old Hub route keeps its path", () => {
+  for (const { source, destination, permanent } of redirects) {
+    assert.equal(permanent, true, source);
+    if (destination.startsWith(`${LIVE_TARGET}/`)) assert.match(source, /^(\/(en|vi))?\/live(\/|$)/, source);
+    else assert.equal(destination, `${KYANT}${source}`, source);
   }
 });
 

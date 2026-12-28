@@ -11,8 +11,8 @@ const layout = read("../app/layout.tsx");
 const page = read("../app/page.tsx");
 const markup = page + ["shot", "tour", "theme", "icon", "spacevibe-logo"].map((name) => read(`../components/${name}.tsx`)).join("") + read("../app/not-found.tsx");
 // content.ts is plain TypeScript (no JSX), so Node reads it as it is.
-const { AGENTS, COMPARE, NAV, PAGES, QUESTIONS, ROWS, SITE, SIZES, SOURCES, TOUR } = await import("../components/content.ts");
-const copy = page + JSON.stringify([COMPARE, PAGES, QUESTIONS, ROWS, SITE, SOURCES, TOUR]);
+const { AGENTS, NAV, PAGES, QUESTIONS, ROWS, SIZES, SOURCES, TOUR } = await import("../components/content.ts");
+const copy = page + read("../components/content.ts");
 
 /** Width and height of a WebP file, whichever of its three forms it has. */
 function webpSize(file) {
@@ -24,7 +24,7 @@ function webpSize(file) {
 }
 
 test("every picture is there at twice its drawn size, is used, and has words for it", () => {
-  const used = ["add", ...TOUR.flatMap(({ key }) => [`window-${key}`, `phone-${key}`]), ...ROWS.flatMap(({ key }) => [`row-${key}`, `phone-${key}`])];
+  const used = ["add", ...TOUR.flatMap(({ key, phone = key }) => [`window-${key}`, `phone-${phone}`]), ...ROWS.flatMap(({ key }) => [`row-${key}`, `phone-${key}`])];
   const files = readdirSync(path("../public/app")).map((f) => f.replace(/\.webp$/, ""));
   assert.deepEqual(files.sort(), [...new Set(used)].sort(), "public/app and the page differ: run scripts/site-shots.sh");
   for (const name of files) {
@@ -42,7 +42,7 @@ test("the page lists the pages of the app's sidebar, by their names", () => {
 });
 
 test("the page offers no download while there is no release of Winch (LR2-R3)", () => {
-  assert.doesNotMatch(copy, /releases\/latest|Download for/);
+  assert.doesNotMatch(copy, /releases\/latest|Download (for|Winch)/);
   assert.match(page, /there is no download yet/);
   assert.match(QUESTIONS[0].items[0][1], /^Not yet\./);
 });
@@ -50,8 +50,8 @@ test("the page offers no download while there is no release of Winch (LR2-R3)", 
 test("the agents on the page are the ones the core reads", () => {
   const registry = read("../../core/internal/cliregistry/registry.go");
   assert.deepEqual(SOURCES.map(({ agent }) => agent), AGENTS.map(({ name }) => name));
-  for (const { name, mark } of AGENTS) {
-    assert.ok(registry.includes(`"${name}"`), `${name} is not in cliregistry`);
+  assert.deepEqual(AGENTS.map(({ name }) => name), [...registry.matchAll(/\{ID: \w+, Name: "([^"]+)"/g)].map((m) => m[1]));
+  for (const { mark } of AGENTS) {
     assert.ok(existsSync(path(`../public${mark}`)), `${mark} is missing`);
   }
 });

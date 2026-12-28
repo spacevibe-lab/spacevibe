@@ -57,6 +57,7 @@ type Shot = { page: string; state: string; size: [number, number]; cuts: Record<
 const SHOTS: Shot[] = [
   ...TOUR.map(({ page, state }): Shot => ({ page, state, size: [1280, 800], cuts: { [`window-${page}`]: whole } })),
   ...ROWS.map(({ page, state }): Shot => ({ page, state, size: [960, 800], cuts: { [`row-${page}`]: content(480), [`phone-${page}`]: phone(400) } })),
+  { page: 'activity', state: 'sessions', size: [960, 800], cuts: { 'phone-sessions': phone(400) } },
   { page: 'inbox', state: 'inbox', size: [960, 800], cuts: { 'phone-inbox': phone(400) } },
   { page: 'skills', state: 'panel', size: [1280, 800], cuts: { add: panel(330) } },
 ]
