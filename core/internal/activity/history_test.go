@@ -6,6 +6,8 @@ import (
 	"path/filepath"
 	"testing"
 	"time"
+
+	"winch.spacevibe.dev/core/internal/hashes"
 )
 
 // failedDaysAgo writes a finished session with one failed command and gives its log that age.
@@ -76,6 +78,23 @@ func TestHistoryReachesFourteenDays(t *testing.T) {
 	}
 }
 
+// The command of a failure in an old log is found on an engine that has read nothing yet.
+func TestCommandReadsAllHistory(t *testing.T) {
+	sb := newSandbox(t)
+	for i, command := range []string{"new", "newer", "old"} {
+		failedDaysAgo(t, sb, i+1, command, float64(i+1))
+	}
+	opts := DefaultOptions()
+	opts.HistoryBatch = 1
+	s := NewService(sb.roots, newFakeProc(nil, nil, nil), opts, func() time.Time { return activityNow })
+	if got, err := s.Command(context.Background(), CLIClaude, KindCommand, hashes.Sha("old")); err != nil || got.Command != "old" {
+		t.Errorf("%+v, %v", got, err)
+	}
+	if _, err := s.Command(context.Background(), CLIClaude, KindCommand, "none"); stopStatusOf(err) != 404 {
+		t.Errorf("no such row: %v", err)
+	}
+}
+
 // A log that has not changed is not opened again; one that was written since is.
 func TestSettledHistoryIsReadAgainWhenWritten(t *testing.T) {
 	sb := newSandbox(t)
@@ -105,6 +124,12 @@ func TestSettledHistoryIsReadAgainWhenWritten(t *testing.T) {
 	f.Close()
 	if err != nil {
 		t.Fatal(err)
+	}
+	if err := os.Chtimes(path, time.UnixMilli(int64(activityNowMs-dayMs)), time.UnixMilli(int64(activityNowMs-dayMs))); err != nil {
+		t.Fatal(err)
+	}
+	if r := read(); len(r.Failures) != 2 {
+		t.Errorf("a longer log with the old time: failures = %+v", r.Failures)
 	}
 	justNow := time.UnixMilli(int64(activityNowMs - 1000))
 	if err := os.Chtimes(path, justNow, justNow); err != nil {

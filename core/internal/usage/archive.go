@@ -166,7 +166,7 @@ func (s *Scanner) ArchiveRecords(ctx context.Context, refs []LogRef, tokensOf To
 	if maxLine <= 0 {
 		maxLine = DefaultMaxLineBytes
 	}
-	cache := readCache(s.roots.Data)
+	cache, _ := readCache(s.roots.Data)
 	out := make(map[string]ArchivedLog, len(refs))
 	for i, ref := range refs {
 		if err := ctx.Err(); err != nil {

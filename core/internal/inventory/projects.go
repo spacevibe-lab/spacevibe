@@ -31,6 +31,7 @@ import (
 const (
 	projectHeadBytes     = 64 * 1024
 	projectLogsPerFolder = 3
+	maxPathBytes         = 4096 // no system opens a longer path, and every folder of it is looked up
 )
 
 // lineBreak is ICU's line terminators, which its "." does not match: \n, \v, \f, \r, U+0085, U+2028, U+2029.
@@ -68,7 +69,7 @@ func discoverProjects(ctx context.Context, r roots.Roots) []string {
 		if ctx.Err() != nil || len(seen) >= MaxProjects {
 			return seen
 		}
-		if !strings.HasPrefix(path, "/") {
+		if !strings.HasPrefix(path, "/") || len(path) > maxPathBytes {
 			continue
 		}
 		path, _, _ = strings.Cut(path, worktreesPart)

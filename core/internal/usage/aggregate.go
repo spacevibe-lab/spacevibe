@@ -160,7 +160,7 @@ func locatedUse(where map[string]map[string]*SkillUse) map[string][]SkillUse {
 		uses := make([]SkillUse, 0, len(sessions))
 		for _, session := range slices.Sorted(maps.Keys(sessions)) {
 			u := sessions[session]
-			located = located || len(u.Dirs) > 0
+			located = located || slices.ContainsFunc(u.Dirs, path.IsAbs)
 			slices.Sort(u.Days)
 			slices.Sort(u.Dirs)
 			u.Days, u.Dirs = slices.Compact(u.Days), slices.Compact(u.Dirs)
@@ -175,7 +175,8 @@ func locatedUse(where map[string]map[string]*SkillUse) map[string][]SkillUse {
 
 // SkillAt is the use of the copy of a skill in one folder, where several copies have the name. here says whether a folder
 // in the logs is this copy's, other whether it is another copy's that is known. A session that does not say where it
-// loaded the skill from, or names a folder that is no known copy (moved or deleted since), counts for every copy.
+// loaded the skill from, for one of its uses even, or names a folder that is no known copy (moved or deleted since), counts
+// for every copy.
 func (t CLITotals) SkillAt(name string, here, other func(dir string) bool) NameUsage {
 	uses, located := t.SkillUse[name]
 	if !located {
@@ -186,7 +187,7 @@ func (t CLITotals) SkillAt(name string, here, other func(dir string) bool) NameU
 	for _, u := range uses {
 		elsewhere := len(u.Dirs) > 0
 		for _, dir := range u.Dirs {
-			if here(dir) || !other(dir) {
+			if !path.IsAbs(dir) || here(dir) || !other(dir) {
 				elsewhere = false
 			}
 		}

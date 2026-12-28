@@ -2,6 +2,7 @@ package usage
 
 import (
 	"encoding/json"
+	"errors"
 	"maps"
 	"os"
 	"path/filepath"
@@ -98,22 +99,33 @@ func TestCodexSkillLines(t *testing.T) {
 		names  []string
 		folder string
 	}{
-		"relative":           {shell("cat .agents/skills/x/SKILL.md"), x, "/repo/.agents/skills/x"},
-		"absolute, quoted":   {shell(`sed -n '1,200p' "/h/.codex/skills/x/SKILL.md"`), x, "/h/.codex/skills/x"},
-		"after cd":           {shell("cd api && cat .agents/skills/x/SKILL.md"), x, ""},
-		"list of arguments":  {call(object{"command": []string{"bash", "-lc", "cat /h/skills/x/SKILL.md"}}), x, "/h/skills/x"},
-		"two in one":         {shell("cat /a/skills/x/SKILL.md; head -5 /a/skills/y/SKILL.md"), []string{"x", "y"}, "/a/skills/x,/a/skills/y"},
-		"unknown program":    {shell("python3 -c 'print(open(\"/a/skills/x/SKILL.md\").read())'"), x, "/a/skills/x"},
-		"read, then copied":  {shell("cat /a/skills/x/SKILL.md > /tmp/copy"), x, "/a/skills/x"},
-		"in a loop":          {shell("if true; then cat /a/skills/x/SKILL.md; fi"), x, "/a/skills/x"},
-		"piped to a search":  {shell("cat /a/skills/x/SKILL.md | grep name"), x, "/a/skills/x"},
-		"removed":            {shell("rm -f /a/skills/x/SKILL.md"), nil, ""},
-		"moved":              {shell("sudo mv /a/skills/x/SKILL.md /b/skills/y/SKILL.md"), nil, ""},
-		"searched":           {shell("cd /a && LC_ALL=C grep -n name skills/x/SKILL.md"), nil, ""},
-		"written":            {shell("cat > /a/skills/x/SKILL.md <<'EOF'\n# X\nEOF"), nil, ""},
-		"edited in place":    {shell("sed -i '' s/a/b/ /a/skills/x/SKILL.md"), nil, ""},
-		"committed":          {shell("git add skills/x/SKILL.md"), nil, ""},
-		"patched by command": {shell("apply_patch <<'EOF'\n*** Begin Patch\n*** Update File: skills/x/SKILL.md\nEOF"), nil, ""},
+		"relative":                {shell("cat .agents/skills/x/SKILL.md"), x, "/repo/.agents/skills/x"},
+		"absolute, quoted":        {shell(`sed -n '1,200p' "/h/.codex/skills/x/SKILL.md"`), x, "/h/.codex/skills/x"},
+		"after cd":                {shell("cd api && cat .agents/skills/x/SKILL.md"), x, "x"},
+		"list of arguments":       {call(object{"command": []string{"bash", "-lc", "cat /h/skills/x/SKILL.md"}}), x, "/h/skills/x"},
+		"two in one":              {shell("cat /a/skills/x/SKILL.md; head -5 /a/skills/y/SKILL.md"), []string{"x", "y"}, "/a/skills/x,/a/skills/y"},
+		"unknown program":         {shell("python3 -c 'print(open(\"/a/skills/x/SKILL.md\").read())'"), x, "/a/skills/x"},
+		"read, then copied":       {shell("cat /a/skills/x/SKILL.md > /tmp/copy"), x, "/a/skills/x"},
+		"in a loop":               {shell("if true; then cat /a/skills/x/SKILL.md; fi"), x, "/a/skills/x"},
+		"piped to a search":       {shell("cat /a/skills/x/SKILL.md | grep name"), x, "/a/skills/x"},
+		"a folder of the shell's": {shell("cat ~/.codex/skills/x/SKILL.md $HOME/skills/y/SKILL.md"), []string{"x", "y"}, "x,y"},
+		"inside another command":  {shell(`echo "$(cat /a/skills/x/SKILL.md)"`), x, "/a/skills/x"},
+		"redirected into one":     {shell("printf '%s' \"$(< /a/skills/x/SKILL.md)\""), x, "/a/skills/x"},
+		"handed to xargs":         {shell("echo /a/skills/x/SKILL.md | xargs cat"), x, "/a/skills/x"},
+		"handed on by find":       {shell("find /a/skills/x/SKILL.md -exec cat {} +"), x, "/a/skills/x"},
+		"read beside a patch":     {shell("cat /a/skills/x/SKILL.md\napply_patch <<'EOF'\n*** Begin Patch\n*** Update File: skills/y/SKILL.md\n*** End Patch\nEOF"), x, "/a/skills/x"},
+		"a URL with a password":   {shell("curl -s https://user:hunter2@host/r/skills/x/SKILL.md"), x, "x"},
+		"parsed, a path with a space": {done(object{"command": "cat it", "parsed_cmd": []any{object{"type": "read", "path": "/My Projects (1)/skills/x/SKILL.md"}}}),
+			x, "/My Projects (1)/skills/x"},
+		"parsed, another file":     {done(object{"command": "cat it", "parsed_cmd": []any{object{"type": "read", "path": "/a/skills/x/notes.md"}}}), nil, ""},
+		"parsed, unknown but read": {done(object{"command": []string{"bash", "-lc", "cat /a/skills/x/SKILL.md"}, "parsed_cmd": []any{object{"type": "unknown"}}}), x, "/a/skills/x"},
+		"removed":                  {shell("rm -f /a/skills/x/SKILL.md"), nil, ""},
+		"moved":                    {shell("sudo mv /a/skills/x/SKILL.md /b/skills/y/SKILL.md"), nil, ""},
+		"searched":                 {shell("cd /a && LC_ALL=C grep -n name skills/x/SKILL.md"), nil, ""},
+		"written":                  {shell("cat > /a/skills/x/SKILL.md <<'EOF'\n# X\nEOF"), nil, ""},
+		"edited in place":          {shell("sed -i '' s/a/b/ /a/skills/x/SKILL.md"), nil, ""},
+		"committed":                {shell("git add skills/x/SKILL.md"), nil, ""},
+		"patched by command":       {shell("apply_patch <<'EOF'\n*** Begin Patch\n*** Update File: skills/x/SKILL.md\nEOF"), nil, ""},
 		"patched": {line("response_item", object{"type": "custom_tool_call", "name": "apply_patch",
 			"input": "*** Begin Patch\n*** Update File: skills/x/SKILL.md"}), nil, ""},
 		"custom tool": {line("response_item", object{"type": "custom_tool_call", "name": "shell", "input": "cat /a/skills/x/SKILL.md"}), x, "/a/skills/x"},
@@ -144,6 +156,15 @@ func TestSkillAt(t *testing.T) {
 	h.write(".claude/projects/p/s1.jsonl", lines(loaded("2026-10-01", "/a/skills/x"), loaded("2026-10-02", "/a/skills/x")))
 	h.write(".claude/projects/p/s2.jsonl", loaded("2026-10-03", "/moved/skills/x"))
 	h.write(".claude/projects/p/s3.jsonl", `{"type":"assistant","timestamp":"2026-10-04T10:00:00Z","message":{"content":[{"type":"tool_use","name":"Skill","input":{"skill":"x"}}]}}`)
+	// One session that read a copy by its path and one by a path that is not known.
+	h.write(".codex/sessions/2026/10/rollout-a.jsonl", codexCall("2026-10-05", "x")+"\n"+
+		`{"timestamp":"2026-10-05T10:00:00Z","type":"response_item","payload":{"type":"function_call","arguments":"{\"cmd\":\"cat /a/skills/x/SKILL.md\"}"}}`)
+	codex := scan(t, h).Totals.Codex
+	for _, own := range []string{"/a/skills/x", "/b/skills/x"} {
+		if n := codex.SkillAt("x", func(dir string) bool { return dir == own }, func(string) bool { return true }); n.Sessions != 1 {
+			t.Errorf("codex %s = %+v, want one session", own, n)
+		}
+	}
 	use := func(own string) NameUsage {
 		known := []string{"/a/skills/x", "/b/skills/x"}
 		totals := scan(t, h).Totals.Claude // the second scan reads the cache
@@ -199,6 +220,54 @@ func TestDamagedCacheIsKept(t *testing.T) {
 	}
 	if r := scan(t, h); len(r.Problems) != 0 || len(r.Unreadable) != 0 {
 		t.Errorf("after deleting the copy: %q %v", r.Problems, r.Unreadable)
+	}
+}
+
+// A core that dies after it set the damaged cache aside leaves both names; the next one goes on from there.
+func TestDamagedCacheAfterACrash(t *testing.T) {
+	h := newTempHome(t)
+	h.write(".claude/projects/p/a.jsonl", attach("2026-10-01", map[string]any{"type": "hook_success", "hookEvent": "Stop", "command": "c"}))
+	h.write(".claude/projects/p/b.jsonl", `{"type":"user"}`)
+	scan(t, h)
+	raw, err := os.ReadFile(CachePath(h.data()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	h.write(".spacevibe/usage-cache.json", string(raw[:len(raw)-20]))
+	if err := errors.Join(os.Remove(h.path(".claude/projects/p/a.jsonl")), os.Remove(h.path(".claude/projects/p/b.jsonl"))); err != nil {
+		t.Fatal(err)
+	}
+	if !setAside(h.data()) || !setAside(h.data()) {
+		t.Fatal("not set aside")
+	}
+	r := scan(t, h)
+	if len(r.Totals.Claude.Hook) != 1 || len(r.Problems) != 1 {
+		t.Errorf("hooks %v problems %q", r.Totals.Claude.Hook, r.Problems)
+	}
+	if names, err := damagedCaches(h.data()); err != nil || len(names) != 1 {
+		t.Errorf("damaged copies = %q, %v", names, err)
+	}
+	if cache, stuck := loadCacheReporting(h.data()); stuck || len(cache) != 1 {
+		t.Errorf("the cache was not repaired: %v %v", cache, stuck)
+	}
+}
+
+// A damaged cache that cannot be set aside is reported on every scan.
+func TestDamagedCacheThatStays(t *testing.T) {
+	if os.Getuid() == 0 {
+		t.Skip("root may write in any folder")
+	}
+	h := newTempHome(t)
+	h.write(".claude/projects/p/a.jsonl", `{"type":"user"}`)
+	h.write(".spacevibe/usage-cache.json", "{ cut")
+	if err := os.Chmod(h.data(), 0o500); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(h.data(), 0o700) })
+	for range 2 {
+		if r := scan(t, h); len(r.Problems) != 1 || !strings.Contains(r.Problems[0], "could not be set aside") || len(r.Unreadable) != 2 {
+			t.Errorf("problems %q unreadable %v", r.Problems, r.Unreadable)
+		}
 	}
 }
 

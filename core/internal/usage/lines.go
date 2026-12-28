@@ -13,8 +13,8 @@ import (
 
 // fileRecord is what one log file yields, and the only thing the cache keeps of it: names, days, hook
 // hashes, durations and the folders of skills. Never log text. Skill and Agent map a bare name to the days
-// (YYYY-MM-DD) on which it appeared in this file, SkillAt does the same for the folder a skill was loaded from
-// (skills.go; ScanVersion 6), MCP does the same for MCP tool or server keys (mcp.go; ScanVersion 5). HookDays splits
+// (YYYY-MM-DD) on which it appeared in this file, SkillAt does the same for the folder a skill was loaded from,
+// or its bare name for a use whose folder is unknown (skills.go; ScanVersion 6), MCP does the same for MCP tool or server keys (mcp.go; ScanVersion 5). HookDays splits
 // the runs and errors of each hook in Hook by day (ScanVersion 3).
 type fileRecord struct {
 	Skill    map[string][]string   `json:"skill"`

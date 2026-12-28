@@ -118,10 +118,16 @@ func (r rawEntry) valid() (cachedFile, bool) {
 func CachePath(dataDir string) string { return filepath.Join(dataDir, CacheFileName) }
 
 // loadCache reads the cache; a single bad entry drops only itself. The cache is the only record of use in logs their CLI
-// has deleted, so one that is damaged (cut short, no JSON, oversized) gives every entry that can still be read, and is
-// renamed for cacheProblem to find instead of being written over. One that cannot be opened gives none and stays where it
-// is (saveCache). A path that is not a regular file (a FIFO) is never waited on.
+// has deleted, so one that is damaged (cut short, no JSON, oversized) gives every entry that can still be read, and those
+// become the cache once the damaged file has a second name (setAside). One that cannot be opened gives none and stays where
+// it is (saveCache). A path that is not a regular file (a FIFO) is never waited on.
 func loadCache(dataDir string) map[string]cachedFile {
+	cache, _ := loadCacheReporting(dataDir)
+	return cache
+}
+
+// loadCacheReporting is loadCache; stuck says the cache is damaged and could not be set aside.
+func loadCacheReporting(dataDir string) (cache map[string]cachedFile, stuck bool) {
 	before := cacheInfo(dataDir)
 	var data []byte
 	err := logs.ForEachChunk(CachePath(dataDir), func(chunk []byte) error {
@@ -133,20 +139,38 @@ func loadCache(dataDir string) map[string]cachedFile {
 	})
 	out := map[string]cachedFile{}
 	if err != nil && !errors.Is(err, errCacheTooLarge) {
-		return out
+		return out, false
 	}
 	whole := decodeCache(data, out)
 	if err == nil && whole {
-		return out
+		return out, false
 	}
 	if now := cacheInfo(dataDir); now == nil || before == nil || !os.SameFile(before, now) {
-		return out // another reader has put it aside
+		return out, false // another reader has set it aside
+	}
+	if !setAside(dataDir) {
+		return out, true
+	}
+	saveCache(out, dataDir)
+	return out, false
+}
+
+// setAside gives the damaged cache a name of its own. It keeps its first name until saveCache replaces it, so a core that
+// dies in between, or a full disk, loses nothing: the next read finds both names and goes on.
+func setAside(dataDir string) bool {
+	cache := fsx.RealPath(CachePath(dataDir))
+	info, err := os.Stat(cache)
+	if err != nil {
+		return false
+	}
+	names, _ := damagedCaches(dataDir)
+	for _, name := range names {
+		if other, err := os.Stat(name); err == nil && os.SameFile(info, other) {
+			return true
+		}
 	}
 	aside := filepath.Join(dataDir, damagedPrefix+strconv.FormatInt(time.Now().UnixMilli(), 10)+".json")
-	if fsx.RenameSameVolume(CachePath(dataDir), aside) == nil {
-		saveCache(out, dataDir)
-	}
-	return out
+	return fsx.HardLink(cache, aside) == nil || fsx.RenameSameVolume(cache, aside) == nil // no hard links on this volume
 }
 
 // decodeCache adds the entries of data to out, in order, up to the first byte that is no JSON; whole says there is none.
@@ -182,20 +206,34 @@ func decodeCache(data []byte, out map[string]cachedFile) (whole bool) {
 // damagedPrefix starts the name a damaged cache gets; the rest is when it was found, in ms, and .json.
 const damagedPrefix = "usage-cache.damaged-"
 
-// cacheProblem is a sentence when use that only the cache knows may be missing, else "".
-func cacheProblem(dataDir string) string {
+// damagedCaches lists the damaged caches that were set aside, oldest first.
+func damagedCaches(dataDir string) ([]string, error) {
+	entries, err := os.ReadDir(dataDir)
+	var out []string
+	for _, e := range entries {
+		if strings.HasPrefix(e.Name(), damagedPrefix) && strings.HasSuffix(e.Name(), ".json") {
+			out = append(out, filepath.Join(dataDir, e.Name()))
+		}
+	}
+	return out, err
+}
+
+// cacheProblem is a sentence when use that only the cache knows may be missing, else "". stuck is loadCacheReporting's.
+func cacheProblem(dataDir string, stuck bool) string {
 	if cacheUnreadable(dataDir) {
 		return CachePath(dataDir) + " could not be read, so use in session logs that are gone is not counted."
 	}
-	damaged, _ := filepath.Glob(filepath.Join(escapeGlob(dataDir), damagedPrefix+"*.json"))
+	if stuck {
+		return CachePath(dataDir) + " is damaged and could not be set aside, so use in session logs that are gone may be missing."
+	}
+	damaged, err := damagedCaches(dataDir)
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return dataDir + " could not be listed, so use in session logs that are gone may be missing."
+	}
 	if len(damaged) == 0 {
 		return ""
 	}
-	return damaged[len(damaged)-1] + " is a damaged copy of Winch's record of use, so use in session logs that are gone may be missing. Delete the file to stop seeing this."
-}
-
-func escapeGlob(path string) string {
-	return strings.NewReplacer(`\`, `\\`, `*`, `\*`, `?`, `\?`, `[`, `\[`).Replace(path)
+	return damaged[len(damaged)-1] + " is a damaged copy of Winch's record of use. What could be read of it is counted, but use in session logs that are gone may be missing. Delete the file to stop seeing this."
 }
 
 // cacheUnreadable: something is at the cache's path and cannot be opened as a file.
@@ -235,11 +273,11 @@ func cacheInfo(dataDir string) os.FileInfo {
 	return info
 }
 
-// readCache is loadCache for a caller that does not hold recordsMu: a damaged cache is put aside once.
-func readCache(dataDir string) map[string]cachedFile {
+// readCache is loadCacheReporting for a caller that does not hold recordsMu: a damaged cache is set aside once.
+func readCache(dataDir string) (cache map[string]cachedFile, stuck bool) {
 	recordsMu.Lock()
 	defer recordsMu.Unlock()
-	return loadCache(dataDir)
+	return loadCacheReporting(dataDir)
 }
 
 // addRemembered adds to cache, read when the file was before, what was written to the file since. The caller holds

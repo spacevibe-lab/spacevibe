@@ -94,7 +94,7 @@ func (s *Scanner) scan(ctx context.Context, progress func(Progress)) (Result, er
 		maxLine = DefaultMaxLineBytes
 	}
 	cacheBefore := cacheInfo(s.roots.Data)
-	cache := readCache(s.roots.Data)
+	cache, stuck := readCache(s.roots.Data)
 	var targets []target
 	var unreadable []CLI
 	var folderProblems []string
@@ -176,7 +176,7 @@ func (s *Scanner) scan(ctx context.Context, progress func(Progress)) (Result, er
 			unreadable = append(unreadable, root.cli)
 		}
 	}
-	if line := cacheProblem(s.roots.Data); line != "" {
+	if line := cacheProblem(s.roots.Data, stuck); line != "" {
 		problems = append(problems, line)
 	}
 	if len(problems) > 0 { // the archive and the cache hold logs of both

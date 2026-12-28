@@ -43,14 +43,16 @@ func (s *Service) Read(ctx context.Context) (Report, error) {
 }
 
 // Command is the last failed run of one row of the failure list, whole and with its credentials masked
-// (activity.command). An engine that has read nothing yet, as after a restart of the core, reads first.
+// (activity.command). An engine that has read nothing yet, as after a restart of the core, reads first,
+// batch by batch, until it finds the row.
 func (s *Service) Command(ctx context.Context, cli CLI, kind FailureKind, key string) (CommandText, error) {
 	raw, found := s.engine.lastCommand(cli, kind, key)
-	if !found {
-		if _, err := s.Read(ctx); err != nil {
+	for !found {
+		report, err := s.Read(ctx)
+		if err != nil {
 			return CommandText{}, err
 		}
-		if raw, found = s.engine.lastCommand(cli, kind, key); !found {
+		if raw, found = s.engine.lastCommand(cli, kind, key); !found && report.Stats.Pending == 0 {
 			return CommandText{}, coreerr.NewStatus("That failure is no longer in the logs Winch reads.", coreerr.StatusNotFound)
 		}
 	}

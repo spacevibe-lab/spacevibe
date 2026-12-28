@@ -27,9 +27,10 @@ type cacheEntry struct {
 	reader    logs.LogReader
 	state     *logState
 	truncated bool
-	// mtimeMs is the write time of the log when it was last read; settled says nothing can have been written at that same
-	// time since, so the log is not opened again until the time changes.
+	// mtimeMs and size are those of the log when it was last read; settled says nothing can have been written at that same
+	// time since, so the log is not opened again until one of them changes.
 	mtimeMs float64
+	size    int64
 	settled bool
 }
 
@@ -73,7 +74,7 @@ func newEntry(f logFile, maxBytes int64) *cacheEntry {
 // advance folds what was appended to the log since the last read. A log that cannot be read stays out of the lists but
 // keeps its cache entry, as in Swift. It touches nothing but the entry, so several logs can advance at once.
 func (entry *cacheEntry) advance(f logFile, nowMs float64) (missing, unreadable bool) {
-	if !entry.settled || entry.mtimeMs != f.mtimeMs {
+	if !entry.settled || entry.mtimeMs != f.mtimeMs || entry.size != f.size {
 		entry.settled = false
 		result, err := entry.reader.Read(
 			func(line []byte) { fold(entry.state, line) },
@@ -86,7 +87,7 @@ func (entry *cacheEntry) advance(f logFile, nowMs float64) (missing, unreadable 
 			return true, false
 		}
 		entry.truncated = result.Truncated
-		entry.mtimeMs, entry.settled = f.mtimeMs, f.mtimeMs < nowMs-settledMs
+		entry.mtimeMs, entry.size, entry.settled = f.mtimeMs, f.size, f.mtimeMs < nowMs-settledMs
 	}
 	if f.cli == CLICodex {
 		// Lines a fork's copy still holds are the log's own once the burst is over; a compressed log never grows.

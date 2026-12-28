@@ -72,7 +72,8 @@ type CLITotals struct {
 	MCP map[string]NameUsage `json:"-"`
 }
 
-// SkillUse is one session's use of one skill name: its days, and the folders the skill was loaded from where the log says.
+// SkillUse is one session's use of one skill name: its days, and the folders the skill was loaded from where the log says
+// (a bare name for a use whose folder it does not say).
 type SkillUse struct{ Days, Dirs []string }
 
 func emptyTotals() CLITotals {
