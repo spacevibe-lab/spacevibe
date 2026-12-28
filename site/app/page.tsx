@@ -123,7 +123,7 @@ export default function LandingPage() {
                 <div className="line dim"><span><Undo2 {...icon} />Rule set back to Allow</span></div>
               </div>
               <h3>Undo for every change to your setup</h3>
-              <p>Undo takes back that one change. If a settings file has a newer edit it would overwrite, it stops and tells you. A skill you added is taken out as it is now, with any edits made since.</p>
+              <p>Undo takes back that one change. If a settings file has a newer edit it would overwrite, it stops and tells you. A skill or subagent you added is taken out as it is now, with any edits made since.</p>
             </div>
             <div className="card">
               <div className="demo" aria-hidden="true">
