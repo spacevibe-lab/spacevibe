@@ -58,8 +58,8 @@ func parseHooks(config ojson.Value, cli CLI, owner *string, sourceFile string, p
 					continue
 				}
 				paths, others := ScriptPaths(command)
-				// Dead only when every script is known to be gone: a script under a folder Winch cannot stat
-				// may well work, and so may a command that also runs something Winch cannot place.
+				// Dead only when every script is known to be gone: a script under a folder SpaceVibe cannot stat
+				// may well work, and so may a command that also runs something SpaceVibe cannot place.
 				allMissing, anyUnknown := true, false
 				for _, p := range paths {
 					switch fsx.PathPresence(p) {
@@ -138,7 +138,7 @@ func timeoutOf(hook ojson.Value) *float64 {
 
 type plugin struct{ name, path string }
 
-// plugins are the enabled Claude plugins whose install folder still exists. Read-only: Winch never changes a
+// plugins are the enabled Claude plugins whose install folder still exists. Read-only: SpaceVibe never changes a
 // plugin. known is false when the set cannot be told: installed_plugins.json is there but unusable, or it lists
 // plugins while the settings file that enables them (read with settingsStatus) is unusable.
 func plugins(r roots.Roots, settings ojson.Value, settingsStatus jsonStatus, problems *[]string) (out []plugin, known bool) {

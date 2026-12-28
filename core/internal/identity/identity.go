@@ -2,15 +2,14 @@
 package identity
 
 const (
-	// Name is the binary and product name.
+	// Name is the name of the binary. The product is SpaceVibe (SV19); the binary keeps the name from when the
+	// product was called Winch, because installed status lines run <data>/bin/winch.
 	Name = "winch"
-	// EnvPrefix starts every environment variable the core reads. It keeps the
-	// name the product had before the rename to Winch: the frozen goldens (SV5)
-	// record these variable names.
+	// EnvPrefix starts every environment variable the core reads. The frozen
+	// goldens (SV5) record these variable names.
 	EnvPrefix = "SPACEVIBE_"
-	// DataDir is the data folder under the home directory. It also keeps the
-	// pre-rename name, because the frozen fixtures hold a `.spacevibe` folder and
-	// every path-hashed id depends on it (B6).
+	// DataDir is the data folder under the home directory. The frozen
+	// fixtures hold a `.spacevibe` folder and every path-hashed id depends on it (B6).
 	DataDir = ".spacevibe"
 )
 

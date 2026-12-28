@@ -114,7 +114,7 @@ func requireRemovable(removable bool, scope inventory.Scope) error {
 		return nil
 	}
 	if scope == inventory.ScopeProject {
-		return fail("This one belongs to a project folder, so Winch only shows it. Change it in the project.", coreerr.StatusForbidden)
+		return fail("This one belongs to a project folder, so SpaceVibe only shows it. Change it in the project.", coreerr.StatusForbidden)
 	}
 	return fail("This one belongs to a plugin. Remove the plugin instead.", coreerr.StatusForbidden)
 }
@@ -122,7 +122,7 @@ func requireRemovable(removable bool, scope inventory.Scope) error {
 // requireHookRemovable is requireRemovable, with a sentence of its own for a hook of Codex's config.toml.
 func requireHookRemovable(hook inventory.Hook) error {
 	if !hook.Removable && hook.Scope == inventory.ScopeGlobal && hook.Owner == "user" {
-		return fail("This hook is in Codex's config.toml, which Winch only reads. Remove it there.", coreerr.StatusForbidden)
+		return fail("This hook is in Codex's config.toml, which SpaceVibe only reads. Remove it there.", coreerr.StatusForbidden)
 	}
 	return requireRemovable(hook.Removable, hook.Scope)
 }
@@ -153,7 +153,7 @@ func removeItem(ctx context.Context, r roots.Roots, id string) (Entry, error) {
 
 // CopyToOther copies a skill, an agent or a hook to the other CLI. A plugin or project item may be copied; only
 // removal is refused. A hook is copied into Claude Code when it knows the event, never into Codex: Codex loading a hook
-// Winch wrote is unverified (spec, "To verify"), and the approved Loadout mock offers no such copy. The Node core throws
+// SpaceVibe wrote is unverified (spec, "To verify"), and the approved Loadout mock offers no such copy. The Node core throws
 // a TypeError for every hook copy, so there is nothing to mirror.
 func CopyToOther(r roots.Roots, id string) (Entry, error) {
 	return copyToOther(context.Background(), r, id)
@@ -176,9 +176,9 @@ func copyToOther(ctx context.Context, r roots.Roots, id string) (Entry, error) {
 	})
 }
 
-// requireHookCopy refuses a hook that Winch cannot write for target, or that target has already.
+// requireHookCopy refuses a hook that SpaceVibe cannot write for target, or that target has already.
 func requireHookCopy(all []inventory.Hook, hook inventory.Hook, target usage.CLI) error {
-	if err := need(target == inventory.Claude, "Winch does not copy hooks into Codex."); err != nil {
+	if err := need(target == inventory.Claude, "SpaceVibe does not copy hooks into Codex."); err != nil {
 		return err
 	}
 	if err := need(slices.Contains(events(target), hook.Event), label(target)+" has no "+hook.Event+" event."); err != nil {
@@ -315,9 +315,9 @@ func (tx *Tx) copyItem(item inventory.Item) (Entry, error) {
 	}
 	if err := validName(name); err != nil {
 		if item.Kind == inventory.KindSkill {
-			return Entry{}, fail("The skill folder \""+name+"\" has a name Winch cannot use as a file name, so nothing was copied. Rename the folder in "+label(item.CLI)+" first.", coreerr.StatusConflict)
+			return Entry{}, fail("The skill folder \""+name+"\" has a name SpaceVibe cannot use as a file name, so nothing was copied. Rename the folder in "+label(item.CLI)+" first.", coreerr.StatusConflict)
 		}
-		return Entry{}, fail("The "+string(item.Kind)+" \""+item.Name+"\" has a name Winch cannot use as a file name, so nothing was copied. Rename it in "+label(item.CLI)+" first.", coreerr.StatusConflict)
+		return Entry{}, fail("The "+string(item.Kind)+" \""+item.Name+"\" has a name SpaceVibe cannot use as a file name, so nothing was copied. Rename it in "+label(item.CLI)+" first.", coreerr.StatusConflict)
 	}
 	if item.Kind == inventory.KindSkill {
 		dir := filepath.Join(tx.cliRoots(target).Skills, name)

@@ -64,7 +64,7 @@ describe('with Codex turned off (MC3)', () => {
   it('names it before a removal from a file it reads too', () => {
     const linked = [folder(SETTINGS, 'claude'), { ...folder(CODEX, 'codex'), realPath: SETTINGS }]
     const [row] = build([hook('claude', 'Stop', 'x'), hook('codex', 'Stop', 'x')], linked)
-    expect(row.slots[0]).toMatchObject({ offToo: ['Codex'], toggle: { does: 'ask', agents: ['claude'], why: 'Codex, turned off in Winch, reads the same file' } })
+    expect(row.slots[0]).toMatchObject({ offToo: ['Codex'], toggle: { does: 'ask', agents: ['claude'], why: 'Codex, turned off in SpaceVibe, reads the same file' } })
   })
 })
 
@@ -148,7 +148,7 @@ describe('rows', () => {
   it('offers a copy into Claude Code only', () => {
     const [stop, only] = rowsOf(hook('codex', 'Stop', 'x'), hook('claude', 'Stop', 'y'))
     expect(stop.slots[0]).toMatchObject({ state: 'missing', copyTo: SETTINGS, toggle: { does: 'copy' } })
-    expect(only.slots[1]).toMatchObject({ state: 'missing', copyTo: null, toggle: { does: 'none', why: 'Winch does not add hooks to Codex' } })
+    expect(only.slots[1]).toMatchObject({ state: 'missing', copyTo: null, toggle: { does: 'none', why: 'SpaceVibe does not add hooks to Codex' } })
     expect(rowsOf(hook('codex', 'Interrupt', 'x'))[0].slots[0].state).toBe('notRead')
   })
 

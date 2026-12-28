@@ -133,9 +133,9 @@ func TestInstallNeverDoubleWraps(t *testing.T) {
 	const user = `printf 'it'"'"'s mine'`
 	cases := map[string]string{
 		"legacy Swift collector":     Quote("/Users/me/.reins/bin/reins-statusline") + " --capture " + Quote("/Users/me/.reins") + " " + Quote("/Users/me/.claude") + " " + Quote(user),
-		"winch, moved data root": Quote("/old/data/bin/winch") + " statusline capture " + Quote("/old/data") + " " + Quote("/old/claude") + " " + Quote(user),
+		"winch, moved data root":     Quote("/old/data/bin/winch") + " statusline capture " + Quote("/old/data") + " " + Quote("/old/claude") + " " + Quote(user),
 		"twice wrapped by Swift":     Quote("/a/bin/reins-statusline") + " --capture '/a' '/c' " + Quote(Quote("/b/bin/reins-statusline")+" --capture '/b' '/c' "+Quote(user)),
-		"legacy around a winch":  Quote("/a/bin/reins-statusline") + " --capture '/a' '/c' " + Quote(Quote("/b/bin/winch")+" statusline capture '/b' '/c' "+Quote(user)),
+		"legacy around a winch":      Quote("/a/bin/reins-statusline") + " --capture '/a' '/c' " + Quote(Quote("/b/bin/winch")+" statusline capture '/b' '/c' "+Quote(user)),
 		"the user's own, no wrapper": user,
 	}
 	for name, command := range cases {
@@ -217,7 +217,7 @@ func TestUnwrapIgnoresLookalikes(t *testing.T) {
 		"echo hi",
 		Quote("/a/bin/winch") + " statusline capture '/d' '/c'",                // too few words
 		Quote("/a/bin/winch") + " statusline capture '/d' '/c' 'x' extra",      // too many
-		Quote("/a/bin/other") + " statusline capture '/d' '/c' 'x'",                // another program
+		Quote("/a/bin/other") + " statusline capture '/d' '/c' 'x'",            // another program
 		Quote("/a/winch") + " statusline capture '/d' '/c' 'x'",                // not in a bin folder
 		Quote("bin/winch") + " statusline capture '/d' '/c' 'x'",               // not absolute
 		Quote("/a/bin/winch") + " statusline capture 'd' '/c' 'x'",             // data not absolute
@@ -226,7 +226,7 @@ func TestUnwrapIgnoresLookalikes(t *testing.T) {
 		Quote("/a/bin/winch") + "  statusline capture '/d' '/c' 'x'",           // doubled space
 		Quote("/a/bin/winch") + " statusline capture '/d' '/c' 'x' ",           // trailing space
 		Quote("/a/bin/winch") + " statusline capture '/d' '/c' 'unterminated",  // open quote
-		Quote("/a/bin/reins-statusline") + " --capture '/d' '/c' 'x' 'y'",          // too many for legacy
+		Quote("/a/bin/reins-statusline") + " --capture '/d' '/c' 'x' 'y'",      // too many for legacy
 	} {
 		if inner, ok := unwrapOnce(command); ok {
 			t.Errorf("unwrapOnce(%q) = %q, want no wrapper", command, inner)

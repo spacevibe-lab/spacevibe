@@ -1,4 +1,4 @@
-# Fails a pull request that makes Winch slower than the branch it merges into: scripts/speed.sh builds both and measures
+# Fails a pull request that makes SpaceVibe slower than the branch it merges into: scripts/speed.sh builds both and measures
 # them in turns on this one runner. What it measures and what to do when it is red: docs/operations/speed.md.
 name: speed
 

@@ -91,7 +91,7 @@ test('does not take a folder that was left behind for an agent', async () => {
   await expect(folders.getByRole('button', { name: 'Codex: 4 skills', exact: true })).toBeVisible()
 })
 
-const shows = (agent: string) => page.getByRole('switch', { name: `Show ${agent} in Winch` })
+const shows = (agent: string) => page.getByRole('switch', { name: `Show ${agent} in SpaceVibe` })
 const toast = (text: string) => page.locator('[data-sonner-toast]').filter({ hasText: text })
 const PAGES = ['Inbox', 'Hooks', 'Rules', 'MCP servers', 'Skills', 'Subagents', 'Limits', 'Usage', 'Activity', 'Storage']
 const offFile = () => join(home.dir, '.spacevibe', 'clis-off.json')
@@ -141,7 +141,7 @@ test('stays off after a restart, and says so where nothing is left to show', asy
     await goTo(name)
     await expect(page.locator('main h1')).toHaveText('Every agent is turned off')
   }
-  // How Agents Work still explains, but a list Winch does not show is no 0.
+  // How Agents Work still explains, but a list SpaceVibe does not show is no 0.
   await goTo('How Agents Work')
   await expect(page.locator('main').getByRole('button', { name: /^Skills/ })).toHaveText('SkillsHow to do one kind of task')
   await expect(page.locator('main').getByRole('button', { name: /^(Skills|Subagents|MCP servers|Rules|Hooks [a-z ]+) \d/ })).toHaveCount(0)

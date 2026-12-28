@@ -205,7 +205,7 @@ func (tx *Tx) recoverClean() {
 // list at all. A list that exists but is refused (unreadable, or naming a root that is not its CLI's now) leaves the
 // folder alone: its files are never put under a root they may not have come from; clean.scan reports the folder
 // (StrandedStaging). A staged path whose place is taken again goes on into the Trash, which is what the user asked for,
-// as its own "Winch Clean <date>" folder with no Undo. While any path failed for another reason, such as a CLI folder that
+// as its own "SpaceVibe Clean <date>" folder with no Undo. While any path failed for another reason, such as a CLI folder that
 // is away, the folder stays staged and the next write tries again. A folder whose list a journal entry names is an Undo
 // that was cut short: once every listed file is in its place, that entry is marked undone.
 func (tx *Tx) restoreStaging(staging string) {
@@ -346,7 +346,7 @@ func (tx *Tx) stagedItems(staging string) (items []stagedItem, l cleanList, ok b
 }
 
 // trashLeftovers renames what is left of a staging folder (paths whose place was taken again) into the Trash, under a
-// free "Winch Clean <date>" name, in the same <cli>/<rel> layout, and says whether it did. Best effort: a refusal
+// free "SpaceVibe Clean <date>" name, in the same <cli>/<rel> layout, and says whether it did. Best effort: a refusal
 // leaves the folder for the next write, and clean.scan names it.
 func (tx *Tx) trashLeftovers(staging string) bool {
 	if tx.ensureSystemTrash() != nil {
@@ -451,7 +451,7 @@ func StrandedStaging(r roots.Roots) []string {
 			continue
 		}
 		if _, err := tx.readCleanList(list); err != nil {
-			out = append(out, staging+" holds files of an interrupted Clean move whose list cannot be trusted, so Winch left them there. Put them back by hand.")
+			out = append(out, staging+" holds files of an interrupted Clean move whose list cannot be trusted, so SpaceVibe left them there. Put them back by hand.")
 		}
 	}
 	return out

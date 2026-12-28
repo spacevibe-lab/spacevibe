@@ -51,7 +51,7 @@ export const isRemote = (d: McpDefinition | null) => d !== null && (d.transport 
 const SHARED = "a project's shared .mcp.json"
 export const readOnlyWhy = (readOnly: McpRow['readOnly']) => `Add and Remove are off: it belongs to ${readOnly === 'plugin' ? 'a plugin' : SHARED}`
 
-export const PROJECT_SERVERS = 'Winch does not read the servers a project sets for Codex'
+export const PROJECT_SERVERS = 'SpaceVibe does not read the servers a project sets for Codex'
 
 function slotState(cell: McpCell): Pick<McpSlot, 'state' | 'look' | 'title'> {
   switch (cell.state) {
@@ -83,11 +83,11 @@ function toggleOf(slot: Omit<McpSlot, 'toggle'>, slots: Omit<McpSlot, 'toggle'>[
   if (slot.state === 'unknown') return { does: 'none', why: 'Its file could not be read' }
   if (slot.state === 'missing') {
     if (cell.copy?.ok) return { does: 'copy' }
-    return { does: 'none', why: cell.copy ? coreText(cell.copy.reason) : readOnly ? 'Winch does not add plugin or shared project servers to another agent' : 'Winch cannot add it' }
+    return { does: 'none', why: cell.copy ? coreText(cell.copy.reason) : readOnly ? 'SpaceVibe does not add plugin or shared project servers to another agent' : 'SpaceVibe cannot add it' }
   }
   // A click takes the server away also when it is off, so the words under the pointer say that it is.
   const why = (text = '') => [slot.look && slot.title, text].filter(Boolean).join(' · ')
-  if (!cell.removable) return { does: 'none', why: why(readOnly ? readOnlyWhy(readOnly) : 'Winch cannot remove it') }
+  if (!cell.removable) return { does: 'none', why: why(readOnly ? readOnlyWhy(readOnly) : 'SpaceVibe cannot remove it') }
   // AT3: the last agent that has it asks first.
   if (slots.filter(holds).length === 1) {
     return { does: 'ask', agents: [slot.agent.id], why: why(slots.some((s) => s.state === 'unknown') ? 'no other agent is known to have it' : offHas ? 'no other agent that is on has it' : 'no other agent has it') }
@@ -135,7 +135,7 @@ const asItemCell = (cell: McpCell): ItemCell =>
       ? { state: 'scanning' }
       : { state: 'unmeasurable', reason: cell.reason ?? '', partial: cell.partial }
 
-// The newest day over the agents. With no day, one agent that cannot be measured means Winch cannot say "Never ran".
+// The newest day over the agents. With no day, one agent that cannot be measured means SpaceVibe cannot say "Never ran".
 export function lastUsedOf(cells: McpCell[]): (now: Date) => LastUsed {
   const items = cells.map(asItemCell)
   return (now) => {
@@ -181,7 +181,7 @@ export function rowLine(row: McpRow, known: string[], short: (path: string) => s
 
 export type ReadState = Pick<McpRows, 'rulesRead' | 'claudeRead' | 'codexRead'>
 
-// A file Winch could not read can hold more than the count says.
+// A file SpaceVibe could not read can hold more than the count says.
 export const mayBeMore = (filter: McpFilter, read: ReadState): boolean =>
   !read.claudeRead || (filter.kind === 'runs' ? !read.rulesRead : !read.codexRead)
 export const countText = (count: number, more: boolean) => (more ? (count === 0 ? '?' : `${count}+`) : count)
@@ -205,7 +205,7 @@ export type FigureKind = 'runs' | 'scriptMissing' | 'off' | 'neverRan'
 
 // A figure over the list. Null, not 0, when an unread file or a scan that has not ended could change it.
 export function figure(kind: FigureKind, count: number, rows: McpRow[], read: ReadState & Pick<McpRows, 'agents'>): { value: number | null; text?: string; hint?: string } {
-  // Winch reads only Claude Code's rules, so without it nothing was checked.
+  // SpaceVibe reads only Claude Code's rules, so without it nothing was checked.
   if (kind === 'runs' && !read.agents.includes('claude')) return { value: null, hint: 'Codex is not checked' }
   const more = mayBeMore({ kind }, read)
   if (kind === 'neverRan') {

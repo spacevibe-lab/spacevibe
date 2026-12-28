@@ -47,9 +47,9 @@ const (
 	badIDMessage     = "A finding id must be 1 to 1024 bytes of text with no control characters."
 	alreadyKept      = "That finding is already kept."
 	notKept          = "That finding is not kept."
-	unreadableSuffix = " could not be read as Winch's Keep list, so nothing was changed."
-	linkSuffix       = " is a link, so Winch left it alone."
-	unreadableOnRead = " could not be read as Winch's Keep list."
+	unreadableSuffix = " could not be read as SpaceVibe's Keep list, so nothing was changed."
+	linkSuffix       = " is a link, so SpaceVibe left it alone."
+	unreadableOnRead = " could not be read as SpaceVibe's Keep list."
 )
 
 // keptStore is the file: {"version":1,"kept":[ids, oldest first]}.

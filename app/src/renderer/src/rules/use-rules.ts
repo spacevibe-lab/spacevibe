@@ -50,7 +50,7 @@ export function useRules({ rows, busy }: Loadout): Rules {
       setError(null)
     } catch (failure) {
       if (turn !== latest.current) return
-      setError(coreText((failure as Partial<CoreFailure>)?.message ?? 'Winch could not reach its core.'))
+      setError(coreText((failure as Partial<CoreFailure>)?.message ?? 'SpaceVibe could not reach its core.'))
     }
     setBehind(false)
   }, [])

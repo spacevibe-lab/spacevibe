@@ -7,7 +7,7 @@ import type { CoreFailure } from '../../shared/methods'
 export const RESTARTED: CoreFailure = {
   code: -32000,
   status: 500,
-  message: 'Winch restarted its engine while this was running, so it may or may not have happened. Check and try again.',
+  message: 'SpaceVibe restarted its engine while this was running, so it may or may not have happened. Check and try again.',
 }
 
 type Pending = {

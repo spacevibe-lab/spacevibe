@@ -52,7 +52,7 @@ export interface Loadout extends LoadoutState {
 }
 
 const EMPTY: LoadoutState = { registry: [], off: [], offProblem: null, found: [], foundProblems: [], rows: null, usage: null, scannedAt: null, scanning: false, loadError: null, scanError: null, moves: 0 }
-const messageOf = (error: unknown) => coreText((error as Partial<CoreFailure>)?.message ?? 'Winch could not reach its core.')
+const messageOf = (error: unknown) => coreText((error as Partial<CoreFailure>)?.message ?? 'SpaceVibe could not reach its core.')
 
 // The core runs one scan at a time and may still hold one a closed or reloaded window asked for: wait for it.
 async function scanLogs(): Promise<UsageResult> {
@@ -136,7 +136,7 @@ export function useLoadout(): Loadout {
     if (rows && (rows.usage === 'scanning' || Date.now() - scannedAt.current > RESCAN_AFTER_MS)) await rescan()
   }, [read, rescan])
 
-  // The agents' files change outside Winch, so coming back to the window reads them again.
+  // The agents' files change outside SpaceVibe, so coming back to the window reads them again.
   useEffect(() => {
     const onFocus = () => void reload()
     onFocus()

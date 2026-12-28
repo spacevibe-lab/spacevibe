@@ -349,8 +349,8 @@ test('never loosens a picked rule, and walks the files with the keyboard', async
   await expect(page.getByRole('listbox').last()).toBeFocused()
 })
 
-// A folder that is a link loop: Winch cannot say what Codex has.
-test('does not call a skill gone where Winch could not look', async () => {
+// A folder that is a link loop: SpaceVibe cannot say what Codex has.
+test('does not call a skill gone where SpaceVibe could not look', async () => {
   rmSync(file('.agents'), { recursive: true, force: true })
   mkdirSync(file('.agents'))
   symlinkSync('skills', file('.agents/skills'))
