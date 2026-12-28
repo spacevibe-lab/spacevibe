@@ -24,7 +24,7 @@ A command says so when the app was built from other code than the checkout has n
 
 - **Its own bundle id**, `dev.spacevibe.winch.test`. macOS keys permissions on it, and `tccutil reset` is only ever called with it, so the permissions of the installed Winch stay (B3).
 - **Its own home.** App, data and Electron's files are in `/Users/Shared/winch-test-app`. The build has its own entry point that sets the environment before the app starts, so opening it from the Dock is as safe as from the script. `SPACEVIBE_TEST=1` is in that environment: the core refuses the real `~/.claude` and `~/.codex`, sees no real process, and Clean uses a stand-in for the Trash (S-R1).
-- **Little in the real home.** macOS keeps a small preferences file for the bundle id in `~/Library`, and `ask-permission` writes `~/Documents/Winch Test Project`. `remove` deletes both.
+- **Little in the real home.** macOS keeps a small preferences file for the bundle id in `~/Library`, and `ask-permission` writes `~/Documents/Winch Test Project`. `remove` deletes both; a project folder that holds anything else is left alone.
 
 ## Limits
 

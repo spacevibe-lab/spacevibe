@@ -33,6 +33,7 @@ LSREGISTER="/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchS
 REAL_HOME="$(node -e 'process.stdout.write(require("os").userInfo().homedir)')"
 [ -d "${REAL_HOME}/Library" ] || { echo "Cannot find the home folder." >&2; exit 1; }
 PROJECT="${REAL_HOME}/Documents/Winch Test Project"
+PROJECT_RULES='{ "permissions": { "allow": ["Bash(echo winch-test-project:*)"] } }'
 
 # Everything under ROOT gets deleted, so it must be a real folder that this script made.
 own_root() {
@@ -42,7 +43,14 @@ own_root() {
   fi
 }
 
-code_version() { echo "$(git rev-parse --short HEAD)$([ -z "$(git status --porcelain -- app core Resources)" ] || echo ' plus uncommitted changes')"; }
+# The commit, and a fingerprint of the edits on top of it, so that two different edits never look the same.
+code_version() {
+  local paths=(app core Resources scripts/test-app.sh) edits=""
+  if [ -n "$(git status --porcelain -- "${paths[@]}")" ]; then
+    edits=" plus edits $({ git diff HEAD -- "${paths[@]}"; git ls-files -z -o --exclude-standard -- "${paths[@]}" | xargs -0 shasum; } | shasum | cut -c1-8)"
+  fi
+  echo "$(git rev-parse --short HEAD)${edits}"
+}
 
 running() { pgrep -U "$(id -u)" -f "^${APP}/Contents/MacOS/" >/dev/null; }
 
@@ -101,8 +109,11 @@ require("./out/main/index.js")`)' >"${work}/entry/test-entry.js"
   mkdir -p "${ROOT}"
   chmod 700 "${ROOT}"
   touch "${MARKER}"
-  rm -rf "${APP}"
-  ditto "${built}" "${APP}"
+  # built-from is what says the app is whole: gone first, written last, so an interrupted build is built again.
+  rm -rf "${BUILT_FROM}" "${APP}" "${ROOT:?}/incoming"
+  ditto "${built}" "${ROOT}/incoming/${NAME}.app"
+  mv "${ROOT}/incoming/${NAME}.app" "${APP}"
+  rmdir "${ROOT}/incoming"
   "${LSREGISTER}" -u "${built}" 2>/dev/null || true
   rm -rf "${work}/out" # one copy only, so macOS never opens the other
   "${LSREGISTER}" -f "${APP}"
@@ -110,7 +121,7 @@ require("./out/main/index.js")`)' >"${work}/entry/test-entry.js"
 }
 
 need_app() {
-  [ -d "${APP}" ] || { echo "==> building ${NAME}"; build; }
+  [ -f "${BUILT_FROM}" ] && [ -d "${APP}" ] || { echo "==> building ${NAME}"; build; }
   local now; now="$(code_version)"
   [ "$(cat "${BUILT_FROM}")" = "${now}" ] || echo "Note: ${NAME} was built from $(cat "${BUILT_FROM}"), the code is now ${now}. Use 'build' to update it."
 }
@@ -124,15 +135,22 @@ wipe_data() {
     "${REAL_HOME}/Library/HTTPStorages/dev.spacevibe.winch.test" \
     "${REAL_HOME}/Library/Saved Application State/dev.spacevibe.winch.test.savedState"
   defaults delete "${BUNDLE_ID}" >/dev/null 2>&1 || true
+  rm -f "${REAL_HOME}/Library/Preferences/dev.spacevibe.winch.test.plist"
 }
 
-# Only what ask-permission wrote; a file someone else put there keeps the folder.
+# True only for the file that ask-permission writes, word for word.
+project_is_ours() { [ ! -L "${PROJECT}" ] && [ ! -L "${PROJECT}/.claude" ] && [ "$(cat "${PROJECT}/.claude/settings.json" 2>/dev/null)" = "${PROJECT_RULES}" ]; }
+
+# A folder that holds anything else stays.
 remove_project() {
-  rm -f "${PROJECT}/.claude/settings.json"
-  rmdir "${PROJECT}/.claude" "${PROJECT}" 2>/dev/null || true
+  if project_is_ours; then
+    rm -f "${PROJECT}/.claude/settings.json"
+    rmdir "${PROJECT}/.claude" "${PROJECT}" 2>/dev/null || true
+  fi
+  if [ -e "${PROJECT}" ]; then echo "Left alone, it holds something this script did not write: ${PROJECT}"; fi
 }
 
-fresh() { need_app; quit_app; revoke; wipe_data; remove_project; }
+fresh() { need_app; quit_app; remove_project; revoke; wipe_data; }
 
 add_agents() {
   node scripts/fixture-home.mjs "${TEST_HOME}" >/dev/null
@@ -145,8 +163,9 @@ add_agents() {
 # Winch asks macOS for nothing by itself. macOS asks when Winch reads a project in a protected folder, and Winch finds a
 # project through the folder named in a session log.
 add_documents_project() {
+  [ ! -e "${PROJECT}" ] || { echo "Refusing to write into ${PROJECT}: it was there already." >&2; exit 1; }
   mkdir -p "${PROJECT}/.claude" "${TEST_HOME}/.claude/projects/-documents-winch-test"
-  echo '{ "permissions": { "allow": ["Bash(echo winch-test-project:*)"] } }' >"${PROJECT}/.claude/settings.json"
+  echo "${PROJECT_RULES}" >"${PROJECT}/.claude/settings.json"
   PROJECT="${PROJECT}" node -e 'console.log(JSON.stringify({ type: "user", timestamp: new Date().toISOString(), cwd: process.env.PROJECT, message: { role: "user", content: "Synthetic request" } }))' \
     >"${TEST_HOME}/.claude/projects/-documents-winch-test/session-documents.jsonl"
 }
@@ -170,9 +189,12 @@ run() {
     build) build; echo "==> built from $(cat "${BUILT_FROM}")" ;;
     remove)
       quit_app
-      if [ -d "${APP}" ]; then "${LSREGISTER}" -f "${APP}"; revoke; "${LSREGISTER}" -u "${APP}" || true; fi
-      wipe_data
       remove_project
+      # macOS resets permissions only for an app it knows, so this can fail when the app is already gone.
+      if [ -d "${APP}" ]; then "${LSREGISTER}" -f "${APP}" || true; fi
+      revoke || echo "Its permissions were not reset. Run 'build', then 'remove', to clear them." >&2
+      "${LSREGISTER}" -u "${APP}" 2>/dev/null || true
+      wipe_data
       rm -rf "${ROOT:?}"
       echo "==> ${NAME} is gone" ;;
     *) echo "usage: scripts/test-app.sh [first-launch | with-agents | ask-permission | revoke | open | build | remove]" >&2; exit 2 ;;
