@@ -38,7 +38,7 @@ const RuleCells = memo(function RuleCells({ row, picking, busy, onAsk, onRemove 
       <span className="min-w-0 flex-1 truncate font-mono text-xs" title={row.rule}>{row.rule}</span>
       {row.useInstead ? (
         <span className={NO_EFFECT}>
-          <Short icon={<TriangleAlert className="text-warn" />} hint={noEffect(row.rule, row.useInstead)}>No effect</Short>
+          <Short icon={<TriangleAlert className="text-warn" />} hint={noEffect(row.useInstead)}>No effect</Short>
         </span>
       ) : (
         <span className={COVERS} title={row.covers.join(' · ')}>

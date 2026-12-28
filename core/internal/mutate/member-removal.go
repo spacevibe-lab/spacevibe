@@ -106,6 +106,10 @@ func expandRemoval(all, chosen []inventory.Item) []inventory.Item {
 		gone := next[0]
 		next = next[1:]
 		take[gone.ID] = true
+		// Nothing is removed at its own path, and what its file holds up stands on the member that takes the file too.
+		if behindLinkedFolder(gone, gone.Folder) {
+			continue
+		}
 		for _, item := range all {
 			if !take[item.ID] && standsOn(item.Trail, item.RealPath, gone) {
 				take[item.ID] = true

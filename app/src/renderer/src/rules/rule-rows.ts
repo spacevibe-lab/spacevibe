@@ -160,8 +160,8 @@ const some = (n: number, noun: string) => `${n} ${n === 1 ? noun : `${noun}s`}`
 // Claude Code skips an allow rule whose * comes before the end of the server's name (its permissions page, 2026-12-24).
 export const skippedAllow = (rule: string) => rule.startsWith('mcp__') && (rule.slice(5).split('__')[0].includes('*'))
 
-// Said of a rule with a path for a tool whose paths Claude Code never matches (core/internal/rules/parse.go, useInstead).
-export const noEffect = (rule: string, instead: string) => `Claude Code ignores a path in a ${rule.trim().split('(')[0]} rule, so this one has no effect. Use ${instead} instead.`
+// Said of a rule whose path Claude Code never matches (core/internal/rules/parse.go, useInstead).
+export const noEffect = (instead: string) => `Claude Code never matches this rule, so it has no effect. Use ${instead} instead.`
 
 export const rulesText = (n: number) => some(n, 'rule')
 

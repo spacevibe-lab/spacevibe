@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 
 	"winch.spacevibe.dev/core/internal/coreerr"
 	"winch.spacevibe.dev/core/internal/fsx"
@@ -227,9 +228,10 @@ func opField(op Op, key string) (string, error) {
 func nothingToPutBack() error { return nil }
 
 // remakeAgentFolder makes the subfolder a subagent was in when it is gone: git, for one, drops a folder left empty.
+// Never through a link that took the place of a folder above it.
 func (tx *Tx) remakeAgentFolder(path string) error {
-	folder := filepath.Dir(path)
-	if !within(textjs.Normalize(folder), textjs.Normalize(tx.r.Claude.Agents)) || pathExists(folder) {
+	folder, agents := filepath.Dir(textjs.Normalize(path)), textjs.Normalize(tx.r.Claude.Agents)
+	if !within(folder, agents) || pathExists(folder) || roots.ResolvedPath(folder) != roots.ResolvedPath(agents)+strings.TrimPrefix(folder, agents) {
 		return nil
 	}
 	return fsx.MkdirAll(folder, 0o755)

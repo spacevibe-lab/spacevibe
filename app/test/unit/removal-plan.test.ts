@@ -87,6 +87,13 @@ const LAYOUTS: Record<string, () => void> = {
     link(at('dotfiles', 'foo'), claude())
     link(join(claude(), 'agents'), at('.claude', 'agents', 'pack'))
   },
+  'a subagent links past the link that a linked subfolder leads through': () => {
+    skill(at('dotfiles', 'foo'))
+    subagent(at('dotfiles', 'foo', 'agents', 'ops.md'))
+    link(at('dotfiles', 'foo'), claude())
+    link(join(claude(), 'agents'), at('.claude', 'agents', 'pack'))
+    link(at('dotfiles', 'foo', 'agents', 'ops.md'), at('.claude', 'agents', 'ops.md'))
+  },
   'a subagent of each agent links into it': () => {
     skill(claude())
     skill(codex())
@@ -179,6 +186,7 @@ describe('planRemoval says what loadout.removeFrom does', () => {
         expect([...plan.lost].sort()).toEqual([...lost].sort())
         expect(plan.paths.filter(present)).toEqual([])
         expect([...plan.stillHave].sort()).toEqual([...stillHave].sort())
+        if (name.startsWith('a subagent links past')) expect(existsSync(at('.claude', 'agents', 'ops.md'))).toBe(true)
         // Every other copy, in any row, still leads to its file.
         const broken = copies.members.filter((m) => !plan.paths.includes(m.path) && !existsSync(m.id.includes(':agent:') ? m.path : join(m.path, 'SKILL.md')))
         expect(broken.map((m) => m.path)).toEqual([])

@@ -127,7 +127,7 @@ it('marks a rule without effect, counts it and lists it alone', () => {
   expect(all[0].rows.map((r) => [r.covers, r.useInstead])).toEqual([[['No effect'], 'Edit(docs/**)'], [['Read files', 'Secrets (.env)'], null]])
   expect(countRules(all).noEffect).toBe(1)
   expect(filterFiles(all, { kind: 'noEffect' }, '')[0].rows.map((r) => r.rule)).toEqual(['Write(docs/**)'])
-  expect(noEffect('Write(docs/**)', 'Edit(docs/**)')).toBe('Claude Code ignores a path in a Write rule, so this one has no effect. Use Edit(docs/**) instead.')
+  expect(noEffect('Edit(docs/**)')).toBe('Claude Code never matches this rule, so it has no effect. Use Edit(docs/**) instead.')
 })
 
 it('knows the MCP allow rules Claude Code skips', () => {

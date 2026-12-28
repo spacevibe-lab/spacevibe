@@ -123,7 +123,9 @@ func coversWholeTool(rule ParsedRule) bool { return specifierTools[rule.Tool] &&
 // pathRuleTools are the file tools Claude Code takes a path for in a rule and then never matches it, with the tool whose
 // rule covers them (https://code.claude.com/docs/en/permissions, "Write(path), Glob(path), and Grep(path) rules don't
 // match", read on 2026-12-28).
-var pathRuleTools = map[string]string{"Write": "Edit", "NotebookEdit": "Edit", "MultiEdit": "Edit", "Glob": "Read", "Grep": "Read"}
+var pathRuleTools = map[string]string{"Write": "Edit", "NotebookEdit": "Edit", "MultiEdit": "Edit", "Glob": "Read", "Grep": "Read",
+	// These two match a path, but not one written as a parameter.
+	"Edit": "Edit", "Read": "Read"}
 
 // parameterSpecifier is Tool(parameter:value), which matches an input of the tool and not a path. pathParameter is the one
 // input that is the path: Claude Code ignores a rule for it too.
@@ -142,7 +144,7 @@ func useInstead(rule ParsedRule) string {
 	if m := pathParameter.FindStringSubmatch(*rule.Specifier); m != nil {
 		return tool + "(" + m[1] + ")"
 	}
-	if parameterSpecifier.MatchString(*rule.Specifier) {
+	if tool == rule.Tool || parameterSpecifier.MatchString(*rule.Specifier) {
 		return ""
 	}
 	return tool + "(" + *rule.Specifier + ")"

@@ -447,7 +447,7 @@ export function planRemoval(row: PlainRow, copies: Copies, agentIds: string[]): 
   for (;;) {
     const chosen = row.members.filter((m) => m.readers.some((r) => agents.has(r)))
     const taken = new Set(chosen)
-    for (const gone of taken) for (const m of copies.on.get(gone.trail[0]) ?? []) taken.add(m) // grows as it goes
+    for (const gone of taken) if (!gone.behindLink) for (const m of copies.on.get(gone.trail[0]) ?? []) taken.add(m) // grows as it goes
     const going = [...taken]
     const lost = row.slots
       .filter((s) => holds(s) && row.members.every((m) => !m.readers.includes(s.agent.id) || going.some((g) => g.id === m.id)))

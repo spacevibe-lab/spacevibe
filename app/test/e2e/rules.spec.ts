@@ -357,7 +357,7 @@ for (const [filter, twin] of [['All rules', false], ['Allow', false], ['All rule
 test('says that a rule with a path for Write has no effect, and does not add another', async () => {
   editPermissions(globalSettings(home), (p) => p.deny.push('Write(docs/**)'))
   await open()
-  const says = 'Claude Code ignores a path in a Write rule, so this one has no effect. Use Edit(docs/**) instead.'
+  const says = 'Claude Code never matches this rule, so it has no effect. Use Edit(docs/**) instead.'
   await metric('No effect: 1').click()
   await expect(page.getByRole('option')).toHaveCount(1)
   await expect(row('Write(docs/**)')).toContainText('No effect')

@@ -36,7 +36,7 @@ export function RulePanel({ row, busy, short, onClose, onVerdict, onRemove }: {
   return (
     <PanelFrame name={row.rule} mono busy={busy} onClose={onClose} onRemove={onRemove}>
       {sentence && <p>{sentence.map((part, i) => (typeof part === 'string' ? part : <span key={i} className={cn(LITERAL, 'font-mono text-xs wrap-anywhere')}>{part.code.length > SHORT_CODE ? `${part.code.slice(0, SHORT_CODE - 1)}…` : part.code}</span>))}</p>}
-      {row.useInstead && <p className="text-warn-text wrap-anywhere">{noEffect(row.rule, row.useInstead)}</p>}
+      {row.useInstead && <p className="text-warn-text wrap-anywhere">{noEffect(row.useInstead)}</p>}
       <dl className="flex flex-col gap-3">
         {row.rule.length > FITS_THE_TITLE && (
           <Field label="Rule">

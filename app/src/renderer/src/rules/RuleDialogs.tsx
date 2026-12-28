@@ -112,7 +112,7 @@ export function AddRuleDialog({ files, first, busy, short, onClose, onAdd }: {
   const checked = text && check?.of === text ? check.result : null
   const twin = file?.rows.find((r) => r.rule === text)
   const skipped = verdict === 'allow' && skippedAllow(text) && "Claude Code skips an allow rule with * in the server's name. Use Ask or Deny, or name the server."
-  const idle = checked?.useInstead && noEffect(text, checked.useInstead)
+  const idle = checked?.useInstead && noEffect(checked.useInstead)
   const problem = checked?.message ?? (skipped || idle || undefined) ?? (twin && `This file already has that rule under ${STATE_LABEL[twin.verdict]}.`)
   const ready = !!file && !!checked?.valid && !twin && !skipped && !idle
   return (
