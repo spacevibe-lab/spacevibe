@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Clock, FileX, Power, Search, ShieldAlert } from 'lucide-react'
 import { cn } from 'cn'
 import { PageHeader } from '@/components/page-header'
@@ -27,7 +27,7 @@ export function McpPage({ loadout, now, home, onOpenRules }: { loadout: Loadout;
   const [removing, setRemoving] = useState<{ key: string; agents: string[] } | null>(null) // the row the dialog was opened for
 
   const scanFailed = loadout.scanError !== null && !loadout.scanning
-  const short = (text: string) => (home ? text.replaceAll(`${home}/`, '~/') : text)
+  const short = useCallback((text: string) => (home ? text.replaceAll(`${home}/`, '~/') : text), [home])
   const all = useMemo(() => (mcp.data ? buildMcpRows(mcp.data, loadout.registry, scanFailed) : []), [mcp.data, loadout.registry, scanFailed])
   const counts = useMemo(() => countServers(all, now), [all, now])
   const matching = useMemo(() => sortServers(filterServers(all, filter, query, now), sort, now), [all, filter, query, sort, now])

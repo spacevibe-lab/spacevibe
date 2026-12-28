@@ -1,15 +1,49 @@
-import { useEffect, useRef, type KeyboardEvent } from 'react'
+import { memo, useEffect, useRef, type KeyboardEvent } from 'react'
 import { ChevronRight, MessageCircleQuestionMark, Trash2 } from 'lucide-react'
 import { cn } from 'cn'
 import { Button } from '@/components/ui/button'
 import { ACTIONS, GROUP_TITLE, ROW, ROW_ACTIONS, RowAction, Short } from '../equipment/cells'
 import { SourceIcon } from '../equipment/SourceIcon'
+import { useSteady } from '../equipment/use-steady'
 import { STATE_LABEL, WHOLE_TOOL, type RuleFile, type RuleRow, type Section } from './rule-rows'
 import { VerdictTile } from './VerdictIcon'
 
 const VERDICT = 'w-20 shrink-0'
 // What the rule is about; the panel says it where the list has no room.
 const COVERS = 'hidden w-44 shrink-0 truncate text-xs text-muted-foreground @[620px]/list:block'
+
+// What stands in a row; memoized as on Skills (`ItemCells`), so every prop has to stay the same between draws.
+const RuleCells = memo(function RuleCells({ row, busy, onAsk, onRemove }: {
+  row: RuleRow
+  busy: boolean
+  onAsk: (row: RuleRow) => void
+  onRemove: (row: RuleRow) => void
+}) {
+  return (
+    <>
+      <span className={VERDICT}>
+        {row.open ? (
+          <Short icon={<VerdictTile verdict="open" />} hint={`${STATE_LABEL[row.verdict]}, ${WHOLE_TOOL}`}>{STATE_LABEL[row.verdict]}</Short>
+        ) : (
+          <span className={cn('flex items-center gap-1.5', row.verdict === 'allow' && 'text-muted-foreground')}>
+            <VerdictTile verdict={row.verdict} />
+            {STATE_LABEL[row.verdict]}
+          </span>
+        )}
+      </span>
+      <span className="min-w-0 flex-1 truncate font-mono text-xs" title={row.rule}>{row.rule}</span>
+      <span className={COVERS} title={row.covers.join(' · ')}>
+        {row.covers[0]}
+        {row.covers.length > 1 && ` +${row.covers.length - 1}`}
+      </span>
+      <span className={cn(ACTIONS, 'w-22', ROW_ACTIONS)}>
+        {row.verdict === 'allow' && <RowAction label="Change to Ask" hint="Change to Ask" icon={<MessageCircleQuestionMark />} busy={busy} onClick={() => onAsk(row)} />}
+        <RowAction label={`Remove ${row.rule}…`} hint="Remove…" icon={<Trash2 />} busy={busy} onClick={() => onRemove(row)} />
+        <ChevronRight className="size-3.5" strokeWidth={1.75} aria-hidden />
+      </span>
+    </>
+  )
+})
 
 export function RuleList({ sections, selectedRow, selectedFile, busy, short, onSelectRow, onSelectFile, onAsk, onRemove, onEnterPanel }: {
   sections: Section[]
@@ -23,6 +57,8 @@ export function RuleList({ sections, selectedRow, selectedFile, busy, short, onS
   onRemove: (row: RuleRow) => void
   onEnterPanel: () => void
 }) {
+  const ask = useSteady(onAsk)
+  const remove = useSteady(onRemove)
   const box = useRef<HTMLDivElement>(null)
   const rows = sections.flatMap((s) => s.rows)
   const indexOf = new Map(rows.map((row, i) => [row.key, i]))
@@ -98,26 +134,7 @@ export function RuleList({ sections, selectedRow, selectedFile, busy, short, onS
                       // Opening the panel can move the list, so the second click of a double click may land on another row.
                       onClick={(e) => e.detail < 2 && onSelectRow(row)}
                     >
-                      <span className={VERDICT}>
-                        {row.open ? (
-                          <Short icon={<VerdictTile verdict="open" />} hint={`${STATE_LABEL[row.verdict]}, ${WHOLE_TOOL}`}>{STATE_LABEL[row.verdict]}</Short>
-                        ) : (
-                          <span className={cn('flex items-center gap-1.5', row.verdict === 'allow' && 'text-muted-foreground')}>
-                            <VerdictTile verdict={row.verdict} />
-                            {STATE_LABEL[row.verdict]}
-                          </span>
-                        )}
-                      </span>
-                      <span className="min-w-0 flex-1 truncate font-mono text-xs" title={row.rule}>{row.rule}</span>
-                      <span className={COVERS} title={row.covers.join(' · ')}>
-                        {row.covers[0]}
-                        {row.covers.length > 1 && ` +${row.covers.length - 1}`}
-                      </span>
-                      <span className={cn(ACTIONS, 'w-22', ROW_ACTIONS)}>
-                        {row.verdict === 'allow' && <RowAction label="Change to Ask" hint="Change to Ask" icon={<MessageCircleQuestionMark />} busy={busy} onClick={() => onAsk(row)} />}
-                        <RowAction label={`Remove ${row.rule}…`} hint="Remove…" icon={<Trash2 />} busy={busy} onClick={() => onRemove(row)} />
-                        <ChevronRight className="size-3.5" strokeWidth={1.75} aria-hidden />
-                      </span>
+                      <RuleCells row={row} busy={busy} onAsk={ask} onRemove={remove} />
                     </div>
                   )
                 })}

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { CalendarPlus, Clock, FileX, Power, Search, TriangleAlert } from 'lucide-react'
 import { PageHeader } from '@/components/page-header'
 import { Button } from '@/components/ui/button'
@@ -27,7 +27,7 @@ export function HooksPage({ start = null, loadout, now, home }: { start?: string
   const [removingDead, setRemovingDead] = useState(false)
 
   const scanFailed = loadout.scanError !== null && !loadout.scanning
-  const short = (text: string) => (home ? text.replaceAll(`${home}/`, '~/') : text)
+  const short = useCallback((text: string) => (home ? text.replaceAll(`${home}/`, '~/') : text), [home])
   const all = useMemo(() => {
     const rows = loadout.rows ? buildHookRows(loadout.rows, loadout.registry, scanFailed) : []
     const hint = (path: string) => shortPath(path, home)
