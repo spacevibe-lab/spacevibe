@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -13,9 +14,8 @@ import (
 	"winch.spacevibe.dev/core/internal/roots"
 )
 
-// Claude Code keeps settings.local.json at the root of a repository, so a rule there holds in a project under it, and
-// only there when the root itself is no project. The same rule in both files counts once, and a folder without session
-// logs counts too.
+// Claude Code keeps settings.local.json at the root of a repository, so a rule there holds in a project under it
+// too. The same rule in both files counts once in that project, and a folder without session logs counts too.
 func TestMCPRowsReadsRulesAtTheRepositoryRoot(t *testing.T) {
 	dir := t.TempDir()
 	for name, text := range map[string]string{
@@ -50,8 +50,13 @@ func TestMCPRowsReadsRulesAtTheRepositoryRoot(t *testing.T) {
 		t.Fatalf("%+v", rows)
 	}
 	runs := rows.Servers[0].RunsWithoutAsking
-	if len(runs) != 2 || len(rows.Servers[0].Rules) != 2 || *runs[0].Dir != filepath.Join(dir, "repo/sub") || *runs[1].Dir != filepath.Join(dir, "solo") {
-		t.Fatalf("%+v", runs)
+	var in []string
+	for _, r := range runs {
+		in = append(in, strings.TrimPrefix(*r.Dir, dir))
+	}
+	slices.Sort(in)
+	if want := []string{"/repo", "/repo/sub", "/solo"}; !slices.Equal(in, want) || len(rows.Servers[0].Rules) != len(want) {
+		t.Fatalf("runs without asking in %q, want %q", in, want)
 	}
 }
 
