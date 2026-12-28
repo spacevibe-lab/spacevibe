@@ -1,4 +1,4 @@
-import { memo, useEffect, useRef, useState, type KeyboardEvent } from 'react'
+import { memo, useEffect, useRef, type KeyboardEvent } from 'react'
 import { ChevronRight, ClipboardCheck, EyeOff, FileX, Power, Trash2, TriangleAlert } from 'lucide-react'
 import { cn } from 'cn'
 import { AgentMark } from '@/components/agent-mark'
@@ -7,6 +7,7 @@ import { holds } from '../equipment/item-rows'
 import { readOnlyText } from '../equipment/PanelFrame'
 import { AllTick, RowTick, type Selection } from '../equipment/selection'
 import { SourceIcon } from '../equipment/SourceIcon'
+import { useCursor } from '../equipment/use-cursor'
 import { useSteady } from '../equipment/use-steady'
 import { canRemoveHook, CONFIG_READ_ONLY, countedCell, eventText, hookSource, lastRun, offSlots, oneLine, weekErrors, weekRuns, whyOff, type HookRow, type HookSlot } from './hook-rows'
 
@@ -114,13 +115,11 @@ export function HookList({ rows, selected, selection, now, busy, short, onSelect
   const remove = useSteady(onRemove)
   const listRef = useRef<HTMLDivElement>(null)
   const at = rows.findIndex((r) => r.key === selected)
-  // Where the keyboard is: the selected row, else the one selected last, else the first.
-  const [lastSelected, setLastSelected] = useState(selected)
   const picking = selection.on
-  const cursor = picking ? rows.findIndex((r) => r.key === selection.cursor) : at >= 0 ? at : Math.max(rows.findIndex((r) => r.key === lastSelected), 0)
+  const place = useCursor(rows.map((r) => r.key), selected)
+  const cursor = picking ? rows.findIndex((r) => r.key === selection.cursor) : place
 
   useEffect(() => {
-    if (selected) setLastSelected(selected)
     listRef.current?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest' })
   }, [selected])
 

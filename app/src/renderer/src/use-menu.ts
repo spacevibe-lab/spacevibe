@@ -4,9 +4,9 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import type { JournalEntryRef } from '@shared/wire'
 import { UNDO_MS, type Loadout } from './loadout'
 import { changeRows, type ChangeRow } from './settings/settings-rows'
+import { COVER } from './use-focus'
 
 const FIELD = 'textarea, input:not([type=checkbox], [type=radio], [type=button], [type=range])'
-const COVER = '[role=dialog], [role=alertdialog], [role=menu]'
 
 const isTyping = () => document.activeElement?.matches(FIELD) ?? false
 const isCovered = () => document.querySelector(COVER) !== null

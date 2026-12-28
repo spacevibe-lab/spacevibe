@@ -7,6 +7,7 @@ import { canRemove, lastUsed, logoPlaces, sourceOf, type Group, type ItemRow, ty
 import { AllTick, RowTick, type Selection } from './selection'
 import { SourceIcon } from './SourceIcon'
 import type { KindWords } from './kind-words'
+import { useCursor } from './use-cursor'
 import { useSteady } from './use-steady'
 
 export function SortHeader({ label, title, to, sort, onSort }: {
@@ -90,14 +91,17 @@ export function ItemList({ words, groups, sizes, selected, selection, sort, now,
   const listRef = useRef<HTMLDivElement>(null)
   const rows = groups.flatMap((g) => g.rows)
   const picking = selection.on
-  const at = rows.findIndex((r) => r.key === (picking ? selection.cursor : selected))
+  const at = rows.findIndex((r) => r.key === selected)
+  const place = useCursor(rows.map((r) => r.key), selected)
+  const cursor = picking ? rows.findIndex((r) => r.key === selection.cursor) : place
 
   useEffect(() => {
     listRef.current?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest' })
   }, [selected])
 
   const onKeyDown = (e: KeyboardEvent) => {
-    const to = { ArrowDown: Math.min(at + 1, rows.length - 1), ArrowUp: Math.max(at - 1, 0), Home: 0, End: rows.length - 1 }[e.key]
+    if (e.target !== e.currentTarget && (e.key === 'Enter' || e.key === ' ')) return // they press the button in the row
+    const to = { ArrowDown: at < 0 ? cursor : Math.min(at + 1, rows.length - 1), ArrowUp: at < 0 ? cursor : Math.max(at - 1, 0), Enter: cursor, ' ': cursor, Home: 0, End: rows.length - 1 }[e.key]
     if (e.key === 'Escape') onSelect(null)
     if (to === undefined) return
     e.preventDefault()
@@ -126,8 +130,8 @@ export function ItemList({ words, groups, sizes, selected, selection, sort, now,
         aria-label={`${words.column}s`}
         aria-multiselectable={picking || undefined}
         tabIndex={0}
-        aria-activedescendant={at >= 0 ? `row-${at}` : undefined}
-        className={cn('group/listbox flex flex-col gap-6 rounded-xl pt-4 outline-none', !picking && 'focus-visible:not-has-aria-selected:ring-2 focus-visible:ring-ring focus-visible:ring-inset')}
+        aria-activedescendant={cursor >= 0 ? `row-${cursor}` : undefined}
+        className="group/listbox flex flex-col gap-6 rounded-xl pt-4 outline-none"
         onKeyDown={picking ? selection.onKeyDown : onKeyDown}
       >
         {groups.map((group) => (
@@ -147,7 +151,7 @@ export function ItemList({ words, groups, sizes, selected, selection, sort, now,
                   aria-disabled={(picking && !selection.can(row)) || undefined}
                   data-name={row.name}
                   data-row={row.key}
-                  className={picking ? pickRow(i === at) : ROW}
+                  className={picking ? pickRow(i === cursor) : cn(ROW, i === cursor && 'group-focus-visible/listbox:ring-2 group-focus-visible/listbox:ring-ring')}
                   // Opening the panel can move the list, so the second click of a double click may land on another row.
                   onClick={(e) => (picking ? selection.onClick(row, e) : e.detail < 2 && onSelect(row.key))}
                 >

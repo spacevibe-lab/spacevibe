@@ -14,11 +14,18 @@ import {
 import type { LoadoutState } from './loadout'
 import { HOW_PAGE, NAV_GROUPS, SETTINGS_PAGE, type PageDef, type PageKey } from './pages'
 
-function NavItem({ page, active, count = 0, onSelect }: { page: PageDef; active: boolean; count?: number; onSelect: (key: PageKey) => void }) {
+function NavItem({ page, active, count = 0, onSelect, onKeys }: { page: PageDef; active: boolean; count?: number; onSelect: (key: PageKey) => void; onKeys: () => void }) {
   const Icon = page.icon
   return (
     <SidebarMenuItem>
-      <SidebarMenuButton isActive={active} aria-current={active ? 'page' : undefined} onClick={() => onSelect(page.key)}>
+      <SidebarMenuButton
+        isActive={active}
+        aria-current={active ? 'page' : undefined}
+        onClick={(e) => {
+          if (e.detail === 0 && !active) onKeys()
+          onSelect(page.key)
+        }}
+      >
         <Icon strokeWidth={1.75} />
         <span>{page.label}</span>
       </SidebarMenuButton>
@@ -39,9 +46,10 @@ function scanText({ scannedAt, scanning, scanError }: Scan, now: Date): string {
 }
 
 // The window's sidebar: traffic-light row, brand row, pages grouped by job, How Agents Work and Settings pinned to the bottom.
-export function AppSidebar({ active, onSelect, scan, findings, now }: {
+export function AppSidebar({ active, onSelect, onKeys, scan, findings, now }: {
   active: PageKey
   onSelect: (key: PageKey) => void
+  onKeys: () => void // Enter or Space opens a page, not the pointer
   scan: Scan
   findings: number // the open ones of the Inbox
   now: Date
@@ -63,7 +71,7 @@ export function AppSidebar({ active, onSelect, scan, findings, now }: {
             {group.label && <SidebarGroupLabel>{group.label}</SidebarGroupLabel>}
             <SidebarMenu>
               {group.pages.map((p) => (
-                <NavItem key={p.key} page={p} active={active === p.key} count={p.key === 'inbox' ? findings : 0} onSelect={onSelect} />
+                <NavItem key={p.key} page={p} active={active === p.key} count={p.key === 'inbox' ? findings : 0} onSelect={onSelect} onKeys={onKeys} />
               ))}
             </SidebarMenu>
           </SidebarGroup>
@@ -71,8 +79,8 @@ export function AppSidebar({ active, onSelect, scan, findings, now }: {
       </SidebarContent>
       <SidebarFooter className="border-t border-sidebar-border p-0 pt-3 short:pt-2 short:[&_[data-slot=sidebar-menu-button]]:h-6.5">
         <SidebarMenu>
-          <NavItem page={HOW_PAGE} active={active === 'how'} onSelect={onSelect} />
-          <NavItem page={SETTINGS_PAGE} active={active === 'settings'} onSelect={onSelect} />
+          <NavItem page={HOW_PAGE} active={active === 'how'} onSelect={onSelect} onKeys={onKeys} />
+          <NavItem page={SETTINGS_PAGE} active={active === 'settings'} onSelect={onSelect} onKeys={onKeys} />
         </SidebarMenu>
         <div className="px-2 text-xs text-muted-foreground">{scanText(scan, now)}</div>
       </SidebarFooter>
