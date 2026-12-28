@@ -221,7 +221,7 @@ Outward-facing gates. Each needs the owner's explicit approval when it runs; non
 | REL1 | Notarized release and publish (tag, push, `gh release create`) |
 | GH2 | Mark the v0.1.0 release description deprecated (SV14) |
 | WEB1 | Vercel project and preview deploy for `site/` |
-| WEB2 | Repoint `winch.spacevibe.dev` |
+| WEB2 | Repoint `spacevibe.dev` (the domain since LR2-4) |
 | WEB3 | DNS check for the retired product subdomain |
 
 ## Tasks
@@ -630,7 +630,7 @@ The owner signs both CLIs in to that home; real sessions spend quota. H9: Claude
   - REL1: a fresh notarization profile and key backup; `scripts/release.sh --notarize` on a clean `main`; then the printed tag, push and `gh release create` (feed asset name decided from the R2 H7 result).
   - GH2: `gh release edit v0.1.0` with the deprecation text and a link to the new download (SV14; after REL1).
   - WEB1: Vercel project for `site/` and a preview deploy; `curl -sI <preview>/live/abc` → `308` with `location: https://active.spacevibe.dev/abc`; an old Hub route → `kyant.dev`. Done 2026-11-24 by the agent on the owner's word ("ok làm đi"): project `winch` in the team `mxrsv-dev` (Next.js preset, Root Directory `site`, Node 24.x, not connected to Git), one deployment of `a57a9a3` made with the CLI from an export of that commit. Through `vercel curl`: `/` → `200`, `/live/abc` → `308` to `https://active.spacevibe.dev/abc`, `/vi/live` → `308` to `https://active.spacevibe.dev/`, `/deck` → `308` to `https://kyant.dev/deck`, an unknown path → `404` with the page's own title. The CLI made that first deployment the production one and gave it a public `*.vercel.app` address for about two minutes; the address was removed from the project, so the deployment answers only behind Vercel login, and `winch.spacevibe.dev` still serves the Hub. The steps and that trap are in [site/README.md](../../site/README.md).
-  - WEB2: repoint `winch.spacevibe.dev`, only after the Hub session confirms `kyant.dev` is verified (SV16 order). Checked 2026-11-24: `kyant.dev` answers `404` for all 17 old Hub routes that `site/vercel.json` sends there without a wildcard (`/deck`, `/free-tier`, `/vote`, `/en`, `/vi` and their locale forms), so the redirects would land on a missing page today.
+  - WEB2: repoint `spacevibe.dev` (the domain since LR2-4), only after the Hub session confirms `kyant.dev` is verified (SV16 order). Checked 2026-11-24: `kyant.dev` answers `404` for all 17 old Hub routes that `site/vercel.json` sends there without a wildcard (`/deck`, `/free-tier`, `/vote`, `/en`, `/vi` and their locale forms), so the redirects would land on a missing page today.
   - WEB3: `dig +short` on the retired product subdomain; a redirect is needed only if a record exists (SV16).
 
 ## Coverage ledger (filled during G tasks; it gates S.8)

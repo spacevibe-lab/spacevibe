@@ -56,4 +56,4 @@ Generic AI dashboards, neon on black, gradients, decorative card grids of icon, 
 - **Access.** Keyboard navigation, visible focus, WCAG AA, reduced motion.
 
 ## Distribution
-Public page and downloads: `winch.spacevibe.dev`, built in `site/`. Winch is a macOS desktop app in Electron over the Go core; Windows and Linux follow (EL4 in the [Electron shell spec](docs/specs/2026-12-12-electron-shell.md)). The update path is not built yet, so today the app makes no request. No user data passes through the site.
+Public page and downloads: `spacevibe.dev`, built in `site/`. Winch is a macOS desktop app in Electron over the Go core; Windows and Linux follow (EL4 in the [Electron shell spec](docs/specs/2026-12-12-electron-shell.md)). The update path is not built yet, so today the app makes no request. No user data passes through the site.
