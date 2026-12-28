@@ -6,6 +6,7 @@ import { Chip } from '@/components/ui/chip'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { InputGroup, InputGroupAddon, InputGroupInput } from '@/components/ui/input-group'
 import { MetricTabs, type Metric } from '../equipment/MetricTabs'
+import { AddMenu, RemoveButton, SelectChip, SelectionBar, useSelection } from '../equipment/selection'
 import { shortPath } from '../equipment/item-rows'
 import { dayText, NoMatch, Note, Notices, problemsOf } from '../equipment/page-parts'
 import { GuideButton, useGuide } from '../guide/Guide'
@@ -15,8 +16,8 @@ import type { PageKey } from '../pages'
 import { HookList } from './HookList'
 import { HookPanel } from './HookPanel'
 import { HooksGuide } from './HooksGuide'
-import { RemoveDeadDialog, RemoveHookDialog } from './HookDialogs'
-import { buildHookRows, countHooks, filterHooks, hookAgents, hookNames, idsOf, knownCount, removableDead, type HookFilter, type HookRow, type HookSlot } from './hook-rows'
+import { RemoveDeadDialog, RemoveHookDialog, RemoveHooksDialog } from './HookDialogs'
+import { buildHookRows, canRemoveHook, countHooks, filterHooks, hookAgents, hookNames, idsOf, knownCount, removableDead, type HookFilter, type HookRow, type HookSlot } from './hook-rows'
 
 const hooks = (n: number) => `${n} ${n === 1 ? 'hook' : 'hooks'}`
 
@@ -65,6 +66,18 @@ export function HooksPage({ start = null, loadout, now, home, onOpen }: { start?
     if (removingDead && !askDead) setRemovingDead(false)
   }, [removing, dialogRow, removingDead, askDead])
 
+  const [removingMany, setRemovingMany] = useState(false)
+  const adds = (r: HookRow) => r.slots.find((s) => s.toggle.does === 'copy')
+  const selection = useSelection(rows, all, (r) => canRemoveHook(r) || adds(r) !== undefined, () => setSelected(null))
+  const removable = selection.rows.filter(canRemoveHook)
+  const addable = selection.rows.filter(adds)
+  // Winch adds hooks to one agent only (HK1), and to none where no other agent can have them.
+  const target = agents.length > 1 ? agents.find((a) => a.id === 'claude') : undefined
+  const askMany = removingMany && removable.length > 0
+  useEffect(() => {
+    if (removingMany && !askMany) setRemovingMany(false)
+  }, [removingMany, askMany])
+
   const problems = problemsOf(loadout)
   const oldest = loadout.usage?.windows.claude?.oldest
   const since = oldest ? dayText(oldest) : null
@@ -97,6 +110,10 @@ export function HooksPage({ start = null, loadout, now, home, onOpen }: { start?
     setRemoving(null)
     void loadout.write('loadout.removeMany', { ids: idsOf(r, agentIds) }, hookNames([r]))
   }
+  const removeMany = async (going: HookRow[], agentIds: string[]) => {
+    setRemovingMany(false)
+    if (await loadout.write('loadout.removeMany', { ids: going.flatMap((r) => idsOf(r, agentIds)) }, hookNames(going))) selection.drop(going)
+  }
   const removeDead = () => {
     setRemovingDead(false)
     // By id, never "every dead hook of this agent": the core would look again and could take one the dialog did not list.
@@ -112,8 +129,8 @@ export function HooksPage({ start = null, loadout, now, home, onOpen }: { start?
     <>
       <PageHeader page="hooks" />
       <div className="@container relative flex min-h-0 flex-1">
-        <div className="min-w-0 flex-1 overflow-y-auto px-6 pt-6 pb-8">
-          <div className="mx-auto w-full max-w-260">
+        <div className="flex min-w-0 flex-1 flex-col overflow-y-auto px-6 pt-6 pb-8">
+          <div className="mx-auto flex w-full max-w-260 flex-[1_0_auto] flex-col">
             {!loadout.rows ? (
               loadout.loadError ? (
                 <Note title="Hooks could not be read" text={loadout.loadError} action={{ label: 'Try Again', run: () => void loadout.reload() }} />
@@ -121,7 +138,7 @@ export function HooksPage({ start = null, loadout, now, home, onOpen }: { start?
                 <Note title="Reading hooks…" />
               )
             ) : (
-              <div className="flex flex-col gap-5">
+              <div className="flex flex-1 flex-col gap-5">
                 <div className="flex items-start justify-between gap-6">
                   {all.length === 0 ? (
                     <Note title={problems.length > 0 ? 'No hooks found' : 'No hooks yet'} text={looked} />
@@ -162,6 +179,7 @@ export function HooksPage({ start = null, loadout, now, home, onOpen }: { start?
                           ))}
                         </DropdownMenuContent>
                       </DropdownMenu>
+                      <SelectChip selection={selection} />
                     </div>
                     {filter.kind === 'scriptMissing' && missing.length > 0 && (
                       <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border bg-card px-4 py-3">
@@ -181,7 +199,7 @@ export function HooksPage({ start = null, loadout, now, home, onOpen }: { start?
                     )}
                     {rows.length > 0 ? (
                       <div ref={track}>
-                        <HookList rows={rows} selected={selected} now={now} busy={loadout.busy} short={short} onSelect={setSelected} onToggle={toggle} onRemove={(r) => setRemoving({ key: r.key, agents: [] })} />
+                        <HookList rows={rows} selected={selected} selection={selection} now={now} busy={loadout.busy} short={short} onSelect={setSelected} onToggle={toggle} onRemove={(r) => setRemoving({ key: r.key, agents: [] })} />
                       </div>
                     ) : (
                       <NoMatch
@@ -194,6 +212,19 @@ export function HooksPage({ start = null, loadout, now, home, onOpen }: { start?
                       />
                     )}
                     <p className="px-3 text-xs text-muted-foreground tabular-nums">{source}</p>
+                    {selection.on && (
+                      <SelectionBar selection={selection} noun="hook">
+                        {target && (
+                          <AddMenu
+                            choices={[{ agent: target, ids: addable.map((r) => r.members[0].id), rows: addable, drops: addable.map((r) => adds(r)!.copyDrops).find((d) => d) ?? null, also: [], note: selection.rows.every((r) => r.slots.some((s) => s.agent.id === target.id && s.state === 'has')) ? 'Already has them' : 'None of them can be added' }]}
+                            all={selection.rows.length}
+                            busy={loadout.busy}
+                            onAdd={async (to) => (await loadout.write('loadout.copyMany', { ids: to.ids, to: to.agent.id }, hookNames(addable))) && selection.drop(addable)}
+                          />
+                        )}
+                        <RemoveButton count={removable.length} all={selection.rows.length} busy={loadout.busy} onClick={() => setRemovingMany(true)} />
+                      </SelectionBar>
+                    )}
                   </>
                 )}
               </div>
@@ -225,6 +256,7 @@ export function HooksPage({ start = null, loadout, now, home, onOpen }: { start?
             onRemove={(ids) => remove(dialogRow, ids)}
           />
         )}
+        {askMany && <RemoveHooksDialog rows={selection.rows} busy={loadout.busy} short={short} onClose={() => setRemovingMany(false)} onRemove={(going, ids) => void removeMany(going, ids)} />}
         {askDead && <RemoveDeadDialog rows={dead} busy={loadout.busy} short={short} onClose={() => setRemovingDead(false)} onRemove={removeDead} />}
       </div>
     </>

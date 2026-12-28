@@ -1,6 +1,7 @@
 // Turns the hooks of `loadout.rows` into the rows of the Hooks page (HK1). Pure.
 import type { HookCell, HookDay, HookOff, InventoryHook, ItemCell, LoadoutRows, RegistryAgent } from '../../../shared/wire'
 import type { Rows } from '../switched-off'
+import { rowNames } from '../equipment/batch'
 import { holds, lastSeen, measuredCount, type LastUsed, type SlotState, type Source, type Toggle } from '../equipment/item-rows'
 
 export interface HookSlot {
@@ -222,7 +223,7 @@ export function stoppedText(going: Removal[]): string | null {
   if (stopped.length === 0) return null
   const hooks = [...new Map(stopped.map((h) => [h.id, h])).values()] // one written twice has one id
   const one = hooks.length === 1
-  return `Codex will also stop running ${one ? '1 other hook' : `${hooks.length} other hooks`} until you review ${one ? 'it' : 'them'} again with /hooks in Codex: ${namesText(hooks.map(hookName))}.`
+  return `Codex will also stop running ${one ? '1 other hook' : `${hooks.length} other hooks`} until you review ${one ? 'it' : 'them'} again with /hooks in Codex: ${rowNames(hooks.map((h) => ({ name: hookName(h) })))}.`
 }
 
 export const CONFIG_READ_ONLY = "Read-only: Winch does not change Codex's config.toml"
@@ -267,13 +268,8 @@ export const removalsByFile = (going: Removal[]): [string, Removal[]][] => [...M
 export const runsText = ({ row, slot }: Removal) =>
   `Runs on ${row.event}${row.matcher ? `, for ${row.matcher}` : ''}${slot.copies > 1 ? ` · written ${slot.copies} times` : ''}`
 
-const NAME_LENGTH = 60
 // The hooks a write is about, for its toast.
-export const hookNames = (rows: HookRow[]): string => namesText(rows.map(({ name }) => name))
-function namesText(all: string[]): string {
-  const names = all.slice(0, 3).map((name) => (name.length > NAME_LENGTH ? `${name.slice(0, NAME_LENGTH - 1)}…` : name))
-  return names.join(', ') + (all.length > 3 ? ` and ${all.length - 3} more` : '')
-}
+export { rowNames as hookNames }
 
 type Counted = Extract<HookCell, { state: 'counted' }>
 export const countedCell = (row: HookRow): Counted | null => row.slots.filter(holds).map((s) => s.cell).find((c) => c.state === 'counted') ?? null

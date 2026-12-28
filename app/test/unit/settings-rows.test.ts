@@ -30,8 +30,8 @@ describe('changeRows', () => {
 
   it('asks where the core takes back what was added as it is now', () => {
     const asks = (label: string) => changeRows([entry(label)], now)[0].asks
-    for (const label of ['Copied skill explain to Codex', 'Copied agent x to Codex', 'Added Stop hook to Claude Code']) expect(asks(label), label).toBe(true)
-    for (const label of ['Added ask rule Bash(add hook to x) (global)', 'Removed Stop hook from Codex']) expect(asks(label), label).toBe(false)
+    for (const label of ['Copied skill explain to Codex', 'Copied agent x to Codex', 'Added Stop hook to Claude Code', 'Copied 2 skills and 1 agent to Codex', 'Copied 2 hooks to Claude Code']) expect(asks(label), label).toBe(true)
+    for (const label of ['Added ask rule Bash(add hook to x) (global)', 'Removed Stop hook from Codex', 'Removed 2 skills from Codex']) expect(asks(label), label).toBe(false)
   })
 })
 

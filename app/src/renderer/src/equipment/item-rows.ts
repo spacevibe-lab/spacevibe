@@ -423,6 +423,7 @@ export function measuredCount(count: number, cells: { state: string; partial?: b
 }
 
 export interface RemovalPlan {
+  going: Member[] // every copy that goes, those of other rows too
   agents: string[] // the agents asked for, and every agent that reads one of the same files
   paths: string[] // every folder, file and link that goes, as each agent reads it
   places: number // how many that is on disk: a linked skills folder gives one place two paths
@@ -449,6 +450,7 @@ export function planRemoval(row: PlainRow, copies: Copies, agentIds: string[]): 
       .filter((s) => holds(s) && row.members.every((m) => !m.readers.includes(s.agent.id) || going.some((g) => g.id === m.id)))
       .map((s) => s.agent.id)
     const plan = (blocked: string | null): RemovalPlan => ({
+      going,
       agents: [...agents],
       paths: [...new Set(going.map((m) => m.path))],
       places: new Set(going.map((m) => m.trail[0])).size,

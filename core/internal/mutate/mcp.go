@@ -210,7 +210,7 @@ func (tx *Tx) removeMCP(ctx context.Context, id string, agents []usage.CLI, expe
 			entry = server.Codex
 		}
 		if entry == nil {
-			return Entry{}, tx.afterRollback(ops, fail(mcpChangedMessage, coreerr.StatusConflict))
+			return Entry{}, tx.AfterRollback(ops, fail(mcpChangedMessage, coreerr.StatusConflict))
 		}
 		path := []string{"mcpServers", server.Name}
 		as := func(edit Op) []Op { return []Op{mcpOp(agent, mcpRemoved, path, edit)} }
@@ -250,7 +250,7 @@ func (tx *Tx) removeMCP(ctx context.Context, id string, agents []usage.CLI, expe
 			err = fail(mcpChangedMessage, coreerr.StatusConflict)
 		}
 		if err != nil {
-			return Entry{}, tx.afterRollback(ops, err)
+			return Entry{}, tx.AfterRollback(ops, err)
 		}
 		ops = append(ops, as(*edit)...)
 	}

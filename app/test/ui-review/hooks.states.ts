@@ -102,7 +102,7 @@ export const hooksStates: PageStates = {
       about: 'keyboard focus on the list, no row selected yet',
       home: addMockHooks,
       go: async (page) => {
-        await page.getByRole('button', { name: 'Event', exact: true }).focus()
+        await page.getByRole('button', { name: 'Select', exact: true }).focus()
         await page.keyboard.press('Tab')
         await expect(page.getByRole('listbox', { name: 'Hooks' })).toBeFocused()
       },
@@ -176,6 +176,14 @@ export const hooksStates: PageStates = {
         await select('notify-done.sh')(page)
         await row(page, 'notify-done.sh').getByRole('button', { name: 'Remove notify-done.sh from Codex' }).click()
         await expect(page.locator('[data-sonner-toast]')).toBeVisible()
+      },
+    },
+    {
+      name: 'picked',
+      about: 'every hook that can change ticked, read-only ones left out',
+      go: async (page) => {
+        await page.getByRole('button', { name: 'Select', exact: true }).click()
+        await page.getByRole('checkbox', { name: 'Select every hook shown' }).click()
       },
     },
     {
