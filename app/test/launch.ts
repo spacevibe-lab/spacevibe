@@ -8,7 +8,7 @@ import { coreBinary, userDataDir } from './fixture'
 const display = (): NodeJS.ProcessEnv =>
   process.platform !== 'linux' ? {} : Object.fromEntries(['DISPLAY', 'XAUTHORITY'].flatMap((key) => (process.env[key] ? [[key, process.env[key]]] : [])))
 
-export function launchApp(env: NodeJS.ProcessEnv, { core = coreBinary() } = {}): Promise<ElectronApplication> {
+export function launchApp(env: NodeJS.ProcessEnv, { core = coreBinary(), args = [] as string[] } = {}): Promise<ElectronApplication> {
   if (!env.HOME || env.HOME === userInfo().homedir) throw new Error('refusing: a test app needs a synthetic HOME')
   return electron.launch({
     args: [
@@ -19,6 +19,7 @@ export function launchApp(env: NodeJS.ProcessEnv, { core = coreBinary() } = {}):
       // that start waits for the answer.
       '-ApplePersistenceIgnoreState',
       'YES',
+      ...args,
     ],
     env: { ...display(), ...env, SPACEVIBE_CORE_BINARY: core, WINCH_HEADLESS: '1', WINCH_USER_DATA: userDataDir(env.HOME) },
   })
