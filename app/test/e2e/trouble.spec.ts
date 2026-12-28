@@ -41,7 +41,7 @@ test('says that the core does not answer, and Restart Core brings the page back'
   await goTo('Limits')
   await expect(page.locator('main h1')).toHaveText('Reading limits…')
   await expect(bar()).toContainText('SpaceVibe is still waiting for its core.', { timeout: 20_000 })
-  await expect(bar()).toContainText('Your files stay as they are.')
+  await expect(bar()).toContainText('You can keep waiting, or restart it.')
   rmSync(stuck)
   await page.getByRole('button', { name: 'Restart Core' }).click()
   await expect(page.locator('main h1')).toHaveText('Limits')
@@ -70,7 +70,7 @@ test('says once that projects are closed to it', async () => {
   try {
     await open()
     await expect(problems().getByText('SpaceVibe has no permission to read 2 places')).toBeVisible()
-    await expect(problems().getByRole('button', { name: /^Show .*spacevibe-(bench|api) in Finder$/ })).toHaveCount(2)
+    await expect(problems().getByRole('button', { name: /^Show .*spacevibe-(bench|api)\/\.claude in Finder$/ })).toHaveCount(2)
   } finally {
     for (const dir of closed) chmodSync(dir, 0o755)
   }

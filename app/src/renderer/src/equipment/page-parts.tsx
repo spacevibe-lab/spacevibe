@@ -42,9 +42,9 @@ export function Problems({ problems, home }: { problems: string[]; home: string 
             <span className="mt-2 size-1.5 shrink-0 rounded-full bg-warn" aria-hidden />
             <div className="flex min-w-0 flex-1 flex-col gap-0.5 py-0.75 break-words">
               <p className={cn(p.cause !== 'other' && 'text-foreground')}>
-                {before}
+                {sentence(before, home)}
                 {p.title.includes('{0}') && shortPath(p.paths[0], home)}
-                {after}
+                {sentence(after, home)}
               </p>
               {p.text && <p>{p.text}</p>}
               {several && (

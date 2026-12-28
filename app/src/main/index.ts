@@ -43,8 +43,8 @@ ipcMain.handle('core:restart', () => connection.restart())
 
 // The two ways to where a file problem is repaired. Finder only selects the file and never opens it (S-R4), and the
 // address of the settings pane is fixed here, so the page cannot name another one.
-ipcMain.handle('file:show', (_event, path: unknown) => {
-  const there = nearestThere(path)
+ipcMain.handle('file:show', async (_event, path: unknown) => {
+  const there = await nearestThere(path)
   if (there) shell.showItemInFolder(there)
 })
 ipcMain.handle('privacy:open', async () => {

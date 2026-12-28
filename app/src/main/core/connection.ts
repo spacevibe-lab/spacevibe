@@ -2,7 +2,7 @@
 // cancellation, and the one Activity subscription shared by every window. Electron-free (EL-R2).
 import { EventEmitter } from 'node:events'
 import { CoreSession, RESTARTED } from './session'
-import { READ_METHODS, type CoreFailure, type CoreIdentity, type CoreWait } from '../../shared/methods'
+import { READ_METHODS, UNLISTED_WRITES, type CoreFailure, type CoreIdentity, type CoreWait } from '../../shared/methods'
 
 export const PROTOCOL_VERSION = 1
 const HANDSHAKE_MS = 10_000
@@ -14,6 +14,9 @@ export const CANCELLED: CoreFailure = { code: -32800, message: 'Cancelled.' }
 // the message does not say so, because an earlier write may have.
 export const NO_ANSWER: CoreFailure = { code: -32000, status: 500, message: 'SpaceVibe could not start its core. Try again.' }
 
+// A change in flight when its core died. Only a write the journal lists can be looked up.
+const CHANGE_LOST: CoreFailure = { ...RESTARTED, message: 'SpaceVibe restarted its engine while this was running, so it may or may not have happened. Look at Changes in Settings before you try again.' }
+
 // When a request has waited too long, in seconds. The core answers a probe at once whatever else it does, so one that says
 // nothing for SILENT_S is stuck. One that does answer can still have a request that never ends (a folder that does not
 // answer, for one): SLOW_S is for those, and LONG_S for the methods that walk or move every log.
@@ -21,10 +24,10 @@ const PROBE_S = 5
 const SILENT_S = 10
 const SLOW_S = 10
 const LONG_S = 120
-const LONG_METHODS: ReadonlySet<string> = new Set(['usage.scan', 'tokens.scan', 'clean.scan', 'clean.move', 'clean.putBack'])
+const LONG_METHODS: ReadonlySet<string> = new Set(['usage.scan', 'tokens.scan', 'clean.scan', 'clean.move', 'clean.putBack', 'journal.undo'])
 
 interface Waiting {
-  isRead: boolean
+  change: boolean
   limit: number
   seconds: number
 }
@@ -48,7 +51,7 @@ export class CoreConnection extends EventEmitter {
   private readonly waits = new Map<number, Waiting>() // what the live core has not answered yet
   private silent = 0 // seconds since the core last said something
   private ticking: NodeJS.Timeout | null = null
-  private said: CoreWait = { waiting: false, write: false }
+  private said: CoreWait = { waiting: false, change: false }
 
   constructor(private readonly options: ConnectionOptions) {
     super()
@@ -63,6 +66,9 @@ export class CoreConnection extends EventEmitter {
   // again and fails with RESTARTED. A request that never reached a live pipe is sent whatever it is.
   async call(method: string, params?: Record<string, unknown>, signal?: AbortSignal): Promise<unknown> {
     const isRead = READ_METHODS.has(method)
+    const change = !isRead && !UNLISTED_WRITES.has(method)
+    // Forgotten before the answer: a core that dies in between must not get the subscription of a page that is closed.
+    if (method === 'activity.unsubscribe') this.activityParams = null
     let resent = false
     for (;;) {
       if (signal?.aborted) throw CANCELLED
@@ -70,7 +76,7 @@ export class CoreConnection extends EventEmitter {
       if (session.isDead) continue
       const id = this.nextId++
       const reply = session.request(id, method, params)
-      this.watch(id, { isRead, limit: LONG_METHODS.has(method) ? LONG_S : SLOW_S, seconds: 0 })
+      this.watch(id, { change, limit: LONG_METHODS.has(method) ? LONG_S : SLOW_S, seconds: 0 })
       try {
         const result = await this.withCancel(reply, session, id, isRead, signal)
         this.failures = 0
@@ -82,6 +88,7 @@ export class CoreConnection extends EventEmitter {
           continue
         }
         if (failure === RESTARTED && isRead) throw NO_ANSWER
+        if (failure === RESTARTED && change) throw CHANGE_LOST
         throw failure
       } finally {
         this.waits.delete(id)
@@ -124,9 +131,9 @@ export class CoreConnection extends EventEmitter {
   private tell(): void {
     const all = [...this.waits.values()]
     const waiting = all.length > 0 && (this.silent >= SILENT_S || all.some((w) => w.seconds >= w.limit))
-    const write = waiting && all.some((w) => !w.isRead)
-    if (waiting === this.said.waiting && write === this.said.write) return
-    this.said = { waiting, write }
+    const change = waiting && all.some((w) => w.change)
+    if (waiting === this.said.waiting && change === this.said.change) return
+    this.said = { waiting, change }
     this.emit('wait', this.said)
   }
 
@@ -152,7 +159,6 @@ export class CoreConnection extends EventEmitter {
   // Remembers the Activity subscription, so a restarted core gets it back and every window keeps getting reports.
   private track(method: string, params?: Record<string, unknown>): void {
     if (method === 'activity.subscribe') this.activityParams = params ?? {}
-    if (method === 'activity.unsubscribe') this.activityParams = null
   }
 
   private async reach(): Promise<CoreSession> {

@@ -1,5 +1,5 @@
 // A core that stops answering: the app says so, a restart answers the read that waited, and a write is never sent again.
-import { chmodSync, rmSync, writeFileSync } from 'node:fs'
+import { chmodSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { CoreConnection } from '../../src/main/core/connection'
@@ -17,9 +17,9 @@ function connect(source: string) {
   const binary = join(home.dir, 'test-core')
   writeFileSync(binary, source)
   chmodSync(binary, 0o755)
-  said = []
+  const heard: CoreWait[] = (said = []) // a closed connection of an earlier test can still speak
   conn = new CoreConnection({ binary, env: home.env, client: { name: 'winch-test', version: '0' }, secondMs: SECOND })
-  conn.on('wait', (wait: CoreWait) => said.push(wait))
+  conn.on('wait', (wait: CoreWait) => heard.push(wait))
 }
 
 beforeEach(() => {
@@ -36,11 +36,11 @@ it('says that a stuck core is waited for, and a restart answers the read', async
   expect(said).toEqual([])
   writeFileSync(stuck(), '')
   const read = conn.call('clis.registry')
-  await vi.waitFor(() => expect(said).toEqual([{ waiting: true, write: false }]), { timeout: 5000 })
+  await vi.waitFor(() => expect(said).toEqual([{ waiting: true, change: false }]), { timeout: 5000 })
   rmSync(stuck())
   conn.restart()
   expect(((await read) as { clis: unknown[] }).clis.length).toBeGreaterThan(0)
-  expect(conn.wait).toEqual({ waiting: false, write: false })
+  expect(conn.wait).toEqual({ waiting: false, change: false })
 })
 
 it('says when a write is among what waits, and never sends it again', async () => {
@@ -48,10 +48,10 @@ it('says when a write is among what waits, and never sends it again', async () =
   await conn.call('clis.registry')
   writeFileSync(stuck(), '')
   const write = conn.call('clis.setOn', { cli: 'codex', on: false }).catch((failure: unknown) => failure)
-  await vi.waitFor(() => expect(said).toEqual([{ waiting: true, write: true }]), { timeout: 5000 })
+  await vi.waitFor(() => expect(said).toEqual([{ waiting: true, change: true }]), { timeout: 5000 })
   rmSync(stuck())
   conn.restart()
-  expect(await write).toMatchObject({ code: -32000, message: expect.stringContaining('may or may not have happened') })
+  expect(await write).toMatchObject({ code: -32000, message: expect.stringContaining('may or may not have happened. Look at Changes') })
   expect(await conn.call('clis.registry')).toMatchObject({ off: [] })
 })
 
@@ -71,5 +71,34 @@ it('leaves a long scan alone while the core answers, and names a short read that
   conn.close()
   connect(keeping('limits.read'))
   void conn.call('limits.read').catch(() => undefined)
-  await vi.waitFor(() => expect(said).toEqual([{ waiting: true, write: false }]), { timeout: 5000 })
+  await vi.waitFor(() => expect(said).toEqual([{ waiting: true, change: false }]), { timeout: 5000 })
+})
+
+it('sends a subscription again after a restart, but not that of a page that is closed', async () => {
+  const log = join(home.dir, 'log')
+  const logged = () => readFileSync(log, 'utf8').trim().split('\n')
+  // Writes down each method, and keeps an unsubscribe while the file `stuck` exists.
+  connect(`#!${process.execPath}
+const fs = require('node:fs')
+require('node:readline').createInterface({ input: process.stdin }).on('line', (line) => {
+  const { id, method } = JSON.parse(line)
+  fs.appendFileSync(${JSON.stringify(log)}, method + '\\n')
+  if (method.startsWith('activity.') && fs.existsSync(${JSON.stringify(stuck())})) return
+  process.stdout.write(JSON.stringify({ jsonrpc: '2.0', id, result: {} }) + '\\n')
+})
+`)
+  writeFileSync(stuck(), '')
+  const subscribed = conn.call('activity.subscribe')
+  await vi.waitFor(() => expect(said).toEqual([{ waiting: true, change: false }]), { timeout: 5000 })
+  rmSync(stuck())
+  conn.restart()
+  await subscribed
+  writeFileSync(stuck(), '')
+  const closed = conn.call('activity.unsubscribe')
+  await vi.waitFor(() => expect(logged().at(-1)).toBe('activity.unsubscribe'))
+  rmSync(stuck())
+  writeFileSync(log, '')
+  conn.restart()
+  await closed
+  expect(logged()).toEqual(['initialize', 'activity.unsubscribe'])
 })

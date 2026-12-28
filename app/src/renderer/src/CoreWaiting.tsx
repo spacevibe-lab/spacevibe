@@ -5,7 +5,7 @@ import type { CoreWait } from '@shared/methods'
 import { Button } from '@/components/ui/button'
 
 export function CoreWaiting() {
-  const [wait, setWait] = useState<CoreWait>({ waiting: false, write: false })
+  const [wait, setWait] = useState<CoreWait>({ waiting: false, change: false })
   useEffect(() => window.winch.onWait(setWait), [])
   return (
     <div aria-live="polite" data-slot="core-waiting">
@@ -16,7 +16,7 @@ export function CoreWaiting() {
             <span>
               SpaceVibe is still waiting for its core.{' '}
               <span className="text-muted-foreground">
-                {wait.write ? 'A change is not finished. If you restart, look at Changes in Settings to see whether it happened.' : 'You can keep waiting, or restart it. Your files stay as they are.'}
+                {wait.change ? 'A change is not finished. If you restart, look at Changes in Settings to see whether it happened.' : 'You can keep waiting, or restart it.'}
               </span>
             </span>
           </p>

@@ -42,6 +42,26 @@ describe('groupProblems', () => {
     expect(groups[1].text).toContain('Its hooks cannot be shown.')
   })
 
+  it('names a single closed file, and does not hide another problem beside it', () => {
+    const groups = groupProblems(['/h/app/.claude/agents/x.md cannot be read (permission denied), so this agent is not shown.', '/h/app/.claude/settings.json cannot be read, so its hooks cannot be shown.'], HOME)
+    expect(groups.map((g) => [g.title, g.paths])).toEqual([
+      ['SpaceVibe has no permission to read {0}', ['/h/app/.claude/agents/x.md']],
+      ['{0} cannot be read, so its hooks cannot be shown.', ['/h/app/.claude/settings.json']],
+    ])
+    expect(groups[0].text).toContain('This subagent is not shown.')
+  })
+
+  it('names a closed folder once, for all the core wanted in it', () => {
+    const lines = ['skills', 'agents', 'settings.json', 'settings.local.json'].map((name) => `/h/app/.claude/${name} cannot be read (permission denied), so its hooks cannot be shown.`)
+    const groups = groupProblems([...lines, '/h/app/.claude/settings.json is not readable, so SpaceVibe cannot tell what rules it holds.'], HOME)
+    expect(groups.map((g) => g.paths)).toEqual([['/h/app/.claude']])
+    expect(alsoAbout(['/h/app/.claude/settings.json is not readable, so SpaceVibe cannot tell what rules it holds.'], lines, HOME)).toEqual(lines)
+  })
+
+  it('finds the folder in a sentence about several logs', () => {
+    expect(groupProblems(['/h/.codex/sessions holds 3 session logs that could not be read, so new use in them is not counted.'], HOME)[0]).toMatchObject({ title: '{0} holds 3 session logs that could not be read, so new use in them is not counted.', paths: ['/h/.codex/sessions'] })
+  })
+
   it('keeps every other sentence as it is', () => {
     expect(groupProblems(['1 hook of another type is not shown.', '/h/.claude/agents/x.md is ignored by Claude Code because it has no description, so this agent is not shown.', '/h/.codex/sessions could not be read, so new use in its session logs is not counted.'], HOME).map((g) => [g.title, g.paths])).toEqual([
       ['1 hook of another type is not shown.', []],
