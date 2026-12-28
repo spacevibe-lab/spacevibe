@@ -20,6 +20,8 @@ import type { PageKey } from '../pages'
 import { CodexCard } from './CodexCard'
 import { FilePanel } from './FilePanel'
 import { AddRuleDialog, RemoveRulesDialog } from './RuleDialogs'
+import { ModeCard } from './ModeCard'
+import { modeWords } from './permission-mode'
 import { RuleList } from './RuleList'
 import { RulesGuide } from './RulesGuide'
 import { RulePanel } from './RulePanel'
@@ -160,6 +162,8 @@ export function RulesPage({ start = null, loadout, home, onOpen }: { start?: Sel
   const askRemove = (r: RuleRow) => setRemoving({ file: r.file.key, rule: r.rule, verdict: r.verdict })
   const inMenu = shownFiles(files)
   const picked = inMenu.find((f) => f.key === fileKey)
+  const globalFile = files.find((f) => f.scope === 'global')
+  const mode = globalFile && modeWords(globalFile)
   const problems = [...new Set(files.flatMap((f) => f.problems))]
   const codex = isOff('codex') ? undefined : rules.snapshots?.[0]?.codex
   const codexCard = codex && <CodexCard codex={codex} path={`${roots?.codex ?? `${home ?? '~'}/.codex`}/config.toml`} short={shortText} />
@@ -207,6 +211,7 @@ export function RulesPage({ start = null, loadout, home, onOpen }: { start?: Sel
                 </div>
                 <Notices loadout={{ ...loadout, loadError: rules.error ?? loadout.loadError, scanError: null, reload: async () => void (await Promise.all([loadout.reload(), rules.reload()])) }} problems={problems} home={home} />
                 {problems.length > 0 && <p className="-mt-3 text-xs text-muted-foreground">SpaceVibe changes nothing in {problems.length === 1 ? 'that file' : 'those files'}. Fix {problems.length === 1 ? 'it' : 'them'} and come back to this window: SpaceVibe reads the files again.</p>}
+                {mode && <ModeCard words={mode} />}
                 {totals.all > 0 && (
                   <>
                     <MetricTabs metrics={metrics} selected={filter.kind} onSelect={(key) => setFilter({ kind: key as typeof filter.kind })} />

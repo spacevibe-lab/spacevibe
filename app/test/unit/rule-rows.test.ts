@@ -21,7 +21,7 @@ const codex: CodexPermissions = {
 function snapshot(scope: RuleScope, dir: string | null, rules: Rule[], over: Partial<RulesSnapshot> = {}): RulesSnapshot {
   const label = scope === 'global' ? '~/.claude/settings.json' : scope === 'local' ? '.claude/settings.local.json' : '.claude/settings.json'
   const cell = (capability: 'read' | 'secrets', name: string) => ({ capability, label: name, state: 'none' as const, rules: rules.filter((r) => r.tool === 'Read') })
-  return { projectDirs: [], scope, dir, fileLabel: label, exists: true, problems: [], rules, grid: [cell('read', 'Read files'), cell('secrets', 'Secrets (.env)')], codex, notReadable: false, ...over }
+  return { projectDirs: [], scope, dir, fileLabel: label, exists: true, problems: [], rules, grid: [cell('read', 'Read files'), cell('secrets', 'Secrets (.env)')], codex, mode: { default: null, bypassOff: false, autoOff: false }, notReadable: false, ...over }
 }
 
 describe('buildFiles', () => {

@@ -157,6 +157,15 @@ export const rulesStates: PageStates = {
         chmodSync(codexConfig(home), 0o000)
       },
     },
+    ...(['bypassPermissions', 'auto'] as const).map((mode) => ({
+      name: `mode-${mode}`,
+      about: `the global file starts Claude Code in ${mode}, a project's names bypassPermissions too`,
+      home: (home: FixtureHome) => {
+        editPermissions(globalSettings(home), (p) => Object.assign(p, { defaultMode: mode }))
+        editPermissions(projectSettings(home, 'spacevibe-academy'), (p) => Object.assign(p, { defaultMode: 'bypassPermissions' }))
+      },
+      go: openFile('spacevibe-academy · shared'),
+    })),
     {
       name: 'codex-open',
       about: 'Codex runs with no sandbox and names a permission profile too',
