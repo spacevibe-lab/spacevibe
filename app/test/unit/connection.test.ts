@@ -1,3 +1,5 @@
+import { readFileSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { CoreConnection } from '../../src/main/core/connection'
 import { CORE_METHODS, isCoreMethod } from '../../src/shared/methods'
@@ -46,6 +48,41 @@ describe('CoreConnection against the built core', () => {
     const report = (await conn.call('activity.subscribe', { intervalMs: 1000 })) as { sessions?: unknown[] }
     expect(report).toBeTypeOf('object')
     await conn.call('activity.unsubscribe')
+  })
+
+  it('ends a subscription that is still being answered, and does not give it to the next core', async () => {
+    const reports: unknown[] = []
+    const onNotification = (method: string) => method === 'activity/report' && reports.push(method)
+    conn.on('notification', onNotification)
+    const running = () => (conn as unknown as { session: { kill(): void } | null }).session
+    await Promise.all([conn.call('activity.subscribe', { intervalMs: 1000 }), conn.call('activity.unsubscribe')])
+    await new Promise((r) => setTimeout(r, 1500))
+    expect(reports).toEqual([])
+
+    await conn.call('activity.subscribe', { intervalMs: 1000 })
+    await expect.poll(() => reports.length, { timeout: 5000 }).toBeGreaterThan(0)
+    const leaving = conn.call('activity.unsubscribe').catch(() => {})
+    running()?.kill()
+    await leaving
+    await new Promise((r) => setTimeout(r, 500))
+    expect(running()).toBeNull()
+    expect(await conn.call('activity.unsubscribe')).toEqual({})
+    expect(running()).toBeNull()
+    conn.off('notification', onNotification)
+  })
+})
+
+describe('CoreConnection with a core that no longer starts', () => {
+  it('does not start one core after the other for a remembered subscription', async () => {
+    const starts = join(home.dir, 'starts')
+    const once = join(home.dir, 'once-core')
+    writeFileSync(once, `#!/bin/sh\necho x >> '${starts}'\n[ "$(wc -l < '${starts}')" -gt 1 ] && exit 1\nexec '${coreBinary()}' "$@"\n`, { mode: 0o755 })
+    const broken = new CoreConnection({ binary: once, env: home.env, client: { name: 'winch-test', version: '0' } })
+    await broken.call('activity.subscribe')
+    ;(broken as unknown as { session: { kill(): void } }).session.kill()
+    await new Promise((r) => setTimeout(r, 2500)) // the next ones would come after 0.25, 0.5 and 1 second
+    expect(readFileSync(starts, 'utf8')).toBe('x\nx\n')
+    broken.close()
   })
 })
 
