@@ -8,7 +8,7 @@ import { readLoginItem, setLoginItem } from './login-item'
 import { menuTemplate } from './menu'
 import { PAGE_URL, registerPageScheme, servePage } from './page-files'
 import { nearestThere, PRIVACY_SETTINGS } from './places'
-import { startUpdates } from './updater'
+import { isAsking, startUpdates } from './updater'
 import { isCoreMethod, CORE_NOTIFICATIONS, type CoreFailure, type CoreWait } from '../shared/methods'
 import type { LoginItem } from '../shared/login-item'
 import { isUndoTarget, type MenuCommand, type UndoTarget } from '../shared/menu'
@@ -104,7 +104,11 @@ ipcMain.handle('login-item:set', (_event, on: unknown): Reply => {
 let undoTarget: UndoTarget = null
 let updateItems: () => MenuItemConstructorOptions[] = () => []
 function showMenu() {
-  const send = (command: MenuCommand) => (BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows()[0])?.webContents.send('menu:command', command)
+  const send = (command: MenuCommand) => {
+    if (isAsking()) return
+    const win = BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows()[0]
+    win?.webContents.send('menu:command', command)
+  }
   Menu.setApplicationMenu(Menu.buildFromTemplate(menuTemplate(undoTarget, send, updateItems())))
 }
 function setMenu(undo: UndoTarget) {

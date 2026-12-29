@@ -33,3 +33,31 @@ test('a build without an update source offers the menu item and says why it cann
     home.remove()
   }
 })
+
+test('the menu does not act on the page behind an update question', async () => {
+  const home = makeFixtureHome()
+  const app = await launchApp(home.env)
+  try {
+    await app.firstWindow()
+    const sent = await app.evaluate(async ({ BrowserWindow, dialog, Menu }) => {
+      const commands: unknown[] = []
+      const page = BrowserWindow.getAllWindows()[0].webContents
+      const send = page.send.bind(page)
+      page.send = (channel, ...args) => (channel === 'menu:command' ? void commands.push(args[0]) : send(channel, ...args))
+      let answer = (_: { response: number; checkboxChecked: boolean }) => {}
+      dialog.showMessageBox = (() => new Promise((resolve) => (answer = resolve))) as typeof dialog.showMessageBox
+      const press = (id: string) => Menu.getApplicationMenu()!.getMenuItemById(id)!.click()
+      press('update-action')
+      press('find')
+      const during = commands.length
+      answer({ response: 0, checkboxChecked: false })
+      await new Promise((resolve) => setTimeout(resolve, 50))
+      press('find')
+      return { during, after: commands }
+    })
+    expect(sent).toEqual({ during: 0, after: ['find'] })
+  } finally {
+    await app.close()
+    home.remove()
+  }
+})

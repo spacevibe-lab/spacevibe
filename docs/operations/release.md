@@ -8,6 +8,8 @@ These are still open and are the owner's:
 
 - The first release waits until SpaceVibe reads five agents (EP3 in the [equipment pages spec](../specs/2026-12-22-equipment-pages.md)).
 - The site is live and offers no download yet; changing it needs the owner's word [deploy gates](../specs/2026-12-28-landing-from-scratch.md#deploy-gates).
+- The site says "The app makes no network requests" ([`page.tsx`](../../site/app/page.tsx)). That stops being true with the first release, so change it in the same go.
+- What an installed copy of the earlier SpaceVibe app does with the release, tried on a Mac ([below](#old-copies-of-another-app)): by its code, nothing.
 - One update on a Mac, from one signed version to the next ([below](#test-an-update)).
 
 ## Set up once

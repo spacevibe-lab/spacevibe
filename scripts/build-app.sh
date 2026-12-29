@@ -37,12 +37,15 @@ NOTARY=()
 if [[ "${MODE}" == release ]]; then
   if [[ -n "${APPLE_KEYCHAIN_PROFILE:-}" ]]; then
     NOTARY=(--keychain-profile "${APPLE_KEYCHAIN_PROFILE}")
+    unset APPLE_API_KEY APPLE_API_KEY_ID APPLE_API_ISSUER
   elif [[ -n "${APPLE_API_KEY:-}" && -n "${APPLE_API_KEY_ID:-}" && -n "${APPLE_API_ISSUER:-}" ]]; then
     [[ -f "${APPLE_API_KEY}" ]] || { echo "APPLE_API_KEY is not the path of a file" >&2; exit 1; }
     NOTARY=(--key "${APPLE_API_KEY}" --key-id "${APPLE_API_KEY_ID}" --issuer "${APPLE_API_ISSUER}")
   else
     echo "A release build needs notarization credentials: see the top of scripts/build-app.sh" >&2; exit 1
   fi
+  # electron-builder picks for the app by itself and looks at these first; the disk image must use the same credentials.
+  unset APPLE_ID APPLE_APP_SPECIFIC_PASSWORD APPLE_TEAM_ID
   if [[ -n "$(git status --porcelain)" ]]; then
     echo "A release build comes from one commit: commit or remove the changes first" >&2; exit 1
   fi

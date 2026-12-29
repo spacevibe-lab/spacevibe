@@ -57,13 +57,22 @@ function createFeed(url: string): UpdateFeed {
   }
 }
 
+let asking = false
+/** Whether one of the questions below is open. The page cannot see it, so the menu must not act on the page behind it. */
+export const isAsking = () => asking
+
 async function ask(options: MessageBoxOptions): Promise<number> {
   // On a window it is a sheet; without one macOS stops the whole main process until the answer. So a window that is out of
   // sight comes back for its question.
   const win = BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows()[0]
   if (win?.isMinimized()) win.restore()
   else if (win && !win.isVisible()) win.show()
-  return (await (win ? dialog.showMessageBox(win, options) : dialog.showMessageBox(options))).response
+  asking = true
+  try {
+    return (await (win ? dialog.showMessageBox(win, options) : dialog.showMessageBox(options))).response
+  } finally {
+    asking = false
+  }
 }
 
 // Fixed sentences: the updater's own errors hold URLs and paths.
