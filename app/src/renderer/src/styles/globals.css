@@ -64,9 +64,9 @@
   --logo-missing-hover: #222222; /* the same on a hovered or selected row, which is as light as the one above */
   --agent-claude: #d97757; /* each agent's own colour, for its mark only, never a state (Resources/Brand) */
   --agent-codex: #ffffff;
-  --brand-from: #f3e2bf; /* SpaceVibe's own mark: its helmet from top to bottom, then the visor; for the mark only, never a state */
-  --brand-to: #c39a5b;
-  --brand-visor: #14110d;
+  --brand-from: #f3e2bf; /* SpaceVibe's own mark: its ring from the bright side to the thin one, then the point of light; for the mark only, never a state */
+  --brand-to: #b98d4c;
+  --brand-point: #fff6e2;
   --primary-hover: #2f60d9;
   --primary-press: #2954c0;
   --primary-text: #b4cbff; /* cobalt text on black */
@@ -122,8 +122,7 @@
   --color-logo-missing-hover: var(--logo-missing-hover);
   --color-agent-claude: var(--agent-claude);
   --color-agent-codex: var(--agent-codex);
-  --color-brand-from: var(--brand-from);
-  --color-brand-visor: var(--brand-visor);
+  --color-brand-point: var(--brand-point);
   --color-primary-hover: var(--primary-hover);
   --color-primary-press: var(--primary-press);
   --color-primary-text: var(--primary-text);

@@ -9,11 +9,10 @@
   --soft: light-dark(#5f5f66, #a4a4ab);
   --blue: #0a6ae6;
   --link: light-dark(#0a5fd0, #59a8ff);
-  /* the astronaut of the logo, for the logo only (LR2-9) */
-  --mark-from: light-dark(#cfa25c, #f3e2bf);
-  --mark-to: light-dark(#a0742f, #c39a5b);
-  --mark-visor: #14110d;
-  --mark-eyes: #f3e2bf;
+  /* the eclipse of the logo, for the logo only (LR2-9) */
+  --mark-from: light-dark(#c0924a, #f3e2bf);
+  --mark-to: light-dark(#8d6325, #b98d4c);
+  --mark-point: light-dark(#8d6325, #fff6e2);
 }
 :root:has(#theme-light:checked) { color-scheme: light; }
 :root:has(#theme-dark:checked) { color-scheme: dark; }
