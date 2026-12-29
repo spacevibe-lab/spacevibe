@@ -232,7 +232,7 @@ func TestCodexThreadsLsofFailureMarksLocksUnknown(t *testing.T) {
 			time.Sleep(5 * time.Millisecond)
 		}
 	}()
-	check(tctx, "timeout", script(t, "touch '"+started+"'; sleep 30"))
+	check(tctx, "timeout", script(t, "touch '"+started+"'; exec sleep 30"))
 }
 
 func TestCodexThreadsLsofSuccess(t *testing.T) {
