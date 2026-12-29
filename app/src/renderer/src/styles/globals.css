@@ -1,4 +1,4 @@
-/* Winch's one theme: shadcn/ui's variables carrying the values of the approved page mocks (EP1 in
+/* SpaceVibe's one theme: shadcn/ui's variables carrying the values of the approved page mocks (EP1 in
    docs/specs/2026-12-22-equipment-pages.md). Dark only (PT4), so the values sit on :root and <html> carries `dark` for
    the components' dark: variants. Screens use these tokens through Tailwind classes, never a raw value. */
 @import "tailwindcss";
@@ -7,7 +7,7 @@
 
 @custom-variant dark (&:is(.dark *));
 /* A window too short for the sidebar's pages at their full height: they draw closer, so that none is hidden (min 600). */
-@custom-variant short (@media (max-height: 740px));
+@custom-variant short (@media (max-height: 780px));
 
 @font-face {
   font-family: "Inter";
@@ -17,18 +17,19 @@
 }
 
 :root {
+  color-scheme: dark; /* scrollbars and form controls the browser draws */
   --radius: 8px;
-  --background: #000000; /* window and sidebar */
+  --background: #0f0f0f; /* the page: near black, so that a card and a hovered row can sit above it (LB3) */
   --foreground: #f5f5f5; /* titles, labels, data */
-  --card: #111111; /* lists, outline buttons, popovers */
+  --card: #181818; /* lists, outline buttons, popovers */
   --card-foreground: #f5f5f5;
-  --popover: #111111;
+  --popover: #181818;
   --popover-foreground: #f5f5f5;
   --primary: #346bf1; /* cobalt: actions, focus and selection only */
   --primary-foreground: #ffffff;
-  --secondary: #111111;
+  --secondary: #181818;
   --secondary-foreground: #f5f5f5;
-  --muted: #1a1b1b; /* selected row, kbd, grey badge */
+  --muted: #232323; /* selected row, kbd, grey badge */
   --muted-foreground: #a1a1a1; /* descriptions, metadata, inactive items */
   --accent: rgb(255 255 255 / 4%); /* shadcn's hover fill, not the accent colour */
   --accent-foreground: #f5f5f5;
@@ -37,30 +38,44 @@
   --input: rgb(255 255 255 / 11%); /* edges of fields and outline buttons */
   --ring: #346bf1;
 
-  --sidebar: #000000;
+  --sidebar: #171717; /* one step above the page (LB1) */
   --sidebar-foreground: #a1a1a1;
   --sidebar-primary: #346bf1;
   --sidebar-primary-foreground: #ffffff;
-  --sidebar-accent: #1a1b1b; /* selected page */
+  --sidebar-accent: #282828; /* selected page */
   --sidebar-accent-foreground: #f5f5f5;
   --sidebar-border: rgb(255 255 255 / 8%);
   --sidebar-ring: #346bf1;
 
   /* Tokens shadcn has no slot for. */
-  --raised: #1a1b1b; /* outline button hovered */
-  --press: #1e1e1e; /* outline button pressed */
+  --raised: #202020; /* outline button or card hovered */
+  --press: #262626; /* outline button pressed */
   --hover-line: rgb(255 255 255 / 20%); /* outline button border on hover or press */
+  --float: rgb(38 38 38 / 92%); /* a menu over the page: lighter than any card, with a blur and no edge (LB2) */
+  --hint: #f5f5f5; /* a pointer hint is light, so it never reads as part of the row under it (LB2) */
+  --hint-foreground: #111111;
+  --hint-muted: #5c5c5c;
   --scrim: rgb(0 0 0 / 60%); /* over the page, under a dialog or an overlaid panel */
-  --tile: rgb(255 255 255 / 10%); /* an agent that has the item */
+  --tile: rgb(255 255 255 / 10%); /* a small filled square behind an icon or a figure */
   --tile-hover: rgb(255 255 255 / 16%);
-  --tile-line: rgb(255 255 255 / 38%); /* the dashed edge of an agent without it */
+  --tile-line: rgb(255 255 255 / 38%); /* the edge of a selected row, and of a server that is off */
+  --logo: #2c2c2c; /* behind the logo of an agent that has the item; opaque, because the logos of a row overlap (LB9) */
+  --logo-missing: #181818; /* behind one that lacks it */
+  --logo-missing-hover: #222222; /* the same on a hovered or selected row, which is as light as the one above */
   --agent-claude: #d97757; /* each agent's own colour, for its mark only, never a state (Resources/Brand) */
   --agent-codex: #ffffff;
+  --kind-hook: #c4a1ff; /* what a row is about where a list mixes kinds, for its tile only, never a state (LB11) */
+  --kind-rule: #5ad1e6;
+  --kind-skill: #f59ad0;
+  --kind-subagent: #9db2ff;
+  --brand-from: #f3e2bf; /* SpaceVibe's own mark: its ring from the bright side to the thin one, then the point of light; for the mark only, never a state */
+  --brand-to: #b98d4c;
+  --brand-point: #fff6e2;
   --primary-hover: #2f60d9;
   --primary-press: #2954c0;
   --primary-text: #b4cbff; /* cobalt text on black */
-  --meter: #a1a1a1; /* usage meters are neutral grey, never a state colour (D43) */
-  --meter-track: #1c1c1c;
+  --meter: #c4c4c4; /* usage meters are neutral grey, never a state colour (D43) */
+  --meter-track: #2a2a2a;
   --ok: #00bc7d; /* state dots; the -text pair is for words */
   --ok-text: #00d492;
   --warn: #fe9a00;
@@ -99,12 +114,23 @@
   --color-raised: var(--raised);
   --color-press: var(--press);
   --color-hover-line: var(--hover-line);
+  --color-float: var(--float);
+  --color-hint: var(--hint);
+  --color-hint-foreground: var(--hint-foreground);
   --color-scrim: var(--scrim);
   --color-tile: var(--tile);
   --color-tile-hover: var(--tile-hover);
   --color-tile-line: var(--tile-line);
+  --color-logo: var(--logo);
+  --color-logo-missing: var(--logo-missing);
+  --color-logo-missing-hover: var(--logo-missing-hover);
   --color-agent-claude: var(--agent-claude);
   --color-agent-codex: var(--agent-codex);
+  --color-kind-hook: var(--kind-hook);
+  --color-kind-rule: var(--kind-rule);
+  --color-kind-skill: var(--kind-skill);
+  --color-kind-subagent: var(--kind-subagent);
+  --color-brand-point: var(--brand-point);
   --color-primary-hover: var(--primary-hover);
   --color-primary-press: var(--primary-press);
   --color-primary-text: var(--primary-text);

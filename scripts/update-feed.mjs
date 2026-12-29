@@ -18,7 +18,7 @@ if (!/^\d+\.\d+\.\d+$/.test(version)) {
 const bytes = readFileSync(zip)
 const updateTo = {
   version,
-  name: `Winch ${version}`,
+  name: `SpaceVibe ${version}`,
   url: `${folder}/${basename(zip)}`,
   sha256: createHash('sha256').update(bytes).digest('hex'),
   size: bytes.length,

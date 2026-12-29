@@ -1,0 +1,20 @@
+{"dir":"send","json":{"id":0,"jsonrpc":"2.0","method":"initialize","params":{"client":{"name":"contract","version":"0"},"protocolVersion":1}}}
+{"dir":"recv","json":{"id":0,"jsonrpc":"2.0","result":{"core":{"name":"winch","version":"dev"},"identity":{"dataDir":".spacevibe","envPrefix":"SPACEVIBE_"},"methods":["activity.command","activity.read","activity.stop","activity.subscribe","activity.unsubscribe","clean.move","clean.putBack","clean.scan","clis.registry","clis.setOn","findings.keep","findings.kept","findings.unkeep","initialize","inventory.read","journal.history","journal.undo","limits.read","loadout.copyMany","loadout.copyTo","loadout.copyToOther","loadout.removeDeadHooks","loadout.removeFrom","loadout.removeItem","loadout.removeMany","loadout.rows","mcp.copy","mcp.copyMany","mcp.remove","mcp.removeMany","mcp.rows","mcp.setEnabled","rules.add","rules.changeMany","rules.changeVerdict","rules.changeVerdicts","rules.check","rules.preview","rules.remove","rules.removeMany","rules.setCapability","rules.snapshot","tokens.query","tokens.scan","usage.scan"],"protocolVersion":1}}}
+{"dir":"send","json":{"id":1,"jsonrpc":"2.0","method":"rules.add","params":{"dir":null,"rule":"Bash(sv-one)","scope":"global","verdict":"allow"}}}
+{"dir":"recv","json":{"id":1,"jsonrpc":"2.0","result":{"entry":{"at":"$TIME","count":1,"id":"$SETUP_ID_1","label":"Added allow rule Bash(sv-one) (global)","undone":false}}}}
+{"dir":"send","json":{"id":2,"jsonrpc":"2.0","method":"rules.add","params":{"dir":null,"rule":"Bash(sv-two:*)","scope":"global","verdict":"allow"}}}
+{"dir":"recv","json":{"id":2,"jsonrpc":"2.0","result":{"entry":{"at":"$TIME","count":1,"id":"$SETUP_ID_2","label":"Added allow rule Bash(sv-two:*) (global)","undone":false}}}}
+{"dir":"send","json":{"id":3,"jsonrpc":"2.0","method":"rules.changeMany","params":{"files":[],"to":"ask"}}}
+{"dir":"recv","json":{"error":{"code":-32000,"data":{"message":"Pick at least one rule to change.","status":400},"message":"Pick at least one rule to change."},"id":3,"jsonrpc":"2.0"}}
+{"dir":"send","json":{"id":4,"jsonrpc":"2.0","method":"rules.changeMany","params":{"files":[{"dir":null,"rules":[{"from":"allow","rule":"Bash(sv-one)"},{"from":"allow","rule":"Bash(sv-two:*)"}],"scope":"global"}],"to":"allow"}}}
+{"dir":"recv","json":{"error":{"code":-32000,"data":{"message":"The rule already has that verdict.","status":400},"message":"The rule already has that verdict."},"id":4,"jsonrpc":"2.0"}}
+{"dir":"send","json":{"id":5,"jsonrpc":"2.0","method":"rules.changeMany","params":{"files":[{"dir":null,"rules":[{"from":"allow","rule":"Bash(sv-one)"},{"from":"deny","rule":"Bash(sv-two:*)"}],"scope":"global"}],"to":"ask"}}}
+{"dir":"recv","json":{"error":{"code":-32000,"data":{"message":"In the global file: Bash(sv-two:*): This rule has already changed. Refresh the list.","status":409},"message":"In the global file: Bash(sv-two:*): This rule has already changed. Refresh the list."},"id":5,"jsonrpc":"2.0"}}
+{"dir":"send","json":{"id":6,"jsonrpc":"2.0","method":"rules.changeMany","params":{"files":[{"dir":null,"rules":[{"from":"allow","rule":"Bash(sv-one)"},{"from":"allow","rule":"Bash(sv-two:*)"}],"scope":"global"}],"to":"ask"}}}
+{"dir":"recv","json":{"id":6,"jsonrpc":"2.0","result":{"entry":{"at":"$TIME","count":1,"id":"$ENTRY_ID_1","label":"Changed 2 rules to ask (global)","undone":false}}}}
+{"dir":"send","json":{"id":7,"jsonrpc":"2.0","method":"journal.undo","params":{"id":"$ENTRY_ID_1"}}}
+{"dir":"recv","json":{"id":7,"jsonrpc":"2.0","result":{"label":"Changed 2 rules to ask (global)"}}}
+{"dir":"send","json":{"id":8,"jsonrpc":"2.0","method":"rules.changeMany","params":{"files":[{"dir":null,"rules":[{"from":"allow","rule":"Bash(sv-one)"},{"from":"allow","rule":"Bash(sv-two:*)"}],"scope":"global"}],"to":null}}}
+{"dir":"recv","json":{"id":8,"jsonrpc":"2.0","result":{"entry":{"at":"$TIME","count":1,"id":"$ENTRY_ID_2","label":"Removed 2 rules (global)","undone":false}}}}
+{"dir":"send","json":{"id":9,"jsonrpc":"2.0","method":"journal.undo","params":{"id":"$ENTRY_ID_2"}}}
+{"dir":"recv","json":{"id":9,"jsonrpc":"2.0","result":{"label":"Removed 2 rules (global)"}}}

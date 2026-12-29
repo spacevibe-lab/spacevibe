@@ -9,6 +9,7 @@ import (
 
 	"winch.spacevibe.dev/core/internal/activity"
 	"winch.spacevibe.dev/core/internal/clean"
+	"winch.spacevibe.dev/core/internal/cliswitch"
 	"winch.spacevibe.dev/core/internal/config"
 	"winch.spacevibe.dev/core/internal/findings"
 	"winch.spacevibe.dev/core/internal/inventory"
@@ -17,6 +18,7 @@ import (
 	"winch.spacevibe.dev/core/internal/roots"
 	"winch.spacevibe.dev/core/internal/rpc"
 	"winch.spacevibe.dev/core/internal/rules"
+	"winch.spacevibe.dev/core/internal/tokens"
 	"winch.spacevibe.dev/core/internal/usage"
 )
 
@@ -27,10 +29,12 @@ type Services struct {
 	roots     roots.Roots
 	inventory *inventory.Service
 	usage     *usage.Scanner
+	tokens    *tokens.Service
 	activity  *activity.Service
 	mutate    *mutate.Service
 	rules     *rules.Service
 	findings  *findings.Service
+	cliSwitch *cliswitch.Service
 	clean     *clean.Service
 	// now is the clock; tests may replace it before Register.
 	now func() time.Time
@@ -55,8 +59,8 @@ func New(cfg config.Config, r roots.Roots, adapter proc.Adapter, log io.Writer) 
 	rs.Discover = inv.RefreshProjects
 	act := activity.NewService(r, adapter, activity.DefaultOptions(), nil)
 	s := &Services{
-		cfg: cfg, roots: r, inventory: inv, usage: scanner, activity: act,
-		mutate: mutate.NewService(r), rules: rs, findings: findings.NewService(r),
+		cfg: cfg, roots: r, inventory: inv, usage: scanner, tokens: tokens.NewService(r), activity: act,
+		mutate: mutate.NewService(r), rules: rs, findings: findings.NewService(r), cliSwitch: cliswitch.NewService(r),
 		clean: clean.NewService(r, scanner, act.Read, processLister(adapter), adapter.Measurable()), now: time.Now, log: log,
 	}
 	s.handlers = s.buildHandlers()

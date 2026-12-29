@@ -60,6 +60,7 @@ func goCache() string {
 		{`"rec":{"agent":{},"hook":{},"skill":{}}`, `"rec":{"agent":{},"hook":{},"hookDays":{},"skill":{}}`},
 		{`"rec":{"hook":{},"skill":{"cx-skill"`, `"rec":{"hook":{},"hookDays":{},"skill":{"cx-skill"`},
 		{`"agent":{"rev":["2026-10-03"]}}`, `"agent":{"rev":["2026-10-03"]},"hookDays":{"43c00ce9a764":{"2026-10-02":{"runs":1,"errors":1}},"6ee638a9ec1f":{"2026-10-01":{"runs":1,"errors":0}}}}`},
+		{`"agent":{"explorer":["2026-10-04"]}}`, `"agent":{"explorer":["2026-10-04"]},"skillAt":{"cx-skill":["2026-10-04"]}}`},
 	} {
 		if !strings.Contains(text, add.old) {
 			panic("swiftCache lacks " + add.old)
@@ -71,7 +72,7 @@ func goCache() string {
 
 // Extra (G2.1): the cache was shared by both engines while they coexisted (UsageScanCache.swift:3-16). A cache
 // written by Go for the same logs holds the same data as one the Swift engine wrote, in the same layout, plus the
-// version 3 hookDays; Go reads the Swift one back, and parses its version 2 entries again (RB-E5).
+// version 3 hookDays and the version 6 skillAt; Go reads the Swift one back, and parses its version 2 entries again (RB-E5).
 func TestCacheFormatMatchesSwift(t *testing.T) {
 	h := newTempHome(t)
 	writeSwiftLogs(h)

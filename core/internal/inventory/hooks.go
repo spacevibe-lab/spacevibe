@@ -36,7 +36,7 @@ func parseHooks(config ojson.Value, cli CLI, owner *string, sourceFile string, p
 		if !ok {
 			continue
 		}
-		for _, group := range groups {
+		for groupAt, group := range groups {
 			var matcher *string
 			if m, ok := group.Member("matcher"); ok {
 				if s, ok := m.StringValue(); ok {
@@ -45,7 +45,7 @@ func parseHooks(config ojson.Value, cli CLI, owner *string, sourceFile string, p
 			}
 			hookList, _ := group.Member("hooks")
 			list, _ := hookList.ArrayValue()
-			for _, hook := range list {
+			for handlerAt, hook := range list {
 				cv, ok := hook.Member("command")
 				if !ok {
 					if isOtherHookType(hook) {
@@ -58,8 +58,8 @@ func parseHooks(config ojson.Value, cli CLI, owner *string, sourceFile string, p
 					continue
 				}
 				paths, others := ScriptPaths(command)
-				// Dead only when every script is known to be gone: a script under a folder Winch cannot stat
-				// may well work, and so may a command that also runs something Winch cannot place.
+				// Dead only when every script is known to be gone: a script under a folder SpaceVibe cannot stat
+				// may well work, and so may a command that also runs something SpaceVibe cannot place.
 				allMissing, anyUnknown := true, false
 				for _, p := range paths {
 					switch fsx.PathPresence(p) {
@@ -94,8 +94,11 @@ func parseHooks(config ojson.Value, cli CLI, owner *string, sourceFile string, p
 					ID: string(cli) + ":hook:" + hashes.Sha(seed), CLI: cli, Event: member.Key, Matcher: matcher, Command: command,
 					Timeout: timeoutOf(hook), Async: async, Owner: ownerName, Removable: isUserLevel(owner, project),
 					Dead: dead, Paths: paths, Hash: hashes.HookHash(member.Key, command), File: sourceFile,
-					Scope: scopeOf(project), Project: project,
+					Scope: scopeOf(project), Project: project, place: &hookPlace{group: groupAt, handler: handlerAt, handlers: len(list)},
 				})
+				if cli == Codex {
+					out[len(out)-1].place.hash = codexHookHash(out[len(out)-1], hook)
+				}
 			}
 		}
 	}
@@ -135,14 +138,14 @@ func timeoutOf(hook ojson.Value) *float64 {
 
 type plugin struct{ name, path string }
 
-// plugins are the enabled Claude plugins whose install folder still exists. Read-only: Winch never changes a
+// plugins are the enabled Claude plugins whose install folder still exists. Read-only: SpaceVibe never changes a
 // plugin. known is false when the set cannot be told: installed_plugins.json is there but unusable, or it lists
 // plugins while the settings file that enables them (read with settingsStatus) is unusable.
 func plugins(r roots.Roots, settings ojson.Value, settingsStatus jsonStatus, problems *[]string) (out []plugin, known bool) {
 	file := textjs.JoinPath(r.Claude.Root, "plugins", "installed_plugins.json")
 	installed, status := readJSON(file)
-	if status != jsonValue {
-		if reason := unusableReason(status); reason != "" {
+	if status.kind != jsonValue {
+		if reason := status.reason; reason != "" {
 			*problems = append(*problems, file+" "+reason+", so plugin skills, agents and hooks are not shown.")
 			return nil, false
 		}
@@ -156,10 +159,10 @@ func plugins(r roots.Roots, settings ojson.Value, settingsStatus jsonStatus, pro
 	if !ok {
 		return nil, true
 	}
-	known = len(entries) == 0 || unusableReason(settingsStatus) == ""
+	known = len(entries) == 0 || settingsStatus.reason == ""
 	var enabled ojson.Value
 	haveEnabled := false
-	if settingsStatus == jsonValue {
+	if settingsStatus.kind == jsonValue {
 		enabled, haveEnabled = settings.Member("enabledPlugins")
 	}
 	seen := map[string]struct{}{}

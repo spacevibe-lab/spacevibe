@@ -125,6 +125,11 @@ type Stats struct {
 	Logs int `json:"logs"`
 	// Truncated logs were read from their tail only, so older records are missing and their cost is not estimated.
 	Truncated int `json:"truncated"`
+	// Pending logs of the last HistoryDays were not read yet; the next reads go on with them, so the failure and file lists
+	// still grow. Left out when 0.
+	Pending int `json:"pending,omitempty"`
+	// Skipped logs of the last HistoryDays are past MaxHistoryFiles and never read. Left out when 0.
+	Skipped int `json:"skipped,omitempty"`
 }
 
 // FailureKind tells a failed command from a failing hook.
@@ -149,7 +154,9 @@ type Failure struct {
 	// Key is, for a command, the sha of the normalized command; for a hook, the inventory hash sha(event|command).
 	Key string `json:"key"`
 	// Title is the command, one form for every failure (a long one is cut at 120 characters).
-	Title    string   `json:"title"`
+	Title string `json:"title"`
+	// Hides is what the title of a hook says in signs, as InventoryHook.hides does. Left out when there is nothing.
+	Hides    []string `json:"hides,omitempty"`
 	Count    int      `json:"count"`
 	Exit     *int     `json:"exit"`
 	Reason   string   `json:"reason"`
@@ -185,8 +192,11 @@ type Report struct {
 
 // Options are the limits of one read. Use DefaultOptions and change fields.
 type Options struct {
-	HistoryDays      int
+	HistoryDays int
+	// MaxHistoryFiles bounds the memory the history takes; HistoryBatch is how many logs that were never read one read
+	// takes in.
 	MaxHistoryFiles  int
+	HistoryBatch     int
 	HistoryTailBytes int64
 	LiveTailBytes    int64
 	FailureLimit     int
@@ -201,7 +211,8 @@ type Options struct {
 func DefaultOptions() Options {
 	return Options{
 		HistoryDays:      14,
-		MaxHistoryFiles:  200,
+		MaxHistoryFiles:  5000,
+		HistoryBatch:     200,
 		HistoryTailBytes: 4 * 1024 * 1024,
 		LiveTailBytes:    64 * 1024 * 1024,
 		FailureLimit:     200,

@@ -2,6 +2,7 @@ package activity
 
 import (
 	"encoding/json"
+	"slices"
 	"strings"
 	"testing"
 
@@ -58,7 +59,7 @@ func TestCredentialsAreMaskedOnTheWire(t *testing.T) {
 
 // A command longer than the title is masked before it is cut, so a cut cannot leave half of a credential.
 func TestFailureTitleMasksBeforeItCuts(t *testing.T) {
-	title := failureTitle(strings.Repeat("x", 100) + " --token ghp_abcdefghij0123456789abcdefghij")
+	title := failureTitle(strings.Repeat("x", 100)+" --token ghp_abcdefghij0123456789abcdefghij", nil)
 	if strings.Contains(title, "ghp_") || !strings.Contains(title, "•••") {
 		t.Errorf("title = %q", title)
 	}
@@ -114,6 +115,57 @@ func TestFailureReasonMasksBeforeItCuts(t *testing.T) {
 		}
 		if strings.Contains(failure.Reason, "sk-") || !strings.Contains(failure.Reason, "•••") {
 			t.Errorf("%s reason = %q", kind, failure.Reason)
+		}
+	}
+}
+
+// A text too long to be kept as the log has it is masked in the fold, whole, before anything is cut from it.
+func TestLongTextsAreMaskedBeforeTheyAreKept(t *testing.T) {
+	const token = "ghp_abcdefghij0123456789abcdefghij"
+	for _, at := range []int{10, maxHeldBytes - 10} {
+		text := strings.Repeat("x", at) + " --token " + token + strings.Repeat(" y", maxHeldBytes)
+		kept := held(text)
+		if strings.Contains(kept, "ghp_") || len(kept) > maxHeldBytes+len("•••") {
+			t.Errorf("credential at %d: kept %d bytes, credential shown: %v", at, len(kept), strings.Contains(kept, "ghp_"))
+		}
+	}
+}
+
+func TestMaskMemo(t *testing.T) {
+	var m maskMemo
+	for range 3 {
+		if got := m.command("run --token abc"); got != "run --token •••" {
+			t.Fatalf("masked = %q", got)
+		}
+		m.turn()
+	}
+	m.turn()
+	if len(m.now)+len(m.last) != 0 {
+		t.Errorf("a text no report shows is still kept: %v %v", m.now, m.last)
+	}
+}
+
+// A failing hook reads as on the Hooks page: what was masked with a password and what does not show are both told.
+func TestHookFailureShowsWhatRuns(t *testing.T) {
+	sb := newSandbox(t)
+	m := activityMinutes
+	c := claudeRecords{cwd: "/work/app", session: activitySid(92)}
+	const code, chars = `TOKEN="a $(evil)" ./lint.sh`, ": \u2067lint-ok.sh #\u2069; evil"
+	sb.claudeLog("/work/app", activitySid(92), []obj{
+		c.user("go", m(30)),
+		c.hookFail(1, "Stop", code, m(12)),
+		c.hookFail(2, "Stop", chars, m(10)),
+		c.hookFail(3, "Stop", "./plain.sh", m(8)),
+	}, 2000)
+	report := sb.read(newFakeProc(nil, nil, nil))
+	for command, want := range map[string]Failure{
+		code:         {Title: "TOKEN=•••⟨…⟩ ./lint.sh", Hides: []string{"code"}},
+		chars:        {Title: ": ⟨U+2067⟩lint-ok.sh #⟨U+2069⟩; evil", Hides: []string{"chars"}},
+		"./plain.sh": {Title: "./plain.sh"},
+	} {
+		got, ok := findFailure(report, func(f Failure) bool { return f.Key == hashes.HookHash("Stop", command) })
+		if !ok || got.Title != want.Title || !slices.Equal(got.Hides, want.Hides) {
+			t.Errorf("%q: title %q, hides %v, want %q, %v", command, got.Title, got.Hides, want.Title, want.Hides)
 		}
 	}
 }

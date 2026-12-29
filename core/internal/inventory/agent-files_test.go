@@ -1,7 +1,10 @@
 package inventory
 
 import (
+	"os"
+	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -30,6 +33,8 @@ func TestOnlyFilesTheCLILoadsAreAgents(t *testing.T) {
 		{"claude, a dash first", ".claude/agents/a.md", "---\nname: -rev\ndescription: d\n---\nx", "", "its name"},
 		{"claude, 256 characters", ".claude/agents/a.md", "---\nname: " + strings.Repeat("é", 256) + "\ndescription: d\n---\nx", strings.Repeat("é", 256), ""},
 		{"claude, 257 characters", ".claude/agents/a.md", "---\nname: " + strings.Repeat("é", 257) + "\ndescription: d\n---\nx", "", "its name"},
+		{"claude, a quote that never closes", ".claude/agents/a.md", "---\nname: rev\ndescription: \"d\ntools: Read\n---\nx", "", "its header is not valid YAML"},
+		{"claude, a colon Claude Code repairs", ".claude/agents/a.md", "---\nname: rev\ndescription: Use it: always\n---\nx", "rev", ""},
 		{"codex, complete", ".codex/agents/a.toml", goodTOML, "rev", ""},
 		{"codex, a markdown file", ".codex/agents/rev.md", "---\nname: rev\ndescription: d\n---\nx", "", ""},
 		{"codex, no name", ".codex/agents/a.toml", "description = \"d\"\ndeveloper_instructions = \"x\"\n", "", "it has no name"},
@@ -95,6 +100,51 @@ func TestIgnoredFileIsNotAHolder(t *testing.T) {
 	}
 }
 
+// The answers are those of `claude plugin validate`, Claude Code 2.1.358.
+func TestYAMLRefuses(t *testing.T) {
+	for _, c := range []struct {
+		header string
+		want   bool
+	}{
+		{"name: a\ndescription: \"unclosed", true},
+		{"name: a\ndescription: 'it's bad'", true},
+		{"name: a\ndescription: \"a\" and b", true},
+		{"name: a\ndescription: d\n  tools: Read", true},
+		{"name: a\ndescription: d\njust some text", true},
+		{"name: a\ndescription: d:", true},
+		{"name: a\r\ndescription: d\r\njust some text\r", true},
+
+		{"name: a\ndescription: fine", false},
+		{"name: a\ndescription: Use this: always", false},
+		{"name: a\ndescription: [unclosed", false},
+		{"name: a\ndescription: *foo", false},
+		{"name: a\ndescription: Use this when: ", false},
+		{"name: a\ndescription: Use this when:\u00a0", false},
+		{"name: a\ndescription: \"unclosed [b]", false},
+		{"name: a\ndescription: \"on two\n  lines\"", false},
+		{"name: a\ndescription: 'it''s ok' # c", false},
+		{"name: a\ndescription: \"a \\\" b\"", false},
+		{"name: a\ndescription: d\n  more text", false},
+		{"name: a\ndescription: |\n  tools: Read\n  word", false},
+		{"name: a\ndescription: d\ntools:\n  - Read\n- Grep", false},
+		{"name: a\ndescription: d\ntools:\n- Read", false},
+		{"name: a\ndescription: d\nexperimental:\n  cacheTtl: 1h", false},
+		{"# c\nname: a\n\ndescription: http://a.b/c", false},
+	} {
+		if got := yamlRefuses(strings.Split(c.header, "\n")); got != c.want {
+			t.Errorf("yamlRefuses(%q) = %v, want %v", c.header, got, c.want)
+		}
+	}
+}
+
+// A plugin's subagent loads with a header YAML refuses, under its file name and without what the header says.
+func TestPluginAgentWithRefusedHeader(t *testing.T) {
+	name, description, ignored, ok := claudeAgent("---\nname: rev\ndescription: \"d\n---\nx", "file", true)
+	if name != "file" || description != "" || ignored != "" || !ok {
+		t.Errorf("claudeAgent = %q, %q, %q, %v", name, description, ignored, ok)
+	}
+}
+
 // Claude Code loads a plugin's subagent under its file name when the header has no name.
 func TestPluginAgentWithoutName(t *testing.T) {
 	h := newTempHome(t)
@@ -103,5 +153,59 @@ func TestPluginAgentWithoutName(t *testing.T) {
 	h.write(".claude/settings.json", `{"enabledPlugins": {"acme@market": true}}`)
 	if it := item(Read(h.roots()), "mapper"); it == nil || it.Owner != "acme" {
 		t.Errorf("mapper = %+v", it)
+	}
+}
+
+// Claude Code reads the subfolders of an agents folder, at any depth; Codex's are not read.
+func TestAgentsInSubfolders(t *testing.T) {
+	md := func(name string) string { return "---\nname: " + name + "\ndescription: d\n---\nx" }
+	h := newTempHome(t)
+	h.write(".claude/agents/top.md", md("top"))
+	h.write(".claude/agents/review/security.md", md("security"))
+	h.write(".claude/agents/review/deep/er.md", md("er"))
+	h.write(".claude/agents/review/notes.md", "# Notes")
+	h.write(".claude/agents/_team/lead.md", md("lead"))
+	h.write(".claude/agents/.git/hidden.md", md("hidden"))
+	h.write("shared/linked.md", md("linked"))
+	h.write(".codex/agents/top.toml", goodTOML)
+	h.write(".codex/agents/sub/rev.toml", goodTOML)
+	h.write("p/agents/ops/mapper.md", "Maps the code.")
+	h.write(".claude/plugins/installed_plugins.json", `{"plugins": {"acme@market": [{"installPath": "`+h.path("p")+`"}]}}`)
+	h.write(".claude/settings.json", `{"enabledPlugins": {"acme@market": true}}`)
+	// "a" sorts before the folder it points at, "loop" leads back up, "shared" leads outside.
+	for link, target := range map[string]string{"a": "review", "review/loop": "..", "shared": "../../shared"} {
+		if err := os.Symlink(target, h.path(".claude/agents/"+link)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	m := ReadMembers(h.roots())
+	got := []string{}
+	for _, it := range m.Items {
+		got = append(got, string(it.CLI)+" "+it.Entry+" "+it.Name)
+		if it.Folder+"/"+it.Entry != it.Path || filepath.Base(it.Folder) != "agents" {
+			t.Errorf("%s: folder = %s", it.Entry, it.Folder)
+		}
+	}
+	want := []string{"claude top.md top", "claude _team/lead.md lead", "claude review/security.md security", "claude review/deep/er.md er",
+		"claude shared/linked.md linked", "codex top.toml rev", "claude ops/mapper.md mapper"}
+	if !slices.Equal(got, want) {
+		t.Errorf("agents = %q\nwant %q", got, want)
+	}
+	if problems := Read(h.roots()).Problems; len(problems) > 0 {
+		t.Errorf("problems = %q", problems)
+	}
+}
+
+// A link to a large tree must not hang the page, and what was not looked at is not "missing".
+func TestAgentFoldersAreCounted(t *testing.T) {
+	h := newTempHome(t)
+	for i := range maxAgentFolders {
+		if err := os.MkdirAll(h.path(".claude/agents/f"+strconv.Itoa(i)), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	inv := Read(h.roots())
+	if len(inv.Problems) != 1 || !strings.Contains(inv.Problems[0], "more than 1000 folders") || !inv.unreadable[Claude][KindAgent] {
+		t.Errorf("problems = %q, unreadable = %v", inv.Problems, inv.unreadable)
 	}
 }

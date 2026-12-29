@@ -1,4 +1,4 @@
-import { Terminal } from 'lucide-react'
+import { BrandMark } from '@/components/brand-mark'
 import {
   Sidebar,
   SidebarContent,
@@ -7,20 +7,31 @@ import {
   SidebarGroupLabel,
   SidebarHeader,
   SidebarMenu,
+  SidebarMenuBadge,
   SidebarMenuButton,
   SidebarMenuItem,
 } from '@/components/ui/sidebar'
 import type { LoadoutState } from './loadout'
-import { NAV_GROUPS, SETTINGS_PAGE, type PageDef, type PageKey } from './pages'
+import { HOW_PAGE, NAV_GROUPS, SETTINGS_PAGE, type PageDef, type PageKey } from './pages'
+import { focusList } from './use-focus'
 
-function NavItem({ page, active, onSelect }: { page: PageDef; active: boolean; onSelect: (key: PageKey) => void }) {
+function NavItem({ page, active, count = 0, onSelect, onKeys }: { page: PageDef; active: boolean; count?: number; onSelect: (key: PageKey) => void; onKeys: () => void }) {
   const Icon = page.icon
   return (
     <SidebarMenuItem>
-      <SidebarMenuButton isActive={active} aria-current={active ? 'page' : undefined} onClick={() => onSelect(page.key)}>
+      <SidebarMenuButton
+        isActive={active}
+        aria-current={active ? 'page' : undefined}
+        onClick={(e) => {
+          if (active) return void (e.detail > 0 && focusList()) // open already
+          if (e.detail === 0) onKeys()
+          onSelect(page.key)
+        }}
+      >
         <Icon strokeWidth={1.75} />
         <span>{page.label}</span>
       </SidebarMenuButton>
+      {count > 0 && <SidebarMenuBadge className="text-muted-foreground">{count}</SidebarMenuBadge>}
     </SidebarMenuItem>
   )
 }
@@ -36,11 +47,13 @@ function scanText({ scannedAt, scanning, scanError }: Scan, now: Date): string {
   return minutes < 60 ? `Logs scanned ${minutes} min ago` : `Logs scanned ${Math.floor(minutes / 60)} h ago`
 }
 
-// The window's sidebar: traffic-light row, brand row, pages grouped by job, Settings pinned to the bottom.
-export function AppSidebar({ active, onSelect, scan, now }: {
+// The window's sidebar: traffic-light row, brand row, pages grouped by job, How Agents Work and Settings pinned to the bottom.
+export function AppSidebar({ active, onSelect, onKeys, scan, findings, now }: {
   active: PageKey
   onSelect: (key: PageKey) => void
+  onKeys: () => void // Enter or Space opens a page, not the pointer
   scan: Scan
+  findings: number // the open ones of the Inbox
   now: Date
 }) {
   return (
@@ -48,27 +61,28 @@ export function AppSidebar({ active, onSelect, scan, now }: {
       <SidebarHeader className="gap-0 p-0">
         <div className="h-7" data-drag />
         <div className="flex items-center gap-2 px-2 pt-1">
-          <span className="grid size-7 place-items-center rounded-lg border bg-card text-foreground">
-            <Terminal className="size-4" strokeWidth={1.75} aria-hidden />
+          <span className="grid size-7 place-items-center">
+            <BrandMark className="w-6" />
           </span>
-          <span className="font-medium text-foreground">Winch</span>
+          <span className="font-medium text-foreground">SpaceVibe</span>
         </div>
       </SidebarHeader>
-      <SidebarContent className="gap-4 pt-1 short:gap-2 short:pt-0 short:[&_[data-slot=sidebar-group-label]]:pb-0 short:[&_[data-slot=sidebar-menu-button]]:h-7">
+      <SidebarContent className="gap-4 pt-1 short:gap-2 short:pt-0 short:[&_[data-slot=sidebar-group-label]]:pb-0 short:[&_[data-slot=sidebar-menu-button]]:h-6.5">
         {NAV_GROUPS.map((group) => (
           <SidebarGroup key={group.label ?? 'top'}>
             {group.label && <SidebarGroupLabel>{group.label}</SidebarGroupLabel>}
             <SidebarMenu>
               {group.pages.map((p) => (
-                <NavItem key={p.key} page={p} active={active === p.key} onSelect={onSelect} />
+                <NavItem key={p.key} page={p} active={active === p.key} count={p.key === 'inbox' ? findings : 0} onSelect={onSelect} onKeys={onKeys} />
               ))}
             </SidebarMenu>
           </SidebarGroup>
         ))}
       </SidebarContent>
-      <SidebarFooter className="border-t border-sidebar-border p-0 pt-3">
+      <SidebarFooter className="border-t border-sidebar-border p-0 pt-3 short:pt-2 short:[&_[data-slot=sidebar-menu-button]]:h-6.5">
         <SidebarMenu>
-          <NavItem page={SETTINGS_PAGE} active={active === 'settings'} onSelect={onSelect} />
+          <NavItem page={HOW_PAGE} active={active === 'how'} onSelect={onSelect} onKeys={onKeys} />
+          <NavItem page={SETTINGS_PAGE} active={active === 'settings'} onSelect={onSelect} onKeys={onKeys} />
         </SidebarMenu>
         <div className="px-2 text-xs text-muted-foreground">{scanText(scan, now)}</div>
       </SidebarFooter>

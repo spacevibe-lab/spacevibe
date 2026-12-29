@@ -1,7 +1,26 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" role="img" aria-label="Winch">
-  <rect width="256" height="256" rx="57.5" fill="#050608"/>
-  <g transform="translate(128 128) scale(0.9) rotate(45) translate(-128 -128)" fill="#f4f5f7">
-    <path d="M100 35.8A3.8 3.8 0 0 1 103.8 32H116.2A3.8 3.8 0 0 1 120 35.8V220.2A3.8 3.8 0 0 1 116.2 224H103.8A3.8 3.8 0 0 1 100 220.2ZM136 35.8A3.8 3.8 0 0 1 139.8 32H152.2A3.8 3.8 0 0 1 156 35.8V220.2A3.8 3.8 0 0 1 152.2 224H139.8A3.8 3.8 0 0 1 136 220.2Z"/>
-    <path d="M156 53.06A80 80 0 1 1 100 53.06L100 81.83A54 54 0 1 0 156 81.83Z"/>
-  </g>
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024" role="img" aria-label="SpaceVibe">
+<!-- The app icon on the macOS grid: an 824 squircle on a 1024 canvas. scripts/render-icon.mjs renders it. -->
+<defs>
+<linearGradient id="t" x2="0" y2="1">
+<stop stop-color="#1d1a16"/>
+<stop offset="1" stop-color="#060505"/>
+</linearGradient>
+<linearGradient id="a" x1="1" y1="0" x2="0" y2="1">
+<stop stop-color="#f3e2bf"/>
+<stop offset="1" stop-color="#b98d4c"/>
+</linearGradient>
+<linearGradient id="r" x2="0" y2="1">
+<stop stop-color="#fff" stop-opacity=".34"/>
+<stop offset=".5" stop-color="#fff" stop-opacity=".05"/>
+</linearGradient>
+<filter id="d" x="-20%" y="-20%" width="140%" height="150%" color-interpolation-filters="sRGB">
+<feDropShadow dx="0" dy="12" stdDeviation="12" flood-opacity=".32"/>
+</filter>
+</defs>
+<rect x="100" y="100" width="824" height="824" rx="185" fill="url(#t)" filter="url(#d)"/>
+<rect x="102.5" y="102.5" width="819" height="819" rx="182.5" fill="none" stroke="url(#r)" stroke-width="5"/>
+<g transform="translate(523 496) scale(2.85)">
+<path fill="url(#a)" d="M-92 6A88 88 0 1 1 84 6A88 88 0 1 1-92 6ZM-88 12A74 74 0 1 0 60 12A74 74 0 1 0-88 12Z"/>
+<circle cx="58" cy="-58" r="21" fill="#fff6e2"/>
+</g>
 </svg>

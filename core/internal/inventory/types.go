@@ -205,7 +205,7 @@ type Item struct {
 	// Trail is what the item stands on when a link is met on the way to its file, its own place first (link-trail.go).
 	// Set with RealPath; nil when no link is met.
 	Trail []string `json:"trail,omitempty"`
-	// FirstSeen is when the item was added as far as Winch knows: the first time its id was seen
+	// FirstSeen is when the item was added as far as SpaceVibe knows: the first time its id was seen
 	// (first-seen.go), else its file's modification time; ISO 8601 UTC. Set by loadout.rows only; nil when neither
 	// is known (then omitted).
 	FirstSeen *string `json:"firstSeen,omitempty"`
@@ -255,8 +255,16 @@ type Hook struct {
 	Folder string `json:"folder,omitempty"`
 	// FirstSeen is as on Item (the hook's id; the modification time of the file that holds it). loadout.rows only.
 	FirstSeen *string `json:"firstSeen,omitempty"`
+	// Off is set when the agent does not run the hook (hook-off.go). loadout.rows only.
+	Off *HookOff `json:"off,omitempty"`
+	// Place is where a Codex hook of the user stands in its file (hook-off.go). loadout.rows only.
+	Place *HookPlace `json:"place,omitempty"`
 	// Usage is nil when unknown (scan not finished) or not logged (Codex); always written, as null then.
 	Usage *HookUsage `json:"usage"`
+
+	// off is Off as the reader found it, and place where the hook stands in its file.
+	off   *HookOff
+	place *hookPlace
 }
 
 // Key is the matrix row of the hook.
@@ -274,6 +282,9 @@ type Snapshot struct {
 	// unreadable is what the reader could not look at, per CLI and kind; it turns a Missing cliCell into
 	// unknown. Not on the wire: Problems says the same in words.
 	unreadable unreadableKinds
+	// unreadFiles is, per CLI and kind, that a single skill or subagent file could not be read. Which row it belongs to is
+	// not known, so no cell changes; loadout.rows says it in Unreadable.
+	unreadFiles unreadableKinds
 	// folders are the global folders and hook files of each CLI whose root is there, with their readers. Not on
 	// the inventory.read wire: loadout.rows turns them into its folder table (readers-map.go).
 	folders []Folder

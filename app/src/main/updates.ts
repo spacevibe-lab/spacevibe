@@ -7,7 +7,7 @@ export interface UpdateFeed {
   check(): Promise<string | null>
   /**
    * Downloads and unpacks the latest version, and says which that was: a newer one can come out while the offer is open.
-   * From then on macOS puts it in place the next time Winch starts.
+   * From then on macOS puts it in place the next time SpaceVibe starts.
    */
   download(): Promise<string | null>
   /** Quits and starts the new version. It settles only when that fails. */
@@ -38,7 +38,7 @@ export interface UpdateStore {
   write(settings: UpdateSettings): void
 }
 
-// `stopped` lasts until Winch is opened again: after a failed restart, Electron's updater answers every later download
+// `stopped` lasts until SpaceVibe is opened again: after a failed restart, Electron's updater answers every later download
 // wrongly and can restart the app when its last window closes.
 export type UpdatePhase = 'idle' | 'checking' | 'downloading' | 'ready' | 'installing' | 'stopped'
 

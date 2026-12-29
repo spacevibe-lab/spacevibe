@@ -13,7 +13,7 @@ import (
 	"winch.spacevibe.dev/core/internal/textjs"
 )
 
-// Service holds the eight rules.* RPC methods: snapshot, preview, setCapability, add, remove, changeVerdict, changeVerdicts and check
+// Service holds the rules.* RPC methods, one per exported method
 // (docs/internals/core-protocol.md). A later wiring step registers them.
 //
 // It keeps the project list of the process: rules.snapshot with refreshProjects refreshes it, every other call reuses
@@ -131,6 +131,8 @@ type CheckResult struct {
 	Message *string `json:"message"`
 	// Wide is Rule.Wide of a valid rule, false otherwise.
 	Wide bool `json:"wide"`
+	// UseInstead is Rule.UseInstead of a valid rule.
+	UseInstead string `json:"useInstead,omitempty"`
 }
 
 // Snapshot is everything the Rules screen shows for one scope (RulesSnapshot.swift), minus UI-only fields.
@@ -152,6 +154,8 @@ type Snapshot struct {
 	Rules    []Rule           `json:"rules"`
 	Grid     []Cell           `json:"grid"`
 	Codex    CodexPermissions `json:"codex"`
+	// Mode is what the scope's file says about the permission mode. New; the Swift screen has none.
+	Mode PermissionMode `json:"mode"`
 
 	// NotReadable is true when the scope's file or project folder cannot be looked at, so Rules and Grid are unknown,
 	// not empty, and the scope is not editable (G-fix.1). New; the Swift screen has no such state.
@@ -256,7 +260,7 @@ func (s *Service) Snapshot(ctx context.Context, p SnapshotParams) (Snapshot, err
 	out := Snapshot{
 		ProjectDirs: dirs, GlobalRuleCount: len(global.Rules), Scope: scope.Kind, FileLabel: scope.FileLabel(),
 		Exists: pathPresent(file), Problems: problems, Rules: maskedRules(listing.Rules), Grid: CapabilityGrid(listing.Rules),
-		Codex: ReadCodexPermissions(s.roots), NotReadable: listing.NotReadable, GlobalNotReadable: global.NotReadable,
+		Codex: ReadCodexPermissions(s.roots), Mode: listing.Mode, NotReadable: listing.NotReadable, GlobalNotReadable: global.NotReadable,
 	}
 	for i := range out.Grid {
 		out.Grid[i].Rules = maskedRules(out.Grid[i].Rules)
@@ -382,7 +386,7 @@ func (s *Service) Check(ctx context.Context, p CheckParams) (CheckResult, error)
 	}
 	// The text Check accepted: repaired and trimmed the Foundation way.
 	parsed, _ := ParseRule(strings.TrimFunc(textjs.Repair(p.Rule), isFoundationSpace))
-	return CheckResult{Valid: true, Wide: coversWholeTool(parsed)}, nil
+	return CheckResult{Valid: true, Wide: coversWholeTool(parsed), UseInstead: useInstead(parsed)}, nil
 }
 
 // begin is what every scoped method does first: look at ctx, check the scope params, take the project list.

@@ -3,6 +3,7 @@ package inventory
 import (
 	"context"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -33,6 +34,8 @@ func read(ctx context.Context, r roots.Roots) (Snapshot, []string, error) {
 		otherHooks int
 		// unreadable is what could not be looked at, per CLI and kind (cli-cells.go).
 		unreadable unreadableKinds
+		// unreadFiles is, per CLI and kind, that a single skill or subagent file could not be read.
+		unreadFiles unreadableKinds
 		// folders are the global folders and hook files of each CLI that is there (readers-map.go).
 		folders []Folder
 		// shared and sharedProblems are the Codex skills of ~/.agents/skills and the lines about that folder: only
@@ -52,51 +55,67 @@ func read(ctx context.Context, r roots.Roots) (Snapshot, []string, error) {
 		case fsx.Missing:
 			continue
 		case fsx.Unknown:
-			problems = append(problems, c.r.Root+" cannot be read, so its skills, agents and hooks cannot be shown.")
+			problems = append(problems, cannotRead(c.r.Root)+", so its skills, agents and hooks cannot be shown.")
 			unreadable = unreadable.mark(c.cli, KindSkill, KindAgent, KindHook)
 			continue
 		}
-		skills, skillsUnreadable := readSkills(c.r.Skills, c.cli, nil, nil, &problems)
+		skills, skillsUnreadable, skillFileUnreadable := readSkills(c.r.Skills, c.cli, nil, nil, &problems)
 		var roles map[string]codexRole
 		if c.cli == Codex {
 			roles = codexRoles(c.r.Root)
 		}
-		agents, ignoredAgents, agentsUnreadable := readAgents(c.r.Agents, c.cli, nil, nil, roles, &problems)
+		agents, ignoredAgents, agentsUnreadable, agentFileUnreadable := readAgents(c.r.Agents, c.cli, nil, nil, roles, &problems)
 		items = append(append(items, skills...), agents...)
 		unreadable = unreadable.markIf(skillsUnreadable, c.cli, KindSkill).markIf(agentsUnreadable, c.cli, KindAgent)
+		unreadFiles = unreadFiles.markIf(skillFileUnreadable, c.cli, KindSkill).markIf(agentFileUnreadable, c.cli, KindAgent)
 		folders = append(folders, ownFolders(c.cli, c.r, ignoredAgents)...)
 		if c.cli == Codex {
 			// Codex also reads the shared ~/.agents/skills (readers-map.go); only while its own folder is there. Its
 			// skills and problem lines stay out of every field the v5 shell decodes until RB-X1 (plan AR1).
-			found, foundUnreadable := readSkills(r.AgentsSkills, Codex, nil, nil, &sharedProblems)
+			found, foundUnreadable, foundFileUnreadable := readSkills(r.AgentsSkills, Codex, nil, nil, &sharedProblems)
 			shared = sharedSkills(found)
 			unreadable = unreadable.markIf(foundUnreadable, Codex, KindSkill)
+			unreadFiles = unreadFiles.markIf(foundFileUnreadable, Codex, KindSkill)
 			folders = append(folders, agentsSkillsFolder(r.AgentsSkills))
 		}
 		config, status := readJSON(c.r.HookFile)
-		unreadable = unreadable.markIf(unusableReason(status) != "", c.cli, KindHook)
-		switch status {
+		unreadable = unreadable.markIf(status.reason != "", c.cli, KindHook)
+		switch status.kind {
 		case jsonValue:
 			hooks = append(hooks, parseHooks(config, c.cli, nil, c.r.HookFile, nil, &problems, &otherHooks)...)
 		case jsonInvalid:
-			problems = append(problems, c.r.HookFile+" is not valid JSON, so its hooks cannot be shown or changed.")
-		case jsonTooLarge:
-			problems = append(problems, c.r.HookFile+" is too large to read, so its hooks cannot be shown.")
-		case jsonUnreadable, jsonDenied:
-			problems = append(problems, c.r.HookFile+" "+unusableReason(status)+", so its hooks cannot be shown.")
+			problems = append(problems, c.r.HookFile+" "+status.reason+", so its hooks cannot be shown or changed.")
+		case jsonTooLarge, jsonUnreadable:
+			problems = append(problems, c.r.HookFile+" "+status.reason+", so its hooks cannot be shown.")
 		}
 		if c.cli == Codex {
-			inline, complete := codexInlineHooks(c.r.Root, &problems, &otherHooks)
-			hooks = append(hooks, inline...)
-			unreadable = unreadable.markIf(!complete, Codex, KindHook)
+			config := readCodexConfig(c.r.Root)
+			inline, complete := codexInlineHooks(config, nil, &problems, &otherHooks)
+			fromPlugins, pluginsComplete := codexPluginHooks(c.r.Root, config, &problems, &otherHooks)
+			fromProjects, err := codexProjectHooks(ctx, c.r.Root, config, &problems, &otherHooks)
+			if err != nil {
+				return Snapshot{}, nil, err
+			}
+			own := slices.IndexFunc(hooks, func(h Hook) bool { return h.CLI == Codex })
+			if own < 0 {
+				own = len(hooks)
+			}
+			hooks = append(append(hooks, inline...), fromPlugins...)
+			codexHooksOff(hooks[own:], config)
+			hooks = append(hooks, fromProjects...)
+			unreadable = unreadable.markIf(!complete || !pluginsComplete, Codex, KindHook)
 		}
 	}
 
 	claudeSettings, settingsStatus := readJSON(r.Claude.HookFile)
-	haveSettings := settingsStatus == jsonValue
-	if reason := unusableReason(settingsStatus); reason != "" {
+	haveSettings := settingsStatus.kind == jsonValue
+	if reason := settingsStatus.reason; reason != "" {
 		// The hooks loop above already says the file cannot be used for hooks; this is what else depends on it.
 		problems = append(problems, r.Claude.HookFile+" "+reason+", so enabled plugins and skill overrides are not known.")
+	}
+	var claudeOff claudeHooksOff
+	if off := disablesHooks(claudeSettings); haveSettings && off != nil && *off {
+		claudeOff.global = &HookOff{Why: OffAll, File: r.Claude.HookFile}
 	}
 	enabledPlugins, pluginsKnown := plugins(r, claudeSettings, settingsStatus, &problems)
 	unreadable = unreadable.markIf(!pluginsKnown, Claude, KindSkill, KindAgent, KindHook)
@@ -106,16 +125,17 @@ func read(ctx context.Context, r roots.Roots) (Snapshot, []string, error) {
 		}
 		owner := plugin.name
 		base := absolute(plugin.path)
-		skills, skillsUnreadable := readSkills(textjs.JoinPath(base, "skills"), Claude, &owner, nil, &problems)
-		agents, _, agentsUnreadable := readAgents(textjs.JoinPath(base, "agents"), Claude, &owner, nil, nil, &problems)
+		skills, skillsUnreadable, skillFileUnreadable := readSkills(textjs.JoinPath(base, "skills"), Claude, &owner, nil, &problems)
+		agents, _, agentsUnreadable, agentFileUnreadable := readAgents(textjs.JoinPath(base, "agents"), Claude, &owner, nil, nil, &problems)
 		items = append(append(items, skills...), agents...)
 		unreadable = unreadable.markIf(skillsUnreadable, Claude, KindSkill).markIf(agentsUnreadable, Claude, KindAgent)
+		unreadFiles = unreadFiles.markIf(skillFileUnreadable, Claude, KindSkill).markIf(agentFileUnreadable, Claude, KindAgent)
 		hookFile := textjs.JoinPath(base, "hooks", "hooks.json")
 		config, status := readJSON(hookFile)
-		unreadable = unreadable.markIf(unusableReason(status) != "", Claude, KindHook)
-		if status == jsonValue {
+		unreadable = unreadable.markIf(status.reason != "", Claude, KindHook)
+		if status.kind == jsonValue {
 			hooks = append(hooks, parseHooks(config, Claude, &owner, hookFile, nil, &problems, &otherHooks)...)
-		} else if reason := unusableReason(status); reason != "" {
+		} else if reason := status.reason; reason != "" {
 			problems = append(problems, hookFile+" "+reason+", so the hooks of the plugin "+owner+" are not shown.")
 		}
 	}
@@ -128,21 +148,37 @@ func read(ctx context.Context, r roots.Roots) (Snapshot, []string, error) {
 		project := path
 		dir := textjs.JoinPath(path, ".claude")
 		if fsx.PathPresence(dir) == fsx.Unknown {
-			problems = append(problems, path+" cannot be read, so its skills, agents and hooks cannot be shown.")
+			problems = append(problems, path+" cannot be read"+fsx.WhyClosed(dir)+", so its skills, agents and hooks cannot be shown.")
 			continue
 		}
 		// A project row holds Claude items only, so an unreadable project folder leaves no row whose Claude cell
 		// could read unknown: the problem line is all there is to say.
-		skills, _ := readSkills(textjs.JoinPath(dir, "skills"), Claude, nil, &project, &problems)
-		agents, _, _ := readAgents(textjs.JoinPath(dir, "agents"), Claude, nil, &project, nil, &problems)
+		skills, _, _ := readSkills(textjs.JoinPath(dir, "skills"), Claude, nil, &project, &problems)
+		agents, _, _, _ := readAgents(textjs.JoinPath(dir, "agents"), Claude, nil, &project, nil, &problems)
 		items = append(append(items, skills...), agents...)
+		var settings []settingsFile
+		first := len(hooks)
 		for _, name := range []string{"settings.json", "settings.local.json"} {
 			file := textjs.JoinPath(dir, name)
 			config, status := readJSON(file)
-			if status == jsonValue {
+			if status.kind == jsonValue {
 				hooks = append(hooks, parseHooks(config, Claude, nil, file, &project, &problems, &otherHooks)...)
-			} else if reason := unusableReason(status); reason != "" {
+				settings = slices.Insert(settings, 0, settingsFile{path: file, settings: config})
+			} else if reason := status.reason; reason != "" {
 				problems = append(problems, file+" "+reason+", so its hooks cannot be shown.")
+				settings = slices.Insert(settings, 0, settingsFile{path: file, unread: true})
+			}
+		}
+		off := claudeOff.project(path, settings)
+		for i := first; i < len(hooks); i++ {
+			hooks[i].off = off
+		}
+	}
+	if claudeOff.global != nil {
+		claudeOff.global.RunsIn = claudeOff.runsIn
+		for i := range hooks {
+			if hooks[i].CLI == Claude && hooks[i].Project == nil {
+				hooks[i].off = claudeOff.global
 			}
 		}
 	}
@@ -201,7 +237,7 @@ func read(ctx context.Context, r roots.Roots) (Snapshot, []string, error) {
 	return Snapshot{
 		Items: items, Hooks: hooks, Problems: problems, Events: Events(),
 		Roots:      map[string]string{string(Claude): r.Claude.Root, string(Codex): r.Codex.Root},
-		unreadable: unreadable, folders: folders, shared: shared, sharedProblems: sharedProblems,
+		unreadable: unreadable, unreadFiles: unreadFiles, folders: folders, shared: shared, sharedProblems: sharedProblems,
 	}, projects, nil
 }
 
@@ -239,11 +275,12 @@ func absolute(path string) string {
 // Skills and agents.
 
 // readSkills lists the skills of one folder. folderUnreadable is true when the folder itself cannot be listed
-// (a problem line says so), which makes a skill absent from it unknown rather than missing.
-func readSkills(dir string, cli CLI, owner, project *string, problems *[]string) (out []Item, folderUnreadable bool) {
+// (a problem line says so), which makes a skill absent from it unknown rather than missing. fileUnreadable is true when a
+// single skill could not be read: its name, and so its row, is not known.
+func readSkills(dir string, cli CLI, owner, project *string, problems *[]string) (out []Item, folderUnreadable, fileUnreadable bool) {
 	folderUnreadable = isUnreadableFolder(dir)
 	if folderUnreadable {
-		*problems = append(*problems, dir+" cannot be read, so its skills cannot be shown.")
+		*problems = append(*problems, cannotRead(dir)+", so its skills cannot be shown.")
 	}
 	for _, entry := range listDir(dir) {
 		if isSystemName(entry) {
@@ -254,7 +291,8 @@ func readSkills(dir string, cli CLI, owner, project *string, problems *[]string)
 		text, ok := readText(file, maxTextBytes)
 		if !ok {
 			if fsx.PathPresence(file) != fsx.Missing {
-				*problems = append(*problems, file+" cannot be read, so this skill is not shown.")
+				*problems = append(*problems, cannotRead(file)+", so this skill is not shown.")
+				fileUnreadable = true
 			}
 			continue
 		}
@@ -266,25 +304,31 @@ func readSkills(dir string, cli CLI, owner, project *string, problems *[]string)
 			Scope: scopeOf(project), Project: project,
 		})
 	}
-	return out, folderUnreadable
+	return out, folderUnreadable, fileUnreadable
 }
 
 // readAgents is readSkills for subagents: only the files the CLI itself loads (agent-files.go). roles are the files Codex's
-// config.toml names. skipped are the file names it left out for that reason.
-func readAgents(dir string, cli CLI, owner, project *string, roles map[string]codexRole, problems *[]string) (out []Item, skipped []string, folderUnreadable bool) {
+// config.toml names. skipped are the files it left out for that reason, as paths from dir.
+func readAgents(dir string, cli CLI, owner, project *string, roles map[string]codexRole, problems *[]string) (out []Item, skipped []string, folderUnreadable, fileUnreadable bool) {
 	folderUnreadable = isUnreadableFolder(dir)
 	if folderUnreadable {
-		*problems = append(*problems, dir+" cannot be read, so its agents cannot be shown.")
+		*problems = append(*problems, cannotRead(dir)+", so its agents cannot be shown.")
 	}
-	extension := agentExtension(cli)
-	for _, entry := range listDir(dir) {
-		if isSystemName(entry) || !strings.HasSuffix(entry, extension) {
-			continue
-		}
+	entries, unreadable, cut := agentEntries(dir, cli)
+	for _, sub := range unreadable {
+		*problems = append(*problems, cannotRead(sub)+", so its agents cannot be shown.")
+	}
+	if cut {
+		*problems = append(*problems, dir+" holds more than "+strconv.Itoa(maxAgentFolders)+" folders, so some of its agents are not shown.")
+	}
+	folderUnreadable = folderUnreadable || cut || len(unreadable) > 0
+	for _, entry := range entries {
 		path := textjs.JoinPath(dir, entry)
 		text, ok := readText(path, maxTextBytes)
 		if !ok {
-			*problems = append(*problems, path+" cannot be read, so this agent is not shown.")
+			*problems = append(*problems, cannotRead(path)+", so this agent is not shown.")
+			// A link to a file that is gone holds no subagent.
+			fileUnreadable = fileUnreadable || fsx.PathPresence(path) != fsx.Missing
 			continue
 		}
 		var name, description, ignored string
@@ -295,7 +339,7 @@ func readAgents(dir string, cli CLI, owner, project *string, roles map[string]co
 			}
 			name, description, ignored, ok = codexAgent(text, role)
 		} else {
-			name, description, ignored, ok = claudeAgent(text, strings.TrimSuffix(entry, extension), owner != nil)
+			name, description, ignored, ok = claudeAgent(text, strings.TrimSuffix(filepath.Base(entry), agentExtension(cli)), owner != nil)
 		}
 		if !ok {
 			skipped = append(skipped, entry)
@@ -311,7 +355,7 @@ func readAgents(dir string, cli CLI, owner, project *string, roles map[string]co
 			Scope: scopeOf(project), Project: project,
 		})
 	}
-	return out, skipped, folderUnreadable
+	return out, skipped, folderUnreadable, fileUnreadable
 }
 
 // TOMLFields are the name and description of a Codex agent .toml: the first assignment of each key, in any

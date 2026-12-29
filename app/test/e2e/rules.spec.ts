@@ -17,9 +17,10 @@ const panel = (name: string) => page.getByRole('complementary', { name, exact: t
 const toast = (text: string) => page.locator('[data-sonner-toast]').filter({ hasText: text })
 const undo = (text: string) => toast(text).getByRole('button', { name: 'Undo' }).click()
 const button = (name: string | RegExp) => page.getByRole('button', { name, exact: typeof name === 'string' })
+const metric = (name: string | RegExp) => page.getByRole('group', { name: 'Summary' }).getByRole('button', { name, exact: typeof name === 'string' })
 const permissions = (file: string) => JSON.parse(readFileSync(file, 'utf8')).permissions
 
-async function open(ready: RegExp | string = /allows? a whole tool without asking$/) {
+async function open(ready = 'Rules') {
   app = await launchApp(home.env)
   page = await app.firstWindow()
   await page.setViewportSize({ width: 1280, height: 1024 })
@@ -37,24 +38,29 @@ test.afterEach(async () => {
 })
 
 test('lists the rules of each file on its own, and Codex as a read-only summary', async () => {
-  await open('3 rules in 2 files allow a whole tool without asking')
-  await expect(page.getByText('Claude Code permission rules in 5 files · each file is read on its own, never merged')).toBeVisible()
-  await expect(page.locator('main h2')).toHaveText(['Global', 'spacevibe-academy · shared', 'spacevibe-academy · local', 'spacevibe-api · shared', 'spacevibe-bench · shared', 'spacevibe-bench · local', 'Codex'])
+  await open()
+  await expect(page.getByText('What Claude Code may do alone, must ask you about, or may never do')).toBeVisible()
+  await expect(metric('All rules: 21, in 5 files')).toHaveAttribute('aria-pressed', 'true')
+  await expect(metric('Whole tool: 3, no prompt')).toBeVisible()
+  await expect(page.locator('main h2')).toHaveText(['Claude Code chooses its permission mode', 'Global', 'spacevibe-academy · shared', 'spacevibe-academy · local', 'spacevibe-api · shared', 'spacevibe-bench · shared', 'spacevibe-bench · local', 'Codex'])
   await expect(section('Global')).toContainText('~/.claude/settings.json')
   await expect(section('spacevibe-api · shared')).toContainText('spacevibe-api/.claude/settings.json')
-  await expect(row('Read(*)')).toContainText('Read files · whole tool, no prompt')
+  await expect(row('Read(*)')).toContainText('AllowAllow, whole tool, no promptRead(*)Read files')
   await expect(row('Bash(git push:*)')).toContainText('Push and deploy')
   await expect(row('Bash', 'spacevibe-academy · shared')).not.toContainText('no prompt')
   const codex = page.getByRole('region', { name: 'Codex' })
   await expect(codex).toContainText('~/.codex/config.toml · read-only summary')
   await expect(codex.locator('dd')).toHaveText(['on-request', 'workspace-write', 'off', '3', '0 allow · 1 prompt · 0 forbidden'])
 
-  await button(/^Whole tool, no prompt/).click()
+  await metric(/^Whole tool/).click()
   await expect(page.getByRole('option')).toHaveCount(3)
-  await button(/^Deny/).click()
+  await metric(/^Deny/).click()
   await expect(page.getByRole('option')).toHaveCount(5)
   await button('File').click()
   await page.getByRole('menuitem', { name: /^spacevibe-bench · shared/ }).click()
+  await expect(page.getByRole('option')).toHaveCount(0) // that file denies nothing, and Deny stays picked
+  await expect(metric('Deny: 0')).toHaveAttribute('aria-pressed', 'true')
+  await metric('All rules: 2, of 21').click()
   await expect(page.getByRole('option')).toHaveCount(2)
   await page.getByRole('textbox', { name: 'Filter rules' }).fill('zzz')
   await expect(page.getByText('No rule matches this filter.')).toBeVisible()
@@ -84,7 +90,7 @@ test('changes a verdict from the row and from the panel, and Undo gives the file
   await panel('Read(*)').getByRole('button', { name: 'Deny' }).click()
   await expect(panel('Read(*)').getByRole('button', { name: 'Deny' })).toHaveAttribute('aria-pressed', 'true')
   await expect(panel('Read(*)')).not.toContainText('Whole tool, no prompt.')
-  await expect(page.locator('main h1')).toHaveText('2 rules in 1 file allow a whole tool without asking')
+  await expect(metric('Whole tool: 2, no prompt')).toBeVisible()
   await undo('Changed Read(*) from Allow to Deny')
   await expect(panel('Read(*)').getByRole('button', { name: 'Allow' })).toHaveAttribute('aria-pressed', 'true')
   expect(readFileSync(file)).toEqual(before)
@@ -133,7 +139,7 @@ test('removes a rule after asking, and Undo gives the file back', async () => {
   const dialog = page.getByRole('alertdialog')
   await expect(dialog.getByRole('group', { name: 'Rules to remove (1)' })).toContainText('Bash(prisma migrate reset:*)Deny')
   await expect(dialog).toContainText('From ~/work/spacevibe-api/.claude/settings.json')
-  await expect(dialog).toContainText('You can undo this for 10 seconds.')
+  await expect(dialog).toContainText('You can undo this for 10 seconds, and in Settings for up to 30 days, until the file changes. After that, you can write it again with Add Rule.')
   await dialog.getByRole('button', { name: 'Remove', exact: true }).click()
   await expect(toast('Removed deny rule Bash(prisma migrate reset:*) (spacevibe-api · shared)')).toBeVisible()
   await expect(page.getByRole('complementary')).toHaveCount(0)
@@ -141,6 +147,14 @@ test('removes a rule after asking, and Undo gives the file back', async () => {
   await undo('Removed deny rule')
   await expect(row('Bash(prisma migrate reset:*)', 'spacevibe-api · shared')).toBeVisible()
   expect(readFileSync(file)).toEqual(before)
+
+  // The row under the pointer asks for the same, without opening its panel.
+  await row('Bash(git diff:*)').hover({ position: { x: 60, y: 20 } })
+  await row('Bash(git diff:*)').getByRole('button', { name: 'Remove Bash(git diff:*)…' }).click()
+  await expect(dialog.getByRole('group', { name: 'Rules to remove (1)' })).toContainText('Bash(git diff:*)Allow')
+  await expect(page.getByRole('complementary')).toHaveCount(0)
+  await dialog.getByRole('button', { name: 'Cancel' }).click()
+  await expect(row('Bash(git diff:*)')).toBeVisible()
 })
 
 test('adds a rule to a file that does not exist yet, and Undo takes the file away', async () => {
@@ -177,7 +191,7 @@ test('hides a credential in a rule and still changes that rule', async () => {
   const file = globalSettings(home)
   const before = readFileSync(file)
   await open()
-  await expect(row('NotebookEdit')).toContainText('NotebookEdit tool · whole tool, no prompt')
+  await expect(row('NotebookEdit')).toContainText('AllowAllow, whole tool, no promptNotebookEditNotebookEdit tool')
   await expect(row('mcp__exa__web_search')).toContainText('MCP server exa')
   const secret = page.getByRole('option').filter({ hasText: 'api.example.com' })
   await expect(secret).toContainText('Bearer •••')
@@ -191,7 +205,7 @@ test('hides a credential in a rule and still changes that rule', async () => {
   expect(readFileSync(file)).toEqual(before)
 })
 
-test('says when a file changed outside Winch, and shows it as it is now', async () => {
+test('says when a file changed outside SpaceVibe, and shows it as it is now', async () => {
   await open()
   await row('Bash(git diff:*)').click()
   editPermissions(globalSettings(home), (p) => (p.allow = p.allow.filter((r) => r !== 'Bash(git diff:*)')))
@@ -205,11 +219,18 @@ test('never shows an unreadable or broken file as one without rules', async () =
   chmodSync(projectSettings(home, 'spacevibe-api'), 0o000)
   editPermissions(globalSettings(home), (p) => Object.assign(p, { allow: [], ask: [], deny: [] }))
   writeFileSync(projectSettings(home, 'spacevibe-academy'), '{}')
-  await open('No rule in the files Winch could read allows a whole file, command or web tool without asking')
+  await open()
   await expect(section('spacevibe-bench · shared')).toContainText('Rules not known')
   await expect(section('spacevibe-api · shared')).toContainText('Rules not known')
   await expect(page.getByRole('list', { name: 'Could not be read' })).toContainText('spacevibe-bench/.claude/settings.json is not valid JSON')
-  await expect(button(/^Whole tool, no prompt \?/)).toBeVisible()
+  await expect(metric('Whole tool: not known, no prompt')).toBeVisible()
+  await metric(/^Allow/).click()
+  await button('File').click()
+  await page.getByRole('menuitem', { name: /^spacevibe-bench · shared\s*\?$/ }).click()
+  await expect(section('spacevibe-bench · shared')).toContainText('Rules not known') // not "No rule matches this filter."
+  await metric(/^All rules: not known/).click()
+  await page.getByRole('button', { name: 'spacevibe-bench · shared', exact: true }).click()
+  await page.getByRole('menuitem', { name: 'Any file' }).click()
   await button('Add Rule').click()
   await page.getByRole('button', { name: 'File: Global' }).click()
   await expect(page.getByRole('menuitem', { name: /^spacevibe-bench · shared/ })).toHaveCount(0)
@@ -224,6 +245,33 @@ test('says what a rule is when there is none', async () => {
   await button('Capabilities of Global').click()
   await panel('Global').getByRole('button', { name: /^Run commands: No rule/ }).click()
   await expect(panel('Global')).toContainText('Replaces nothing')
+})
+
+test('warns when Claude Code starts without asking, and says when a project cannot choose that', async () => {
+  const setMode = (file: string, mode: string) => {
+    const json = JSON.parse(readFileSync(file, 'utf8'))
+    writeFileSync(file, JSON.stringify({ ...json, permissions: { ...json.permissions, defaultMode: mode } }))
+  }
+  await open()
+  const card = page.getByRole('region', { name: 'Permission mode' })
+  await expect(card).toContainText('Claude Code chooses its permission mode')
+  setMode(globalSettings(home), 'bypassPermissions')
+  setMode(projectSettings(home, 'spacevibe-api'), 'bypassPermissions')
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')))
+  await expect(card).toContainText('Claude Code starts in bypassPermissions')
+  await expect(card).toContainText('Allow rules change nothing here')
+  await expect(section('spacevibe-api · shared')).toContainText('bypassPermissions ignored')
+  await button('Capabilities of spacevibe-api · shared').click()
+  await expect(panel('spacevibe-api · shared')).toContainText('Sets bypassPermissions but it is ignored')
+})
+
+test('warns when a Codex permission profile takes the sandbox away', async () => {
+  writeFileSync(join(home.dir, '.codex', 'config.toml'), 'approval_policy = "never"\ndefault_permissions = ":danger-full-access"\n')
+  await open()
+  const codex = page.getByRole('region', { name: 'Codex' })
+  await expect(codex.locator('dd').nth(1)).toHaveText(':danger-full-access')
+  await expect(codex.locator('dd').nth(2)).toHaveText('not limited')
+  await expect(codex).toContainText('Codex runs commands with no sandbox.')
 })
 
 test('walks the rules of all files with the keyboard', async () => {
@@ -261,7 +309,7 @@ test('never moves a new rule to another file than the one chosen', async () => {
   await expect(dialog.getByRole('button', { name: 'Add Rule' })).toBeEnabled()
   writeFileSync(own, '{ broken')
   await page.evaluate(() => window.dispatchEvent(new Event('focus')))
-  await expect(dialog).toContainText('Winch cannot write to that file now. Choose another one.')
+  await expect(dialog).toContainText('SpaceVibe cannot write to that file now. Choose another one.')
   await expect(dialog.getByRole('button', { name: 'Add Rule' })).toBeDisabled()
   await dialog.getByRole('textbox', { name: 'Rule' }).press('Enter')
   expect(readFileSync(globalSettings(home))).toEqual(before)
@@ -293,4 +341,53 @@ test('closes the panel of a removed rule that the file also has under another ve
   await expect(toast('Removed allow rule Bash (spacevibe-api · shared)')).toBeVisible()
   await expect(twins).toHaveCount(1)
   await expect(page.getByRole('complementary')).toHaveCount(0)
+})
+
+for (const [filter, twin] of [['All rules', false], ['Allow', false], ['All rules', true], ['Allow', true]] as const) {
+  test(`keeps the rules in place under a still pointer with "${filter}"${twin ? ' and the rule under Ask too' : ''}, so a second click never changes another one`, async () => {
+    const file = globalSettings(home)
+    const json = JSON.parse(readFileSync(file, 'utf8'))
+    json.permissions.allow = ['Bash(aaa:*)', 'Bash(bbb:*)', 'Bash(ccc:*)', ...json.permissions.allow]
+    if (twin) json.permissions.ask = ['Bash(aaa:*)', ...(json.permissions.ask ?? [])]
+    writeFileSync(file, JSON.stringify(json, null, 2))
+    await open()
+    await metric(new RegExp(`^${filter}`)).click()
+    const order = () => section('Global').getByRole('option').evaluateAll((rows) => rows.map((r) => (r as HTMLElement).dataset.rule))
+    const before = (await order()).filter((rule, i, all) => all.indexOf(rule) === i)
+    await row('Bash(aaa:*)').first().hover()
+    const { x, y, width, height } = (await row('Bash(aaa:*)').first().getByRole('button', { name: 'Change to Ask' }).boundingBox())!
+    const at = [x + width / 2, y + height / 2] as const
+    await page.mouse.move(...at)
+    await page.mouse.click(...at)
+    await expect(toast('Changed Bash(aaa:*) from Allow to Ask (Global)')).toBeVisible()
+    await expect(row('Bash(aaa:*)').first()).toContainText('Ask')
+    await expect(row('Bash(bbb:*)').getByRole('button', { name: 'Change to Ask', includeHidden: true })).toBeEnabled() // the write is over
+    expect(await order()).toEqual(before)
+    await page.mouse.click(...at)
+    await expect(panel('Bash(aaa:*)')).toBeVisible()
+    expect(permissions(file).allow).toEqual(expect.arrayContaining(['Bash(bbb:*)', 'Bash(ccc:*)']))
+    await button('Close').click()
+    await page.mouse.move(5, 5)
+    await expect.poll(async () => (await order()).indexOf('Bash(aaa:*)')).not.toBe(0)
+  })
+}
+
+test('says that a rule with a path for Write has no effect, and does not add another', async () => {
+  editPermissions(globalSettings(home), (p) => p.deny.push('Write(docs/**)'))
+  await open()
+  const says = 'Claude Code never matches this rule, so it has no effect. Use Edit(docs/**) instead.'
+  await metric('No effect: 1').click()
+  await expect(page.getByRole('option')).toHaveCount(1)
+  await expect(row('Write(docs/**)')).toContainText('No effect')
+  await row('Write(docs/**)').click()
+  await expect(panel('Write(docs/**)')).toContainText(says)
+  await expect(row('Write(docs/**)').getByText('No effect', { exact: true })).toBeVisible() // also beside the panel
+
+  await button('Add Rule').click()
+  const dialog = page.getByRole('alertdialog', { name: 'Add a rule' })
+  await dialog.getByRole('textbox').fill('Grep(docs/**)')
+  await expect(dialog).toContainText('Use Read(docs/**) instead.')
+  await expect(dialog.getByRole('button', { name: 'Add Rule' })).toBeDisabled()
+  await dialog.getByRole('textbox').fill('Edit(docs/**)')
+  await expect(dialog.getByRole('button', { name: 'Add Rule' })).toBeEnabled()
 })

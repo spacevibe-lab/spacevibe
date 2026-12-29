@@ -1,6 +1,7 @@
 package inventory
 
 import (
+	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -26,6 +27,53 @@ func agentReader(cli CLI) string {
 // maxClaudeAgentName is the longest name, in characters, Claude Code takes.
 const maxClaudeAgentName = 256
 
+// maxAgentFolders ends the walk of an agents folder that links to a large tree.
+const maxAgentFolders = 1000
+
+// agentEntries are the files of an agents folder with the CLI's extension, as paths from that folder: its own first, then
+// those of its subfolders, which Claude Code reads too, at any depth. A real folder comes before a linked one and each is
+// read once, so a file has one path here and a link back up ends. Codex's subfolders are not read. unreadable are the
+// subfolders that could not be listed; cut is true when there were too many.
+func agentEntries(dir string, cli CLI) (entries, unreadable []string, cut bool) {
+	extension := agentExtension(cli)
+	seen := map[string]bool{}
+	folders, linked := []string{""}, []string(nil)
+	for len(folders)+len(linked) > 0 {
+		if len(folders) == 0 {
+			folders, linked = linked[:1], linked[1:]
+		}
+		folder := folders[0]
+		folders = folders[1:]
+		path := filepath.Join(dir, folder)
+		if real := fsx.RealPath(path); seen[real] {
+			continue
+		} else if len(seen) == maxAgentFolders {
+			return entries, unreadable, true
+		} else {
+			seen[real] = true
+		}
+		found, err := os.ReadDir(path)
+		if err != nil && folder != "" {
+			unreadable = append(unreadable, path)
+		}
+		for _, e := range found {
+			name, entry := e.Name(), filepath.Join(folder, e.Name())
+			link := e.Type()&os.ModeSymlink != 0
+			switch {
+			case cli == Claude && !strings.HasPrefix(name, ".") && (e.IsDir() || link && isDirectory(filepath.Join(path, name))):
+				if link {
+					linked = append(linked, entry)
+				} else {
+					folders = append(folders, entry)
+				}
+			case !isSystemName(name) && strings.HasSuffix(name, extension):
+				entries = append(entries, entry)
+			}
+		}
+	}
+	return entries, unreadable, false
+}
+
 // codexRole is what config.toml says about a subagent file it names ([agents.<name>] with config_file). It fills in what
 // the file leaves out.
 type codexRole struct {
@@ -42,15 +90,22 @@ func agentExtension(cli CLI) string {
 
 // claudeAgent is the name and description of an agent .md, and whether Claude Code loads it. ignored says why not; it is
 // empty for a file without a header, which Claude Code takes for documentation. A plugin's file loads without a name, under
-// its file name, and is not held to the other rules, which are documented for user and project files.
+// its file name, and is not held to the other rules, which are documented for user and project files. It also loads with a
+// header YAML refuses, but then nothing in the header counts.
 func claudeAgent(text, fileName string, plugin bool) (name, description, ignored string, ok bool) {
 	fields := ParseFrontmatter(text)
 	name, description = fields["name"], fields["description"]
+	lines, header := headerLines(text)
+	refused := header && yamlRefuses(lines)
 	switch {
+	case plugin && refused:
+		return fileName, "", "", true
+	case refused:
+		return "", "", "its header is not valid YAML", false
 	case plugin:
 		return nonEmpty(name, fileName), description, "", true
 	case name == "":
-		if _, header := headerLines(text); header {
+		if header {
 			ignored = "it has no name"
 		}
 		return "", "", ignored, false

@@ -4,6 +4,7 @@ import { existsSync, lstatSync, mkdirSync, rmSync, symlinkSync, writeFileSync } 
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { CoreConnection } from '../../src/main/core/connection'
+import { addChoices, planBatch } from '../../src/renderer/src/equipment/batch'
 import { allCopies, buildItemRows, planRemoval } from '../../src/renderer/src/equipment/item-rows'
 import type { JournalEntryRef, LoadoutRows, RegistryAgent } from '../../src/shared/wire'
 import { coreBinary, makeFixtureHome, type FixtureHome } from '../fixture'
@@ -75,6 +76,24 @@ const LAYOUTS: Record<string, () => void> = {
     rmSync(at('.codex', 'skills'), { recursive: true })
     symlinkSync(claude(), at('.codex', 'skills'))
   },
+  'a linked subfolder of subagents leads into it': () => {
+    skill(claude())
+    subagent(join(claude(), 'agents', 'ops.md'))
+    link(join(claude(), 'agents'), at('.claude', 'agents', 'pack'))
+  },
+  'a linked subfolder of subagents leads through its link': () => {
+    skill(at('dotfiles', 'foo'))
+    subagent(at('dotfiles', 'foo', 'agents', 'ops.md'))
+    link(at('dotfiles', 'foo'), claude())
+    link(join(claude(), 'agents'), at('.claude', 'agents', 'pack'))
+  },
+  'a subagent links past the link that a linked subfolder leads through': () => {
+    skill(at('dotfiles', 'foo'))
+    subagent(at('dotfiles', 'foo', 'agents', 'ops.md'))
+    link(at('dotfiles', 'foo'), claude())
+    link(join(claude(), 'agents'), at('.claude', 'agents', 'pack'))
+    link(at('dotfiles', 'foo', 'agents', 'ops.md'), at('.claude', 'agents', 'ops.md'))
+  },
   'a subagent of each agent links into it': () => {
     skill(claude())
     skill(codex())
@@ -115,6 +134,9 @@ const AGENT_LAYOUTS: Record<string, () => void> = {
   'Claude Code links to the Codex file': () => (subagent(codexAgent()), link(codexAgent(), claudeAgent('foo.toml'))),
   'both link to a folder no agent reads': () => (subagent(at('dotfiles', 'foo.md')), link(at('dotfiles', 'foo.md'), claudeAgent()), link(at('dotfiles', 'foo.md'), codexAgent('foo.md'))),
   'two files of Claude Code share a name': () => (subagent(claudeAgent()), subagent(claudeAgent('a-foo-old.md'))),
+  'one is in a subfolder': () => (subagent(claudeAgent('review/foo.md')), subagent(codexAgent())),
+  'one is behind a linked subfolder': () => (subagent(at('dotfiles', 'foo.md')), link(at('dotfiles'), claudeAgent('team')), subagent(codexAgent())),
+  'a copy of it is behind a linked subfolder': () => (subagent(claudeAgent()), subagent(at('dotfiles', 'foo.md')), link(at('dotfiles'), claudeAgent('team'))),
   'Codex has a file it ignores under the same name': () => (subagent(claudeAgent()), subagent(codexAgent('foo.md'))),
   'a project links to it': () => (subagent(claudeAgent()), link(claudeAgent(), at('work', 'spacevibe-bench', '.claude', 'agents', 'foo.md'))),
   'Codex links to the Claude Code link': () => (subagent(at('dotfiles', 'foo.md')), link(at('dotfiles', 'foo.md'), claudeAgent()), link(claudeAgent(), codexAgent('foo.md'))),
@@ -164,6 +186,7 @@ describe('planRemoval says what loadout.removeFrom does', () => {
         expect([...plan.lost].sort()).toEqual([...lost].sort())
         expect(plan.paths.filter(present)).toEqual([])
         expect([...plan.stillHave].sort()).toEqual([...stillHave].sort())
+        if (name.startsWith('a subagent links past')) expect(existsSync(at('.claude', 'agents', 'ops.md'))).toBe(true)
         // Every other copy, in any row, still leads to its file.
         const broken = copies.members.filter((m) => !plan.paths.includes(m.path) && !existsSync(m.id.includes(':agent:') ? m.path : join(m.path, 'SKILL.md')))
         expect(broken.map((m) => m.path)).toEqual([])
@@ -186,4 +209,54 @@ it('the core refuses a removal that is no longer the one shown', async () => {
   const call = conn.call('loadout.removeFrom', { id: row.writeId, clis: ['claude'], expect: { name: row.name, paths, stillHave } })
   await expect(call).rejects.toMatchObject({ status: 409 })
   expect(present(claude())).toBe(true)
+})
+
+describe('planBatch says what loadout.removeMany does for every row at once', () => {
+  for (const { kind, name, build } of CASES) {
+    for (const asked of [['claude'], ['codex'], ['claude', 'codex']]) {
+      it(`${kind}, ${name}: ${asked.join(' and ')}`, async () => {
+        build()
+        const { clis } = (await conn.call('clis.registry')) as { clis: RegistryAgent[] }
+        const loadout = (await conn.call('loadout.rows')) as LoadoutRows
+        const rows = buildItemRows(loadout, clis, kind)
+        const copies = allCopies(loadout)
+        const { going, stays, ids, expect: shown } = planBatch(rows, copies, asked, (id) => id)
+        expect([...going, ...stays].map((r) => r.row.key).sort()).toEqual(rows.map((r) => r.key).sort())
+        // Where both agents read one folder, nothing can go from one of them alone.
+        if (going.length === 0) return expect(new Set(stays.map((s) => s.why.replace(/^\w+ /, '')))).toContain('reads the same file')
+
+        const { entry } = (await conn.call('loadout.removeMany', { ids, expect: shown })) as { entry: JournalEntryRef }
+        const gone = new Set(going.flatMap(({ plan }) => plan.paths))
+        expect([...gone].filter(present)).toEqual([])
+        // What the dialog says stays does, and still leads to its file.
+        const broken = copies.members.filter((m) => !gone.has(m.path) && !existsSync(m.kind === 'agent' ? m.path : join(m.path, 'SKILL.md')))
+        expect(broken.map((m) => m.path)).toEqual([])
+        const after = (await conn.call('loadout.rows')) as LoadoutRows
+        const left = buildItemRows(after, clis, kind)
+        for (const { row } of stays) expect(left.find((r) => r.key === row.key)?.members.map((m) => m.path)).toEqual(row.members.map((m) => m.path))
+        for (const { row, plan } of going) {
+          const holders = left.find((r) => r.key === row.key)?.members.flatMap((m) => m.readers) ?? []
+          expect([...new Set(holders)].sort()).toEqual([...plan.stillHave].sort())
+        }
+        await conn.call('journal.undo', { id: entry.id })
+        expect([...gone].every(present)).toBe(true)
+      })
+    }
+  }
+})
+
+it('addChoices names every row the core can give an agent, in one call', async () => {
+  skill(claude('one'), 'one')
+  skill(shared('two'), 'two')
+  const { clis } = (await conn.call('clis.registry')) as { clis: RegistryAgent[] }
+  const loadout = (await conn.call('loadout.rows')) as LoadoutRows
+  const rows = buildItemRows(loadout, clis, 'skill')
+  for (const { agent, ids, rows: named } of addChoices(rows, clis.filter((c) => ['claude', 'codex'].includes(c.id)))) {
+    expect(named.map((r) => r.name)).toContain(agent.id === 'claude' ? 'two' : 'one')
+    const { entry } = (await conn.call('loadout.copyMany', { ids, to: agent.id })) as { entry: JournalEntryRef }
+    expect(entry.count).toBe(ids.length)
+    const after = buildItemRows((await conn.call('loadout.rows')) as LoadoutRows, clis, 'skill')
+    for (const { name } of named) expect(after.find((r) => r.name === name)!.slots.find((s) => s.agent.id === agent.id)!.state).toBe('has')
+    await conn.call('journal.undo', { id: entry.id })
+  }
 })

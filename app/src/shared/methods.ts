@@ -1,7 +1,11 @@
+import type { LoginItem } from './login-item'
+import type { MenuCommand, UndoTarget } from './menu'
+
 // The core's method table (docs/internals/core-protocol.md, core/internal/rpc/methods.go `AllMethods`), minus
 // `initialize`, which the main process owns. The preload bridge forwards only these names (EL-R2).
 export const CORE_METHODS = [
   'clis.registry',
+  'clis.setOn',
   'inventory.read',
   'usage.scan',
   'loadout.rows',
@@ -9,10 +13,12 @@ export const CORE_METHODS = [
   'activity.subscribe',
   'activity.unsubscribe',
   'activity.stop',
+  'activity.command',
   'loadout.copyToOther',
   'loadout.removeItem',
   'loadout.removeDeadHooks',
   'loadout.copyTo',
+  'loadout.copyMany',
   'loadout.removeFrom',
   'loadout.removeMany',
   'journal.undo',
@@ -25,36 +31,55 @@ export const CORE_METHODS = [
   'rules.changeVerdict',
   'rules.changeVerdicts',
   'rules.removeMany',
+  'rules.changeMany',
   'rules.check',
   'limits.read',
+  'tokens.scan',
+  'tokens.query',
   'findings.kept',
   'findings.keep',
   'findings.unkeep',
   'clean.scan',
   'clean.move',
+  'clean.putBack',
+  'mcp.rows',
+  'mcp.copy',
+  'mcp.copyMany',
+  'mcp.remove',
+  'mcp.removeMany',
+  'mcp.setEnabled',
 ] as const
 
 export type CoreMethod = (typeof CORE_METHODS)[number]
 
 // Reads are sent again on a new core after a restart; every other method counts as a write and is never resent,
-// because the dead core may have applied it.
+// because the dead core may have applied it. Subscribing changes nothing outside the core that died, so it counts as a read;
+// an unsubscribe is not sent again, because the subscription died with its core.
 export const READ_METHODS: ReadonlySet<string> = new Set([
   'clis.registry',
   'inventory.read',
   'usage.scan',
   'loadout.rows',
   'activity.read',
+  'activity.command',
+  'activity.subscribe',
   'journal.history',
   'rules.snapshot',
   'rules.preview',
   'rules.check',
   'limits.read',
+  'tokens.scan',
+  'tokens.query',
   'findings.kept',
   'clean.scan',
+  'mcp.rows',
 ])
 
+// The writes that Changes in Settings does not list, or not when they are cut short: Storage tells of a move that was.
+export const UNLISTED_WRITES: ReadonlySet<string> = new Set(['activity.unsubscribe', 'activity.stop', 'clean.move', 'clean.putBack'])
+
 // Notifications the core sends and the shell forwards to the renderer.
-export const CORE_NOTIFICATIONS = ['usage/progress', 'activity/report', 'clean/progress'] as const
+export const CORE_NOTIFICATIONS = ['usage/progress', 'tokens/progress', 'activity/report', 'clean/progress'] as const
 export type CoreNotification = (typeof CORE_NOTIFICATIONS)[number]
 
 export function isCoreMethod(name: unknown): name is CoreMethod {
@@ -66,6 +91,13 @@ export interface CoreFailure {
   code: number
   status?: number
   message: string
+}
+
+// `waiting`: a request has waited too long for its answer. `change`: one of those still open is a write that
+// Changes in Settings lists if it happened.
+export interface CoreWait {
+  waiting: boolean
+  change: boolean
 }
 
 export interface CoreIdentity {
@@ -84,5 +116,13 @@ export interface AppIdentity extends CoreIdentity {
 export interface WinchBridge {
   call<T = unknown>(method: CoreMethod, params?: Record<string, unknown>): Promise<T>
   identity(): Promise<AppIdentity>
+  onWait(listener: (wait: CoreWait) => void): () => void // called at once with how it is now
+  restartCore(): Promise<void>
+  showInFinder(path: string): Promise<void>
+  openPrivacySettings(): Promise<void>
+  loginItem(): Promise<LoginItem>
+  setLoginItem(on: boolean): Promise<LoginItem>
   on(name: CoreNotification, listener: (params: unknown) => void): () => void
+  onMenu(listener: (command: MenuCommand) => void): () => void
+  setMenuUndo(target: UndoTarget): void
 }

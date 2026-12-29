@@ -2,36 +2,48 @@ package pricing
 
 import (
 	"math"
+	"reflect"
 	"strings"
 	"testing"
 )
 
-// swiftTable is the literal table of the retired Swift core's Pricing.swift. In Go the table is the
-// embedded JSON, so this is the expected value, not the source.
-var swiftTable = Table{
+// wantTable is the expected content of the embedded pricing.json, typed a second time from the vendors' pricing pages so
+// that a slip in one of the two shows.
+var wantTable = Table{
 	"claude-opus-5-5":   {Input: 4.0, Output: 20.0, CacheWrite: 5.0, CacheWriteLong: 8.0, CacheRead: 0.2},
 	"claude-sonnet-5-5": {Input: 2.0, Output: 10.0, CacheWrite: 2.5, CacheWriteLong: 4.0, CacheRead: 0.1},
 	"claude-opus-4-6":   {Input: 5.0, Output: 25.0, CacheWrite: 6.25, CacheWriteLong: 10.0, CacheRead: 0.5},
 	"claude-sonnet-4-6": {Input: 3.0, Output: 15.0, CacheWrite: 3.75, CacheWriteLong: 6.0, CacheRead: 0.3},
 	"claude-haiku-4-5":  {Input: 1.0, Output: 5.0, CacheWrite: 1.25, CacheWriteLong: 2.0, CacheRead: 0.1},
+	"claude-haiku-5-5": {Input: 0.1, Output: 0.5, CacheWrite: 0.125, CacheWriteLong: 0.2, CacheRead: 0.01,
+		Long: &LongPrompt{Over: 100_000, Price: ModelPrice{Input: 0.5, Output: 2.5, CacheWrite: 0.625, CacheWriteLong: 1, CacheRead: 0.05}}},
 	"gpt-6-astra":       {Input: 10.0, Output: 50.0, CacheWrite: 12.5, CacheWriteLong: 25.0, CacheRead: 1.0},
 	"gpt-6.1-sol":       {Input: 2.0, Output: 10.0, CacheWrite: 2.5, CacheWriteLong: 5.0, CacheRead: 0.1},
 	"gpt-6-luna":        {Input: 0.1, Output: 0.5, CacheWrite: 0.125, CacheWriteLong: 0.25, CacheRead: 0.01},
+	"claude-fable-5-2":  {Input: 8, Output: 40, CacheWrite: 10, CacheWriteLong: 16, CacheRead: 0.2},
+	"claude-fable-5-1":  {Input: 10, Output: 50, CacheWrite: 12.5, CacheWriteLong: 20, CacheRead: 0.25},
+	"claude-opus-5-6":   {Input: 4, Output: 20, CacheWrite: 5, CacheWriteLong: 8, CacheRead: 0.2},
+	"claude-opus-5":     {Input: 5, Output: 25, CacheWrite: 6.25, CacheWriteLong: 10, CacheRead: 0.5},
+	"claude-sonnet-5-6": {Input: 2, Output: 10, CacheWrite: 2.5, CacheWriteLong: 4, CacheRead: 0.1},
+	"claude-sonnet-5":   {Input: 2, Output: 10, CacheWrite: 2.5, CacheWriteLong: 4, CacheRead: 0.2},
+	"gpt-6.3-astra":     {Input: 8, Output: 40, CacheWrite: 10, CacheWriteLong: 20, CacheRead: 0.4},
+	"gpt-6.2-astra":     {Input: 8, Output: 40, CacheWrite: 10, CacheWriteLong: 20, CacheRead: 0.4},
+	"gpt-6.2-sol":       {Input: 2, Output: 10, CacheWrite: 2.5, CacheWriteLong: 5, CacheRead: 0.1},
+	"gpt-5.6-luna":      {Input: 0.2, Output: 1.2, CacheWrite: 0.25, CacheWriteLong: 0.5, CacheRead: 0.02},
 }
 
-// Swift: ActivityPricingTests.swift "the Swift price table equals core/internal/pricing/pricing.json"
-func TestEmbeddedTableEqualsSwiftLiteral(t *testing.T) {
+func TestEmbeddedTableEqualsLiteral(t *testing.T) {
 	models := Models()
-	if len(models) != len(swiftTable) {
-		t.Fatalf("embedded table has %d models, want %d", len(models), len(swiftTable))
+	if len(models) != len(wantTable) {
+		t.Fatalf("embedded table has %d models, want %d", len(models), len(wantTable))
 	}
-	for name, want := range swiftTable {
+	for name, want := range wantTable {
 		got, ok := models[name]
 		if !ok {
 			t.Errorf("%s is missing from pricing.json", name)
 			continue
 		}
-		if got != want {
+		if !reflect.DeepEqual(got, want) {
 			t.Errorf("%s = %+v, want %+v", name, got, want)
 		}
 	}
@@ -51,18 +63,20 @@ func TestEmbeddedEntriesParse(t *testing.T) {
 func TestLoadRejectsBadTables(t *testing.T) {
 	good := `{"models":{"m":{"input":1,"output":2,"cacheWrite":3,"cacheWriteLong":4,"cacheRead":5}}}`
 	table, err := Load([]byte(good))
-	if err != nil || table["m"] != (ModelPrice{1, 2, 3, 4, 5}) {
+	if err != nil || table["m"] != (ModelPrice{Input: 1, Output: 2, CacheWrite: 3, CacheWriteLong: 4, CacheRead: 5}) {
 		t.Fatalf("good table: %+v, %v", table, err)
 	}
 	bad := map[string]string{
-		"not json":        `{"models":`,
-		"no models":       `{"models":{}}`,
-		"missing models":  `{}`,
-		"missing a rate":  `{"models":{"secret-token-xyz":{"input":1,"output":2,"cacheWrite":3,"cacheWriteLong":4}}}`,
-		"negative":        `{"models":{"m":{"input":-1,"output":2,"cacheWrite":3,"cacheWriteLong":4,"cacheRead":5}}}`,
-		"string rate":     `{"models":{"m":{"input":"1","output":2,"cacheWrite":3,"cacheWriteLong":4,"cacheRead":5}}}`,
-		"null rate":       `{"models":{"m":{"input":null,"output":2,"cacheWrite":3,"cacheWriteLong":4,"cacheRead":5}}}`,
-		"overflow number": `{"models":{"m":{"input":1e999,"output":2,"cacheWrite":3,"cacheWriteLong":4,"cacheRead":5}}}`,
+		"not json":                  `{"models":`,
+		"long prompt with no limit": `{"models":{"m":{"input":1,"output":2,"cacheWrite":3,"cacheWriteLong":4,"cacheRead":5,"longPrompt":{"input":1,"output":2,"cacheWrite":3,"cacheWriteLong":4,"cacheRead":5}}}}`,
+		"long prompt with no rates": `{"models":{"m":{"input":1,"output":2,"cacheWrite":3,"cacheWriteLong":4,"cacheRead":5,"longPrompt":{"over":9}}}}`,
+		"no models":                 `{"models":{}}`,
+		"missing models":            `{}`,
+		"missing a rate":            `{"models":{"secret-token-xyz":{"input":1,"output":2,"cacheWrite":3,"cacheWriteLong":4}}}`,
+		"negative":                  `{"models":{"m":{"input":-1,"output":2,"cacheWrite":3,"cacheWriteLong":4,"cacheRead":5}}}`,
+		"string rate":               `{"models":{"m":{"input":"1","output":2,"cacheWrite":3,"cacheWriteLong":4,"cacheRead":5}}}`,
+		"null rate":                 `{"models":{"m":{"input":null,"output":2,"cacheWrite":3,"cacheWriteLong":4,"cacheRead":5}}}`,
+		"overflow number":           `{"models":{"m":{"input":1e999,"output":2,"cacheWrite":3,"cacheWriteLong":4,"cacheRead":5}}}`,
 	}
 	for name, doc := range bad {
 		_, err := Load([]byte(doc))
@@ -86,6 +100,8 @@ func TestPriceLookup(t *testing.T) {
 		{"claude-sonnet-4-6[1m]", 3},
 		{"claude-haiku-4-5-20251001", 1},
 		{"claude-mystery-9", 0},
+		{"claude-haiku-5-5", 0.1},                  // of a short prompt
+		{"claude-opus-5-6[1m]", 4},                 // not the price of claude-opus-5
 		{"claude-sonnet-4-6", 3},                   // exact
 		{"claude-haiku-4-5-20251001[1m]", 1},       // suffix first, then date
 		{"claude-sonnet-4-6[200k]", 3},             // any bracket text
@@ -139,13 +155,13 @@ func TestCleanNameFollowsSwiftNotItsComment(t *testing.T) {
 func TestEstimateSimple(t *testing.T) {
 	table := Models()
 	usage := Usage{Input: 1_000_000}
-	if got := EstimateCost([]ModelUsage{{"claude-sonnet-4-6[1m]", usage}}, table); got != (Estimate{HasUSD: true, USD: 3}) {
+	if got := EstimateCost([]ModelUsage{{Model: "claude-sonnet-4-6[1m]", Usage: usage}}, table); got != (Estimate{HasUSD: true, USD: 3}) {
 		t.Errorf("sonnet = %+v", got)
 	}
-	if got := EstimateCost([]ModelUsage{{"claude-mystery-9", usage}}, table); got != (Estimate{Note: `No price for model "claude-mystery-9", so no estimate.`}) {
+	if got := EstimateCost([]ModelUsage{{Model: "claude-mystery-9", Usage: usage}}, table); got != (Estimate{Note: `No price for model "claude-mystery-9", so no estimate.`}) {
 		t.Errorf("mystery = %+v", got)
 	}
-	if got := EstimateCost([]ModelUsage{{"claude-sonnet-4-6", Usage{}}}, table); got != (Estimate{Note: "No token usage logged yet."}) {
+	if got := EstimateCost([]ModelUsage{{Model: "claude-sonnet-4-6", Usage: Usage{}}}, table); got != (Estimate{Note: "No token usage logged yet."}) {
 		t.Errorf("empty = %+v", got)
 	}
 }
@@ -153,27 +169,27 @@ func TestEstimateSimple(t *testing.T) {
 func TestEstimateRules(t *testing.T) {
 	table := Models()
 	// Models with no tokens are skipped even when they have no price.
-	got := EstimateCost([]ModelUsage{{"claude-mystery-9", Usage{}}, {"claude-sonnet-4-6", Usage{Output: 1_000_000}}}, table)
+	got := EstimateCost([]ModelUsage{{Model: "claude-mystery-9", Usage: Usage{}}, {Model: "claude-sonnet-4-6", Usage: Usage{Output: 1_000_000}}}, table)
 	if got != (Estimate{HasUSD: true, USD: 15}) {
 		t.Errorf("skip empty = %+v", got)
 	}
 	// An unpriced model with tokens ends the estimate, even after priced ones.
-	got = EstimateCost([]ModelUsage{{"claude-sonnet-4-6", Usage{Output: 1}}, {"nope", Usage{Input: 1}}}, table)
+	got = EstimateCost([]ModelUsage{{Model: "claude-sonnet-4-6", Usage: Usage{Output: 1}}, {Model: "nope", Usage: Usage{Input: 1}}}, table)
 	if got.HasUSD || got.Note != `No price for model "nope", so no estimate.` {
 		t.Errorf("unpriced after priced = %+v", got)
 	}
 	// Only cacheWriteLong tokens do not count as usage (the Swift token sum leaves it out).
-	got = EstimateCost([]ModelUsage{{"claude-sonnet-4-6", Usage{CacheWriteLong: 5}}}, table)
+	got = EstimateCost([]ModelUsage{{Model: "claude-sonnet-4-6", Usage: Usage{CacheWriteLong: 5}}}, table)
 	if got != (Estimate{Note: "No token usage logged yet."}) {
 		t.Errorf("long only = %+v", got)
 	}
 	// The long share is capped by the cache write total: 1M written, 4M "long" bills 1M at the long rate.
-	got = EstimateCost([]ModelUsage{{"claude-sonnet-4-6", Usage{CacheWrite: 1_000_000, CacheWriteLong: 4_000_000}}}, table)
+	got = EstimateCost([]ModelUsage{{Model: "claude-sonnet-4-6", Usage: Usage{CacheWrite: 1_000_000, CacheWriteLong: 4_000_000}}}, table)
 	if got != (Estimate{HasUSD: true, USD: 6}) {
 		t.Errorf("long cap = %+v", got)
 	}
 	// Split: 1M written, 250k of it long: 750k * 3.75 + 250k * 6 = 4.3125.
-	got = EstimateCost([]ModelUsage{{"claude-sonnet-4-6", Usage{CacheWrite: 1_000_000, CacheWriteLong: 250_000}}}, table)
+	got = EstimateCost([]ModelUsage{{Model: "claude-sonnet-4-6", Usage: Usage{CacheWrite: 1_000_000, CacheWriteLong: 250_000}}}, table)
 	if got != (Estimate{HasUSD: true, USD: 4.3125}) {
 		t.Errorf("long split = %+v", got)
 	}
@@ -187,9 +203,9 @@ func TestEstimateRules(t *testing.T) {
 // order and the absence of fused multiply-add are both pinned.
 func TestEstimateBitIdenticalToSwift(t *testing.T) {
 	table := Models()
-	a := ModelUsage{"claude-sonnet-4-6", Usage{143451, 21151, 51043, 5575, 37881040}}
-	b := ModelUsage{"claude-sonnet-4-6", Usage{996426, 71532, 48329, 17689, 66639540}}
-	c := ModelUsage{"claude-sonnet-4-6", Usage{877474, 73570, 87033, 27999, 48508753}}
+	a := ModelUsage{Model: "claude-sonnet-4-6", Usage: Usage{143451, 21151, 51043, 5575, 37881040}}
+	b := ModelUsage{Model: "claude-sonnet-4-6", Usage: Usage{996426, 71532, 48329, 17689, 66639540}}
+	c := ModelUsage{Model: "claude-sonnet-4-6", Usage: Usage{877474, 73570, 87033, 27999, 48508753}}
 	forward := EstimateCost([]ModelUsage{a, b, c}, table).USD
 	reverse := EstimateCost([]ModelUsage{c, b, a}, table).USD
 	if got := math.Float64bits(forward); got != 4632975238735604918 {
@@ -198,10 +214,41 @@ func TestEstimateBitIdenticalToSwift(t *testing.T) {
 	if got := math.Float64bits(reverse); got != 4632975238735604917 {
 		t.Errorf("reverse bits = %d", got)
 	}
-	d := ModelUsage{"claude-sonnet-4-6", Usage{123457, 7891, 33333, 11111, 987654321}}
-	e := ModelUsage{"claude-sonnet-4-6", Usage{1, 3, 777, 1000, 12345}}
-	f := ModelUsage{"claude-sonnet-4-6", Usage{98765, 4321, 55555, 0, 7}}
+	d := ModelUsage{Model: "claude-sonnet-4-6", Usage: Usage{123457, 7891, 33333, 11111, 987654321}}
+	e := ModelUsage{Model: "claude-sonnet-4-6", Usage: Usage{1, 3, 777, 1000, 12345}}
+	f := ModelUsage{Model: "claude-sonnet-4-6", Usage: Usage{98765, 4321, 55555, 0, 7}}
 	if got := math.Float64bits(EstimateCost([]ModelUsage{d, e, f}, table).USD); got != 4643941518261761115 {
 		t.Errorf("second vector bits = %d", got)
+	}
+}
+
+// Claude Haiku 5.5 costs five times as much for a request whose prompt, cache reads and writes included, is over 100,000
+// tokens.
+func TestPriceByPromptLength(t *testing.T) {
+	const model = "claude-haiku-5-5-20261201"
+	atLimit := Usage{Input: 10_000, CacheWrite: 20_000, CacheRead: 70_000, Output: 500_000}
+	over := atLimit
+	over.CacheRead++
+	for request, want := range map[Usage]Prompt{atLimit: PromptShort, over: PromptLong} {
+		if got := PromptOf(model, request, Models()); got != want {
+			t.Errorf("PromptOf(%+v) = %q, want %q", request, got, want)
+		}
+	}
+	if got := PromptOf("claude-opus-5-6", over, Models()); got != PromptUnknown {
+		t.Errorf("a model with one price: %q", got)
+	}
+	million := Usage{Input: 1_000_000, Output: 1_000_000}
+	for _, c := range []struct {
+		usage  Usage
+		prompt Prompt
+		want   float64
+	}{{million, PromptShort, 0.6}, {million, PromptLong, 3}, {Usage{Input: 100_000}, PromptUnknown, 0.01}} {
+		if got := EstimateCost([]ModelUsage{{Model: model, Usage: c.usage, Prompt: c.prompt}}, Models()); math.Abs(got.USD-c.want) > 1e-9 {
+			t.Errorf("%+v %q = %+v, want %v", c.usage, c.prompt, got, c.want)
+		}
+	}
+	// A sum of requests of unknown length is never priced by a guess.
+	if got := EstimateCost([]ModelUsage{{Model: model, Usage: million}}, Models()); got.HasUSD || !strings.Contains(got.Note, "length of each prompt") {
+		t.Errorf("unknown length = %+v", got)
 	}
 }

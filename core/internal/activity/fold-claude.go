@@ -4,7 +4,7 @@ import (
 	"math"
 	"strconv"
 
-	"winch.spacevibe.dev/core/internal/redact"
+	"winch.spacevibe.dev/core/internal/pricing"
 	"winch.spacevibe.dev/core/internal/textjs"
 )
 
@@ -28,7 +28,7 @@ func claudeToolResult(st *logState, block jv, at float64) {
 			exit, haveExit = exitCodeOf(output)
 		}
 		if haveExit {
-			recordOutcome(st, id, cmd, at, exit, output)
+			recordOutcome(st, id, cmd, cmd, at, exit, output)
 		}
 	}
 	if edit, ok := st.editsPending[id]; ok {
@@ -81,9 +81,8 @@ func claudeHookFailure(st *logState, r, a jv) {
 			break
 		}
 	}
-	// Masked before the cut, as in errorLine.
-	reason := previewText(redact.Command(firstLine))
-	if reason == "" {
+	reason := held(firstLine)
+	if textjs.Trim(reason) == "" {
 		if hasExit {
 			reason = "Exit " + itoa(exitValue)
 		} else {
@@ -107,26 +106,39 @@ func claudeAssistant(st *logState, r jv) {
 			CacheWriteLong: tokenCount(u.field("cache_creation").field("ephemeral_1h_input_tokens")),
 			CacheRead:      tokenCount(u.field("cache_read_input_tokens")),
 		}
-		messageID, ok := m.field("id").str()
+		id, ok := m.field("id").str()
 		if !ok {
-			if messageID, ok = r.field("uuid").str(); !ok {
-				messageID = "undefined"
-			}
+			id, ok = r.field("uuid").str()
+		}
+		messageID := id
+		if !ok {
+			messageID = "undefined"
 		}
 		key := st.model + ":" + messageID
 		prev := st.claudeUsageSeen[key]
 		metric, _ := st.metrics.Get(st.model)
-		metric.Input += math.Max(0, values.Input-prev.Input)
-		metric.Output += math.Max(0, values.Output-prev.Output)
-		metric.CacheWrite += math.Max(0, values.CacheWrite-prev.CacheWrite)
-		metric.CacheWriteLong += math.Max(0, values.CacheWriteLong-prev.CacheWriteLong)
-		metric.CacheRead += math.Max(0, values.CacheRead-prev.CacheRead)
-		st.metrics.Set(st.model, metric)
-		st.claudeUsageSeen[key] = usage{
+		added := usage{
+			Input: math.Max(0, values.Input-prev.Input), Output: math.Max(0, values.Output-prev.Output),
+			CacheWrite: math.Max(0, values.CacheWrite-prev.CacheWrite), CacheWriteLong: math.Max(0, values.CacheWriteLong-prev.CacheWriteLong),
+			CacheRead: math.Max(0, values.CacheRead-prev.CacheRead),
+		}
+		st.metrics.Set(st.model, addUsage(metric, added))
+		st.used(st.model, id, at, added)
+		whole := usage{
 			Input: math.Max(values.Input, prev.Input), Output: math.Max(values.Output, prev.Output),
 			CacheWrite: math.Max(values.CacheWrite, prev.CacheWrite), CacheWriteLong: math.Max(values.CacheWriteLong, prev.CacheWriteLong),
 			CacheRead: math.Max(values.CacheRead, prev.CacheRead),
 		}
+		st.claudeUsageSeen[key] = whole
+		if pricing.PromptOf(st.model, whole, pricing.Models()) == pricing.PromptLong {
+			if pricing.PromptOf(st.model, prev, pricing.Models()) != pricing.PromptLong {
+				added = whole // an earlier block of this reply said less, and stood with the short ones
+			}
+			st.longPrompts[st.model] = addUsage(st.longPrompts[st.model], added)
+		}
+	}
+	if st.tokensOnly && st.cwd != "" { // see foldClaude
+		return
 	}
 	blocks, _ := m.field("content").array()
 	for _, bv := range blocks {
@@ -169,6 +181,10 @@ func firstPresent(values ...jv) jv {
 }
 
 func foldClaude(st *logState, line []byte) {
+	// Until the log has named its folder every line goes the long way, because that way says which line names it.
+	if st.tokensOnly && st.cwd != "" && !textjs.Contains(line, `"type":"assistant"`) && !textjs.Contains(line, `"type":"worktree-state"`) {
+		return
+	}
 	resultLine := textjs.Contains(line, `"tool_result"`)
 	if resultLine && !textjs.Contains(line, `"type":"assistant"`) {
 		// Most result lines are big file reads nobody needs: skip them unless a tracked tool owns them.

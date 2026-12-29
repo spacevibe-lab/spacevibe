@@ -1,20 +1,20 @@
 # Contributing
 
-Thanks for helping with Winch. The code is [GPL-3.0-only](LICENSE); the Winch name and icon
+Thanks for helping with SpaceVibe. The code is [GPL-3.0-only](LICENSE); the SpaceVibe name and icon
 are covered by the [trademark policy](TRADEMARK.md). By opening a pull request you agree that your
 contribution is licensed under the same terms.
 
-Winch is pre-release and built by one maintainer. Before a large change, open an issue or a
+SpaceVibe is pre-release and built by one maintainer. Before a large change, open an issue or a
 discussion first: the interface follows recorded decisions ([docs map](docs/README.md)), and a pull
 request that goes against one cannot be merged however good the code is.
 
 ## Set up
 
-macOS 13 or later, Go 1.26 and Node.js with npm. The Xcode Command Line Tools are needed only to
-package the app (Xcode itself is not needed).
+macOS 13 or later, git (it comes with Apple's Command Line Tools), Go 1.26 and Node.js with npm. Xcode itself
+is not needed.
 
 ```bash
-scripts/test.sh          # Go tests, then the app's typecheck, unit tests and smoke test
+scripts/test.sh          # Go tests, then the app's typecheck, unit tests and Playwright tests
 scripts/dev.sh           # build the core and run the app with hot reload
 scripts/dev-fixture.sh   # the same app on a synthetic home
 ```
@@ -29,7 +29,7 @@ Every other command is in [AGENTS.md](AGENTS.md).
 They are stated in full in [AGENTS.md](AGENTS.md); these are the ones contributors meet first.
 
 - **Use `scripts/test.sh`** (B2). The output must show Vitest's `Tests N passed` with N above 0
-  and Playwright's `1 passed`.
+  and Playwright's `N passed`.
 - **Tests never touch a real configuration** (S-R1). Go tests use `t.TempDir()` or the fixture
   home; app tests write a synthetic home with `app/test/fixture.ts`.
 - **No real data in a commit** (S-R2): no real skill, project, user or path names in fixtures,
@@ -60,6 +60,6 @@ Code, comments and tests are English.
 
 ## Reporting
 
-- A bug or an idea: [open an issue](https://github.com/spacevibe-lab/winch/issues/new/choose).
-- A question: [Discussions](https://github.com/spacevibe-lab/winch/discussions).
+- A bug or an idea: [open an issue](https://github.com/spacevibe-lab/spacevibe/issues/new/choose).
+- A question: [Discussions](https://github.com/spacevibe-lab/spacevibe/discussions).
 - A security problem: privately, as the [security policy](SECURITY.md) describes.

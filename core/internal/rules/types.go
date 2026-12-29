@@ -166,6 +166,8 @@ type Rule struct {
 	// Wide is true when the rule covers every call of a tool that takes a specifier (RD26, RD-R17): see coversWholeTool.
 	// Any verdict; false for an MCP tool, a tool without a specifier and a string that is not a rule.
 	Wide bool `json:"wide"`
+	// UseInstead is the rule that would do what this one says, set only when this one has no effect: see useInstead.
+	UseInstead string `json:"useInstead,omitempty"`
 }
 
 // newRule builds the rule item of a rule string.
@@ -180,6 +182,7 @@ func newRule(scope Scope, file string, verdict Verdict, rule string) Rule {
 		r.Tool = &tool
 		r.Specifier = parsed.Specifier
 		r.Wide = coversWholeTool(parsed)
+		r.UseInstead = useInstead(parsed)
 	}
 	return r
 }
@@ -197,6 +200,8 @@ type Listing struct {
 	// NotReadable is true when a file or project folder could not be looked at, so its rules are unknown. It is not
 	// "no rules" (G-fix.1). Outside the golden projection.
 	NotReadable bool `json:"notReadable"`
+	// Mode is the permission mode of the last file that could be read; ask for one scope to know whose it is.
+	Mode PermissionMode `json:"-"`
 }
 
 // Cell is one capability of the grid.

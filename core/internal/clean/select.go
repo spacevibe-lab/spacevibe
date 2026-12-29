@@ -14,15 +14,18 @@ import (
 	"winch.spacevibe.dev/core/internal/fsx"
 	"winch.spacevibe.dev/core/internal/logs"
 	"winch.spacevibe.dev/core/internal/roots"
+	"winch.spacevibe.dev/core/internal/usage"
 )
 
 // The paths a move takes, found the same way by clean.scan and by clean.move, so the sizes the scan shows are the
 // sizes of the exact paths the move renames (CL-R6).
 
-// logFile is one session log under a CLI root, with the compressed twins that go with it (M3).
+// logFile is one session log under a CLI root, with the compressed twins that go with it (M3). mtime is the newest of
+// them all: a session is as old as its last written form.
 type logFile struct {
 	rel   string
 	mtime time.Time
+	stamp string
 	bytes int64
 	twins []twin
 }
@@ -30,6 +33,7 @@ type logFile struct {
 // twin is a .jsonl.zst or .jsonl.zstd beside a plain .jsonl of the same session: logs.Walk lists only the plain one.
 type twin struct {
 	rel   string
+	stamp string
 	bytes int64
 }
 
@@ -150,11 +154,14 @@ func sessionLogs(ctx context.Context, cli roots.CLIRoots, live map[string]bool) 
 		if err != nil || !info.Mode().IsRegular() {
 			continue
 		}
-		f := logFile{rel: rel, mtime: info.ModTime(), bytes: fsx.AllocatedBytes(info)}
+		f := logFile{rel: rel, mtime: info.ModTime(), stamp: usage.StampFrom(info), bytes: fsx.AllocatedBytes(info)}
 		if plain, ok := strings.CutSuffix(rel, ".jsonl"); ok {
 			for _, suffix := range []string{".jsonl.zst", ".jsonl.zstd"} {
 				if ti, err := os.Lstat(filepath.Join(cli.Root, plain+suffix)); err == nil && ti.Mode().IsRegular() {
-					f.twins = append(f.twins, twin{rel: plain + suffix, bytes: fsx.AllocatedBytes(ti)})
+					f.twins = append(f.twins, twin{rel: plain + suffix, stamp: usage.StampFrom(ti), bytes: fsx.AllocatedBytes(ti)})
+					if ti.ModTime().After(f.mtime) {
+						f.mtime = ti.ModTime()
+					}
 				}
 			}
 		}

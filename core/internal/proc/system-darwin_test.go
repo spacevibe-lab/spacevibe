@@ -208,20 +208,31 @@ func TestCodexThreadsPsFailureIsUnknown(t *testing.T) {
 func TestCodexThreadsLsofFailureMarksLocksUnknown(t *testing.T) {
 	ps := script(t, psListing)
 	want := []Thread{{Pid: 900, LockUnknown: true}}
-	for name, lsof := range map[string]string{
-		"exit 2":        script(t, "exit 2"),
-		"missing":       "/nonexistent/lsof",
-		"timeout":       script(t, "sleep 5"),
-		"empty, exit 1": script(t, "exit 1"),
-		"killed":        script(t, "echo p900; kill -9 $$"),
-	} {
-		tctx, cancel := context.WithTimeout(ctx, 300*time.Millisecond)
-		got, err := (System{ps: ps, lsof: lsof}).CodexThreads(tctx)
-		cancel()
+	check := func(ctx context.Context, name, lsof string) {
+		t.Helper()
+		got, err := (System{ps: ps, lsof: lsof}).CodexThreads(ctx)
 		if err != nil || !reflect.DeepEqual(got, want) {
 			t.Errorf("%s: %v, %v; want %v", name, got, err, want)
 		}
 	}
+	check(ctx, "exit 2", script(t, "exit 2"))
+	check(ctx, "missing", "/nonexistent/lsof")
+	check(ctx, "empty, exit 1", script(t, "exit 1"))
+	check(ctx, "killed", script(t, "echo p900; kill -9 $$"))
+
+	// The time runs out only once lsof is running: ps shares the context, and a busy machine starts it slowly.
+	started := filepath.Join(t.TempDir(), "started")
+	tctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	go func() {
+		for tctx.Err() == nil {
+			if _, err := os.Stat(started); err == nil {
+				cancel()
+			}
+			time.Sleep(5 * time.Millisecond)
+		}
+	}()
+	check(tctx, "timeout", script(t, "touch '"+started+"'; exec sleep 30"))
 }
 
 func TestCodexThreadsLsofSuccess(t *testing.T) {

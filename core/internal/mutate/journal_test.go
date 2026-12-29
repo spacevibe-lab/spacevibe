@@ -16,7 +16,7 @@ import (
 )
 
 // The paths of these vectors sit under a CLI folder (.claude/...) where Swift used the home folder itself: Undo now
-// refuses a path outside the folders Winch manages (G-fix.3), so the ported inputs moved under a root. Nothing else
+// refuses a path outside the folders SpaceVibe manages (G-fix.3), so the ported inputs moved under a root. Nothing else
 // about the vectors changed.
 
 func labelsOf(h []EntryRef) []string {
@@ -236,8 +236,8 @@ func TestFileOpsUndoInReverse(t *testing.T) {
 	link := home.symlink(filepath.Dir(shared), ".claude/skills/b")
 	fresh := home.write(".claude/skills/c/SKILL.md", "c")
 
-	removedDir := must(removePath(r, skillDir))
-	removedLink := must(removePath(r, link))
+	removed := must(locked(r, func(tx *Tx) ([]Op, error) { return tx.removePaths([]string{skillDir, link}) }))
+	removedDir, removedLink := removed[0], removed[1]
 	if removedDir.Type() != "moved" || removedLink.Type() != "link-removed" {
 		t.Fatalf("types %q %q", removedDir.Type(), removedLink.Type())
 	}

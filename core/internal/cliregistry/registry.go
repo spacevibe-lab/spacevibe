@@ -1,4 +1,4 @@
-// Package cliregistry is the one list of CLIs Winch knows: each CLI's string id, its display name, its
+// Package cliregistry is the one list of CLIs SpaceVibe knows: each CLI's string id, its display name, its
 // place in the fixed order every page uses, and which concepts it has (the `supports` map). It is the result
 // of the `clis.registry` method and the set of keys of every `cliCells` map in `loadout.rows`
 // (docs/internals/core-protocol.md).
@@ -22,7 +22,7 @@ const (
 
 // Supports says which concepts a CLI has. False means "Not supported": the CLI has no such concept, which is
 // not the same as Missing (the concept exists, the item is not installed) or Unmeasurable (installed, but
-// nothing Winch can count). Skill, Agent and Hook are named after the wire `kind` values, so a caller
+// nothing SpaceVibe can count). Skill, Agent and Hook are named after the wire `kind` values, so a caller
 // can look up an item's kind directly.
 type Supports struct {
 	// Skill: the CLI loads skills (a folder with SKILL.md).
@@ -31,9 +31,9 @@ type Supports struct {
 	Agent bool `json:"agent"`
 	// Hook: the CLI runs hook commands on its events.
 	Hook bool `json:"hook"`
-	// Rule: the CLI has permission settings Winch can read (rules.snapshot; only Claude Code's are written).
+	// Rule: the CLI has permission settings SpaceVibe can read (rules.snapshot; only Claude Code's are written).
 	Rule bool `json:"rule"`
-	// Logs: the CLI keeps session logs Winch can count usage from. Without them every installed item of
+	// Logs: the CLI keeps session logs SpaceVibe can count usage from. Without them every installed item of
 	// the CLI is Unmeasurable, never 0.
 	Logs bool `json:"logs"`
 	// Limits: the CLI leaves usage-limit records on this Mac (limits.read).
@@ -47,7 +47,7 @@ type CLI struct {
 	Supports Supports `json:"supports"`
 }
 
-// Result is the `clis.registry` result: every CLI, in the fixed order.
+// Result is the `clis` member of the `clis.registry` result: every CLI, in the fixed order.
 type Result struct {
 	CLIs []CLI `json:"clis"`
 }
@@ -65,7 +65,7 @@ func All() []CLI {
 	return out
 }
 
-// Read is the `clis.registry` result. It reads nothing: the registry is part of the binary.
+// Read is that member. It reads nothing: the registry is part of the binary.
 func Read() Result { return Result{CLIs: All()} }
 
 // Lookup is the entry of one id; false for an id the registry does not hold.

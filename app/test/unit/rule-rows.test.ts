@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { CapabilityPreview, CodexPermissions, Rule, RulesSnapshot, RuleScope, Verdict } from '../../src/shared/wire'
-import { buildFiles, changesNothing, codexFacts, countRules, dropped, filterFiles, findRow, headline, nextVerdict, skippedAllow } from '../../src/renderer/src/rules/rule-rows'
+import { buildFiles, changesNothing, codexFacts, countRules, dropped, fileMoves, filterFiles, findRow, holdSections, nextVerdict, noEffect, skippedAllow, tightened } from '../../src/renderer/src/rules/rule-rows'
 import { readAll } from '../../src/renderer/src/rules/use-rules'
 
 const HOME = '/h'
@@ -21,7 +21,7 @@ const codex: CodexPermissions = {
 function snapshot(scope: RuleScope, dir: string | null, rules: Rule[], over: Partial<RulesSnapshot> = {}): RulesSnapshot {
   const label = scope === 'global' ? '~/.claude/settings.json' : scope === 'local' ? '.claude/settings.local.json' : '.claude/settings.json'
   const cell = (capability: 'read' | 'secrets', name: string) => ({ capability, label: name, state: 'none' as const, rules: rules.filter((r) => r.tool === 'Read') })
-  return { projectDirs: [], scope, dir, fileLabel: label, exists: true, problems: [], rules, grid: [cell('read', 'Read files'), cell('secrets', 'Secrets (.env)')], codex, notReadable: false, ...over }
+  return { projectDirs: [], scope, dir, fileLabel: label, exists: true, problems: [], rules, grid: [cell('read', 'Read files'), cell('secrets', 'Secrets (.env)')], codex, mode: { default: null, bypassOff: false, autoOff: false }, notReadable: false, ...over }
 }
 
 describe('buildFiles', () => {
@@ -44,11 +44,11 @@ describe('buildFiles', () => {
     expect(files.map((f) => f.key)).toEqual(['global:', 'local:/h'])
   })
 
-  it('counts a rule written twice once, and names the project in its problem', () => {
+  it('counts a rule written twice once, and names the whole path in its problem', () => {
     const [global, bad] = buildFiles([snapshot('global', null, [rule('global', 'allow', 'Read'), rule('global', 'allow', 'Read')]), snapshot('local', '/h/w/api', [], { problems: ['.claude/settings.local.json is not valid JSON.'] })], GLOBAL)
     expect(global.rows).toHaveLength(1)
     expect(bad.known).toBe(false)
-    expect(bad.problems).toEqual(['api/.claude/settings.local.json is not valid JSON.'])
+    expect(bad.problems).toEqual(['/h/w/api/.claude/settings.local.json is not valid JSON.'])
   })
 })
 
@@ -63,15 +63,10 @@ const files = () =>
     GLOBAL,
   )
 
-describe('counts, headline and filters', () => {
+describe('counts and filters', () => {
   it('counts only a whole tool that is allowed as open', () => {
     const c = countRules(files())
-    expect(c).toMatchObject({ all: 4, files: 2, open: 2, openFiles: 2, allow: 3, ask: 0, deny: 1, unknown: false })
-    expect(headline(c)).toBe('2 rules in 2 files allow a whole tool without asking')
-    expect(headline({ ...c, open: 1, openFiles: 1 })).toBe('1 rule in 1 file allows a whole tool without asking')
-    expect(headline({ ...c, open: 0 })).toBe('No rule allows a whole file, command or web tool without asking')
-    expect(headline({ ...c, open: 0, unknown: true })).toBe('No rule in the files Winch could read allows a whole file, command or web tool without asking')
-    expect(headline({ ...c, unknown: true })).toBe('2 rules in 2 files allow a whole tool without asking, in the files Winch could read')
+    expect(c).toMatchObject({ all: 4, files: 2, open: 2, allow: 3, ask: 0, deny: 1, unknown: false })
   })
 
   it('does not call a tool open that the same file denies or asks for as a whole', () => {
@@ -127,6 +122,14 @@ describe('a cell write', () => {
   })
 })
 
+it('marks a rule without effect, counts it and lists it alone', () => {
+  const all = buildFiles([snapshot('global', null, [{ ...rule('global', 'deny', 'Write(docs/**)'), useInstead: 'Edit(docs/**)' }, rule('global', 'deny', 'Read(docs/**)')])], GLOBAL)
+  expect(all[0].rows.map((r) => [r.covers, r.useInstead])).toEqual([[['No effect'], 'Edit(docs/**)'], [['Read files', 'Secrets (.env)'], null]])
+  expect(countRules(all).noEffect).toBe(1)
+  expect(filterFiles(all, { kind: 'noEffect' }, '')[0].rows.map((r) => r.rule)).toEqual(['Write(docs/**)'])
+  expect(noEffect('Edit(docs/**)')).toBe('Claude Code never matches this rule, so it has no effect. Use Edit(docs/**) instead.')
+})
+
 it('knows the MCP allow rules Claude Code skips', () => {
   expect(['mcp__*', 'mcp__git*__x', 'mcp__exa__*', 'mcp__exa', 'Bash(mcp__*)'].map(skippedAllow)).toEqual([true, true, false, false, false])
 })
@@ -139,6 +142,12 @@ describe('codexFacts', () => {
   })
   it('does not say the network is off when there is no sandbox', () => {
     expect(facts({ unrestricted: true, sandboxMode: 'danger-full-access', sandboxWorkspaceWrite: { networkAccess: false, writableRoots: [] } }).Network).toBe('not limited')
+  })
+  it('marks the setting that takes the sandbox away', () => {
+    const open = (over: Partial<CodexPermissions>) => codexFacts({ ...codex, unrestricted: true, ...over }).filter((f) => f.open).map((f) => f.label)
+    expect(open({ model: 'profiles', defaultPermissions: ':danger-full-access' })).toEqual(['Permission profile'])
+    expect(open({ model: 'both', defaultPermissions: ':read-only', sandboxMode: 'danger-full-access' })).toEqual(['Sandbox'])
+    expect(facts({ unrestricted: true, model: 'profiles', defaultPermissions: ':danger-full-access' }).Network).toBe('not limited')
   })
   it('says the network switch only of the sandbox it belongs to', () => {
     const on = { networkAccess: true, writableRoots: [] }
@@ -171,5 +180,37 @@ describe('readAll', () => {
   })
   it('does not take the global file for a project the core no longer lists', async () => {
     expect(await read(async (scope, dir) => (dir === '/h/b' ? snapshot('global', null, []) : own(scope, dir)))).toHaveLength(3)
+  })
+})
+
+it('holds the rules in place while a hand is on the list', () => {
+  const build = (...rules: Rule[]) => buildFiles([snapshot('global', null, rules)], GLOBAL)
+  const [a, b, bAsk, c] = [rule('global', 'allow', 'a'), rule('global', 'allow', 'b'), rule('global', 'ask', 'b'), rule('global', 'allow', 'c')]
+  const held = (before: Rule[], after: Rule[], filter: 'all' | 'allow' = 'all') =>
+    holdSections(filterFiles(build(...before), { kind: filter }, ''), build(...after)).flatMap((s) => s.rows.map((r) => `${r.rule} ${r.verdict}`))
+  // A changed verdict stays, also under a filter that no longer has it; a new rule waits; one that is gone leaves.
+  expect(held([a, b, c], [a, c, bAsk], 'allow')).toEqual(['a allow', 'b ask', 'c allow'])
+  expect(held([a, b], [c, b])).toEqual(['b allow'])
+  // A rule under two verdicts is two rows, and one never shows twice.
+  expect(held([a, b, bAsk], [a, b, bAsk])).toEqual(['a allow', 'b allow', 'b ask'])
+  // Made one with its twin, it keeps the place of the click, also where the filter hid the twin.
+  expect(held([b, c, bAsk], [c, bAsk])).toEqual(['b ask', 'c allow'])
+  expect(held([b, c, bAsk], [c, bAsk], 'allow')).toEqual(['b ask', 'c allow'])
+  expect(holdSections(filterFiles(build(a), { kind: 'all' }, ''), [])).toEqual([])
+})
+
+describe('a batch of rules', () => {
+  const [global, shared] = buildFiles([snapshot('global', null, [rule('global', 'allow', 'Bash(a)'), rule('global', 'ask', 'Bash(b)'), rule('global', 'deny', 'Bash(c)')]), snapshot('project', '/h/w/api', [rule('project', 'allow', 'Bash(a)')])], GLOBAL)
+  const rows = [...global.rows, ...shared.rows]
+  it('only ever tightens', () => {
+    expect(tightened(rows, 'ask').map((r) => [r.verdict, r.rule])).toEqual([['allow', 'Bash(a)'], ['allow', 'Bash(a)']])
+    expect(tightened(rows, 'deny')).toHaveLength(3)
+    expect(tightened(rows, 'allow')).toEqual([])
+  })
+  it('names each file once, with its own rules', () => {
+    expect(fileMoves(rows)).toEqual([
+      { scope: 'global', dir: null, rules: [{ rule: 'Bash(a)', from: 'allow' }, { rule: 'Bash(b)', from: 'ask' }, { rule: 'Bash(c)', from: 'deny' }] },
+      { scope: 'project', dir: '/h/w/api', rules: [{ rule: 'Bash(a)', from: 'allow' }] },
+    ])
   })
 })

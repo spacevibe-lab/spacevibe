@@ -9,6 +9,7 @@ import (
 	"winch.spacevibe.dev/core/internal/clean"
 	"winch.spacevibe.dev/core/internal/cliregistry"
 	"winch.spacevibe.dev/core/internal/coreerr"
+	"winch.spacevibe.dev/core/internal/detect"
 	"winch.spacevibe.dev/core/internal/findings"
 	"winch.spacevibe.dev/core/internal/limits"
 	"winch.spacevibe.dev/core/internal/mutate"
@@ -45,9 +46,25 @@ func (s *Services) noteFailure(name string, err error) {
 	fmt.Fprintf(s.log, "winch: %s failed: %T\n", name, err)
 }
 
+// registryResult is the `clis.registry` result: the agents the core reads, and what was found on this Mac of every
+// agent SpaceVibe is built for.
+type registryResult struct {
+	CLIs []cliregistry.CLI `json:"clis"`
+	// Off is the ids the user turned off; the shell hides them. OffProblem says why the list could not be read.
+	Off        []string `json:"off"`
+	OffProblem string   `json:"offProblem,omitempty"`
+	detect.Result
+}
+
+func (s *Services) clisRegistry(context.Context, none) (registryResult, error) {
+	off, problem := s.cliSwitch.Off()
+	return registryResult{CLIs: cliregistry.All(), Off: off, OffProblem: problem, Result: detect.Read(s.cfg, s.roots)}, nil
+}
+
 func (s *Services) buildHandlers() map[string]rpc.Handler {
 	return map[string]rpc.Handler{
-		"clis.registry":           typed(s, "clis.registry", func(context.Context, none) (cliregistry.Result, error) { return cliregistry.Read(), nil }),
+		"clis.registry":           typed(s, "clis.registry", s.clisRegistry),
+		"clis.setOn":              typed(s, "clis.setOn", s.cliSwitch.SetOn),
 		"inventory.read":          typed(s, "inventory.read", s.inventoryRead),
 		"usage.scan":              s.usageScan,
 		"loadout.rows":            typed(s, "loadout.rows", s.loadoutRows),
@@ -55,10 +72,12 @@ func (s *Services) buildHandlers() map[string]rpc.Handler {
 		"activity.subscribe":      s.activitySubscribe,
 		"activity.unsubscribe":    typed(s, "activity.unsubscribe", s.activityUnsubscribe),
 		"activity.stop":           typed(s, "activity.stop", s.activityStop),
+		"activity.command":        typed(s, "activity.command", s.activityCommand),
 		"loadout.copyToOther":     typed(s, "loadout.copyToOther", s.mutate.CopyToOther),
 		"loadout.removeItem":      typed(s, "loadout.removeItem", s.mutate.RemoveItem),
 		"loadout.removeDeadHooks": typed(s, "loadout.removeDeadHooks", s.mutate.RemoveDeadHooks),
 		"loadout.copyTo":          typed(s, "loadout.copyTo", s.mutate.CopyTo),
+		"loadout.copyMany":        typed(s, "loadout.copyMany", s.mutate.CopyMany),
 		"loadout.removeFrom":      typed(s, "loadout.removeFrom", s.mutate.RemoveFrom),
 		"loadout.removeMany":      typed(s, "loadout.removeMany", s.mutate.RemoveMany),
 		"journal.undo":            typed(s, "journal.undo", s.mutate.Undo),
@@ -71,13 +90,23 @@ func (s *Services) buildHandlers() map[string]rpc.Handler {
 		"rules.changeVerdict":     typed(s, "rules.changeVerdict", s.rules.ChangeVerdict),
 		"rules.changeVerdicts":    typed(s, "rules.changeVerdicts", s.rules.ChangeVerdicts),
 		"rules.removeMany":        typed(s, "rules.removeMany", s.rules.RemoveMany),
+		"rules.changeMany":        typed(s, "rules.changeMany", s.rules.ChangeMany),
 		"rules.check":             typed(s, "rules.check", s.rules.Check),
 		"limits.read":             typed(s, "limits.read", s.limitsRead),
+		"tokens.scan":             s.tokensScan,
+		"tokens.query":            typed(s, "tokens.query", s.tokens.Query),
 		"findings.kept":           typed(s, "findings.kept", func(ctx context.Context, _ none) (findings.KeptResult, error) { return s.findings.Kept(ctx) }),
 		"findings.keep":           typed(s, "findings.keep", s.findings.Keep),
 		"findings.unkeep":         typed(s, "findings.unkeep", s.findings.Unkeep),
 		"clean.scan":              typed(s, "clean.scan", func(ctx context.Context, _ none) (clean.ScanResult, error) { return s.clean.Scan(ctx) }),
 		"clean.move":              s.cleanMove,
+		"clean.putBack":           typed(s, "clean.putBack", func(ctx context.Context, _ none) (mutate.PutBackResult, error) { return s.clean.PutBack(ctx) }),
+		"mcp.rows":                typed(s, "mcp.rows", s.mcpRows),
+		"mcp.copy":                typed(s, "mcp.copy", s.mutate.MCPCopy),
+		"mcp.copyMany":            typed(s, "mcp.copyMany", s.mutate.MCPCopyMany),
+		"mcp.remove":              typed(s, "mcp.remove", s.mutate.MCPRemove),
+		"mcp.removeMany":          typed(s, "mcp.removeMany", s.mutate.MCPRemoveMany),
+		"mcp.setEnabled":          typed(s, "mcp.setEnabled", s.mutate.MCPSetEnabled),
 	}
 }
 
@@ -99,4 +128,21 @@ func (s *Services) activityStop(ctx context.Context, p StopParams) (activity.Sto
 		return activity.StopResult{}, coreerr.New("A session id is required.")
 	}
 	return s.activity.Stop(ctx, p.CLI, p.ID)
+}
+
+// CommandParams is the params of activity.command: one row of the failure list.
+type CommandParams struct {
+	CLI  activity.CLI         `json:"cli"`
+	Kind activity.FailureKind `json:"kind"`
+	Key  string               `json:"key"`
+}
+
+func (s *Services) activityCommand(ctx context.Context, p CommandParams) (activity.CommandText, error) {
+	if p.CLI != activity.CLIClaude && p.CLI != activity.CLICodex {
+		return activity.CommandText{}, coreerr.New("cli must be claude or codex.")
+	}
+	if p.Kind != activity.KindCommand && p.Kind != activity.KindHook {
+		return activity.CommandText{}, coreerr.New("kind must be command or hook.")
+	}
+	return s.activity.Command(ctx, p.CLI, p.Kind, p.Key)
 }

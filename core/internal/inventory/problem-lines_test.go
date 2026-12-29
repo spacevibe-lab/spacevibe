@@ -30,7 +30,7 @@ func TestPluginAndSettingsFailuresAreReported(t *testing.T) {
 	h.write(".claude/settings.json", `{"enabledPlugins": {"acme@market": true}}`)
 
 	inv := Read(h.roots())
-	if want := plugin + "/hooks/hooks.json is not valid JSON, so the hooks of the plugin acme are not shown."; !hasProblem(inv, want) {
+	if want := plugin + "/hooks/hooks.json is not valid JSON (line 1, column 3), so the hooks of the plugin acme are not shown."; !hasProblem(inv, want) {
 		t.Errorf("plugin hooks.json: %q", inv.Problems)
 	}
 	if item(inv, "s") == nil {
@@ -59,7 +59,7 @@ func TestPluginAndSettingsFailuresAreReported(t *testing.T) {
 	h3.write(".claude/plugins/installed_plugins.json", "[ "+secretText)
 	h3.write(".claude/settings.json", `{"enabledPlugins": {"acme@market": true}}`)
 	inv = Read(h3.roots())
-	if want := h3.path(".claude/plugins/installed_plugins.json") + " is not valid JSON, so plugin skills, agents and hooks are not shown."; !hasProblem(inv, want) {
+	if want := h3.path(".claude/plugins/installed_plugins.json") + " is not valid JSON (line 1, column 3), so plugin skills, agents and hooks are not shown."; !hasProblem(inv, want) {
 		t.Errorf("installed_plugins.json: %q", inv.Problems)
 	}
 	noLeak(t, inv)
@@ -73,7 +73,7 @@ func TestPluginAndSettingsFailuresAreReported(t *testing.T) {
 	if item(inv, "s") != nil {
 		t.Error("setup: the plugin skill should vanish with an invalid settings.json")
 	}
-	if want := h4.path(".claude/settings.json") + " is not valid JSON, so enabled plugins and skill overrides are not known."; !hasProblem(inv, want) {
+	if want := h4.path(".claude/settings.json") + " is not valid JSON (line 1, column 3), so enabled plugins and skill overrides are not known."; !hasProblem(inv, want) {
 		t.Errorf("settings.json: %q", inv.Problems)
 	}
 	noLeak(t, inv)

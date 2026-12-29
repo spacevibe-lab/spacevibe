@@ -35,7 +35,7 @@ func idOf(t *testing.T, r roots.Roots, name string, kind inventory.Kind, cli usa
 }
 
 // G-fix.3: a journal.json is a file anyone can edit; Undo must not move, write or remove anything outside the folders
-// Winch manages, and refuses before it changes anything.
+// SpaceVibe manages, and refuses before it changes anything.
 func TestUndoRefusesPathsOutsideTheManagedFolders(t *testing.T) {
 	h := newCopy(t)
 	r := h.r
@@ -369,7 +369,7 @@ func TestServiceHasOnlyTheProtocolMethods(t *testing.T) {
 	for i := 0; i < typ.NumMethod(); i++ {
 		got = append(got, typ.Method(i).Name)
 	}
-	want := []string{"CopyTo", "CopyToOther", "History", "RemoveDeadHooks", "RemoveFrom", "RemoveItem", "RemoveMany", "Undo"}
+	want := []string{"CopyMany", "CopyTo", "CopyToOther", "History", "MCPCopy", "MCPCopyMany", "MCPRemove", "MCPRemoveMany", "MCPSetEnabled", "RemoveDeadHooks", "RemoveFrom", "RemoveItem", "RemoveMany", "Undo"}
 	if !slices.Equal(got, want) {
 		t.Errorf("service methods %v, want %v", got, want)
 	}

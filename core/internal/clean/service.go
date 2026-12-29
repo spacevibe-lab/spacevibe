@@ -127,14 +127,25 @@ func (s *Service) Scan(ctx context.Context) (ScanResult, error) {
 			scan.Caches = append(scan.Caches, cs)
 		}
 		result.CLIs = append(result.CLIs, scan)
+		problems, err := unread(ctx, cli, r, logState)
+		if err != nil {
+			return ScanResult{}, err
+		}
+		result.Problems = append(result.Problems, problems...)
 	}
 	items, err := itemSizes(ctx, s.roots)
 	if err != nil {
 		return ScanResult{}, err
 	}
 	result.Items = items
-	result.Problems = mutate.StrandedStaging(s.roots)
+	result.Problems = append(result.Problems, mutate.StrandedStaging(s.roots)...)
+	result.Interrupted = mutate.InterruptedStaging(s.roots)
 	return result, nil
+}
+
+// PutBack is clean.putBack: every file an interrupted move or Undo left staged goes back to its place.
+func (s *Service) PutBack(ctx context.Context) (mutate.PutBackResult, error) {
+	return mutate.PutBackStaged(ctx, s.roots)
 }
 
 // itemSizes is the allocated bytes of the removable Skill and Subagent members of every row: each real path once, a
@@ -222,10 +233,10 @@ func (s *Service) plan(ctx context.Context, p MoveParams, live map[string]map[st
 		}
 		g := &group{id: id, cli: pick.CLI, isLog: true, twins: map[string]bool{}}
 		for _, f := range olderThan(files, pick.OlderThanDays, now) {
-			g.files = append(g.files, mutate.TrashFile{Group: id, CLI: pick.CLI, Rel: f.rel, Log: true})
+			g.files = append(g.files, mutate.TrashFile{Group: id, CLI: pick.CLI, Rel: f.rel, Log: true, Stamp: f.stamp})
 			// M3: a .jsonl.zst twin goes with its rollout, so it never shows up as a log of its own.
 			for _, tw := range f.twins {
-				g.files = append(g.files, mutate.TrashFile{Group: id, CLI: pick.CLI, Rel: tw.rel, Log: true})
+				g.files = append(g.files, mutate.TrashFile{Group: id, CLI: pick.CLI, Rel: tw.rel, Log: true, Twin: true, Stamp: tw.stamp})
 				g.twins[tw.rel] = true
 			}
 		}
@@ -286,6 +297,8 @@ func (s *Service) Move(ctx context.Context, p MoveParams, progress func(Progress
 		s.moving = false
 		s.mu.Unlock()
 	}()
+	// What a dead core left staged goes back first, so the plan sees every file.
+	mutate.PutBackInterrupted(s.roots)
 	state, err := s.locks(ctx)
 	if err != nil {
 		return MoveResult{}, err
@@ -352,7 +365,7 @@ func (s *Service) Move(ctx context.Context, p MoveParams, progress func(Progress
 			return err
 		}
 		var err error
-		outcome, err = mutate.MoveToSystemTrash(ctx, tx, mutate.TrashPlan{Files: files, Label: label}, func(pr mutate.TrashProgress) {
+		outcome, err = mutate.MoveToSystemTrash(ctx, tx, mutate.TrashPlan{Files: files, Label: label, KeptOut: holdsKeptOut}, func(pr mutate.TrashProgress) {
 			notify("moving", pr.Done, pr.Total, pr.Bytes)
 		})
 		return err
@@ -479,7 +492,7 @@ func logTokens(ctx context.Context, path string, cli usage.CLI) ([]usage.ModelTo
 	out := make([]usage.ModelTokens, len(tokens))
 	for i, t := range tokens {
 		out[i] = usage.ModelTokens{Model: t.Model, Input: t.Usage.Input, Output: t.Usage.Output, CacheWrite: t.Usage.CacheWrite,
-			CacheWriteLong: t.Usage.CacheWriteLong, CacheRead: t.Usage.CacheRead}
+			CacheWriteLong: t.Usage.CacheWriteLong, CacheRead: t.Usage.CacheRead, Prompt: string(t.Prompt)}
 	}
 	return out, true, nil
 }

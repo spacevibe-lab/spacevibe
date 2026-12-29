@@ -6,6 +6,7 @@ import (
 	"io/fs"
 	"os"
 	"slices"
+	"strconv"
 
 	"winch.spacevibe.dev/core/internal/fsx"
 	"winch.spacevibe.dev/core/internal/ojson"
@@ -21,15 +22,19 @@ const (
 	itemFileBytes = 64 * 1024
 )
 
-// jsonStatus says how reading a JSON file went.
-type jsonStatus int
+// jsonStatus says how reading a JSON file went. reason finishes the sentence about a file that was there but gave nothing;
+// it is "" when the file is missing or fine.
+type jsonStatus struct {
+	kind   jsonKind
+	reason string
+}
+
+type jsonKind int
 
 const (
-	jsonMissing jsonStatus = iota
-	// jsonUnreadable: exists but cannot be opened or read (a folder, a FIFO, an I/O error).
+	jsonMissing jsonKind = iota
+	// jsonUnreadable: exists but cannot be opened or read (a folder, a FIFO, a refused permission, an I/O error).
 	jsonUnreadable
-	// jsonDenied: exists but its permissions, or a folder's on the way to it, keep Winch out.
-	jsonDenied
 	jsonTooLarge
 	jsonInvalid
 	jsonValue
@@ -61,48 +66,38 @@ func readText(path string, maxBytes int) (string, bool) {
 	return textjs.Repair(string(data)), true
 }
 
-// readJSON reads and parses a settings or hook file, classifying every failure.
+// readJSON reads and parses a settings or hook file, classifying every failure. A syntax error gives its position and never
+// the text there (S-R3).
 func readJSON(path string) (ojson.Value, jsonStatus) {
 	f, err := fsx.OpenRegular(path)
 	if err != nil {
 		if fsx.PathPresence(path) == fsx.Missing {
-			return ojson.Value{}, jsonMissing
+			return ojson.Value{}, jsonStatus{kind: jsonMissing}
 		}
-		if errors.Is(err, fs.ErrPermission) {
-			return ojson.Value{}, jsonDenied
-		}
-		return ojson.Value{}, jsonUnreadable
+		return ojson.Value{}, jsonStatus{jsonUnreadable, "cannot be read" + fsx.Denial(path, err)}
 	}
 	defer f.Close()
 	data, err := io.ReadAll(io.LimitReader(f, maxJSONBytes+1))
 	if err != nil {
-		return ojson.Value{}, jsonUnreadable
+		return ojson.Value{}, jsonStatus{jsonUnreadable, "cannot be read"}
 	}
 	if len(data) > maxJSONBytes {
-		return ojson.Value{}, jsonTooLarge
+		return ojson.Value{}, jsonStatus{jsonTooLarge, "is too large to read"}
 	}
 	doc, err := ojson.ParseString(textjs.Repair(string(data)))
 	if err != nil {
-		return ojson.Value{}, jsonInvalid
+		reason := "is not valid JSON"
+		var syntax *ojson.SyntaxError
+		if errors.As(err, &syntax) {
+			reason += " (line " + strconv.Itoa(syntax.Line) + ", column " + strconv.Itoa(syntax.Column) + ")"
+		}
+		return ojson.Value{}, jsonStatus{jsonInvalid, reason}
 	}
-	return doc.Root(), jsonValue
+	return doc.Root(), jsonStatus{kind: jsonValue}
 }
 
-// unusableReason finishes the sentence about a JSON file that was there but gave nothing; "" when the file is
-// missing or fine.
-func unusableReason(status jsonStatus) string {
-	switch status {
-	case jsonInvalid:
-		return "is not valid JSON"
-	case jsonTooLarge:
-		return "is too large to read"
-	case jsonUnreadable:
-		return "cannot be read"
-	case jsonDenied:
-		return "cannot be read (permission denied)"
-	}
-	return ""
-}
+// cannotRead starts the sentence about a file or folder that is there and cannot be read.
+func cannotRead(path string) string { return path + " cannot be read" + fsx.WhyClosed(path) }
 
 // listDir is the entry names of a folder, sorted. Empty when the folder is missing or cannot be read.
 func listDir(path string) []string {

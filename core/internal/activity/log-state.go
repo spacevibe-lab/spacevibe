@@ -12,6 +12,9 @@ type failureEvent struct {
 	at     float64
 	exit   int
 	reason string
+	// full is the command as the log holds it, for activity.command; "" when it is over maxCommandBytes or no
+	// shell command (scriptOf).
+	full string
 }
 
 type hookEvent struct {
@@ -45,6 +48,12 @@ type codexTokens struct{ input, output, cacheRead float64 }
 
 // logState is the folded state of one session log. A pointer on purpose: logs reach hundreds of MB.
 type logState struct {
+	// onUsage, when set, gets each addition to metrics with the id of its message ("" when it has none) and the time of its
+	// record (0 when it has none).
+	onUsage func(model, id string, at float64, added usage)
+	// tokensOnly is for a whole log read for its tokens: only the lines that can change metrics, the model, cwd,
+	// worktreeOriginal or the fork's copy are parsed, and nothing else of the state is right.
+	tokensOnly       bool
 	cli              CLI
 	invalid          int
 	cwd              string
@@ -59,8 +68,10 @@ type logState struct {
 	model            string
 	metrics          textjs.OrderedMap[usage]
 	claudeUsageSeen  map[string]usage
-	codexTotalsSeen  map[string]bool
-	cumulative       *codexTokens
+	// longPrompts is the part of metrics from requests with a long prompt, for the models priced by it. Claude Code only.
+	longPrompts     map[string]usage
+	codexTotalsSeen map[string]bool
+	cumulative      *codexTokens
 	// forkCopy is Codex only: it tells which lines a fork copied from its parent (foldCodexCopied).
 	forkCopy logs.CodexForkCopy
 	// status is Codex only: "busy" after task_started, "idle" after task_complete or turn_aborted.
@@ -79,7 +90,7 @@ type logState struct {
 
 func newLogState(cli CLI) *logState {
 	return &logState{
-		cli: cli, model: "unknown", claudeUsageSeen: map[string]usage{}, codexTotalsSeen: map[string]bool{},
+		cli: cli, model: "unknown", claudeUsageSeen: map[string]usage{}, longPrompts: map[string]usage{}, codexTotalsSeen: map[string]bool{},
 		questions: map[string]bool{}, bash: map[string]string{}, editsPending: map[string]pendingEdit{}, passes: map[string][]float64{},
 	}
 }

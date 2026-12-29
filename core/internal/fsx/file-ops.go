@@ -72,7 +72,7 @@ func RemoveFile(path string) error {
 }
 
 // RemoveTree deletes path and everything under it (links inside are removed, not followed). It
-// refuses a relative path, a filesystem root and a missing path is not an error. Meant for Winch's
+// refuses a relative path, a filesystem root and a missing path is not an error. Meant for SpaceVibe's
 // own scratch such as an abandoned backup folder, never for user content (that goes to the trash).
 func RemoveTree(path string) error {
 	if err := checkWrite(path); err != nil {
@@ -102,6 +102,22 @@ func Symlink(target, linkPath string) error {
 		return coreerr.NewStatus("Could not create the link "+linkPath+" ("+reason(err)+"). Nothing was changed.", coreerr.StatusInternalFailure)
 	}
 	syncDir(filepath.Dir(linkPath))
+	return nil
+}
+
+// HardLink gives the file at from the second name to. It fails with 409 if anything exists at to, and with 500 where the
+// volume has no hard links.
+func HardLink(from, to string) error {
+	if err := checkWrite(from, to); err != nil {
+		return err
+	}
+	if err := os.Link(from, to); err != nil {
+		if errors.Is(err, fs.ErrExist) {
+			return coreerr.NewStatus(to+" already exists, so it was left alone.", coreerr.StatusConflict)
+		}
+		return coreerr.NewStatus("Could not link "+from+" ("+reason(err)+").", coreerr.StatusInternalFailure)
+	}
+	syncDir(filepath.Dir(to))
 	return nil
 }
 
@@ -175,16 +191,46 @@ func moveWith(from, to string, rename func(oldpath, newpath string) error) error
 }
 
 func copyThenRemove(from, to string) error {
-	if err := copyTree(from, to); err != nil {
-		_ = os.RemoveAll(to) // to did not exist before this call
+	// Whatever stands at to is whole: a core killed during the copy leaves only the temporary name beside it.
+	part, err := unusedName(to)
+	if err != nil {
+		return err
+	}
+	defer os.RemoveAll(part)
+	if err := copyTree(from, part); err != nil {
+		return err
+	}
+	if _, err := os.Lstat(to); err == nil {
+		return coreerr.NewStatus("Could not move "+from+" (the destination already exists).", coreerr.StatusConflict)
+	}
+	if err := os.Rename(part, to); err != nil {
 		return err
 	}
 	syncDir(filepath.Dir(to))
-	if err := os.RemoveAll(from); err != nil {
+	// The original goes aside first, so that one cut short halfway never stands under its own name.
+	aside, err := unusedName(from)
+	if err == nil {
+		err = os.Rename(from, aside)
+	}
+	if err == nil {
+		if err = os.RemoveAll(aside); err != nil {
+			_ = os.Rename(aside, from)
+		}
+	}
+	if err != nil {
 		// The copy is complete; keep it and report, so the user sees both rather than losing data.
 		return coreerr.NewStatus("Copied "+from+" to "+to+" but could not remove the original ("+reason(err)+").", coreerr.StatusInternalFailure)
 	}
 	return nil
+}
+
+// unusedName is a hidden temporary name beside path, with nothing there.
+func unusedName(path string) (string, error) {
+	name, err := os.MkdirTemp(filepath.Dir(path), "."+filepath.Base(path)+".spacevibe-*.tmp")
+	if err != nil {
+		return "", err
+	}
+	return name, os.Remove(name)
 }
 
 func copyTree(from, to string) error {

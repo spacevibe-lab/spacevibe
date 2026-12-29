@@ -136,11 +136,11 @@ func cleanCases(t *testing.T) {
 			break
 		}
 		c.norm.mask(res.Entry.ID, "$ENTRY_ID")
-		c.norm.mask(filepath.Base(res.Trash), "Winch Clean $DATE")
+		c.norm.mask(filepath.Base(res.Trash), "SpaceVibe Clean $DATE")
 		if res.Moved.Files == 0 || res.Cancelled || res.Entry.Count != 2 || len(res.Groups) != 3 || phases["reading"] == 0 || phases["moving"] == 0 {
 			t.Fatalf("move %+v, progress %v", res, phases)
 		}
-		if !strings.HasPrefix(res.Trash, filepath.Join(home, ".spacevibe", "test-trash")+"/Winch Clean ") {
+		if !strings.HasPrefix(res.Trash, filepath.Join(home, ".spacevibe", "test-trash")+"/SpaceVibe Clean ") {
 			t.Fatalf("trash %q is not the test stand-in", res.Trash)
 		}
 		var hist struct{ Entries []json.RawMessage }
@@ -157,6 +157,42 @@ func cleanCases(t *testing.T) {
 			}
 		}
 		wantHomeTree(t, before, after)
+	})
+
+	t.Run("clean_putBack", func(t *testing.T) {
+		home := aged(t)
+		const rel = "projects/-work-spacevibe-api/session-010.jsonl"
+		live := filepath.Join(home, ".claude", rel)
+		staging := filepath.Join(home, ".spacevibe/clean/1700000000000-0a1b2c3d")
+		staged := filepath.Join(staging, "claude", rel)
+		if err := os.MkdirAll(filepath.Dir(staged), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Rename(live, staged); err != nil {
+			t.Fatal(err)
+		}
+		c := startOn(t, shippedBin, home)
+		c.initialize()
+		var scan struct {
+			Interrupted []struct {
+				Path  string
+				Files int
+			}
+		}
+		decodeInto(t, c.ok(c.call("1", "clean.scan", `{}`)), &scan)
+		if len(scan.Interrupted) != 1 || scan.Interrupted[0].Path != staging || scan.Interrupted[0].Files != 1 {
+			t.Fatalf("scan %+v", scan)
+		}
+		var res struct{ Files, Trashed, Left int }
+		decodeInto(t, c.ok(c.call("2", "clean.putBack", `{}`)), &res)
+		if res.Files != 1 || res.Trashed != 0 || res.Left != 0 {
+			t.Fatalf("put back %+v", res)
+		}
+		if _, err := os.Lstat(live); err != nil {
+			t.Fatal(err)
+		}
+		c.wantError(c.call("3", "clean.putBack", `{"path":"/x"}`), -32602)
+		c.finish("clean_putBack")
 	})
 
 	t.Run("clean_move_locked", func(t *testing.T) {

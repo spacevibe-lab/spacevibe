@@ -1,4 +1,4 @@
-// Package roots finds the folders of the CLIs Winch reads and Winch's own data folder, and refuses
+// Package roots finds the folders of the CLIs SpaceVibe reads and SpaceVibe's own data folder, and refuses
 // any of them under the real home when SPACEVIBE_TEST=1 (AC3).
 // Ported from the retired Swift core's Roots.swift and FileEdit.refuseRealHomeUnderTest
 // (Node inventory roots(), git b58269d).
@@ -12,7 +12,7 @@ import (
 	"winch.spacevibe.dev/core/internal/identity"
 )
 
-// CLIRoots are the folders of one CLI that Winch reads.
+// CLIRoots are the folders of one CLI that SpaceVibe reads.
 type CLIRoots struct {
 	Root   string
 	Skills string
@@ -23,11 +23,13 @@ type CLIRoots struct {
 	Logs string
 }
 
-// Roots is where the config, the logs and Winch's own data live.
+// Roots is where the config, the logs and SpaceVibe's own data live.
 type Roots struct {
+	// Home is the home folder the others are under when nothing overrides them.
+	Home   string
 	Claude CLIRoots
 	Codex  CLIRoots
-	// Data is Winch's own data: journal, trash, caches.
+	// Data is SpaceVibe's own data: journal, trash, caches.
 	Data string
 	// ClaudeState is Claude Code's global state file: .claude.json in CLAUDE_CONFIG_DIR when that is
 	// set, otherwise in HOME beside .claude. Limits reads its usage cache and nothing else from it.
@@ -99,6 +101,7 @@ func Resolve(cfg config.Config, realHome string) (Roots, error) {
 		}
 	}
 	return Roots{
+		Home:         home,
 		Claude:       cli(claudeRoot, "settings.json", "projects"),
 		Codex:        cli(codexRoot, "hooks.json", "sessions"),
 		Data:         dataRoot,

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds and signs the Electron app `Winch.app` (EL-R7) into build/electron/mac-<arch>/.
+# Builds and signs the Electron app `SpaceVibe.app` (EL-R7) into build/electron/mac-<arch>/.
 #
 #   scripts/build-app.sh                 development build: Developer ID when present, else ad-hoc
 #   scripts/build-app.sh --distribution  local test of the DMG: Developer ID required, not notarized, no update source
@@ -28,8 +28,8 @@ esac
 if [[ $# -gt 1 ]]; then echo "Too many build arguments" >&2; exit 2; fi
 
 SIGNING_IDENTITY="${SPACEVIBE_SIGNING_IDENTITY:-Developer ID Application: VAN BINH TRAN (DJDD3T8LH7)}"
-RELEASES=https://github.com/spacevibe-lab/winch/releases # installed copies keep reading this (B9)
-FEED=winch-mac-arm64.json
+RELEASES=https://github.com/spacevibe-lab/spacevibe/releases # installed copies keep reading this (B9)
+FEED=spacevibe-mac-arm64.json
 VERSION="$(node -p 'require("./app/package.json").version')"
 
 # Both stop here, before minutes of building.
@@ -53,13 +53,10 @@ fi
 # The core goes in as an extra resource (app/electron-builder.yml), stamped with the app's version.
 scripts/build-core.sh .build/app-core/winch "${VERSION}"
 
-# The app icon, rendered from the mark on every build so the artwork has one source.
+# The app icon: the pictures are in the repository (scripts/render-icon.mjs draws them when the artwork changes).
 echo "==> icon"
-ICON_WORK_DIR="$(mktemp -d "${TMPDIR:-/tmp}/winch-icon.XXXXXX")"
-trap 'rm -rf "${ICON_WORK_DIR}"' EXIT
-swift scripts/build-icon.swift Resources/AppIcon.svg "${ICON_WORK_DIR}/AppIcon.iconset"
 mkdir -p .build/app-icon
-iconutil -c icns "${ICON_WORK_DIR}/AppIcon.iconset" -o .build/app-icon/AppIcon.icns
+iconutil -c icns Resources/AppIcon.iconset -o .build/app-icon/AppIcon.icns
 
 echo "==> electron-vite build"
 (cd app && npm run --silent build)
@@ -88,7 +85,7 @@ echo "==> electron-builder ${TARGETS[*]}"
 rm -rf build/electron
 (cd app && CSC_IDENTITY_AUTO_DISCOVERY=false npx electron-builder "${TARGETS[@]}" "${SIGN[@]}" "${OPTIONS[@]}" --publish never)
 
-APP_BUNDLE="$(ls -d build/electron/mac*/Winch.app | head -1)"
+APP_BUNDLE="$(ls -d build/electron/mac*/SpaceVibe.app | head -1)"
 echo "==> verify ${APP_BUNDLE}"
 codesign --verify --deep --strict --verbose=2 "${APP_BUNDLE}"
 codesign -dv "${APP_BUNDLE}" 2>&1 | grep -E '^(Identifier|Authority|TeamIdentifier)=' | head -3
@@ -96,7 +93,7 @@ test -x "${APP_BUNDLE}/Contents/Resources/core/winch"
 ls "${APP_BUNDLE}/Contents/Resources/Licenses"
 
 if [[ "${MODE}" == release ]]; then
-  DMG="build/electron/Winch-${VERSION}.dmg"
+  DMG="build/electron/SpaceVibe-${VERSION}.dmg"
   echo "==> disk image: sign, notarize, staple"
   codesign --timestamp --sign "${SIGNING_IDENTITY}" "${DMG}"
   # notarytool exits 0 for a rejected file too, so the answer is read.
@@ -112,6 +109,6 @@ if [[ "${MODE}" == release ]]; then
     "../${APP_BUNDLE}/Contents/Resources/app.asar" "${RELEASES}/latest/download/${FEED}")
   spctl --assess --type execute --verbose=2 "${APP_BUNDLE}"
   spctl --assess --type open --context context:primary-signature --verbose=2 "${DMG}"
-  node scripts/update-feed.mjs "build/electron/Winch-${VERSION}-arm64-mac.zip" "${VERSION}" "${RELEASES}/download/v${VERSION}" "build/electron/${FEED}"
+  node scripts/update-feed.mjs "build/electron/SpaceVibe-${VERSION}-arm64-mac.zip" "${VERSION}" "${RELEASES}/download/v${VERSION}" "build/electron/${FEED}"
 fi
 echo "==> built ${APP_BUNDLE}"

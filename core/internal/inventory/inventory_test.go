@@ -70,7 +70,7 @@ func TestScriptPaths(t *testing.T) {
 		{"echo '; sh /x.sh'", none, true},
 		{"for f in /a.sh /b.sh; do cat $f; done", none, true},
 
-		// It runs something Winch cannot place.
+		// It runs something SpaceVibe cannot place.
 		{"node ~/.claude/x.mjs --out /tmp/x.js", none, true},
 		{"sh \"$HOME/x.sh\"", none, true},
 		{"\"${CLAUDE_PLUGIN_ROOT}\"/x.sh /gone.sh", none, true},
@@ -296,7 +296,7 @@ func TestInvalidJSON(t *testing.T) {
 	}
 	// Two lines since G-fix.13 (Swift has one): the hooks line, and what else hangs on the file (plugins, overrides).
 	if len(inv.Problems) != 2 || !strings.Contains(inv.Problems[0], "settings.json") || !strings.Contains(inv.Problems[0], "not valid JSON") ||
-		!strings.Contains(inv.Problems[1], "settings.json is not valid JSON, so enabled plugins and skill overrides are not known.") {
+		!strings.Contains(inv.Problems[1], "settings.json is not valid JSON (line 1, column 3), so enabled plugins and skill overrides are not known.") {
 		t.Errorf("problems = %q", inv.Problems)
 	}
 }
@@ -507,6 +507,10 @@ func TestCodableRoundTrip(t *testing.T) {
 	// carries them).
 	wire := inv
 	wire.folders, wire.shared, wire.sharedProblems = nil, nil, nil
+	wire.Hooks = slices.Clone(wire.Hooks)
+	for i := range wire.Hooks { // for loadout.rows and the reader only
+		wire.Hooks[i].off, wire.Hooks[i].place = nil, nil
+	}
 	if !reflect.DeepEqual(decoded, wire) {
 		t.Error("decoded snapshot differs from the original")
 	}

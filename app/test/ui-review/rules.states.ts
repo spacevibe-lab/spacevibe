@@ -4,6 +4,7 @@ import { chmodSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { FixtureHome } from '../fixture'
 import { addOddRules, editPermissions, globalSettings, LONG_RULE, projectSettings } from '../rules-home'
+import { guideStates } from './guide'
 import type { PageStates } from './states'
 
 const row = (page: Page, rule: string) => page.locator(`[role="option"][data-rule='${rule}']`).first()
@@ -36,6 +37,7 @@ export const rulesStates: PageStates = {
   },
   moving: () => [],
   states: [
+    ...guideStates(),
     { name: 'list', about: 'the list, nothing selected', mock: 'rules-b-closed.html' },
     { name: 'panel', about: 'a rule that allows a whole tool selected', mock: 'rules-b.html', go: select('Read(*)') },
     { name: 'file', about: 'the Global file selected, the choice for Read files open', mock: 'rules-b-file.html', go: openCell('Global', 'Read files') },
@@ -48,9 +50,9 @@ export const rulesStates: PageStates = {
     { name: 'row-hover', about: 'the pointer on an Allow row', pointer: true, go: (page) => row(page, 'Bash(node:*)').hover({ position: { x: 300, y: 10 } }) },
     {
       name: 'focus-chip',
-      about: 'keyboard focus on the Whole tool chip',
+      about: 'keyboard focus on the Whole tool figure',
       go: async (page) => {
-        await page.getByRole('button', { name: 'All', exact: true }).focus()
+        await page.getByRole('button', { name: /^All rules/ }).focus()
         await page.keyboard.press('Tab')
       },
     },
@@ -64,7 +66,7 @@ export const rulesStates: PageStates = {
       },
     },
     { name: 'file-menu', about: 'the File menu open', go: (page) => page.getByRole('button', { name: 'File', exact: true }).click() },
-    { name: 'open-filter', about: 'the Whole tool, no prompt filter', go: (page) => page.getByRole('button', { name: /^Whole tool, no prompt/ }).click() },
+    { name: 'open-filter', about: 'the Whole tool, no prompt filter', go: (page) => page.getByRole('button', { name: /^Whole tool/ }).click() },
     { name: 'no-match', about: 'a filter nothing matches', go: (page) => page.getByRole('textbox', { name: 'Filter rules' }).fill('zzz') },
     {
       name: 'remove-dialog',
@@ -127,6 +129,16 @@ export const rulesStates: PageStates = {
       },
     },
     {
+      name: 'picked',
+      about: 'every whole-tool rule ticked, the Change to menu open',
+      go: async (page) => {
+        await page.getByRole('group', { name: 'Summary' }).getByRole('button', { name: /^Whole tool/ }).click()
+        await page.getByRole('button', { name: 'Select', exact: true }).click()
+        await page.getByRole('checkbox', { name: 'Select every rule shown' }).click()
+        await page.getByRole('button', { name: 'Change to…' }).click()
+      },
+    },
+    {
       name: 'empty',
       about: 'no file has a rule, and Codex has no config.toml settings',
       home: (home) => {
@@ -143,11 +155,47 @@ export const rulesStates: PageStates = {
         chmodSync(codexConfig(home), 0o000)
       },
     },
+    ...(['bypassPermissions', 'auto'] as const).map((mode) => ({
+      name: `mode-${mode}`,
+      about: `the global file starts Claude Code in ${mode}, a project's names bypassPermissions too`,
+      home: (home: FixtureHome) => {
+        editPermissions(globalSettings(home), (p) => Object.assign(p, { defaultMode: mode }))
+        editPermissions(projectSettings(home, 'spacevibe-academy'), (p) => Object.assign(p, { defaultMode: 'bypassPermissions' }))
+      },
+      go: openFile('spacevibe-academy · shared'),
+    })),
+    {
+      name: 'mode-projects-small',
+      about: "projects that set a mode, turn auto mode off and name an ignored one, in the smallest window",
+      size: [960, 600],
+      home: (home) => {
+        editPermissions(globalSettings(home), (p) => Object.assign(p, { defaultMode: 'bypassPermissions', allow: ['Bash(*)'], ask: [], deny: [] }))
+        editPermissions(projectSettings(home, 'spacevibe-academy'), (p) => Object.assign(p, { defaultMode: 'bypassPermissions', allow: [], ask: [], deny: [] }))
+        editPermissions(projectSettings(home, 'spacevibe-api'), (p) => Object.assign(p, { defaultMode: 'plan', allow: [] }))
+        editPermissions(projectSettings(home, 'spacevibe-bench'), (p) => Object.assign(p, { disableAutoMode: 'disable', allow: [] }))
+      },
+      go: (page) => page.getByRole('region', { name: 'spacevibe-bench · shared' }).scrollIntoViewIfNeeded(),
+    },
+    {
+      name: 'panel-bash',
+      about: 'an Allow for all of Bash selected, which auto mode sets aside',
+      home: (home) => editPermissions(globalSettings(home), (p) => (p.allow = ['Bash(*)'])),
+      go: select('Bash(*)'),
+    },
     {
       name: 'codex-open',
       about: 'Codex runs with no sandbox and names a permission profile too',
       home: (home) => {
         writeFileSync(codexConfig(home), `default_permissions = "workspace"\n${readFileSync(codexConfig(home), 'utf8').replace('workspace-write"', 'danger-full-access"')}\n[permissions.workspace.filesystem]\n":project_roots" = "write"\n`)
+        editPermissions(globalSettings(home), (p) => (p.allow = ['Read(*)']))
+        for (const project of ['spacevibe-bench', 'spacevibe-api', 'spacevibe-academy']) writeFileSync(projectSettings(home, project), '{}')
+      },
+    },
+    {
+      name: 'codex-open-profile',
+      about: 'a built-in permission profile runs Codex with no sandbox',
+      home: (home) => {
+        writeFileSync(codexConfig(home), 'approval_policy = "never"\ndefault_permissions = ":danger-full-access"\n')
         editPermissions(globalSettings(home), (p) => (p.allow = ['Read(*)']))
         for (const project of ['spacevibe-bench', 'spacevibe-api', 'spacevibe-academy']) writeFileSync(projectSettings(home, project), '{}')
       },

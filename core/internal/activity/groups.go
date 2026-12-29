@@ -6,7 +6,6 @@ import (
 	"strings"
 
 	"winch.spacevibe.dev/core/internal/hashes"
-	"winch.spacevibe.dev/core/internal/redact"
 	"winch.spacevibe.dev/core/internal/textjs"
 )
 
@@ -33,8 +32,11 @@ func isoOrNil(ms float64) *string {
 
 // failureTitle is the command as shown: credentials masked first, so a cut cannot leave half of one. The failure key
 // and the hook hash are made from the raw command and never from this text.
-func failureTitle(cmd string) string {
-	cmd = redact.Command(cmd)
+func failureTitle(cmd string, masks *maskMemo) string {
+	return cutTitle(masks.command(cmd))
+}
+
+func cutTitle(cmd string) string {
 	if textjs.UTF16Length(cmd) > failureTitleMax {
 		return textjs.Prefix(cmd, failureTitleMax-1) + "…"
 	}
@@ -57,7 +59,7 @@ type failureGroup struct {
 }
 
 // groupFailures groups failures by CLI plus command (hooks by CLI plus hook hash).
-func groupFailures(logs []logEntry, limit int) []Failure {
+func groupFailures(logs []logEntry, limit int, masks *maskMemo) []Failure {
 	var order []string
 	groups := map[string]*failureGroup{}
 	seen := map[string]bool{}
@@ -88,12 +90,12 @@ func groupFailures(logs []logEntry, limit int) []Failure {
 		st := entry.state
 		for _, f := range st.failures {
 			exit := f.exit
-			add(st.cli, string(st.cli)+"|cmd|"+f.key, failureGroup{kind: KindCommand, cli: st.cli, key: f.key, title: failureTitle(f.cmd)},
+			add(st.cli, string(st.cli)+"|cmd|"+f.key, failureGroup{kind: KindCommand, cli: st.cli, key: f.key, title: f.cmd},
 				f.id, f.at, &exit, f.reason, entry.session, entry.project, entry.hasProject)
 		}
 		for _, h := range st.hookFailures {
 			hash := hashes.HookHash(h.event, h.command)
-			add(st.cli, string(st.cli)+"|hook|"+hash, failureGroup{kind: KindHook, cli: st.cli, key: hash, title: failureTitle(h.command), hook: &HookRef{Hash: hash, Event: h.event}},
+			add(st.cli, string(st.cli)+"|hook|"+hash, failureGroup{kind: KindHook, cli: st.cli, key: hash, title: h.command, hook: &HookRef{Hash: hash, Event: h.event}},
 				h.id, h.at, h.exit, h.reason, entry.session, entry.project, entry.hasProject)
 		}
 	}
@@ -121,7 +123,7 @@ func groupFailures(logs []logEntry, limit int) []Failure {
 			laterPass = isoOrNil(*later)
 		}
 		rows = append(rows, Failure{
-			Kind: g.kind, CLI: g.cli, Key: g.key, Title: g.title, Count: g.count, Exit: g.exit, Reason: redact.Command(g.reason),
+			Kind: g.kind, CLI: g.cli, Key: g.key, Title: g.title, Count: g.count, Exit: g.exit, Reason: g.reason,
 			Projects: sortedKeys(g.projects), Sessions: len(g.sessions),
 			First: isoOrNil(g.firstAt), Last: isoOrNil(g.lastAt), LaterPass: laterPass, Hook: g.hook,
 		})
@@ -136,6 +138,17 @@ func groupFailures(logs []logEntry, limit int) []Failure {
 	})
 	if len(rows) > limit {
 		rows = rows[:limit]
+	}
+	for i := range rows {
+		row := &rows[i]
+		if row.Kind == KindHook {
+			shown := masks.hook(row.Title)
+			row.Title, row.Hides = cutTitle(shown.text), shown.hides
+			row.Reason = previewText(masks.command(row.Reason))
+		} else {
+			row.Title = failureTitle(row.Title, masks)
+			row.Reason = textjs.Prefix(masks.command(row.Reason), previewLen)
+		}
 	}
 	return rows
 }

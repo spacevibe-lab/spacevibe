@@ -1,0 +1,38 @@
+# Fails a pull request that makes SpaceVibe slower than the branch it merges into: scripts/speed.sh builds both and measures
+# them in turns on this one runner. What it measures and what to do when it is red: docs/operations/speed.md.
+name: speed
+
+on:
+  pull_request:
+    paths: ['core/**', 'app/**', 'scripts/speed.sh', 'scripts/speed/**', 'scripts/build-core.sh', 'scripts/fixture-home.mjs', '.github/workflows/speed.yml']
+
+concurrency:
+  group: speed-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      # The merge of the pull request into its base branch, with its parents: the first one is that branch.
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: core/go.mod
+          cache-dependency-path: core/go.sum
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+
+      - name: Compare with the base branch
+        run: xvfb-run -a -s "-screen 0 1920x1400x24" scripts/speed.sh HEAD^1

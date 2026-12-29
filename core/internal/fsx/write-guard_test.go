@@ -43,6 +43,8 @@ func TestEveryPrimitiveRefusesTheRealHome(t *testing.T) {
 			"RemoveFile":          func() error { return RemoveFile(bad) },
 			"RemoveTree":          func() error { return RemoveTree(bad) },
 			"Symlink":             func() error { return Symlink(source, bad) },
+			"HardLink to":         func() error { return HardLink(source, bad) },
+			"HardLink from":       func() error { return HardLink(bad, filepath.Join(scratch, "dest")) },
 			"MkdirAll":            func() error { return MkdirAll(bad, 0o700) },
 			"MkdirExclusive":      func() error { return MkdirExclusive(bad, 0o700) },
 			"MoveWith to":         func() error { return MoveWith(source, bad, os.Rename) },

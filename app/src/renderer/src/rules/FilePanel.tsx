@@ -6,6 +6,8 @@ import { Segmented } from '@/components/ui/segmented'
 import type { CoreFailure } from '@shared/methods'
 import type { CapabilityCell, CapabilityPreview, Verdict, VerdictRule } from '@shared/wire'
 import { PanelFrame } from '../equipment/PanelFrame'
+import { ModeTitle } from './ModeCard'
+import { modeWords } from './permission-mode'
 import { ONE_FILE } from './RulePanel'
 import { changesNothing, nextVerdict, rulesText, dropped, STATE_LABEL, VERDICTS, WHOLE_TOOL, type RuleFile } from './rule-rows'
 
@@ -36,7 +38,7 @@ function CellEditor({ file, cell, busy, onSet }: { file: RuleFile; cell: Capabil
     const show = (next: Forecast) => current && setForecast(next)
     window.winch.call<CapabilityPreview>('rules.preview', { scope: file.scope, dir: file.dir, capability: cell.capability, verdict }).then(
       (preview) => show({ of: verdict, preview }),
-      (failure: Partial<CoreFailure>) => show({ of: verdict, error: failure.message ?? 'Winch could not reach its core.' }),
+      (failure: Partial<CoreFailure>) => show({ of: verdict, error: failure.message ?? 'SpaceVibe could not reach its core.' }),
     )
     return () => {
       current = false
@@ -148,9 +150,17 @@ export function FilePanel({ file, busy, short, onClose, onSet }: {
   onSet: (cell: CapabilityCell, to: Verdict) => Promise<boolean>
 }) {
   const [open, setOpen] = useState<string | null>(null)
+  const mode = modeWords(file)
   return (
     <PanelFrame name={file.name} busy={busy} onClose={onClose}>
       <p className="font-mono text-xs wrap-anywhere text-muted-foreground">{short(file.path)}</p>
+      {mode && (
+        <section className="flex flex-col gap-1">
+          <h3 className="text-2xs font-medium text-muted-foreground">Permission mode</h3>
+          <p><ModeTitle words={mode} /></p>
+          {file.scope !== 'global' && <p className="text-xs text-muted-foreground">{mode.text}</p>}
+        </section>
+      )}
       <section className="flex flex-col gap-2">
         <div className="flex items-baseline justify-between gap-3 text-muted-foreground">
           <h3 className="text-2xs font-medium">Capabilities</h3>

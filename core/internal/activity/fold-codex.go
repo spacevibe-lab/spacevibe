@@ -24,7 +24,7 @@ func tokenText(d float64) string {
 
 // codexUsage adds a token_count row's usage to the model. A row copied from the parent of a fork (copied) is the
 // parent's usage: it moves the running total and the totals seen, and adds nothing.
-func codexUsage(st *logState, info jv, model string, copied bool) {
+func codexUsage(st *logState, info jv, model string, at float64, copied bool) {
 	u := info.field("total_token_usage")
 	if !u.truthy() {
 		return
@@ -57,10 +57,9 @@ func codexUsage(st *logState, info jv, model string, copied bool) {
 	}
 	metric, _ := st.metrics.Get(model)
 	// Codex input includes cached tokens and output includes reasoning tokens.
-	metric.Input += math.Max(0, delta.input-delta.cacheRead)
-	metric.CacheRead += delta.cacheRead
-	metric.Output += delta.output
-	st.metrics.Set(model, metric)
+	added := usage{Input: math.Max(0, delta.input-delta.cacheRead), CacheRead: delta.cacheRead, Output: delta.output}
+	st.metrics.Set(model, addUsage(metric, added))
+	st.used(model, "", at, added)
 	st.cumulative = &total
 }
 
@@ -92,14 +91,16 @@ func codexItem(st *logState, item jv, at float64) {
 		}
 	case "CommandExecution":
 		command := item.field("command")
-		var cmd string
+		var cmd, full string
 		var hasCmd bool
 		if arr, ok := command.array(); ok {
 			if len(arr) > 0 {
 				cmd, hasCmd = present(arr[len(arr)-1]).str()
+				full = scriptOf(arr)
 			}
 		} else {
 			cmd, hasCmd = command.str()
+			full = cmd
 		}
 		if exit, ok := item.field("exit_code").integer(); hasCmd && ok {
 			id, hasID := item.field("id").str()
@@ -107,7 +108,7 @@ func codexItem(st *logState, item jv, at float64) {
 				id = "undefined"
 			}
 			output, _ := item.field("aggregated_output").str()
-			recordOutcome(st, id, cmd, at, exit, output)
+			recordOutcome(st, id, cmd, full, at, exit, output)
 		}
 	case "FileChange":
 		st.sawFileChange = true
@@ -187,15 +188,24 @@ func codexReleaseHeld(st *logState, nowMs float64, all bool) {
 	}
 }
 
-func foldCodexLine(st *logState, line []byte) {
+// codexWanted is the byte search before the parse.
+func codexWanted(st *logState, line []byte) bool {
 	c := func(s string) bool { return textjs.Contains(line, s) }
-	wanted := c(`"type":"session_meta"`) || c(`"type":"turn_context"`) ||
-		(c(`"type":"event_msg"`) &&
-			(c(`"type":"task_started"`) || c(`"type":"task_complete"`) || c(`"type":"turn_aborted"`) || c(`"type":"token_count"`) ||
-				c(`"type":"item_completed"`) || c(`"type":"user_message"`)) &&
-			(!c(`"type":"item_completed"`) || c(`"type":"UserMessage"`) || c(`"type":"CommandExecution"`) || c(`"type":"FileChange"`))) ||
+	if c(`"type":"session_meta"`) || c(`"type":"turn_context"`) {
+		return true
+	}
+	if st.tokensOnly {
+		return c(`"type":"token_count"`) && c(`"type":"event_msg"`)
+	}
+	return (c(`"type":"event_msg"`) &&
+		(c(`"type":"task_started"`) || c(`"type":"task_complete"`) || c(`"type":"turn_aborted"`) || c(`"type":"token_count"`) ||
+			c(`"type":"item_completed"`) || c(`"type":"user_message"`)) &&
+		(!c(`"type":"item_completed"`) || c(`"type":"UserMessage"`) || c(`"type":"CommandExecution"`) || c(`"type":"FileChange"`))) ||
 		(c(`"type":"response_item"`) && (c(`"type":"function_call`) || c(`"type":"custom_tool_call`)))
-	if !wanted {
+}
+
+func foldCodexLine(st *logState, line []byte) {
+	if !codexWanted(st, line) {
 		return
 	}
 	r, ok := parseLine(line)
@@ -250,7 +260,7 @@ func foldCodexLine(st *logState, line []byte) {
 				st.firstPrompt = cleanTitle(message)
 			}
 		case "token_count":
-			codexUsage(st, p.field("info"), st.model, false)
+			codexUsage(st, p.field("info"), st.model, at, false)
 		}
 	case "response_item":
 		codexResponse(st, p, at)
@@ -281,7 +291,7 @@ func foldCodexCopied(st *logState, line []byte) {
 		}
 	case "event_msg":
 		if t, _ := p.field("type").str(); t == "token_count" {
-			codexUsage(st, p.field("info"), st.model, true)
+			codexUsage(st, p.field("info"), st.model, timestampOf(r), true)
 		}
 	}
 }

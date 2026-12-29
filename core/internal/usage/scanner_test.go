@@ -3,11 +3,15 @@ package usage
 import (
 	"context"
 	"errors"
+	"maps"
 	"os"
+	"path/filepath"
 	"reflect"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"winch.spacevibe.dev/core/internal/config"
 	"winch.spacevibe.dev/core/internal/coreerr"
@@ -392,5 +396,228 @@ func TestCodexForkCopyNotCounted(t *testing.T) {
 	}
 	if got := r.Totals.Codex.Skill["baz"].Sessions; got != 1 {
 		t.Errorf("baz: the fork's own use right after its settings, at the end of the log, sessions = %d", got)
+	}
+}
+
+// A folder that cannot be read is not an empty one: the scan names it and its CLI, and counts the rest.
+func TestUnreadableLogFolder(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root reads every folder")
+	}
+	h := newTempHome(t)
+	h.write(".claude/projects/open/s1.jsonl", "{}\n")
+	closed := filepath.Dir(h.write(".claude/projects/closed/s2.jsonl", "{}\n"))
+	if err := os.Chmod(closed, 0); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(closed, 0o755) })
+	res := scan(t, h)
+	want := closed + " could not be read, so new use in its session logs is not counted."
+	if res.Sessions.Claude != 1 || !slices.Equal(res.Problems, []string{want}) || !slices.Equal(res.Unreadable, []CLI{Claude}) {
+		t.Errorf("sessions %+v, problems %q, unreadable %v", res.Sessions, res.Problems, res.Unreadable)
+	}
+}
+
+func skillLine(day, name string) string {
+	return `{"type":"assistant","timestamp":"` + day + `T10:00:00Z","message":{"content":[{"type":"tool_use","name":"Skill","input":{"skill":"` + name + `"}}]}}` + "\n"
+}
+
+// Claude Code deletes its logs after 30 days. What they said still counts, also after a restart and a later parser.
+func TestDeletedLogStillCounts(t *testing.T) {
+	h := newTempHome(t)
+	old := h.write(".claude/projects/p/old.jsonl", skillLine("2026-09-01", "tdd"))
+	h.write(".claude/projects/p/new.jsonl", skillLine("2026-10-01", "foo"))
+	before := scan(t, h)
+	if err := os.Remove(old); err != nil {
+		t.Fatal(err)
+	}
+	for range 2 {
+		if after := scan(t, h); !reflect.DeepEqual(after, before) {
+			t.Fatalf("after the log went:\n%+v\nbefore:\n%+v", after, before)
+		}
+	}
+	data := h.roots().Data
+	cache := loadCache(data)
+	entry := cache[old]
+	entry.V = ScanVersion - 1
+	cache[old] = entry
+	saveCache(cache, data)
+	if after := scan(t, h); after.Totals.Claude.Skill["tdd"].Sessions != 1 {
+		t.Errorf("a record of an older parser was dropped: %+v", after.Totals.Claude.Skill)
+	}
+	// The log comes back, with more in it: it counts once.
+	h.write(".claude/projects/p/old.jsonl", skillLine("2026-09-01", "tdd")+skillLine("2026-09-02", "tdd"))
+	if back := scan(t, h); back.Totals.Claude.Skill["tdd"].Sessions != 1 || back.Files != 2 || back.Windows.Claude.Files != 2 {
+		t.Errorf("a log that came back: %+v", back)
+	}
+}
+
+// A log that only moved or was compressed is one log, and one of another root is not of this one.
+func TestMovedLogCountsOnce(t *testing.T) {
+	hook := attach("2026-10-01", map[string]any{"type": "hook_success", "hookEvent": "Stop", "command": "c"}) + "\n"
+	h := newTempHome(t)
+	from := h.write(".claude/projects/p/s1.jsonl", hook)
+	plain := h.write(".codex/sessions/2026/rollout-a.jsonl", codexCall("2026-10-01", "foo"))
+	scan(t, h)
+	if err := os.Rename(filepath.Dir(from), h.path(".claude/projects/renamed")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(plain); err != nil {
+		t.Fatal(err)
+	}
+	h.write(".codex/sessions/2026/rollout-a.jsonl.zst", zstdRawFrame([]byte(codexCall("2026-10-01", "foo"))))
+	r := scan(t, h)
+	if hk, _ := hookOf(r, "Stop", "c"); hk.Runs != 1 || r.Files != 2 || r.Sessions != (Sessions{Claude: 1, Codex: 1}) {
+		t.Errorf("runs %d, files %d, sessions %+v", hk.Runs, r.Files, r.Sessions)
+	}
+
+	data := h.roots().Data
+	cache := loadCache(data)
+	other := "/elsewhere/projects/p/x.jsonl"
+	cache[other] = cachedFile{V: ScanVersion, Stamp: "1:2", CLI: Claude, Session: "x", Rec: newFileRecord()}
+	saveCache(cache, data)
+	if r = scan(t, h); r.Sessions.Claude != 1 {
+		t.Errorf("a log of another root counted: %+v", r.Sessions)
+	}
+	if _, ok := loadCache(data)[other]; !ok {
+		t.Error("the record of another root was dropped")
+	}
+}
+
+// A log that cannot be read names itself and its CLI, and what an earlier scan read of it still counts.
+func TestUnreadableLog(t *testing.T) {
+	h := newTempHome(t)
+	zst := h.write(".codex/sessions/2026/rollout-a.jsonl.zst", zstdRawFrame([]byte(codexCall("2026-10-01", "foo"))))
+	if r := scan(t, h); len(r.Unreadable) != 0 || len(r.Problems) != 0 {
+		t.Fatalf("a readable log: %+v", r)
+	}
+	h.write(".codex/sessions/2026/rollout-a.jsonl.zst", "not zstd at all")
+	r := scan(t, h)
+	want := zst + " could not be read, so new use in it is not counted."
+	if !slices.Equal(r.Unreadable, []CLI{Codex}) || !slices.Equal(r.Problems, []string{want}) {
+		t.Errorf("unreadable %v, problems %q", r.Unreadable, r.Problems)
+	}
+	if r.Totals.Codex.Skill["foo"].Sessions != 1 || r.Files != 1 {
+		t.Errorf("foo %+v, files %d", r.Totals.Codex.Skill["foo"], r.Files)
+	}
+	h.write(".codex/sessions/2026/rollout-b.jsonl.zst", "not zstd either")
+	r = scan(t, h)
+	want = h.roots().Codex.Logs + " holds 2 session logs that could not be read, so new use in them is not counted."
+	if !slices.Equal(r.Problems, []string{want}) || r.Files != 2 {
+		t.Errorf("problems %q, files %d", r.Problems, r.Files)
+	}
+}
+
+// A moved log that was put back by hand, written again and then deleted counts as last read, not as archived.
+func TestDeletedLogBeatsItsOlderArchive(t *testing.T) {
+	h := newTempHome(t)
+	path := h.write(".claude/projects/p/s.jsonl", skillLine("2026-10-01", "tdd"))
+	s := NewScanner(h.roots())
+	noTokens := func(context.Context, string, CLI) ([]ModelTokens, bool, error) { return nil, true, nil }
+	records, err := s.ArchiveRecords(t.Context(), []LogRef{{path, Claude}}, noTokens, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := AddToArchive(h.roots().Data, records); err != nil {
+		t.Fatal(err)
+	}
+	h.write(".claude/projects/p/s.jsonl", skillLine("2026-10-01", "tdd")+skillLine("2026-10-09", "foo"))
+	later := time.Now().Add(time.Minute)
+	if err := os.Chtimes(path, later, later); err != nil {
+		t.Fatal(err)
+	}
+	scan(t, h)
+	// Renamed, the log itself stands for that reading.
+	renamed := h.path(".claude/projects/q")
+	if err := os.Rename(filepath.Dir(path), renamed); err != nil {
+		t.Fatal(err)
+	}
+	if kept := keptRecords(loadCache(h.roots().Data), map[string]cachedFile{}, map[string]cachedFile{filepath.Join(renamed, "s.jsonl"): loadCache(h.roots().Data)[path]}); len(kept) != 0 {
+		t.Errorf("kept beside the renamed log: %+v", kept)
+	}
+	if err := os.RemoveAll(renamed); err != nil {
+		t.Fatal(err)
+	}
+	for range 2 {
+		r := scan(t, h)
+		if r.Totals.Claude.Skill["foo"].Sessions != 1 || r.Totals.Claude.Skill["tdd"].Sessions != 1 || r.Files != 1 || r.Sessions.Claude != 1 {
+			t.Fatalf("%+v, files %d", r.Totals.Claude.Skill, r.Files)
+		}
+	}
+}
+
+// An Undo takes a record out of the archive while a scan runs, and its log is gone again: the scan that is about to write
+// the cache must not lose the record, and neither may the next one.
+func TestScanKeepsARecordRevertedMeanwhile(t *testing.T) {
+	h := newTempHome(t)
+	h.write(".claude/projects/p/s1.jsonl", lines(attach("2026-10-01", map[string]any{"type": "hook_success", "hookEvent": "Stop", "command": "c", "durationMs": 1, "exitCode": 0})))
+	other := h.write(".claude/projects/p/s2.jsonl", lines(attach("2026-10-02", map[string]any{"type": "hook_success", "hookEvent": "Stop", "command": "c", "durationMs": 1, "exitCode": 0})))
+	r := h.roots()
+	s := NewScanner(r)
+	path := filepath.Join(r.Claude.Logs, "p", "s1.jsonl")
+	noTokens := func(context.Context, string, CLI) ([]ModelTokens, bool, error) { return nil, true, nil }
+	records, err := s.ArchiveRecords(context.Background(), []LogRef{{path, Claude}}, noTokens, nil)
+	if err != nil || len(records) != 1 {
+		t.Fatalf("records %v %v", records, err)
+	}
+	if err := errors.Join(AddToArchive(r.Data, records), os.Remove(path)); err != nil {
+		t.Fatal(err)
+	}
+	runs := func(progress func(Progress)) int {
+		result, err := s.Scan(context.Background(), progress)
+		if err != nil {
+			t.Fatal(err)
+		}
+		hook, _ := hookOf(result, "Stop", "c")
+		return hook.Runs
+	}
+	if n := runs(nil); n != 2 {
+		t.Fatalf("%d runs with the record archived", n)
+	}
+	// The scan has a changed log to write to the cache.
+	if err := os.Chtimes(other, time.Now(), time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	n := runs(func(Progress) {
+		if _, err := RevertArchive(r.Data, map[string]string{path: records[path].Stamp()}, nil); err != nil {
+			t.Error(err)
+		}
+	})
+	if n != 2 {
+		t.Errorf("%d runs in the scan during the Undo", n)
+	}
+	if n := runs(nil); n != 2 {
+		t.Errorf("%d runs in the scan after it", n)
+	}
+}
+
+func TestOnceEach(t *testing.T) {
+	const id = "11111111-1111-4111-8111-111111111111"
+	h := newTempHome(t)
+	s := NewScanner(h.roots())
+	in := func(rel string) string { return filepath.Join(h.roots().Claude.Logs, rel) }
+	record := func(path, stamp string) cachedFile {
+		return cachedFile{V: ScanVersion, Stamp: stamp, CLI: Claude, Session: SessionID(path), First: ptr("2026-10-01")}
+	}
+	for name, c := range map[string]struct {
+		kept map[string]string // path to stamp
+		want []string
+	}{
+		"a renamed folder, the log grown":  {map[string]string{in("new/" + id + ".jsonl"): "9:2", in("old/" + id + ".jsonl"): "5:1"}, []string{in("new/" + id + ".jsonl")}},
+		"a name with no session id":        {map[string]string{in("a/main.jsonl"): "9:2", in("b/main.jsonl"): "5:1"}, []string{in("a/main.jsonl"), in("b/main.jsonl")}},
+		"the same file with no session id": {map[string]string{in("a/main.jsonl"): "9:2", in("b/main.jsonl"): "9:2"}, []string{in("a/main.jsonl")}},
+		"subagents in two folders of a session": {map[string]string{in("a/" + id + "/subagents/x/agent-1.jsonl"): "9:2", in("a/" + id + "/subagents/y/agent-1.jsonl"): "5:1"},
+			[]string{in("a/" + id + "/subagents/x/agent-1.jsonl"), in("a/" + id + "/subagents/y/agent-1.jsonl")}},
+		"another root": {map[string]string{in("a/" + id + ".jsonl"): "5:1", "/elsewhere/a/" + id + ".jsonl": "9:2"}, []string{"/elsewhere/a/" + id + ".jsonl", in("a/" + id + ".jsonl")}},
+	} {
+		kept := map[string]cachedFile{}
+		for path, stamp := range c.kept {
+			kept[path] = record(path, stamp)
+		}
+		got := slices.Sorted(maps.Keys(s.onceEach(kept)))
+		slices.Sort(c.want)
+		if !slices.Equal(got, c.want) {
+			t.Errorf("%s: %v", name, got)
+		}
 	}
 }

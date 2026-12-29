@@ -1,0 +1,157 @@
+import { memo, useEffect, useRef, type KeyboardEvent } from 'react'
+import { ChevronRight, Trash2 } from 'lucide-react'
+import { cn } from 'cn'
+import { AgentStrip } from '../equipment/AgentTile'
+import { ACTIONS, COLUMN, GROUP_TITLE, LastUsedCell, pickRow, ReadOnlyLock, ROW, ROW_ACTIONS, RowAction } from '../equipment/cells'
+import { SortHeader } from '../equipment/ItemList'
+import { logoPlaces, type Sort } from '../equipment/item-rows'
+import { AllTick, RowTick, type Selection } from '../equipment/selection'
+import { SourceIcon, SOURCES } from '../equipment/SourceIcon'
+import { useCursor } from '../equipment/use-cursor'
+import { useSteady } from '../equipment/use-steady'
+import { canRemoveServer, groupServers, rowLastUsed, rowLine, sourceOf, type McpRow, type McpSlot } from './mcp-rows'
+
+export const lockLabel = (readOnly: 'plugin' | 'shared') => `${readOnly === 'plugin' ? 'Plugin' : 'Shared project'} server: no Add or Remove`
+
+// What the logo means, for its hint. A logo with a look of its own says it in its reason already.
+const stateText = ({ state, look, title }: McpSlot) =>
+  state === 'has' ? (look ? null : title[0].toUpperCase() + title.slice(1)) : state === 'missing' ? 'Missing' : 'Not known'
+
+// What stands in a row; memoized as on Skills (`ItemCells`), so every prop has to stay the same between draws.
+const McpCells = memo(function McpCells({ row, picking, projects, now, busy, short, onToggle, onRemove }: {
+  row: McpRow
+  picking: boolean // rows are being picked, so a row offers no click of its own
+  projects: string[]
+  now: Date
+  busy: boolean
+  short: (text: string) => string
+  onToggle: (row: McpRow, slot: McpSlot) => void
+  onRemove: (row: McpRow) => void
+}) {
+  const line = rowLine(row, projects, short)
+  return (
+    <>
+      <span className="flex min-w-0 flex-1 flex-col">
+        <span className="flex items-center gap-1.5">
+          <span className="truncate font-medium" title={row.name}>{row.name}</span>
+          {row.readOnly && <ReadOnlyLock hint={lockLabel(row.readOnly)} />}
+        </span>
+        <span className="flex min-w-0 items-center gap-1 text-xs text-muted-foreground">
+          {sourceOf(row) !== 'global' && <SourceIcon source={sourceOf(row)} className="size-3" />}
+          <span className="truncate" title={line.map((p) => p.text).join(' · ')}>
+            {line.map((part, n) => (
+              <span key={n}>
+                {n > 0 && ' · '}
+                <span className={cn(part.warn && 'text-warn-text', part.mono && 'font-mono')}>{part.text}</span>
+              </span>
+            ))}
+          </span>
+        </span>
+      </span>
+      <span className={cn('flex shrink-0', picking && 'pointer-events-none')}>
+        <AgentStrip slots={row.slots} item={row.name} busy={busy} stateOf={stateText} onToggle={(s) => onToggle(row, s)} />
+      </span>
+      <LastUsedCell used={rowLastUsed(row, now)} verb="used" now={now} />
+      {picking ? <span className={cn(ACTIONS, 'w-14')} /> : (
+        <span className={cn(ACTIONS, 'w-14', ROW_ACTIONS)}>
+          {canRemoveServer(row) && <RowAction label={`Remove ${row.name}…`} hint="Remove…" icon={<Trash2 />} busy={busy} onClick={() => onRemove(row)} />}
+          <ChevronRight className="size-3.5" strokeWidth={1.75} aria-hidden />
+        </span>
+      )}
+    </>
+  )
+})
+
+export function McpList({ rows: sorted, projects, selected, selection, sort, now, busy, short, onSort, onSelect, onToggle, onRemove }: {
+  rows: McpRow[]
+  projects: string[]
+  selected: string | null
+  selection: Selection<McpRow>
+  sort: Sort
+  now: Date
+  busy: boolean
+  short: (text: string) => string
+  onSort: (s: Sort) => void
+  onSelect: (key: string | null) => void
+  onToggle: (row: McpRow, slot: McpSlot) => void
+  onRemove: (row: McpRow) => void
+}) {
+  const toggle = useSteady(onToggle)
+  const remove = useSteady(onRemove)
+  const listRef = useRef<HTMLDivElement>(null)
+  const groups = groupServers(sorted)
+  const rows = groups.flatMap((g) => g.rows)
+  const at = rows.findIndex((r) => r.key === selected)
+  const picking = selection.on
+  const place = useCursor(rows.map((r) => r.key), picking ? selection.at : selected)
+  const cursor = picking ? rows.findIndex((r) => r.key === selection.cursor) : place
+
+  useEffect(() => {
+    listRef.current?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest' })
+  }, [selected])
+
+  const onKeyDown = (e: KeyboardEvent) => {
+    if (e.target !== e.currentTarget && (e.key === 'Enter' || e.key === ' ')) return // they press the button in the row
+    const to = { ArrowDown: Math.min(cursor + 1, rows.length - 1), ArrowUp: Math.max(cursor - 1, 0), Enter: cursor, ' ': cursor, Home: 0, End: rows.length - 1 }[e.key]
+    if (e.key === 'Escape') onSelect(null)
+    if (to === undefined) return
+    e.preventDefault()
+    onSelect(rows[to].key)
+  }
+
+  return (
+    <div className="@container/list">
+      <div className="flex h-9 items-center gap-4 border-b px-3 text-xs text-muted-foreground">
+        {picking && <AllTick selection={selection} noun="server" />}
+        <span className="min-w-0 flex-1">
+          <SortHeader label="Server" to={{ by: 'name', dir: 'asc' }} sort={sort} onSort={onSort} />
+        </span>
+        <span className="shrink-0" style={{ width: logoPlaces(rows[0]?.slots.length ?? 0).width }}>Agents</span>
+        <span className={COLUMN.used}>
+          <SortHeader label="Last used" to={{ by: 'lastUsed', dir: 'desc' }} sort={sort} onSort={onSort} />
+        </span>
+        <span className={cn(ACTIONS, 'w-14')} />
+      </div>
+      <div
+        ref={listRef}
+        role="listbox"
+        aria-label="MCP servers"
+        aria-multiselectable={picking || undefined}
+        tabIndex={0}
+        aria-activedescendant={`row-${cursor}`}
+        className="group/listbox flex flex-col gap-6 rounded-xl pt-4 outline-none"
+        onKeyDown={picking ? selection.onKeyDown : onKeyDown}
+      >
+        {groups.map(({ source, rows: own }) => (
+          <div key={source} role="group" aria-label={SOURCES[source].label}>
+            <div className="flex items-baseline gap-2 px-3 pb-1.5" aria-hidden>
+              <span className={GROUP_TITLE}>{SOURCES[source].label}</span>
+              <span className="text-muted-foreground tabular-nums">{own.length}</span>
+            </div>
+            {own.map((row) => {
+              const i = rows.indexOf(row)
+              return (
+                <div
+                  key={row.key}
+                  id={`row-${i}`}
+                  role="option"
+                  aria-selected={picking ? selection.has(row) : i === at}
+                  aria-disabled={(picking && !selection.can(row)) || undefined}
+                  data-name={row.name}
+                  data-row={row.key}
+                  data-source={row.server.source}
+                  className={picking ? pickRow(i === cursor) : cn(ROW, i === cursor && 'group-focus-visible/listbox:ring-2 group-focus-visible/listbox:ring-ring')}
+                  // Opening the panel can move the list, so the second click of a double click may land on another row.
+                  onClick={(e) => (picking ? selection.onClick(row, e) : e.detail < 2 && onSelect(row.key))}
+                >
+                  {picking && <RowTick selection={selection} row={row} />}
+                  <McpCells row={row} picking={picking} projects={projects} now={now} busy={busy} short={short} onToggle={toggle} onRemove={remove} />
+                </div>
+              )
+            })}
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+}

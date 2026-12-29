@@ -242,7 +242,7 @@ func TestRemoveFromOneCLIThenBothAndUndo(t *testing.T) {
 	}
 }
 
-// The files change outside Winch: a removal that is not the one the person was shown is refused, also when only the name
+// The files change outside SpaceVibe: a removal that is not the one the person was shown is refused, also when only the name
 // in the file is another one.
 func TestRemoveFromRefusesWhatWasNotShown(t *testing.T) {
 	h, r := twoCLIHome(t)
@@ -287,7 +287,7 @@ func TestUndoOfARemovalAfterACopyBack(t *testing.T) {
 }
 
 // Codex reads ~/.agents/skills beside its own folder: turning Codex off removes both copies (RD-R11 "removes every file
-// it reads the item from"), they go to the Winch trash, and one Undo brings both back (RB-E2 findings F1, F4).
+// it reads the item from"), they go to the SpaceVibe trash, and one Undo brings both back (RB-E2 findings F1, F4).
 func TestRemoveFromCodexTakesTheSharedCopyToo(t *testing.T) {
 	h, r := twoCLIHome(t)
 	h.write(".agents/skills/foo/SKILL.md", skillMd("foo", "shared copy"))
@@ -519,4 +519,50 @@ func TestCopyToKeepsTheDescriptionOfConfigToml(t *testing.T) {
 	if got := h.read(".claude/agents/helper.md"); got != "---\nname: helper\ndescription: \"Helps\"\n---\n\nHelp.\n" {
 		t.Errorf("copy = %q", got)
 	}
+}
+
+// A subagent in a subfolder is copied, removed and brought back like any other. One behind a linked folder is a file of
+// somewhere else, so it is copied but not removed.
+func TestSubagentInASubfolder(t *testing.T) {
+	h := newHome(t)
+	h.write(".claude/agents/review/rev.md", "---\nname: rev\ndescription: Reviews\n---\n\nReview the change.\n")
+	h.write("shared/ops.md", "---\nname: ops\ndescription: Runs\n---\n\nRun it.\n")
+	h.symlink(h.path("shared"), ".claude/agents/team")
+	h.write(".codex/config.toml", "")
+	r := h.roots()
+	before := tree(t, h.root)
+
+	id := memberID(t, r, h.path(".claude/agents/review/rev.md"))
+	copied := must(CopyTo(r, id, []string{"codex"}))
+	if !strings.Contains(h.read(".codex/agents/rev.toml"), "Review the change.") {
+		t.Fatal("the copy is not in Codex's own folder")
+	}
+	must(Undo(r, copied.Entry.ID))
+	for _, remove := range []func() (string, error){
+		func() (string, error) { res, err := RemoveFrom(r, id, []string{"claude"}); return res.Entry.ID, err },
+		func() (string, error) { res, err := RemoveItem(r, id); return res.ID, err },
+	} {
+		entry := must(remove())
+		if exists(h.path(".claude/agents/review/rev.md")) {
+			t.Fatal("the file is still there")
+		}
+		// git drops a folder that is left empty; Undo makes it again.
+		if err := os.Remove(h.path(".claude/agents/review")); err != nil {
+			t.Fatal(err)
+		}
+		must(Undo(r, entry))
+	}
+
+	linked := memberID(t, r, h.path(".claude/agents/team/ops.md"))
+	_, err := RemoveFrom(r, linked, []string{"claude"})
+	if msg := wantErr(t, err, coreerr.StatusForbidden); !strings.Contains(msg, "linked folder") {
+		t.Error(msg)
+	}
+	_, err = RemoveItem(r, linked)
+	if msg := wantErr(t, err, coreerr.StatusForbidden); !strings.Contains(msg, "linked folder") {
+		t.Error(msg)
+	}
+	after := tree(t, h.root)
+	delete(after, ".codex/agents")
+	wantSameTree(t, before, after)
 }

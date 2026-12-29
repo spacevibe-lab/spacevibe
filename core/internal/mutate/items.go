@@ -114,7 +114,7 @@ func requireRemovable(removable bool, scope inventory.Scope) error {
 		return nil
 	}
 	if scope == inventory.ScopeProject {
-		return fail("This one belongs to a project folder, so Winch only shows it. Change it in the project.", coreerr.StatusForbidden)
+		return fail("This one belongs to a project folder, so SpaceVibe only shows it. Change it in the project.", coreerr.StatusForbidden)
 	}
 	return fail("This one belongs to a plugin. Remove the plugin instead.", coreerr.StatusForbidden)
 }
@@ -122,7 +122,7 @@ func requireRemovable(removable bool, scope inventory.Scope) error {
 // requireHookRemovable is requireRemovable, with a sentence of its own for a hook of Codex's config.toml.
 func requireHookRemovable(hook inventory.Hook) error {
 	if !hook.Removable && hook.Scope == inventory.ScopeGlobal && hook.Owner == "user" {
-		return fail("This hook is in Codex's config.toml, which Winch only reads. Remove it there.", coreerr.StatusForbidden)
+		return fail("This hook is in Codex's config.toml, which SpaceVibe only reads. Remove it there.", coreerr.StatusForbidden)
 	}
 	return requireRemovable(hook.Removable, hook.Scope)
 }
@@ -153,7 +153,7 @@ func removeItem(ctx context.Context, r roots.Roots, id string) (Entry, error) {
 
 // CopyToOther copies a skill, an agent or a hook to the other CLI. A plugin or project item may be copied; only
 // removal is refused. A hook is copied into Claude Code when it knows the event, never into Codex: Codex loading a hook
-// Winch wrote is unverified (spec, "To verify"), and the approved Loadout mock offers no such copy. The Node core throws
+// SpaceVibe wrote is unverified (spec, "To verify"), and the approved Loadout mock offers no such copy. The Node core throws
 // a TypeError for every hook copy, so there is nothing to mirror.
 func CopyToOther(r roots.Roots, id string) (Entry, error) {
 	return copyToOther(context.Background(), r, id)
@@ -167,21 +167,33 @@ func copyToOther(ctx context.Context, r roots.Roots, id string) (Entry, error) {
 		}
 		if f.hook != nil {
 			target := f.hook.CLI.Other()
-			if err := need(target == inventory.Claude, "Winch does not copy hooks into Codex."); err != nil {
+			if err := requireHookCopy(inventory.Read(tx.r).Hooks, *f.hook, target); err != nil {
 				return Entry{}, err
-			}
-			if err := need(slices.Contains(events(target), f.hook.Event), label(target)+" has no "+f.hook.Event+" event."); err != nil {
-				return Entry{}, err
-			}
-			for _, h := range inventory.Read(tx.r).Hooks {
-				if h.CLI == target && h.Removable && h.Hash == f.hook.Hash && deref(h.Matcher) == deref(f.hook.Matcher) {
-					return Entry{}, fail(label(target)+" already has this hook.", coreerr.StatusConflict)
-				}
 			}
 			return tx.addHook([]usage.CLI{target}, f.hook.Event, f.hook.Matcher, f.hook.Command, f.hook.Timeout)
 		}
 		return tx.copyItem(*f.item)
 	})
+}
+
+// requireHookCopy refuses a hook that SpaceVibe cannot write for target, or that target has already.
+func requireHookCopy(all []inventory.Hook, hook inventory.Hook, target usage.CLI) error {
+	if err := need(target == inventory.Claude, "SpaceVibe does not copy hooks into Codex."); err != nil {
+		return err
+	}
+	if err := need(slices.Contains(events(target), hook.Event), label(target)+" has no "+hook.Event+" event."); err != nil {
+		return err
+	}
+	// A plugin's or a project's hook of the target itself: a copy would run it twice, or in every project.
+	if hook.CLI == target {
+		return fail(label(target)+" already has this hook.", coreerr.StatusConflict)
+	}
+	for _, h := range all {
+		if h.CLI == target && h.Removable && h.Hash == hook.Hash && deref(h.Matcher) == deref(hook.Matcher) {
+			return fail(label(target)+" already has this hook.", coreerr.StatusConflict)
+		}
+	}
+	return nil
 }
 
 // AddSkill writes <skills>/<name>/SKILL.md in each CLI. It refuses a name that exists in any of them before writing
@@ -205,6 +217,7 @@ func (tx *Tx) addSkill(clis []usage.CLI, name, description, body string) (Entry,
 	}
 	clis = dedupe(clis)
 	text := skillText(name, description, body)
+	tx.named("Added skill " + name + " to " + labels(clis))
 	ops, err := tx.createAll(clis, func(cli usage.CLI) (createPlan, error) {
 		dir := filepath.Join(tx.cliRoots(cli).Skills, name)
 		if err := need(!pathExists(dir), label(cli)+" already has a skill named "+name+".", coreerr.StatusConflict); err != nil {
@@ -237,6 +250,7 @@ func (tx *Tx) addAgent(clis []usage.CLI, name, description, instructions string)
 		return Entry{}, err
 	}
 	clis = dedupe(clis)
+	tx.named("Added agent " + name + " to " + labels(clis))
 	ops, err := tx.createAll(clis, func(cli usage.CLI) (createPlan, error) {
 		return tx.agentPlan(cli, name, description, instructions, false)
 	})
@@ -259,24 +273,29 @@ func (tx *Tx) removeFile(item inventory.Item) (Entry, error) {
 	if !strings.HasPrefix(textjs.Normalize(item.Path), textjs.Normalize(base)+"/") {
 		return Entry{}, outside
 	}
-	// The check above is lexical. The item's parent must also be the CLI folder itself once links are followed, so a
+	// The check above is lexical. The item's parent must also be the CLI folder itself (or for a
+	// subagent a subfolder of it) once links are followed, so a
 	// link in the middle of the path cannot send the removal to some other folder. The CLI folder may be a link (a
 	// dotfiles setup); the item itself may be one too, which is why only its parent is resolved.
-	if roots.ResolvedPath(filepath.Dir(textjs.Normalize(item.Path))) != roots.ResolvedPath(base) {
+	if !directlyIn(item, base) {
+		if behindLinkedFolder(item, base) {
+			return Entry{}, linkedFolderRefusal(item)
+		}
 		return Entry{}, outside
 	}
-	op, err := removePath(tx.r, item.Path)
+	text := "Removed " + string(item.Kind) + " " + item.Name + " from " + label(item.CLI)
+	tx.named(text)
+	ops, err := tx.removePaths([]string{item.Path})
 	if err != nil {
 		return Entry{}, err
 	}
-	text := "Removed " + string(item.Kind) + " " + item.Name + " from " + label(item.CLI)
 	// RB-E2 finding F4: the v5 fields leave ~/.agents/skills out, so the v5 list shows Codex without the skill once
 	// its own copy is gone. Codex still reads the shared copy; the label (the Undo toast) says so. That copy stays:
 	// removing it is loadout.removeFrom's, which names its readers.
 	if item.CLI == inventory.Codex && item.Kind == inventory.KindSkill && tx.sharedSkillExists(item.Entry) {
 		text += "; Codex still reads it from ~/.agents/skills"
 	}
-	return tx.RecordMutation(text, []Op{op})
+	return tx.RecordMutation(text, ops)
 }
 
 // sharedSkillExists is true when ~/.agents/skills holds a skill folder with that name (its SKILL.md is there).
@@ -300,9 +319,9 @@ func (tx *Tx) copyItem(item inventory.Item) (Entry, error) {
 	}
 	if err := validName(name); err != nil {
 		if item.Kind == inventory.KindSkill {
-			return Entry{}, fail("The skill folder \""+name+"\" has a name Winch cannot use as a file name, so nothing was copied. Rename the folder in "+label(item.CLI)+" first.", coreerr.StatusConflict)
+			return Entry{}, fail("The skill folder \""+name+"\" has a name SpaceVibe cannot use as a file name, so nothing was copied. Rename the folder in "+label(item.CLI)+" first.", coreerr.StatusConflict)
 		}
-		return Entry{}, fail("The "+string(item.Kind)+" \""+item.Name+"\" has a name Winch cannot use as a file name, so nothing was copied. Rename it in "+label(item.CLI)+" first.", coreerr.StatusConflict)
+		return Entry{}, fail("The "+string(item.Kind)+" \""+item.Name+"\" has a name SpaceVibe cannot use as a file name, so nothing was copied. Rename it in "+label(item.CLI)+" first.", coreerr.StatusConflict)
 	}
 	if item.Kind == inventory.KindSkill {
 		dir := filepath.Join(tx.cliRoots(target).Skills, name)
@@ -315,6 +334,7 @@ func (tx *Tx) copyItem(item inventory.Item) (Entry, error) {
 			return Entry{}, err
 		}
 		source := fsx.RealPath(item.Path)
+		tx.named("Copied skill " + name + " to " + label(target))
 		ops, err := tx.createAll([]usage.CLI{target}, func(usage.CLI) (createPlan, error) {
 			tree, err := listSkillFolder(source)
 			if err != nil {
@@ -336,6 +356,7 @@ func (tx *Tx) copyItem(item inventory.Item) (Entry, error) {
 	}
 	description, instructions := agentFields(strings.HasSuffix(item.Path, ".toml"), textjs.Repair(string(data)))
 	description = nonBlank(description, item.Description)
+	tx.named("Copied agent " + name + " to " + label(target))
 	ops, err := tx.createAll([]usage.CLI{target}, func(cli usage.CLI) (createPlan, error) {
 		return tx.agentPlan(cli, name, description, instructions, true)
 	})
@@ -373,9 +394,16 @@ func (tx *Tx) agentPlan(cli usage.CLI, name, description, instructions string, c
 	return createPlan{path: file, write: func() (bool, error) { return writeNewFile(file, text) }}, nil
 }
 
-// createAll runs plan for each CLI (every check before the first write), then the writes. A failed write sends what
-// was created to the trash, so nothing is left unrecorded.
+// createAll runs plan for each CLI (every check before the first write), then the writes.
 func (tx *Tx) createAll(clis []usage.CLI, plan func(usage.CLI) (createPlan, error)) ([]Op, error) {
+	plans, err := planAll(clis, plan)
+	if err != nil {
+		return nil, err
+	}
+	return tx.create(plans)
+}
+
+func planAll(clis []usage.CLI, plan func(usage.CLI) (createPlan, error)) ([]createPlan, error) {
 	plans := make([]createPlan, 0, len(clis))
 	for _, cli := range clis {
 		p, err := plan(cli)
@@ -384,6 +412,18 @@ func (tx *Tx) createAll(clis []usage.CLI, plan func(usage.CLI) (createPlan, erro
 		}
 		plans = append(plans, p)
 	}
+	return plans, nil
+}
+
+// create does the writes of the plans. A failed write sends what was created to the trash, so nothing is left unrecorded.
+func (tx *Tx) create(plans []createPlan) ([]Op, error) {
+	planned := make([]Op, len(plans))
+	for i, p := range plans {
+		planned[i] = Created(p.path)
+	}
+	if err := tx.intend(planned...); err != nil {
+		return nil, err
+	}
 	var ops []Op
 	for _, p := range plans {
 		created, err := p.write()
@@ -391,7 +431,7 @@ func (tx *Tx) createAll(clis []usage.CLI, plan func(usage.CLI) (createPlan, erro
 			ops = append(ops, Created(p.path))
 		}
 		if err != nil {
-			return nil, tx.afterRollback(ops, err)
+			return nil, tx.AfterRollback(ops, err)
 		}
 	}
 	return ops, nil

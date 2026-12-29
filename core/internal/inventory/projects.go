@@ -15,19 +15,23 @@ import (
 	"winch.spacevibe.dev/core/internal/toml"
 )
 
-// Project discovery. Claude Code keeps no list of projects, so Winch looks where a path is already recorded:
+// Project discovery. SpaceVibe looks where the agents already recorded a path:
 //   - the cwd in the head of the newest session logs of each folder under claude/projects (the folder name is a
-//     lossy encoding of the path and cannot be decoded), and
-//   - the [projects."<path>"] tables of Codex config.toml.
+//     lossy encoding of the path and cannot be decoded),
+//   - the [projects."<path>"] tables of Codex config.toml, and
+//   - the keys of projects in Claude Code's own state file (~/.claude.json), which outlive the logs: Claude Code deletes
+//     those after 30 days. Only the keys are used here.
 //
-// A path counts only if it still exists (or cannot be checked: then it is listed and reported as not readable)
-// and has a .claude folder of its own. The home folder is skipped (its .claude is the global one), and so are
-// paths inside .claude/worktrees/ (copies of a project already listed). Bounded: at most 3 log files per
-// folder, 64 KB each, at most MaxProjects folders, newest first. Trade-off: a project never opened with either
-// CLI is not found, and one whose first records fall outside the first 64 KB of its 3 newest logs is missed.
+// A session can start inside a project, so each path also stands for the folder that holds the repository it is in, and
+// for every folder between the two, as Claude Code looks for project skills; a path inside .claude/worktrees/ (a copy)
+// stands only for the project that holds the copy. A folder counts only if it still exists (or cannot be checked: then
+// a recorded path is listed and reported as not readable) and has a .claude folder of its own. The home folder is
+// skipped (its .claude is the global one). Bounded: at most 3 log files per folder, 64 KB each, at most MaxProjects
+// folders, those with the newest logs first. Trade-off: a project never opened with either CLI is not found.
 const (
 	projectHeadBytes     = 64 * 1024
 	projectLogsPerFolder = 3
+	maxPathBytes         = 4096 // no system opens a longer path, and every folder of it is looked up
 )
 
 // lineBreak is ICU's line terminators, which its "." does not match: \n, \v, \f, \r, U+0085, U+2028, U+2029.
@@ -44,30 +48,76 @@ func discoverProjects(ctx context.Context, r roots.Roots) []string {
 	globalClaude := fsx.RealPath(r.Claude.Root)
 	seen := []string{}
 	known := map[string]struct{}{}
-	candidates := append(logCwds(ctx, r.Claude.Logs), codexProjectKeys(filepath.Join(r.Codex.Root, "config.toml"))...)
-	for _, path := range candidates {
-		if ctx.Err() != nil {
-			return seen
-		}
-		if !strings.HasPrefix(path, "/") || strings.Contains(path, "/.claude/worktrees/") {
-			continue
-		}
+	// add lists path when it has a .claude folder of its own. recorded: an agent wrote this very path down.
+	add := func(path string, recorded bool) {
 		dir := textjs.JoinPath(path, ".claude")
 		// A .claude that cannot be looked up (a denied parent) is kept: Read reports the project as not readable.
-		there := isDirectory(dir) || fsx.PathPresence(dir) == fsx.Unknown
+		there := isDirectory(dir) || recorded && fsx.PathPresence(dir) == fsx.Unknown
 		if !there || fsx.RealPath(dir) == globalClaude {
-			continue
+			return
 		}
 		resolved := textjs.Normalize(path)
-		if _, dup := known[resolved]; !dup {
+		if _, dup := known[resolved]; !dup && len(seen) < MaxProjects {
 			known[resolved] = struct{}{}
 			seen = append(seen, resolved)
 		}
-		if len(seen) >= MaxProjects {
-			break
+	}
+	candidates := append(logCwds(ctx, r.Claude.Logs), codexProjectKeys(filepath.Join(r.Codex.Root, "config.toml"))...)
+	candidates = append(candidates, claudeProjectKeys(r.ClaudeState)...)
+	looked := map[string]struct{}{}
+	for _, path := range candidates {
+		if ctx.Err() != nil || len(seen) >= MaxProjects {
+			return seen
+		}
+		if !strings.HasPrefix(path, "/") || len(path) > maxPathBytes {
+			continue
+		}
+		path, _, _ = strings.Cut(path, worktreesPart)
+		if _, done := looked[path]; done || path == "" {
+			continue
+		}
+		looked[path] = struct{}{}
+		add(path, true)
+		for _, parent := range foldersUpToRepository(path) {
+			add(parent, false)
 		}
 	}
 	return seen
+}
+
+// worktreesPart is in the path of a copy Claude Code made of a project.
+const worktreesPart = "/.claude/worktrees/"
+
+// foldersUpToRepository lists the parents of path up to the first folder with a .git, nearest first; none when path is
+// that folder itself, or in no repository.
+func foldersUpToRepository(path string) []string {
+	var parents []string
+	for dir := textjs.Normalize(path); ; dir = filepath.Dir(dir) {
+		if fsx.PathPresence(textjs.JoinPath(dir, ".git")) == fsx.Present {
+			return parents
+		}
+		parent := filepath.Dir(dir)
+		if parent == dir {
+			return nil
+		}
+		parents = append(parents, parent)
+	}
+}
+
+// claudeProjectKeys are the folders Claude Code keeps settings of its own for. A file that cannot be used gives none; the
+// MCP servers page, which shows what else is in it, says so.
+func claudeProjectKeys(stateFile string) []string {
+	state, _, _ := ReadConfig(stateFile)
+	value, ok := state.Member("projects")
+	if !ok {
+		return nil
+	}
+	members, _ := value.ObjectValue()
+	out := make([]string, len(members))
+	for i, m := range members {
+		out[i] = m.Key
+	}
+	return out
 }
 
 func logCwds(ctx context.Context, logsDir string) []string {

@@ -5,8 +5,16 @@ import {
   buildItemRows,
   countFilters,
   filterRows,
+  groupRows,
+  holdGroups,
+  holds,
+  logoPlaces,
+  measuredCount,
+  measuredSessions,
+  sessionsShown,
   lastUsed,
   planRemoval,
+  shortAge,
   shortPath,
   sortRows,
 } from '../../src/renderer/src/equipment/item-rows'
@@ -71,6 +79,37 @@ const loadout = (items: InventoryItem[], extraItems: InventoryItem[] = [], folde
   roots: { claude: '/h/.claude', codex: '/h/.codex' },
 })
 const rowsOf = (l: LoadoutRows) => buildItemRows(l, AGENTS, 'skill')
+
+// Codex is turned off (MC3): it is in no row, but a write still has to know what it reads.
+describe('an agent that is turned off', () => {
+  const [CLAUDE, CODEX] = AGENTS
+  const off = (l: LoadoutRows) => ({ ...l, off: [CODEX] })
+  const cells = { claude: ran(3, '2026-12-21'), codex: ran(1, '2026-12-20') }
+  const both = [item('explain', 'claude', cells), item('explain', 'codex', cells), item('its', 'codex', { claude: missing, codex: ran(1, '2026-12-20') })]
+
+  it('has no slot, and a skill only it has is no row', () => {
+    const rows = buildItemRows(off(loadout(both)), [CLAUDE], 'skill')
+    expect(rows.map((r) => [r.name, r.slots.map((s) => s.agent.id), r.members.map((m) => m.readers)])).toEqual([['explain', ['claude'], [['claude']]]])
+  })
+
+  it('is named to the core as keeping its own copy', () => {
+    const l = off(loadout(both))
+    expect(buildItemRows(l, [CLAUDE], 'skill')[0].slots[0].toggle).toMatchObject({ does: 'ask', why: 'no other agent that is on has it' })
+    expect(planRemoval(buildItemRows(l, [CLAUDE], 'skill')[0], allCopies(l), ['claude'])).toMatchObject({ blocked: null, paths: ['/h/.claude/skills/explain'], stillHave: ['codex'] })
+  })
+
+  it('stops a removal that would take its file too', () => {
+    const folders = [folder('/h/.claude/skills', 'claude'), { ...folder('/h/.codex/skills', 'codex'), realPath: '/h/.claude/skills', readBy: ['claude', 'codex'] }]
+    const l = off(loadout([item('explain', 'claude', cells)], [], folders))
+    const [row] = buildItemRows(l, [CLAUDE], 'skill')
+    expect(row.slots[0].toggle).toEqual({ does: 'none', why: 'Cannot be removed: Codex, which is turned off in SpaceVibe, reads it too' })
+  })
+
+  it('is named where a copy would reach it', () => {
+    const l = { ...loadout([item('tdd', 'codex', { claude: missing, codex: ran(1, '2026-12-21') })], [], [{ ...FOLDERS[0], readBy: ['claude', 'other'] }, FOLDERS[1]]), off: [{ ...CODEX, id: 'other', name: 'Other' }] }
+    expect(buildItemRows(l, AGENTS, 'skill')[0].slots[0]).toMatchObject({ state: 'missing', alsoReads: ['Other'] })
+  })
+})
 
 describe('buildItemRows', () => {
   it('makes one row of a skill two agents hold', () => {
@@ -170,6 +209,7 @@ describe('lastUsed', () => {
     expect(of(ran(1, '2026-12-22'))).toEqual({ state: 'ran', day: '2026-12-22', label: 'Today' })
     expect(of(ran(1, '2026-12-10'), ran(1, '2026-12-21')).label).toBe('Yesterday')
     expect(of(ran(1, '2026-12-10')).label).toBe('12 days ago')
+    expect(['2026-12-22', '2026-12-21', '2026-11-23', '2026-11-22', '2025-12-23', '2025-12-22'].map((d) => shortAge(d, NOW))).toEqual(['Today', '1d', '29d', '1mo', '12mo', '1y'])
   })
   it('tells never ran, added recently, unmeasurable and scanning apart', () => {
     expect(of(ran(0, null)).label).toBe('Never ran')
@@ -179,6 +219,12 @@ describe('lastUsed', () => {
   })
   it('judges never ran over measured agents only (RD-R10)', () => {
     expect(of(ran(0, null), { state: 'unmeasurable', reason: 'No logs' }).label).toBe('Never ran')
+  })
+  it('does not say never ran while some logs of an agent that has it could not be read', () => {
+    const unread: ItemCell = { state: 'unmeasurable', reason: 'Some session logs could not be read', partial: true }
+    expect(of(ran(0, null), unread)).toEqual({ state: 'unmeasurable', day: null, label: 'Unmeasurable', why: 'Some session logs could not be read' })
+    expect(of(ran(1, '2026-12-22'), unread).label).toBe('Today')
+    expect([measuredCount(0, [ran(0, null), unread]), measuredCount(1, [ran(0, null), unread])]).toEqual([null, 1])
   })
 })
 
@@ -190,10 +236,50 @@ describe('filters', () => {
     item('fresh', 'codex', { claude: missing, codex: ran(0, null, 'Added in the last 24 hours') }),
   ])
   const rows = rowsOf(l)
-  it('counts each chip', () => {
-    expect(countFilters(rows, NOW)).toEqual({
-      all: 3, comparable: 3, inEvery: 1, notInEvery: 2, neverRan: 1, ran: 1, addedRecently: 1, missingIn: { claude: 1, codex: 1 },
+  it('counts each chip and each agent', () => {
+    expect(countFilters(rows, NOW)).toMatchObject({
+      neverRan: 1, addedRecently: 1, from: { global: 3, project: 0, plugin: 0 },
+      agents: [{ missing: 1, copyable: 1, unknown: 0 }, { missing: 1, copyable: 1, unknown: 0 }],
     })
+  })
+  it('puts what an agent lacks first, and names the agent when it is one', () => {
+    const shape = (rs: typeof rows) => groupRows(rs).map((g) => [g.title, g.rows.map((r) => r.name)])
+    expect(shape(rows)).toEqual([['Missing in an agent', ['alone', 'fresh']], ['In every agent', ['both']]])
+    expect(shape(rows.filter((r) => r.name !== 'fresh'))).toEqual([['Missing in Codex', ['alone']], ['In every agent', ['both']]])
+  })
+  it('keeps every row in its place while the pointer holds the list', () => {
+    const shown = groupRows(sortRows(rows, { by: 'name', dir: 'asc' }, NOW))
+    const later = rows.filter((r) => r.name !== 'alone').map((r) => ({ ...r, slots: rows.find((x) => x.name === 'both')!.slots }))
+    const added = { ...rows.find((r) => r.name === 'alone')!, key: 'new', name: 'new' }
+    const held = holdGroups(shown, groupRows([...later, added]), [...later, added])
+    expect(held.map((g) => [g.id, g.title, g.rows.map((r) => r.name)])).toEqual([['missing', 'Missing in Codex', ['fresh']], ['every', 'In every agent', ['both']]])
+    expect(held[0].rows[0].slots.every(holds)).toBe(true) // the row itself is the new one
+  })
+  it('adds up the sessions of the agents that have the item, and knows none when none was measured', () => {
+    const slot = (state: 'has' | 'missing', cell: object) => ({ state, cell }) as never
+    expect(measuredSessions({ slots: [slot('has', ran(4, null)), slot('has', ran(3, null)), slot('missing', missing)] })).toBe(7)
+    expect(measuredSessions({ slots: [slot('has', ran(4, null)), slot('has', { state: 'unmeasurable', reason: '' })] })).toBe(4)
+    expect(measuredSessions({ slots: [slot('has', { state: 'unmeasurable', reason: '' })] })).toBeNull()
+  })
+  it('says a total that leaves an agent out as a lower bound, and a 0 like that as not known', () => {
+    const slot = (name: string, state: string, cell: object) => ({ agent: { id: name, name, supports }, state, cell }) as never
+    const shown = (...slots: never[]) => { const { text, hint } = sessionsShown({ slots }); return [text, hint] }
+    const lost = { state: 'unmeasurable', reason: 'No logs' }
+    expect(shown(slot('A', 'has', ran(1200, null)), slot('B', 'has', ran(3, null)))).toEqual(['1.2K', '1,203 sessions: A 1,200, B 3'])
+    expect(shown(slot('A', 'has', ran(1, null)), slot('B', 'missing', missing))).toEqual(['1', '1 session'])
+    expect(shown(slot('A', 'has', ran(87, null)), slot('B', 'has', lost))).toEqual(['87+', 'At least 87 sessions: A 87, B unmeasurable (No logs)'])
+    expect(shown(slot('A', 'has', ran(87, null)), slot('B', 'unknown', { state: 'unknown' }))).toEqual(['87+', 'At least 87 sessions: A 87, B not known'])
+    expect(shown(slot('A', 'has', ran(0, null)), slot('B', 'has', lost))).toEqual(['n/a', 'Unmeasurable: A 0, B unmeasurable (No logs)'])
+    expect(shown(slot('A', 'has', ran(0, null)))).toEqual(['0', '0 sessions'])
+    const named = (name: string, ...slots: never[]) => ({ key: name, name, slots }) as never
+    const order = sortRows([named('unsure', slot('A', 'has', ran(0, null)), slot('B', 'has', lost)), named('zero', slot('A', 'has', ran(0, null))), named('none', slot('A', 'has', lost))], { by: 'sessions', dir: 'desc' }, NOW)
+    expect(order.map((r) => r.name)).toEqual(['zero', 'none', 'unsure']) // what reads "n/a" stands together, last
+    expect(shown(slot('A', 'has', { state: 'scanning' }), slot('B', 'has', ran(3, null)))).toEqual(['…', 'Scanning the session logs'])
+  })
+  it('does not know a figure nothing was measured for', () => {
+    const [counted, scanning, unmeasurable] = [{ state: 'counted' }, { state: 'scanning' }, { state: 'unmeasurable' }]
+    expect([measuredCount(0, [counted, unmeasurable]), measuredCount(3, [counted], true)]).toEqual([0, 3])
+    expect([measuredCount(0, [counted, scanning]), measuredCount(0, [unmeasurable]), measuredCount(0, []), measuredCount(0, [counted], true)]).toEqual([null, null, null, null])
   })
   it('filters by chip and by text together', () => {
     const names = (f: Parameters<typeof filterRows>[1], q = '') => filterRows(rows, f, q, NOW).map((r) => r.name)
@@ -204,6 +290,12 @@ describe('filters', () => {
   it('sorts by name and by last used, never ran last', () => {
     expect(sortRows(rows, { by: 'name', dir: 'asc' }, NOW).map((r) => r.name)).toEqual(['alone', 'both', 'fresh'])
     expect(sortRows(rows, { by: 'lastUsed', dir: 'desc' }, NOW)[0].name).toBe('both')
+  })
+  it('sorts by the sessions of all agents together, and what has no number last', () => {
+    const cells = (claude: ItemCell, codex: ItemCell) => ({ claude, codex })
+    const two = (name: string, claude: ItemCell, codex: ItemCell) => [item(name, 'claude', cells(claude, codex)), item(name, 'codex', cells(claude, codex))]
+    const all = rowsOf(loadout([...two('split', ran(5, null), ran(6, null)), ...two('one', ran(10, null), ran(0, null)), ...two('none', ran(0, null), ran(0, null)), ...two('a', { state: 'scanning' }, { state: 'scanning' })]))
+    expect(sortRows(all, { by: 'sessions', dir: 'desc' }, NOW).map((r) => r.name)).toEqual(['split', 'one', 'none', 'a'])
   })
 })
 
@@ -219,7 +311,7 @@ describe('two copies under one name', () => {
 
 describe('copies the core would refuse', () => {
   const cells = { claude: ran(1, '2026-12-21'), codex: missing }
-  it('says so for a folder name Winch cannot write', () => {
+  it('says so for a folder name SpaceVibe cannot write', () => {
     const [row] = rowsOf(loadout([item('pdf', 'claude', cells, { entry: 'PDF_Tools' })]))
     expect(row.slots[1].copyTo).toBeNull()
     expect(row.slots[1].copyBlocked).toContain('lowercase')
@@ -227,7 +319,7 @@ describe('copies the core would refuse', () => {
   it('says so when the folder is taken by another skill', () => {
     const other = item('other', 'codex', { claude: missing, codex: ran(1, '2026-12-21') }, { entry: 'foo' })
     const row = rowsOf(loadout([item('foo', 'claude', cells), other])).find((r) => r.name === 'foo')!
-    expect(row.slots[1]).toMatchObject({ copyTo: null, copyBlocked: 'cannot be copied: a folder named foo already holds other' })
+    expect(row.slots[1]).toMatchObject({ copyTo: null, copyBlocked: 'cannot be added: a folder named foo already holds other' })
   })
 })
 
@@ -236,7 +328,7 @@ describe('project skills', () => {
     const both = { claude: ran(1, '2026-12-21'), codex: ran(1, '2026-12-21') }
     const bench = item('bench', 'claude', { claude: ran(0, null), codex: missing }, { scope: 'project', project: '/h/work/acme', removable: false, folder: '/h/work/acme/.claude/skills' })
     const counts = countFilters(rowsOf(loadout([item('x', 'claude', both), item('x', 'codex', both), bench])), NOW)
-    expect(counts).toMatchObject({ all: 2, comparable: 1, inEvery: 1, notInEvery: 0 })
+    expect(counts).toMatchObject({ from: { global: 1, project: 1 }, agents: [{ missing: 0 }, { missing: 0 }] })
   })
 })
 
@@ -261,16 +353,16 @@ describe('subagents', () => {
   })
   it.each(['', '   '])('offers no copy with the description "%s", because Codex would ignore the file', (description) => {
     const [row] = agentRows([file('rev', 'claude', 'rev.md', { description })])
-    expect(row.slots[1]).toMatchObject({ copyTo: null, copyBlocked: 'cannot be copied: it has no description' })
+    expect(row.slots[1]).toMatchObject({ copyTo: null, copyBlocked: 'cannot be added: it has no description' })
   })
   it('offers no copy when the file it would write holds another subagent', () => {
     const row = agentRows([file('rev', 'claude'), file('other', 'codex', 'rev.toml')]).find((r) => r.name === 'rev')!
-    expect(row.slots[1]).toMatchObject({ copyTo: null, copyBlocked: 'cannot be copied: a file named rev.toml already holds other' })
+    expect(row.slots[1]).toMatchObject({ copyTo: null, copyBlocked: 'cannot be added: a file named rev.toml already holds other' })
   })
   it('offers no copy when a file its agent ignores is in the way', () => {
     const inTheWay = folders.map((f) => (f.ownedBy === 'codex' ? { ...f, ignored: ['Rev.toml'] } : f))
     const [row] = buildItemRows(loadout([file('rev', 'claude')], [], inTheWay), AGENTS, 'agent')
-    expect(row.slots[1]).toMatchObject({ copyTo: null, copyBlocked: 'cannot be copied: Codex ignores the file rev.toml that is already there' })
+    expect(row.slots[1]).toMatchObject({ copyTo: null, copyBlocked: 'cannot be added: Codex ignores the file rev.toml that is already there' })
   })
   it('offers the copy when only the file of the other format has that name', () => {
     const row = agentRows([file('rev', 'claude'), file('other', 'codex', 'rev.md')]).find((r) => r.name === 'rev')!
@@ -281,9 +373,21 @@ describe('subagents', () => {
     expect(row).toMatchObject({ writeId: 'claude:agent:local:rev.md', copyFrom: '/h/.claude/agents/rev.md' })
   })
 
+  it('shows the subfolder a subagent is in, and removes no file behind a linked one', () => {
+    const [plain] = agentRows([file('rev', 'claude', 'review/rev.md')])
+    expect(plain.slots[0]).toMatchObject({ folders: ['/h/.claude/agents/review'], toggle: { does: 'ask' } })
+    const [linked] = agentRows([file('rev', 'claude', 'team/rev.md', { realPath: '/h/shared/rev.md' })])
+    expect(linked.slots[0].toggle).toEqual({ does: 'none', why: 'Cannot be removed: its file is in a linked folder' })
+    expect(linked.slots[1].copyTo).toBe('/h/.codex/agents')
+  })
+  it('copies the file named like the subagent in a subfolder too', () => {
+    const [row] = agentRows([file('rev', 'claude', 'a-old.md', { description: 'Old' }), file('rev', 'claude', 'review/rev.md')])
+    expect(row.copyFrom).toBe('/h/.claude/agents/review/rev.md')
+  })
+
   const removal = (items: InventoryItem[], agent = 0) => agentRows(items).find((r) => r.name === 'rev')!.slots[agent].toggle
   it('says that only Undo brings a version back, because a copy is made from the other agent\'s', () => {
-    const why = (name: string) => `only Undo brings this version back, a new copy is made from ${name}'s`
+    const why = (name: string) => `only Undo brings this version back, adding it again uses ${name}'s`
     expect(removal([file('rev', 'claude'), file('rev', 'codex')])).toEqual({ does: 'remove', why: why('Codex') })
     expect(removal([file('rev', 'claude'), file('rev', 'codex')], 1)).toEqual({ does: 'remove', why: why('Claude Code') })
   })
@@ -367,5 +471,18 @@ describe('what a click on a logo does', () => {
     expect(toggles([plugin]).claude).toEqual({ does: 'none', why: 'Read-only: it belongs to a plugin' })
     const project = claude({ removable: false, scope: 'project', project: '/h/work/acme', folder: '/h/work/acme/.claude/skills' })
     expect(toggles([project]).claude).toEqual({ does: 'none', why: 'Read-only: it belongs to a project' })
+  })
+})
+
+describe('logoPlaces', () => {
+  it('lets the logos stand apart, up to six of them with more room', () => {
+    expect([1, 2, 5, 6, 7, 10].map((n) => logoPlaces(n).width)).toEqual([56, 56, 144, 174, 186, 267])
+    expect([2, 5, 6, 7, 10].map((n) => logoPlaces(n).step)).toEqual([30, 30, 30, 27, 27])
+  })
+  it('never needs more than its width, up to the ten agents of the target', () => {
+    for (let n = 1; n <= 10; n++) {
+      const { width, step, tucked } = logoPlaces(n)
+      expect(24 + (n - 1) * Math.max(step, tucked), `${n} agents`).toBeLessThanOrEqual(width)
+    }
   })
 })

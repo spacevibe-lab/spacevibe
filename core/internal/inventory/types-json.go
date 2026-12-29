@@ -3,6 +3,7 @@ package inventory
 import (
 	"encoding/json"
 	"errors"
+	"slices"
 
 	"winch.spacevibe.dev/core/internal/redact"
 )
@@ -89,18 +90,41 @@ type hookWire struct {
 	CLICells  map[string]CLICell `json:"cliCells,omitempty"`
 	Folder    string             `json:"folder,omitempty"`
 	FirstSeen *string            `json:"firstSeen,omitempty"`
+	Off       *HookOff           `json:"off,omitempty"`
+	Place     *HookPlace         `json:"place,omitempty"`
+	Hides     []string           `json:"hides,omitempty"`
 	Usage     *HookUsage         `json:"usage"`
 }
 
-// MarshalJSON adds kind and key, and masks recognisable credentials in the command. The item itself keeps the raw
-// command: a copy or a removal finds the hook by that text.
+// MarshalJSON adds kind and key, masks recognisable credentials in the command and writes characters that do not show as
+// their codes. The item itself keeps the raw text: a copy or a removal finds the hook by it.
 func (h Hook) MarshalJSON() ([]byte, error) {
 	paths := h.Paths
 	if paths == nil {
 		paths = []string{}
 	}
-	return json.Marshal(hookWire{h.ID, h.CLI, KindHook, h.Event, h.Matcher, redact.Command(h.Command), h.Timeout, h.Async, h.Owner, h.Removable,
-		h.Dead, paths, h.Hash, h.File, h.Scope, h.Project, h.Key(), h.Cells, h.CLICells, h.Folder, h.FirstSeen, h.Usage})
+	command, hides := redact.Shown(h.Command)
+	changed := false
+	visible := func(text string) string {
+		shown, had := redact.Visible(text)
+		changed = changed || had
+		return shown
+	}
+	event, owner := visible(h.Event), visible(h.Owner)
+	matcher := h.Matcher
+	if matcher != nil {
+		text := visible(*matcher)
+		matcher = &text
+	}
+	shownPaths := make([]string, len(paths))
+	for i, path := range paths {
+		shownPaths[i] = visible(path)
+	}
+	if changed && !slices.Contains(hides, redact.HidesChars) {
+		hides = append(hides, redact.HidesChars)
+	}
+	return json.Marshal(hookWire{h.ID, h.CLI, KindHook, event, matcher, command, h.Timeout, h.Async, owner, h.Removable,
+		h.Dead, shownPaths, h.Hash, h.File, h.Scope, h.Project, h.Key(), h.Cells, h.CLICells, h.Folder, h.FirstSeen, h.Off, h.Place, hides, h.Usage})
 }
 
 // UnmarshalJSON is the inverse; kind and key are derived, not stored.
@@ -111,6 +135,6 @@ func (h *Hook) UnmarshalJSON(data []byte) error {
 	}
 	*h = Hook{ID: w.ID, CLI: w.CLI, Event: w.Event, Matcher: w.Matcher, Command: w.Command, Timeout: w.Timeout, Async: w.Async,
 		Owner: w.Owner, Removable: w.Removable, Dead: w.Dead, Paths: w.Paths, Hash: w.Hash, File: w.File, Scope: w.Scope,
-		Project: w.Project, Cells: w.Cells, CLICells: w.CLICells, Folder: w.Folder, FirstSeen: w.FirstSeen, Usage: w.Usage}
+		Project: w.Project, Cells: w.Cells, CLICells: w.CLICells, Folder: w.Folder, FirstSeen: w.FirstSeen, Off: w.Off, Place: w.Place, Usage: w.Usage}
 	return nil
 }

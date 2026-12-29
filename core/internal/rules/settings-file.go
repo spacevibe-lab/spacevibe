@@ -6,8 +6,8 @@ import (
 )
 
 // The "permissions" block of one Claude Code settings file: shape checks and the edit that adds or removes rules.
-// Nothing here reads or returns any other key; env and friends are never looked at, and no message quotes content
-// (RulesSettingsFile.swift).
+// Besides the mode keys (mode.go) no other key is read or returned; env and friends are never looked at, and no message
+// quotes content (RulesSettingsFile.swift).
 
 // permissionsOf is the "permissions" object, or false when the file has none (a missing key or null counts as empty,
 // as in Node). It refuses, with a 409, a permissions value that is not an object and a verdict list that is not an

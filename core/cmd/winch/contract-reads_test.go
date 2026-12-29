@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -11,6 +12,7 @@ import (
 	"time"
 
 	"winch.spacevibe.dev/core/internal/goldentest"
+	"winch.spacevibe.dev/core/internal/hashes"
 	"winch.spacevibe.dev/core/internal/rpc"
 )
 
@@ -140,6 +142,53 @@ func readCases(t *testing.T) {
 		c.finish("usage_scan_progress")
 	})
 
+	t.Run("tokens_scan_then_query", func(t *testing.T) {
+		c := startCore(t, shippedBin)
+		log := filepath.Join(c.home, ".claude", "projects", "work", "session.jsonl")
+		if err := os.MkdirAll(filepath.Dir(log), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(log, []byte(`{"type":"assistant","timestamp":"2026-01-02T03:04:05Z","cwd":"/work","message":{"id":"m","model":"m","usage":{"input_tokens":5}}}`+"\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		c.initialize()
+		for i, params := range []string{`{"days":0,"timeZone":"UTC"}`, `{"days":30,"timeZone":"Mars/Base"}`} {
+			if got := c.status(c.call(fmt.Sprintf(`"bad%d"`, i), "tokens.query", params)); got != 400 {
+				t.Fatalf("%s: status %d", params, got)
+			}
+		}
+		c.wantError(c.call("3", "tokens.query", `{"days":30,"offset":7}`), -32602)
+		type answer struct {
+			ScannedAt *float64          `json:"scannedAt"`
+			Days      []json.RawMessage `json:"days"`
+			Projects  []json.RawMessage `json:"projects"`
+		}
+		var before, after answer
+		decodeInto(t, c.ok(c.call("4", "tokens.query", `{"days":30,"timeZone":"UTC"}`)), &before)
+		if before.ScannedAt != nil || len(before.Days) != 30 || before.Projects == nil {
+			t.Fatalf("before a scan: %+v", before)
+		}
+		c.send(request("5", "tokens.scan", `{}`))
+		notes := 0
+		for {
+			line := c.recv()
+			if strings.Contains(line, `"method":"tokens/progress"`) {
+				notes++
+				continue
+			}
+			var res struct{ Logs, Read int }
+			decodeInto(t, c.ok(parseReply(t, line)), &res)
+			if notes == 0 || res.Logs != 1 || res.Read != 1 {
+				t.Fatalf("%d notes, %+v", notes, res)
+			}
+			break
+		}
+		decodeInto(t, c.ok(c.call("6", "tokens.query", `{"days":30,"timeZone":"UTC"}`)), &after)
+		if after.ScannedAt == nil {
+			t.Fatal("a finished scan is not reported")
+		}
+	})
+
 	t.Run("clis_registry", func(t *testing.T) {
 		c := startCore(t, shippedBin)
 		c.initialize()
@@ -149,6 +198,7 @@ func readCases(t *testing.T) {
 				Name     string          `json:"name"`
 				Supports map[string]bool `json:"supports"`
 			} `json:"clis"`
+			Found []struct{ State string } `json:"found"`
 		}
 		decodeInto(t, c.ok(c.call("1", "clis.registry", `{}`)), &res)
 		var order []string
@@ -160,6 +210,9 @@ func readCases(t *testing.T) {
 		}
 		if !slices.Equal(order, []string{"claude", "codex"}) {
 			t.Fatalf("order %v", order)
+		}
+		if len(res.Found) != 10 {
+			t.Errorf("%d agents looked for, want ten", len(res.Found))
 		}
 		c.wantError(c.call("2", "clis.registry", `{"all":true}`), -32602)
 		c.finish("clis_registry")
@@ -319,6 +372,35 @@ func readCases(t *testing.T) {
 		c.wantError(c.call("21", "activity.stop", `{"cli":"claude","pid":1}`), -32602)
 		c.wantError(c.call("22", "activity.stop", `{"cli":5,"id":"x"}`), -32602)
 		c.finish("stop_refuses_unknown")
+	})
+
+	t.Run("activity_command", func(t *testing.T) {
+		t.Parallel()
+		c := startPlain(t, shippedBin)
+		at := time.Now().UTC().Format(time.RFC3339)
+		writeFile(t, activityLog(c.home), `{"type":"assistant","timestamp":"`+at+`","message":{"content":[{"type":"tool_use","id":"t1","name":"Bash","input":{"command":"cd /work \u0026\u0026 \\\n deploy --token abc123secret"}}]}}
+{"type":"user","timestamp":"`+at+`","message":{"content":[{"type":"tool_result","tool_use_id":"t1","is_error":true,"content":"Exit code 1"}]}}
+`)
+		c.initialize()
+		// Asked before any report: a restarted core answers too.
+		key := hashes.Sha(`\ deploy --token abc123secret`) // the one-line form the list groups by
+		got := string(c.ok(c.call("1", "activity.command", `{"cli":"claude","kind":"command","key":"`+key+`"}`)))
+		if want := `{"command":"cd /work && \\\n deploy --token •••","masked":true}`; got != want {
+			t.Errorf("activity.command = %s, want %s", got, want)
+		}
+		for i, p := range []struct {
+			params string
+			status int
+		}{
+			{`{"cli":"codex","kind":"command","key":"` + key + `"}`, 404},
+			{`{"cli":"gemini","kind":"command","key":"x"}`, 400},
+			{`{"cli":"claude","kind":"session","key":"x"}`, 400},
+		} {
+			if got := c.status(c.call(strconv.Itoa(i+2), "activity.command", p.params)); got != p.status {
+				t.Errorf("%s: status %d, want %d", p.params, got, p.status)
+			}
+		}
+		c.finish("activity_command")
 	})
 
 	t.Run("limits_read", func(t *testing.T) {

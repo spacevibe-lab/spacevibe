@@ -41,7 +41,8 @@ type LoadoutRows struct {
 	ExtraItems    []Item   `json:"extraItems"`
 	ExtraProblems []string `json:"extraProblems"`
 	// Unreadable says, by registry id, for which kinds some of the CLI's folders or files could not be read. A CLI that
-	// has an item may then hold another copy no row lists; one without it has the cliCell unknown. Omitted when empty.
+	// has an item may then hold another copy no row lists. One without it has the cliCell unknown when a folder or hook file
+	// could not be read, and missing when only single files could not. Omitted when empty.
 	Unreadable map[string][]Kind `json:"unreadable,omitempty"`
 }
 
@@ -58,6 +59,10 @@ func buildLoadoutRows(raw Snapshot, in usage.Input, now time.Time, firstSeen map
 	attached := attachUsage(raw, &in, now, firstSeen, registry)
 	readers := readersMap(raw.folders, attached.Items, attached.shared, attached.Hooks, registry)
 	attached.Items, attached.Hooks = readers.items, readers.hooks
+	for i := range attached.Hooks {
+		attached.Hooks[i].Off = attached.Hooks[i].off
+		attached.Hooks[i].Place = attached.Hooks[i].place.wire(attached.Hooks[i])
+	}
 	extraProblems := slices.Clone(raw.sharedProblems)
 	if extraProblems == nil {
 		extraProblems = []string{}
@@ -115,7 +120,7 @@ func buildLoadoutRows(raw Snapshot, in usage.Input, now time.Time, firstSeen map
 	return LoadoutRows{
 		Usage: in.State, Items: attached.Items, Hooks: attached.Hooks, Problems: attached.Problems,
 		Events: attached.Events, Roots: attached.Roots, CountsByScope: counts, RowFlags: flags, Folders: readers.folders,
-		ExtraItems: readers.extra, ExtraProblems: extraProblems, Unreadable: raw.unreadable.wire(),
+		ExtraItems: readers.extra, ExtraProblems: extraProblems, Unreadable: raw.unreadable.and(raw.unreadFiles).wire(),
 	}
 }
 

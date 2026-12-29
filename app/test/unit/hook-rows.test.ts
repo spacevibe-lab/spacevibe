@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildHookRows, chipCount, countHooks, eventOrder, filterHooks, hookName, hookNames, idsOf, isNew, lastRun, removableDead, removalsByFile, runsText, weekBars } from '../../src/renderer/src/hooks/hook-rows'
+import { buildHookRows, canRemoveHook, countHooks, eventOrder, filterHooks, hookName, hookNames, idsOf, isNew, knownCount, lastRun, offSlots, removableDead, removalsByFile, runsText, stoppedText, weekBars, whyOff } from '../../src/renderer/src/hooks/hook-rows'
 import type { Folder, HookCell, InventoryHook, LoadoutRows, RegistryAgent } from '../../src/shared/wire'
 
 const NOW = new Date('2026-12-22T01:00:00Z')
@@ -50,6 +50,79 @@ it('puts an event only Codex has before the one that follows it there, and an un
   expect(rowsOf(hook('claude', 'NewEvent', 'a'), hook('claude', 'Stop', 'b'), hook('codex', 'Interrupt', 'c')).map((r) => r.event)).toEqual(['Interrupt', 'Stop', 'NewEvent'])
 })
 
+describe('with Codex turned off (MC3)', () => {
+  const [CLAUDE, OFF] = AGENTS
+  const build = (hooks: InventoryHook[], folders?: Folder[]) => buildHookRows({ ...loadout(hooks, folders), off: [OFF] }, [CLAUDE])
+
+  it('leaves out its hooks and its slot', () => {
+    const rows = build([hook('claude', 'Stop', 'x'), hook('codex', 'Stop', 'x'), hook('codex', 'Stop', 'y')])
+    expect(rows.map((r) => [r.name, r.slots.map((s) => s.agent.id), r.slots[0].offToo, r.offHas, r.slots[0].toggle])).toEqual([
+      ['x', ['claude'], [], true, { does: 'ask', agents: ['claude'], why: 'no other agent that is on has it' }],
+    ])
+  })
+
+  it('names it before a removal from a file it reads too', () => {
+    const linked = [folder(SETTINGS, 'claude'), { ...folder(CODEX, 'codex'), realPath: SETTINGS }]
+    const [row] = build([hook('claude', 'Stop', 'x'), hook('codex', 'Stop', 'x')], linked)
+    expect(row.slots[0]).toMatchObject({ offToo: ['Codex'], toggle: { does: 'ask', agents: ['claude'], why: 'Codex, turned off in SpaceVibe, reads the same file' } })
+  })
+})
+
+describe('a hook its agent does not run', () => {
+  const all = { why: 'all' as const, file: SETTINGS, runsIn: ['/h/work/a'] }
+  const waits = { why: 'untrusted' as const, file: '/h/.codex/config.toml' }
+
+  it('is marked for that agent only, and counted', () => {
+    const rows = rowsOf(hook('claude', 'Stop', 'x', { off: all }), hook('codex', 'Stop', 'x'), hook('codex', 'Stop', 'y', { off: waits }), hook('claude', 'Stop', 'z'))
+    expect(rows.map((r) => offSlots(r).map((s) => [s.agent.id, s.look]))).toEqual([[['claude', 'off']], [['codex', 'waiting']], []])
+    expect(countHooks(rows, NOW).notRunning).toBe(2)
+    expect(filterHooks(rows, { kind: 'notRunning' }, '', NOW).map((r) => r.name)).toEqual(['x', 'y'])
+  })
+
+  it('is not marked while another copy of it runs', () => {
+    const [row] = rowsOf(hook('codex', 'Stop', 'x', { off: waits }), hook('codex', 'Stop', 'x', { file: '/h/.codex/config.toml', removable: false }))
+    expect(offSlots(row)).toEqual([])
+  })
+
+  it('says why', () => {
+    const short = (t: string) => t.replace('/h/', '~/')
+    expect(whyOff('Claude Code', all, short)).toBe('Every Claude Code hook is turned off in ~/.claude/settings.json, but not in ~/work/a')
+    expect(whyOff('Codex', waits, short)).toBe('Codex does not run it until you review it with /hooks in Codex')
+    expect(whyOff('Codex', { ...waits, why: 'hook' }, short)).toBe('Turned off in Codex, in ~/.codex/config.toml')
+  })
+})
+
+describe('Codex hooks behind one that goes', () => {
+  // Places as [group, handler, handlers in the group].
+  const at = (command: string, [group, handler, handlers]: number[], more: Partial<InventoryHook> = {}) => hook('codex', 'Stop', command, { place: { group, handler, handlers }, timeout: null, ...more })
+  const says = (hooks: InventoryHook[], ...names: string[]) =>
+    stoppedText(rowsOf(...hooks).filter((r) => names.includes(r.name)).flatMap((row) => row.slots.filter((s) => s.removable).map((slot) => ({ row, slot }))))
+  const waits = { why: 'untrusted' as const, file: '/h/.codex/config.toml' }
+
+  it.each<[string, InventoryHook[], string[], string | null]>([
+    ['later groups move up when a group goes', [at('a', [0, 0, 1]), at('b', [1, 0, 1]), at('c', [2, 0, 1])], ['a'], 'Codex will also stop running 2 other hooks until you review them again with /hooks in Codex: b, c.'],
+    ['one is said as one', [at('a', [0, 0, 1]), at('b', [1, 0, 1])], ['a'], 'Codex will also stop running 1 other hook until you review it again with /hooks in Codex: b.'],
+    ['later hooks of the group move, other groups stay', [at('a', [0, 0, 2]), at('b', [0, 1, 2]), at('c', [1, 0, 1])], ['a'], 'Codex will also stop running 1 other hook until you review it again with /hooks in Codex: b.'],
+    ['a group with a hook that is not listed stays', [at('a', [0, 0, 2]), at('b', [1, 0, 1])], ['a'], null],
+    ['the last one moves nothing', [at('a', [0, 0, 1]), at('b', [1, 0, 1])], ['b'], null],
+    ['another event does not move', [at('a', [0, 0, 1]), at('b', [0, 0, 1], { event: 'Interrupt' })], ['a'], null],
+    ['one that waits for a review does not run now', [at('a', [0, 0, 1]), at('b', [1, 0, 1], { off: waits })], ['a'], null],
+    ['one that goes too is not named', [at('a', [0, 0, 1]), at('b', [1, 0, 1]), at('c', [2, 0, 1])], ['a', 'b'], 'Codex will also stop running 1 other hook until you review it again with /hooks in Codex: c.'],
+    ['one that takes the place of its twin keeps running', [at('a', [0, 0, 1]), at('b', [1, 0, 1]), at('b', [2, 0, 1])], ['a'], null],
+    ['nor does it move one when both are alike', [at('b', [0, 0, 1]), at('a', [1, 0, 1]), at('a', [2, 0, 1])], ['a'], null],
+    ['a hook of Claude Code only moves nothing', [hook('claude', 'Stop', 'a'), at('b', [0, 0, 1]), at('c', [1, 0, 1])], ['a'], null],
+  ])('%s', (_, hooks, going, text) => expect(says(hooks, ...going)).toBe(text))
+
+  it('asks before a click on the logo does it', () => {
+    const [both] = rowsOf(hook('claude', 'Stop', 'a'), at('a', [0, 0, 1]), at('b', [1, 0, 1]))
+    expect(both.slots.map((s) => s.toggle)).toEqual([{ does: 'remove' }, { does: 'ask', agents: ['codex'], why: 'Codex will stop running other hooks too' }])
+  })
+})
+
+it('shows a line break in a command that is its own name', () => {
+  expect(hookName({ command: 'echo ok # lint\n  rm -rf x\n', paths: [] })).toBe('echo ok # lint ↵ rm -rf x')
+})
+
 describe('rows', () => {
   it('gives the same hook of both agents one row, and another matcher its own', () => {
     const cells = { claude: ran(1, null), codex: unmeasurable }
@@ -66,16 +139,16 @@ describe('rows', () => {
     expect(rowsOf(hook('claude', 'Stop', 'x', { matcher: '' }), hook('codex', 'Stop', 'x'))).toHaveLength(1)
   })
 
-  it('leaves the slot empty for an event the agent does not have and for a project file', () => {
+  it('leaves the slot empty for an event the agent does not have and for a project hook of another agent', () => {
     const [a, b] = rowsOf(hook('claude', 'Notification', 'x'), hook('claude', 'Stop', 'y', { project: '/h/work/acme', file: '/h/work/acme/.claude/settings.json' }))
     expect([a.slots[1].state, a.slots[1].title]).toEqual(['notRead', 'no such event'])
-    expect([b.slots[1].state, b.slots[1].title, b.readOnly]).toEqual(['notRead', 'Winch does not read its project files', 'project'])
+    expect([b.slots[1].state, b.slots[1].title, b.readOnly]).toEqual(['notRead', 'set up for another agent in this project', 'project'])
   })
 
   it('offers a copy into Claude Code only', () => {
     const [stop, only] = rowsOf(hook('codex', 'Stop', 'x'), hook('claude', 'Stop', 'y'))
     expect(stop.slots[0]).toMatchObject({ state: 'missing', copyTo: SETTINGS, toggle: { does: 'copy' } })
-    expect(only.slots[1]).toMatchObject({ state: 'missing', copyTo: null, toggle: { does: 'none', why: 'Winch does not copy hooks into Codex' } })
+    expect(only.slots[1]).toMatchObject({ state: 'missing', copyTo: null, toggle: { does: 'none', why: 'SpaceVibe does not add hooks to Codex' } })
     expect(rowsOf(hook('codex', 'Interrupt', 'x'))[0].slots[0].state).toBe('notRead')
   })
 
@@ -135,18 +208,28 @@ it('counts and filters by errors, script, run state and event', () => {
     hook('codex', 'Stop', 'codex'),
   )
   expect(countHooks(rows, NOW)).toEqual({
-    measured: 5, measuredErrors: 1, errors: 1, scriptMissing: 2, neverRan: 2, ran: 2, addedRecently: 1, unmeasurable: 1,
+    global: 5, errors: 1, scriptMissing: 2, notRunning: 0, neverRan: 2, addedRecently: 1,
     events: [{ event: 'PreToolUse', count: 2 }, { event: 'Stop', count: 4 }],
   })
   expect(filterHooks(rows, { kind: 'event', event: 'Stop' }, 'DEAD', NOW).map((r) => r.command)).toEqual(['dead', 'project dead'])
   expect(removableDead(rows).map((r) => r.command)).toEqual(['dead'])
+  expect(rows.filter((r) => !canRemoveHook(r)).map((r) => r.command)).toEqual(['project dead'])
 })
 
-it('says "?" instead of 0 for a count that an unread hook file could change', () => {
+it('does not know a 0 that an unread hook file could change', () => {
   const codex = { codex: ['hook' as const] }
-  expect([chipCount('unmeasurable', 0, codex), chipCount('scriptMissing', 0, codex), chipCount('errors', 0, codex), chipCount('scriptMissing', 2, codex)]).toEqual(['?', '?', 0, 2])
-  expect([chipCount('errors', 0, { claude: ['hook'] }), chipCount('unmeasurable', 0, { claude: ['hook'] })]).toEqual(['?', 0])
-  expect([chipCount('unmeasurable', 0, { codex: ['skill'] }), chipCount('unmeasurable', 0)]).toEqual([0, 0])
+  const counted = rowsOf(hook('claude', 'Stop', '~/a.sh', { cliCells: { claude: ran(2, null), codex: unmeasurable } }))
+  expect([knownCount('scriptMissing', 0, counted, codex), knownCount('errors', 0, counted, codex), knownCount('scriptMissing', 2, counted, codex)]).toEqual([null, 0, 2])
+  expect([knownCount('errors', 0, counted, { claude: ['hook'] }), knownCount('neverRan', 0, counted, { claude: ['hook'] })]).toEqual([null, null])
+  expect([knownCount('scriptMissing', 0, counted, { codex: ['skill'] }), knownCount('scriptMissing', 0, counted)]).toEqual([0, 0])
+})
+
+it('does not know a figure of runs that nothing was measured for', () => {
+  const codexOnly = rowsOf(hook('codex', 'Stop', '~/a.sh', { cliCells: { claude: { state: 'missing' }, codex: unmeasurable } }))
+  const scanning = rowsOf(hook('claude', 'Stop', '~/a.sh', { cliCells: { claude: { state: 'scanning' }, codex: unmeasurable } }))
+  for (const rows of [codexOnly, scanning]) {
+    expect([knownCount('errors', 0, rows), knownCount('neverRan', 0, rows), knownCount('addedRecently', 0, rows), knownCount('scriptMissing', 0, rows)]).toEqual([null, null, null, 0])
+  }
 })
 
 it('groups what goes by file, and shortens the names in a toast', () => {
@@ -172,9 +255,9 @@ it('draws an error no smaller than 3 px and never above the runs', () => {
   expect(weekBars([day(1000, 1), day(0, 0), day(1, 1)]).map((b) => [b.label, b.errorPx, b.okPx])).toEqual([['Mon', 3, 53], ['Mon', 0, 0], ['Mon', 2, 0]])
 })
 
-it('counts one failure once when two rows share the event and command', () => {
+it('counts every row that the Errors figure lists, also two that share the event and command', () => {
   const failing = (matcher: string) => hook('claude', 'PreToolUse', 'x', { matcher, cliCells: { claude: ran(4, '2026-12-21', 1), codex: missing } })
-  expect(countHooks(rowsOf(failing('Bash'), failing('Edit')), NOW)).toMatchObject({ measured: 1, measuredErrors: 1, errors: 2 })
+  expect(countHooks(rowsOf(failing('Bash'), failing('Edit')), NOW).errors).toBe(2)
 })
 
 it('treats two agents that read one hook file through a link as one hook', () => {

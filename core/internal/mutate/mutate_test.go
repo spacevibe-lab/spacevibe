@@ -221,7 +221,7 @@ func TestCopyHook(t *testing.T) {
 		t.Errorf("message %q", m)
 	}
 	_, err = CopyToOther(h.r, claudeHook.ID)
-	if m := wantErr(t, err, 400); m != "Winch does not copy hooks into Codex." {
+	if m := wantErr(t, err, 400); m != "SpaceVibe does not copy hooks into Codex." {
 		t.Errorf("message %q", m)
 	}
 	if e := must(CopyToOther(h.r, stop.ID)); e.Label != "Added Stop hook to Claude Code" {
@@ -342,6 +342,36 @@ func TestUndoOlderHook(t *testing.T) {
 	}
 	if h.envToken(h.settingsDoc()) != canary {
 		t.Error("the secret is gone")
+	}
+}
+
+// No matcher and "matcher": "" are one matcher to the CLI, and another program can write the one as the other. Undo said
+// "Undone" and left the hook running.
+func TestUndoOfAnAddFindsTheOtherSpellingOfNoMatcher(t *testing.T) {
+	group := func(matcher, command string) string {
+		return `{` + matcher + `"hooks":[{"type":"command","command":"` + command + `"}]}`
+	}
+	settings := func(groups ...string) string {
+		return `{"model":"by-hand","hooks":{"Stop":[` + strings.Join(groups, ",") + `]}}`
+	}
+	const none, empty, null, tool = ``, `"matcher":"",`, `"matcher":null,`, `"matcher":"Bash",`
+	for name, c := range map[string]struct{ now, want string }{
+		"empty":                      {settings(group(empty, "echo own"), group(empty, "echo hi")), settings(group(empty, "echo own"))},
+		"null":                       {settings(group(null, "echo hi"), group(none, "echo own")), settings(group(none, "echo own"))},
+		"as written goes first":      {settings(group(empty, "echo hi"), group(none, "echo hi")), settings(group(empty, "echo hi"))},
+		"another matcher is another": {settings(group(tool, "echo hi")), settings(group(tool, "echo hi"))},
+	} {
+		t.Run(name, func(t *testing.T) {
+			h := newHome(t)
+			h.write(".claude/settings.json", `{}`)
+			r := h.roots()
+			entry := must(AddHook(r, []usage.CLI{inventory.Claude}, "Stop", nil, "echo hi", nil))
+			h.write(".claude/settings.json", c.now)
+			must(Undo(r, entry.ID))
+			if got := h.read(".claude/settings.json"); got != c.want {
+				t.Errorf("after Undo\n%s\nwant\n%s", got, c.want)
+			}
+		})
 	}
 }
 

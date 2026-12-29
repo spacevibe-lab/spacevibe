@@ -5,7 +5,6 @@ import (
 
 	"winch.spacevibe.dev/core/internal/hashes"
 	"winch.spacevibe.dev/core/internal/ojson"
-	"winch.spacevibe.dev/core/internal/redact"
 	"winch.spacevibe.dev/core/internal/textjs"
 )
 
@@ -30,7 +29,7 @@ func normalizeCommand(cmd string) string {
 // isExploratory: grep, ls and diff exit non-zero by design, so they are not failures.
 func isExploratory(cmd string) bool { return matchesExplore(stripCd(cmd)) }
 
-// errorLine is the line a person would quote from a failure, not the runner's preamble.
+// errorLine is the line a person would quote from a failure, not the runner's preamble. It is not masked.
 func errorLine(output string) string {
 	for _, raw := range splitLines(output) {
 		line := textjs.Trim(raw)
@@ -38,8 +37,7 @@ func errorLine(output string) string {
 			continue
 		}
 		if matchesErrorLine(line) && !matchesZeroCount(line) {
-			// Masked before the cut: a credential that straddles it would be too short for redact to recognise.
-			return textjs.Prefix(redact.Command(line), previewLen)
+			return line
 		}
 	}
 	return ""
@@ -93,7 +91,23 @@ func timestampOf(r jv) float64 {
 	return ms
 }
 
-func recordOutcome(st *logState, id, cmd string, at float64, exit int, output string) {
+func addUsage(a, b usage) usage {
+	a.Input += b.Input
+	a.Output += b.Output
+	a.CacheWrite += b.CacheWrite
+	a.CacheWriteLong += b.CacheWriteLong
+	a.CacheRead += b.CacheRead
+	return a
+}
+
+func (st *logState) used(model, id string, at float64, added usage) {
+	if st.onUsage != nil && added != (usage{}) {
+		st.onUsage(model, id, at, added)
+	}
+}
+
+// recordOutcome keeps the outcome of one run. cmd is what the lists group and show, full the whole command to copy.
+func recordOutcome(st *logState, id, cmd, full string, at float64, exit int, output string) {
 	command := normalizeCommand(cmd)
 	if command == "" {
 		return
@@ -107,11 +121,14 @@ func recordOutcome(st *logState, id, cmd string, at float64, exit int, output st
 		st.passes[key] = list
 	} else if !isExploratory(cmd) {
 		line := errorLine(output)
-		reason := line
+		reason := held(line)
 		if line == "" {
 			reason = "Exit " + itoa(exit)
 		}
-		st.failures = append(st.failures, failureEvent{id: id, key: key, cmd: command, at: at, exit: exit, reason: reason})
+		if len(full) > maxCommandBytes {
+			full = ""
+		}
+		st.failures = append(st.failures, failureEvent{id: id, key: key, cmd: command, at: at, exit: exit, reason: reason, full: full})
 	}
 }
 
@@ -131,7 +148,7 @@ func addPending(st *logState, id string, hasID bool, name, target string, at flo
 	if !hasID || id == "" {
 		return
 	}
-	st.pending.Set(id, pendingCall{name: previewText(name), target: previewText(redact.Command(target)), at: at, track: track})
+	st.pending.Set(id, pendingCall{name: previewText(name), target: held(target), at: at, track: track})
 	if isQuestionTool(name) {
 		st.questions[id] = true
 	}

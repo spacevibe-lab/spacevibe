@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# Runs Winch against a SYNTHETIC home, never the real ~/.claude and ~/.codex.
+# Runs SpaceVibe against a SYNTHETIC home, never the real ~/.claude and ~/.codex.
 #
 #   scripts/dev-fixture.sh                    build the core, then open the app (electron-vite dev) on a fresh synthetic home
 #   scripts/dev-fixture.sh --shots <dir>      build, then write headless screenshots (no window) into <dir>, one per page
 #   scripts/dev-fixture.sh --prepare          build the core and print the environment, do not start the app
 #
 # SPACEVIBE_SHOT_SCREEN picks the pages to shoot, a comma list of page keys (inbox, hooks, rules, mcp,
-# skills, subagents, limits, usage, activity, storage, agents, settings); every page by default. Shots are 1440x900.
+# skills, subagents, limits, usage, activity, storage, agents, how, settings); every page by default. Shots are 1440x900.
 #
 # What the fake process list says (written by fixture-home.mjs to <home>/.spacevibe/activity-proc.json, used because
 # SPACEVIBE_TEST=1 and SPACEVIBE_PROC_FIXTURE name it; the pids are made up and only the fake answers for them):
@@ -46,6 +46,10 @@ esac
 
 echo "==> synthetic home ${FIX}"
 node scripts/fixture-home.mjs "${FIX}" >/dev/null
+# Empty programs, so the Agents page finds both agents. SpaceVibe only looks whether they are there.
+mkdir -p "${FIX}/.local/bin"
+install -m 755 /dev/null "${FIX}/.local/bin/claude"
+install -m 755 /dev/null "${FIX}/.local/bin/codex"
 
 export HOME="${FIX}"
 export CLAUDE_CONFIG_DIR="${FIX}/.claude"
@@ -63,6 +67,6 @@ case "${MODE}" in
     case "${SHOT_DIR}" in /*) ;; *) SHOT_DIR="${PWD}/${SHOT_DIR}" ;; esac
     (cd app && npm run --silent build && WINCH_SHOT_DIR="${SHOT_DIR}" WINCH_FIXTURE_HOME="${FIX}" npx playwright test -c playwright.shots.config.ts) ;;
   run)
-    echo "==> starting Winch (the home is deleted when it quits)"
+    echo "==> starting SpaceVibe (the home is deleted when it quits)"
     (cd app && npm run dev) ;;
 esac

@@ -64,7 +64,7 @@ func TestRejectFIFO(t *testing.T) {
 			}
 		})
 		withFIFORescue(t, fifo, func() {
-			if _, status := readJSON(path); status != jsonUnreadable {
+			if _, status := readJSON(path); status.kind != jsonUnreadable {
 				t.Errorf("linked=%v: FIFO status %v, want unreadable (not valid JSON, not missing)", linked, status)
 			}
 		})
@@ -152,7 +152,7 @@ func TestPresenceKinds(t *testing.T) {
 	}
 }
 
-// Swift: ReadHardeningTests.swift "a project under a folder Winch cannot stat is listed and reported as not readable, not dropped"
+// Swift: ReadHardeningTests.swift "a project under a folder SpaceVibe cannot stat is listed and reported as not readable, not dropped"
 func TestDeniedProject(t *testing.T) {
 	requireNotRoot(t)
 	h := newTempHome(t)

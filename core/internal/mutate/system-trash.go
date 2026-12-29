@@ -13,16 +13,17 @@ import (
 
 	"winch.spacevibe.dev/core/internal/coreerr"
 	"winch.spacevibe.dev/core/internal/fsx"
+	"winch.spacevibe.dev/core/internal/logs"
 	"winch.spacevibe.dev/core/internal/usage"
 )
 
 // Clean's move to the macOS Trash (clean.move, CL-R5; docs/internals/clean.md). Logs and caches leave their CLI folder
-// for the Trash, never for Winch's own trash, and nothing is ever copied: every step is a rename on one volume.
+// for the Trash, never for SpaceVibe's own trash, and nothing is ever copied: every step is a rename on one volume.
 //
 // The core can rename into ~/.Trash, Lstat a name it knows and rename back out, without Full Disk Access; it cannot
 // list the Trash (plan RB-T0 (b)). So the files go first into a staging folder <data>/clean/<slot>, keeping their path
 // under the CLI root (<staging>/<cli>/<rel>), and the whole folder is renamed into the Trash at the end as one item,
-// "Winch Clean <date>", under a name picked free by Lstat. Undo renames that folder back to the staging path, then
+// "SpaceVibe Clean <date>", under a name picked free by Lstat. Undo renames that folder back to the staging path, then
 // each file back to where it was. Only proven operations touch the Trash: one rename in, one rename out.
 //
 // The list of what a move takes lives in <data>/clean/<slot>.json (clean-list.go), written before the first rename, so
@@ -30,7 +31,8 @@ import (
 
 const (
 	cleanStagingName   = "clean"
-	trashFolderPrefix  = "Winch Clean "
+	trashFolderPrefix  = "SpaceVibe Clean "
+	oldTrashPrefix     = "Winch Clean " // moves made under the app's former name must stay undoable
 	maxTrashNameTries  = 1000
 	opSystemTrashMoved = "system-trash-moved"
 	opUsageArchived    = "usage-archived"
@@ -45,9 +47,13 @@ type TrashFile struct {
 	CLI string
 	// Rel is the path under that CLI's root, clean and relative.
 	Rel string
-	// Log is true for a session log: it must still be a regular file, and when Archive is set its stamp must still be
-	// the one that record was read at.
+	// Log is true for a session log: it must still be a regular file, with the stamp it was picked at and, when Archive
+	// is set, the one that record was read at.
 	Log bool
+	// Stamp is usage.StampOf the log when it was picked: a log written since then is no longer old, so it stays.
+	Stamp string
+	// Twin is true for a compressed twin, which follows its rollout in the plan: they move together or stay together.
+	Twin bool
 	// Archive is the usage record of a log (CL-R3); nil for a cache entry, a twin or a log that could not be read.
 	Archive *usage.ArchivedLog
 }
@@ -56,6 +62,9 @@ type TrashFile struct {
 type TrashPlan struct {
 	Files []TrashFile
 	Label func(moved map[string]TrashAmount) string
+	// KeptOut says that a cache entry holds something Clean never moves (or cannot be read whole). It is asked again
+	// just before the entry's rename, because the CLI may have written into it since the plan. Nil keeps nothing out.
+	KeptOut func(path string) bool
 }
 
 // TrashProgress is sent after each path; Bytes is what has moved so far.
@@ -135,11 +144,15 @@ type move struct {
 	slot    string
 	staging string
 	list    string
-	// added are the archive keys this call wrote, the only ones it may remove again (H1: another core may have
-	// archived the same paths).
-	added map[string]bool
-	moved map[string][]string
-	dirs  map[string]bool
+	// added are the archive keys this call wrote, each with the stamp of its record: the only records it may take out
+	// again (H1: another core may have archived the same paths). replaced are the older records it wrote over.
+	added    map[string]string
+	replaced map[string]usage.ArchivedLog
+	keptOut  func(path string) bool
+	// planned is every path of the plan, so a twin that is not in it is known to be new.
+	planned map[string]bool
+	moved   map[string][]string
+	dirs    map[string]bool
 }
 
 // MoveToSystemTrash is clean.move's write: lock, every check that can refuse the whole call, the list of what will
@@ -173,26 +186,33 @@ func MoveToSystemTrash(ctx context.Context, tx *Tx, plan TrashPlan, progress fun
 		return out, err
 	}
 	if !same {
-		return out, fail("The CLI folder, the Winch data folder and the Trash are not on one volume, so nothing was moved.", coreerr.StatusConflict)
+		return out, fail("The CLI folder, the SpaceVibe data folder and the Trash are not on one volume, so nothing was moved.", coreerr.StatusConflict)
 	}
 
-	// Owner check (H1): a record already in the archive belongs to whoever wrote it; this call adds only the others.
-	present, err := usage.ArchivedPaths(tx.r.Data)
+	// Owner check (H1): a record already in the archive belongs to whoever wrote it, so this call adds only the others,
+	// and replaces one only when the log in place now continues it: put back by hand, then written again. The archive
+	// may be the only copy, so an older or a different log at the same path never replaces its record.
+	have, err := usage.ArchivedLogs(tx.r.Data)
 	if err != nil {
 		return out, err
 	}
-	have := make(map[string]bool, len(present))
-	for _, p := range present {
-		have[p] = true
-	}
-	m := &move{tx: tx, added: map[string]bool{}, moved: map[string][]string{}, dirs: map[string]bool{}}
+	m := &move{tx: tx, added: map[string]string{}, replaced: map[string]usage.ArchivedLog{}, keptOut: plan.KeptOut,
+		planned: map[string]bool{}, moved: map[string][]string{}, dirs: map[string]bool{}}
 	records := map[string]usage.ArchivedLog{}
 	for _, f := range plan.Files {
 		path := filepath.Join(tx.cliRoot(f.CLI), f.Rel)
-		if f.Archive != nil && !have[path] {
-			records[path] = *f.Archive
-			m.added[path] = true
+		m.planned[path] = true
+		if f.Archive == nil {
+			continue
 		}
+		if old, ok := have[path]; ok {
+			if now, inPlace := usage.StampOf(path); !inPlace || now != f.Archive.Stamp() || !f.Archive.Continues(old) {
+				continue
+			}
+			m.replaced[path] = old
+		}
+		records[path] = *f.Archive
+		m.added[path] = f.Archive.Stamp()
 	}
 	if m.slot, err = tx.newSlotName(); err != nil {
 		return out, err
@@ -200,7 +220,7 @@ func MoveToSystemTrash(ctx context.Context, tx *Tx, plan TrashPlan, progress fun
 	m.staging = filepath.Join(tx.stagingRoot(), m.slot)
 	m.list = m.staging + cleanListSuffix
 	// The intent comes first: a core that dies from here on leaves the list beside the staging folder (M1).
-	if err := tx.writeCleanList(m.list, plannedGroups(tx, plan.Files), keysInOrder(m.added)); err != nil {
+	if err := tx.writeCleanList(m.list, plannedGroups(tx, plan.Files), m.added, m.replaced); err != nil {
 		return out, err
 	}
 	if err := usage.AddToArchive(tx.r.Data, records); err != nil {
@@ -213,15 +233,26 @@ func MoveToSystemTrash(ctx context.Context, tx *Tx, plan TrashPlan, progress fun
 
 	var bytes int64
 	var firstErr error
+	var held error // why the last rollout stayed: its twins stay with it
 	for i, f := range plan.Files {
-		if ctx.Err() != nil {
+		if !f.Twin && ctx.Err() != nil {
 			out.Cancelled = true
 			for _, rest := range plan.Files[i:] {
 				out.stay(rest.Group, "The move was cancelled before this file.")
 			}
 			break
 		}
-		size, err := m.moveOne(f)
+		var size int64
+		err := held
+		if !f.Twin {
+			err = m.twinsUnchanged(f, plan.Files[i+1:])
+		}
+		if err == nil {
+			size, err = m.moveOne(f)
+		}
+		if !f.Twin {
+			held = err
+		}
 		if err != nil {
 			if firstErr == nil {
 				firstErr = err
@@ -255,23 +286,20 @@ func MoveToSystemTrash(ctx context.Context, tx *Tx, plan TrashPlan, progress fun
 			gone[filepath.Join(tx.cliRoot(cli), rel)] = true
 		}
 	}
-	var unmoved, kept []string
-	for path := range m.added {
-		if gone[path] {
-			kept = append(kept, path)
-		} else {
-			unmoved = append(unmoved, path)
+	unmoved := map[string]string{}
+	for path, stamp := range m.added {
+		if !gone[path] {
+			unmoved[path] = stamp
 		}
 	}
-	slices.Sort(unmoved)
-	slices.Sort(kept)
-	if _, err := usage.RemoveFromArchive(tx.r.Data, unmoved); err != nil {
+	if _, err := usage.RevertArchive(tx.r.Data, unmoved, m.replaced); err != nil {
 		return out, m.unstage(err)
 	}
-	for _, p := range unmoved {
+	for p := range unmoved {
 		delete(m.added, p)
+		delete(m.replaced, p)
 	}
-	if err := tx.writeCleanList(m.list, movedGroups(tx, m.moved), kept); err != nil {
+	if err := tx.writeCleanList(m.list, movedGroups(tx, m.moved), m.added, m.replaced); err != nil {
 		return out, m.unstage(err)
 	}
 	trash, err := tx.freeTrashName(time.Now())
@@ -282,7 +310,7 @@ func MoveToSystemTrash(ctx context.Context, tx *Tx, plan TrashPlan, progress fun
 		return out, m.unstage(err)
 	}
 	ops := []Op{}
-	if len(kept) > 0 {
+	if len(m.added) > 0 {
 		ops = append(ops, usageArchived(usage.ArchivePath(tx.r.Data), m.list))
 	}
 	ops = append(ops, systemTrashMoved(trash, m.staging, m.list))
@@ -312,10 +340,8 @@ func (m *move) moveOne(f TrashFile) (int64, error) {
 		if !info.Mode().IsRegular() {
 			return 0, fail(from+" is not a plain file, so it was left in place.", coreerr.StatusConflict)
 		}
-		if f.Archive != nil {
-			if stamp, ok := usage.StampOf(from); !ok || stamp != f.Archive.Stamp() {
-				return 0, fail(from+" changed after it was read, so it was left in place.", coreerr.StatusConflict)
-			}
+		if stamp := usage.StampFrom(info); stamp != f.Stamp || (f.Archive != nil && stamp != f.Archive.Stamp()) {
+			return 0, changedLog(from)
 		}
 	}
 	size := fsx.AllocatedBytes(info)
@@ -329,6 +355,9 @@ func (m *move) moveOne(f TrashFile) (int64, error) {
 	if err := fsx.MkdirAll(filepath.Dir(to), 0o700); err != nil {
 		return 0, err
 	}
+	if !f.Log && m.keptOut != nil && m.keptOut(from) {
+		return 0, fail(from+" now holds a memory folder or a database, or cannot be read whole, so it was left in place.", coreerr.StatusConflict)
+	}
 	if err := fsx.RenameSameVolumeNoSync(from, to); err != nil {
 		return 0, err
 	}
@@ -337,10 +366,43 @@ func (m *move) moveOne(f TrashFile) (int64, error) {
 	return size, nil
 }
 
+func changedLog(path string) error {
+	return fail(path+" changed after it was read, so it was left in place.", coreerr.StatusConflict)
+}
+
+// twinsUnchanged checks the other forms of log f before it moves, so the forms of one session move together or stay
+// together: the planned twins at the head of rest must be as they were picked, and no form may have appeared since the
+// plan, a compressed twin beside a rollout or a rollout beside a compressed log.
+func (m *move) twinsUnchanged(f TrashFile, rest []TrashFile) error {
+	if !f.Log {
+		return nil
+	}
+	path := filepath.Join(m.tx.cliRoot(f.CLI), f.Rel)
+	forms := []string{".jsonl"}
+	if !logs.IsCompressed(path) {
+		forms = []string{".jsonl.zst", ".jsonl.zstd"}
+	}
+	for _, form := range forms {
+		twin := filepath.Join(filepath.Dir(path), logs.BaseName(path)+form)
+		if info, err := os.Lstat(twin); err == nil && info.Mode().IsRegular() && !m.planned[twin] {
+			return fail(twin+" appeared after its session was picked, so both were left in place.", coreerr.StatusConflict)
+		}
+	}
+	for _, f := range rest {
+		if !f.Twin {
+			break
+		}
+		path := filepath.Join(m.tx.cliRoot(f.CLI), f.Rel)
+		if stamp, ok := usage.StampOf(path); !ok || stamp != f.Stamp {
+			return changedLog(path)
+		}
+	}
+	return nil
+}
+
 // undoStart ends a move that moved nothing: the records it added and the list go, the empty staging folder goes.
 func (m *move) undoStart(cause error) error {
-	added := keysInOrder(m.added)
-	if _, err := usage.RemoveFromArchive(m.tx.r.Data, added); err != nil {
+	if _, err := usage.RevertArchive(m.tx.r.Data, m.added, m.replaced); err != nil {
 		return chain(coreerr.NewStatus(RollbackFailureMessage, coreerr.StatusInternalFailure), errors.Join(cause, err))
 	}
 	m.tx.dropStaging(m.staging)
@@ -365,7 +427,7 @@ func (m *move) unstage(cause error) error {
 			}
 		}
 	}
-	if _, err := usage.RemoveFromArchive(m.tx.r.Data, keysInOrder(m.added)); err != nil {
+	if _, err := usage.RevertArchive(m.tx.r.Data, m.added, m.replaced); err != nil {
 		failures = append(failures, err)
 	}
 	m.tx.dropStaging(m.staging)
@@ -403,7 +465,7 @@ func (tx *Tx) dropStaging(staging string) {
 	}
 }
 
-// freeTrashName is the first "Winch Clean <date>[ n]" that nothing in the Trash holds, found by Lstat alone (the
+// freeTrashName is the first "SpaceVibe Clean <date>[ n]" that nothing in the Trash holds, found by Lstat alone (the
 // Trash cannot be listed without Full Disk Access).
 func (tx *Tx) freeTrashName(now time.Time) (string, error) {
 	base := trashFolderPrefix + now.Format("2006-01-02 15.04.05")

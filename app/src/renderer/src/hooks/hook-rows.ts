@@ -1,17 +1,22 @@
 // Turns the hooks of `loadout.rows` into the rows of the Hooks page (HK1). Pure.
-import type { HookCell, HookDay, InventoryHook, ItemCell, LoadoutRows, RegistryAgent } from '../../../shared/wire'
-import { holds, lastSeen, type LastUsed, type SlotState, type Toggle } from '../equipment/item-rows'
+import type { HookCell, HookDay, HookOff, InventoryHook, ItemCell, LoadoutRows, RegistryAgent } from '../../../shared/wire'
+import type { Rows } from '../switched-off'
+import { rowNames } from '../equipment/batch'
+import { holds, lastSeen, measuredCount, type LastUsed, type SlotState, type Source, type Toggle } from '../equipment/item-rows'
 
 export interface HookSlot {
   agent: RegistryAgent
-  state: SlotState // `notRead` is the empty slot: no such event, or a project file Winch does not read
+  look?: 'off' | 'waiting' // it has the hook but does not run it: turned off, or Codex waits for a review
+  off: HookOff | null // why
+  state: SlotState // `notRead` is the empty slot: no such event, or a project hook of another agent
   title?: string // says which of the two an empty slot is
   file: string | null // where the agent has it
-  removable: boolean // it stands in a file Winch changes
-  keeps: string | null // Codex's config.toml when the hook stands there: Winch only reads that file, so a removal leaves it
+  removable: boolean // it stands in a file SpaceVibe changes
+  keeps: string | null // Codex's config.toml when the hook stands there: SpaceVibe only reads that file, so a removal leaves it
   partlyRead: boolean // another of its hook files could not be read, so it may have the hook there too
   copies: number // how often it stands there
   sameFile: string[] // other agents whose hook file is this very file, through a link: they lose the hook too
+  offToo: string[] // names of agents turned off in SpaceVibe that read this very file: they lose the hook too
   cell: HookCell
   copyTo: string | null // the file a copy would go into
   hint?: string
@@ -25,20 +30,23 @@ export interface HookRow {
   event: string
   matcher: string | null
   command: string
+  hides: NonNullable<InventoryHook['hides']> // what the command does not show as it is
   owner: string
   project: string | null
   readOnly: 'plugin' | 'project' | 'config' | null // config: only in Codex's config.toml
   file: string
+  offHas: boolean // an agent that is turned off in SpaceVibe has it too
   missingScripts: string[] // the scripts of a hook that has none left
   slots: HookSlot[]
   members: InventoryHook[]
   realFile: Record<string, string> // each hook file with links followed
+  codexHooks: InventoryHook[] // every Codex hook whose place is known, also when Codex is turned off in SpaceVibe
   hash: string
   countShared: boolean // the logs cannot tell its runs from those of another row with this event and command
 }
 
 export type HookFilter =
-  | { kind: 'all' | 'errors' | 'scriptMissing' | 'neverRan' | 'ran' | 'addedRecently' | 'unmeasurable' }
+  | { kind: 'all' | 'errors' | 'scriptMissing' | 'notRunning' | 'neverRan' | 'addedRecently' }
   | { kind: 'event'; event: string }
 
 const EVENT_TEXT: Record<string, string> = {
@@ -84,9 +92,11 @@ export function eventOrder(events: Record<string, string[]>): string[] {
 
 // The core lists only absolute script paths; `~/x.sh` and `${CLAUDE_PLUGIN_ROOT}/x.py` are found in the text.
 const SCRIPT = /(?:^|[\s'"=/])([^\s'"/;|&()]+\.(?:sh|bash|zsh|js|mjs|cjs|ts|py|rb))(?=$|[\s'";|&)])/
+// A line break ends a command, so it must not look like a space where the text stands on one line.
+export const oneLine = (text: string) => text.trim().replace(/[ \t]*\n\s*/g, ' ↵ ')
 const baseName = (path: string) => path.split('/').at(-1)!
 export const hookName = (hook: Pick<InventoryHook, 'command' | 'paths'>): string =>
-  (hook.paths[0] && baseName(hook.paths[0])) || SCRIPT.exec(hook.command)?.[1] || hook.command
+  (hook.paths[0] && baseName(hook.paths[0])) || SCRIPT.exec(hook.command)?.[1] || oneLine(hook.command)
 
 export function hookAgents(loadout: LoadoutRows, registry: RegistryAgent[]): RegistryAgent[] {
   return registry.filter(
@@ -102,42 +112,50 @@ const isOwn = (h: InventoryHook) => !h.project && h.owner === 'user'
 const rowKey = (h: InventoryHook) => JSON.stringify([isOwn(h) ? 'own' : h.file, h.owner, h.key, h.matcher || null])
 
 // The core's cells say `scanning` until a scan has finished, also after one failed, so the caller says which it is.
-export function buildHookRows(loadout: LoadoutRows, registry: RegistryAgent[], scanFailed = false): HookRow[] {
+export function buildHookRows(loadout: Rows, registry: RegistryAgent[], scanFailed = false): HookRow[] {
   const agents = hookAgents(loadout, registry)
   const order = eventOrder(loadout.events)
   const place = (event: string) => (order.includes(event) ? order.indexOf(event) : order.length)
   const realFile = Object.fromEntries(loadout.folders.filter((f) => f.kind === 'hook').map((f) => [f.path, f.realPath]))
-  const groups = [...Map.groupBy(loadout.hooks, rowKey)]
+  const off = loadout.off ?? []
+  const hidden = loadout.hooks.filter((h) => off.some((a) => a.id === h.cli))
+  const groups = [...Map.groupBy(loadout.hooks.filter((h) => !hidden.includes(h)), rowKey)]
   // Rows an agent whose runs are counted has, by the identity the logs use.
   const counted = Map.groupBy(groups.filter(([, members]) => members.some((m) => m.cliCells[m.cli]?.state === 'counted')), ([, members]) => members[0].hash)
 
+  const codexHooks = loadout.hooks.filter((h) => h.place)
   const rows = groups.map(([key, members]): HookRow => {
     const first = members[0]
+    const offHas = hidden.some((h) => rowKey(h) === key)
     const readOnly = members.some((m) => m.removable) ? null : first.project ? 'project' : isOwn(first) ? 'config' : 'plugin'
     const slots = agents.map((agent): Omit<HookSlot, 'toggle'> => {
       const own = members.filter((m) => m.cli === agent.id)
       const reported = first.cliCells[agent.id] ?? { state: 'missing' }
       const cell: HookCell = scanFailed && reported.state === 'scanning' ? { state: 'unmeasurable', reason: 'The logs could not be scanned' } : reported
-      const base = { agent, cell, file: null, removable: false, keeps: null, partlyRead: false, copies: own.length, sameFile: [], copyTo: null, copyDrops: null }
+      const base = { agent, cell, off: null, file: null, removable: false, keeps: null, partlyRead: false, copies: own.length, sameFile: [], offToo: [], copyTo: null, copyDrops: null }
       if (own.length > 0) {
         const removable = own.filter((m) => m.removable)
         const at = removable[0] ?? own[0]
+        const notRun = own.every((m) => m.off) ? own[0].off! : null // another copy of it may run
         const sameFile = members.filter((m) => m.cli !== agent.id && realFile[m.file] === realFile[at.file]).map((m) => m.cli)
         return {
           ...base,
           state: 'has',
+          off: notRun,
+          look: notRun ? (notRun.why === 'untrusted' ? 'waiting' : 'off') : undefined,
           file: at.file,
           removable: removable.length > 0,
           keeps: own.find((m) => isOwn(m) && !m.removable)?.file ?? null,
           partlyRead: loadout.unreadable?.[agent.id]?.includes('hook') ?? false,
           copies: own.filter((m) => m.file === at.file).length,
           sameFile: [...new Set(sameFile)],
+          offToo: off.filter((a) => hidden.some((h) => h.cli === a.id && rowKey(h) === key && realFile[h.file] === realFile[at.file])).map((a) => a.name),
         }
       }
-      if (first.project) return { ...base, state: 'notRead', title: 'Winch does not read its project files' }
+      if (first.project) return { ...base, state: 'notRead', title: 'set up for another agent in this project' }
       if (!loadout.events[agent.id]?.includes(first.event)) return { ...base, state: 'notRead', title: 'no such event' }
       if (cell.state === 'unknown') return { ...base, state: 'unknown' }
-      // Winch copies hooks into Claude Code only (HK1).
+      // SpaceVibe copies hooks into Claude Code only (HK1).
       const target = agent.id === 'claude' && isOwn(first) ? loadout.folders.find((f) => f.kind === 'hook' && f.ownedBy === agent.id && f.copyTarget) : undefined
       return { ...base, state: 'missing', copyTo: target?.path ?? null, copyDrops: target && first.async ? 'async' : null }
     })
@@ -147,14 +165,20 @@ export function buildHookRows(loadout: LoadoutRows, registry: RegistryAgent[], s
       event: first.event,
       matcher: first.matcher || null,
       command: first.command,
+      hides: first.hides ?? [],
       owner: first.owner,
       project: first.project,
       readOnly,
       file: first.file,
+      offHas,
       missingScripts: first.dead ? first.paths : [],
-      slots: slots.map((slot) => ({ ...slot, toggle: toggleOf(slot, slots, readOnly) })),
+      slots: slots.map((slot) => {
+        const stops = slot.removable && stoppedBehind(members.filter((m) => m.removable && m.cli === slot.agent.id), codexHooks, realFile).length > 0
+        return { ...slot, toggle: toggleOf(slot, slots, readOnly, offHas, stops) }
+      }),
       members,
       realFile,
+      codexHooks,
       hash: first.hash,
       countShared: (counted.get(first.hash)?.length ?? 0) > 1 && members.some((m) => m.cliCells[m.cli]?.state === 'counted'),
     }
@@ -162,22 +186,64 @@ export function buildHookRows(loadout: LoadoutRows, registry: RegistryAgent[], s
   return rows.toSorted((a, b) => place(a.event) - place(b.event) || (place(a.event) === order.length ? a.event.localeCompare(b.event, 'en') : 0))
 }
 
-export const CONFIG_READ_ONLY = "Read-only: Winch does not change Codex's config.toml"
+// The Codex hooks that stop running when these go. Codex keeps the review of a hook by its place in the file: the event,
+// the group and the handler in it. When a hook goes, those behind it move up, and Codex runs none of them until they are
+// reviewed again (seen in Codex 0.180.0). One that takes the place of its own twin keeps
+// running, and a hook written twice is named only when no copy of it in the file does.
+export function stoppedBehind(going: InventoryHook[], codexHooks: InventoryHook[], realFile: Record<string, string>): InventoryHook[] {
+  const fileOf = (h: InventoryHook) => realFile[h.file] ?? h.file
+  const same = (a: InventoryHook, b: InventoryHook) => a.hash === b.hash && (a.matcher || null) === (b.matcher || null)
+  const stopped: InventoryHook[] = []
+  for (const own of Map.groupBy(codexHooks, (h) => JSON.stringify([fileOf(h), h.event])).values()) {
+    const gone = own.filter((h) => going.some((g) => fileOf(g) === fileOf(h) && same(g, h)))
+    const goneIn = Map.groupBy(gone, (h) => h.place!.group)
+    // A group goes with its last hook.
+    const emptied = [...goneIn].filter(([, hooks]) => hooks.length === hooks[0].place!.handlers).map(([group]) => group)
+    const moved = new Set<InventoryHook>()
+    for (const h of own) {
+      if (gone.includes(h) || h.off) continue
+      const { group, handler } = h.place!
+      const to = { group: group - emptied.filter((g) => g < group).length, handler: handler - (goneIn.get(group) ?? []).filter((g) => g.place!.handler < handler).length }
+      if (to.group === group && to.handler === handler) continue
+      const before = own.find((o) => o.place!.group === to.group && o.place!.handler === to.handler)
+      if (before && !before.off && same(before, h) && before.timeout === h.timeout && before.async === h.async) continue
+      moved.add(h)
+    }
+    const runs = own.filter((h) => !gone.includes(h) && !h.off && !moved.has(h))
+    stopped.push(...[...moved].filter((h) => !runs.some((r) => same(r, h))))
+  }
+  return stopped
+}
 
-function toggleOf(slot: Omit<HookSlot, 'toggle'>, slots: Omit<HookSlot, 'toggle'>[], readOnly: HookRow['readOnly']): Toggle {
+// What a Remove dialog says of them; null when there are none.
+export function stoppedText(going: Removal[]): string | null {
+  if (going.length === 0) return null
+  const { codexHooks, realFile } = going[0].row
+  const stopped = stoppedBehind(going.flatMap(({ row, slot }) => row.members.filter((m) => m.removable && m.cli === slot.agent.id)), codexHooks, realFile)
+  if (stopped.length === 0) return null
+  const hooks = [...new Map(stopped.map((h) => [h.id, h])).values()] // one written twice has one id
+  const one = hooks.length === 1
+  return `Codex will also stop running ${one ? '1 other hook' : `${hooks.length} other hooks`} until you review ${one ? 'it' : 'them'} again with /hooks in Codex: ${rowNames(hooks.map((h) => ({ name: hookName(h) })))}.`
+}
+
+export const CONFIG_READ_ONLY = "Read-only: SpaceVibe does not change Codex's config.toml"
+
+function toggleOf(slot: Omit<HookSlot, 'toggle'>, slots: Omit<HookSlot, 'toggle'>[], readOnly: HookRow['readOnly'], offHas: boolean, stops: boolean): Toggle {
   if (readOnly === 'plugin' || readOnly === 'project') return { does: 'none', why: `Read-only: it belongs to a ${readOnly}` }
   if (slot.state === 'unknown' || slot.state === 'notRead') return { does: 'none', why: 'Some of its hook files could not be read' }
-  if (slot.state === 'missing') return slot.copyTo ? { does: 'copy' } : { does: 'none', why: `Winch does not copy hooks into ${slot.agent.name}` }
+  if (slot.state === 'missing') return slot.copyTo ? { does: 'copy' } : { does: 'none', why: `SpaceVibe does not add hooks to ${slot.agent.name}` }
   if (!slot.removable) return { does: 'none', why: CONFIG_READ_ONLY }
   // AT3 and AT6: the last agent that has it, and a click that takes more than one, ask first.
   if (slot.sameFile.length > 0) return { does: 'ask', agents: [slot.agent.id, ...slot.sameFile], why: 'another agent reads the same file' }
+  if (slot.offToo.length > 0) return { does: 'ask', agents: [slot.agent.id], why: `${slot.offToo.join(', ')}, turned off in SpaceVibe, reads the same file` }
   if (slot.copies > 1) return { does: 'ask', agents: [slot.agent.id], why: `${slot.copies} copies go` }
+  if (stops) return { does: 'ask', agents: [slot.agent.id], why: 'Codex will stop running other hooks too' }
   if (slot.partlyRead && !slot.keeps) return { does: 'ask', agents: [slot.agent.id], why: 'some of its hook files could not be read' }
-  if (slot.keeps) return { does: 'remove', why: 'it stays in config.toml, which Winch does not change' }
+  if (slot.keeps) return { does: 'remove', why: 'it stays in config.toml, which SpaceVibe does not change' }
   if (slots.filter(holds).length === 1) {
-    return { does: 'ask', agents: [slot.agent.id], why: slots.some((s) => s.state === 'unknown') ? 'no other agent is known to have it' : 'no other agent has it' }
+    return { does: 'ask', agents: [slot.agent.id], why: slots.some((s) => s.state === 'unknown') ? 'no other agent is known to have it' : offHas ? 'no other agent that is on has it' : 'no other agent has it' }
   }
-  return slot.agent.id === 'claude' ? { does: 'remove' } : { does: 'remove', why: `only Undo brings it back, Winch does not copy hooks into ${slot.agent.name}` }
+  return slot.agent.id === 'claude' ? { does: 'remove' } : { does: 'remove', why: `only Undo brings it back, SpaceVibe does not add hooks to ${slot.agent.name}` }
 }
 
 // The ids a removal names. One hook that two agents read from one file is named once: it goes once.
@@ -202,22 +268,28 @@ export const removalsByFile = (going: Removal[]): [string, Removal[]][] => [...M
 export const runsText = ({ row, slot }: Removal) =>
   `Runs on ${row.event}${row.matcher ? `, for ${row.matcher}` : ''}${slot.copies > 1 ? ` · written ${slot.copies} times` : ''}`
 
-const NAME_LENGTH = 60
 // The hooks a write is about, for its toast.
-export function hookNames(rows: HookRow[]): string {
-  const names = rows.slice(0, 3).map(({ name }) => (name.length > NAME_LENGTH ? `${name.slice(0, NAME_LENGTH - 1)}…` : name))
-  return names.join(', ') + (rows.length > 3 ? ` and ${rows.length - 3} more` : '')
-}
+export { rowNames as hookNames }
 
 type Counted = Extract<HookCell, { state: 'counted' }>
 export const countedCell = (row: HookRow): Counted | null => row.slots.filter(holds).map((s) => s.cell).find((c) => c.state === 'counted') ?? null
 // A hook too new to say "0 runs" of, as its row in the list says "Added recently".
 export const isNew = (cell: HookCell) => cell.state === 'counted' && cell.runs === 0 && Boolean(cell.note)
+export const weekRuns = (row: HookRow) => countedCell(row)?.last7Days.reduce((sum, d) => sum + d.runs, 0) ?? 0
 export const weekErrors = (row: HookRow) => countedCell(row)?.errorsLast7Days ?? 0
 
 export function lastRun(row: HookRow, now: Date): LastUsed {
   const cells = row.slots.filter(holds).map(({ cell }): ItemCell => (cell.state === 'counted' ? { state: 'counted', sessions: cell.runs, days: [], last: cell.last, note: cell.note } : cell))
   return lastSeen(cells, now)
+}
+
+// The agents that have the hook and do not run it.
+export const offSlots = (row: HookRow) => row.slots.filter((s) => s.off)
+// Why an agent does not run a hook it has.
+export function whyOff(agent: string, { why, file, runsIn = [] }: HookOff, short: (path: string) => string): string {
+  if (why === 'untrusted') return `${agent} does not run it until you review it with /hooks in ${agent}`
+  if (why === 'hook') return `Turned off in ${agent}, in ${short(file)}`
+  return `Every ${agent} hook is turned off in ${short(file)}${runsIn.length > 0 ? `, but not in ${new Intl.ListFormat('en', { type: 'conjunction' }).format(runsIn.map(short))}` : ''}`
 }
 
 function matches(row: HookRow, filter: HookFilter, now: Date): boolean {
@@ -228,6 +300,8 @@ function matches(row: HookRow, filter: HookFilter, now: Date): boolean {
       return weekErrors(row) > 0
     case 'scriptMissing':
       return row.missingScripts.length > 0
+    case 'notRunning':
+      return offSlots(row).length > 0
     case 'event':
       return row.event === filter.event
     default:
@@ -237,28 +311,28 @@ function matches(row: HookRow, filter: HookFilter, now: Date): boolean {
 
 export function countHooks(rows: HookRow[], now: Date) {
   const count = (kind: Exclude<HookFilter['kind'], 'event'>) => rows.filter((r) => matches(r, { kind }, now)).length
-  // Rows with one event and command share one count in the logs, so the headline counts them once.
-  const distinct = (own: HookRow[]) => new Set(own.map((r) => r.hash)).size
   return {
-    measured: distinct(rows.filter(countedCell)),
-    measuredErrors: distinct(rows.filter((r) => weekErrors(r) > 0)),
+    global: rows.filter((r) => hookSource(r) === 'global').length,
     errors: count('errors'),
     scriptMissing: count('scriptMissing'),
+    notRunning: count('notRunning'),
     neverRan: count('neverRan'),
-    ran: count('ran'),
     addedRecently: count('addedRecently'),
-    unmeasurable: count('unmeasurable'),
     events: [...Map.groupBy(rows, (r) => r.event)].map(([event, own]) => ({ event, count: own.length })),
   }
 }
 
-// The number on a filter chip. "?" instead of 0 when the hooks of an agent that could be behind it were not all read:
-// only Claude Code's runs are counted, so another agent's hooks are the unmeasurable ones.
-export function chipCount(kind: Exclude<HookFilter['kind'], 'all' | 'event'>, count: number, unreadable: LoadoutRows['unreadable'] = {}): number | '?' {
+// The figure over the list. Null, not 0, when hooks that could be behind it were not all read, or when it stands on the
+// logs and nothing was measured. Only Claude Code's runs are counted, so another agent's hooks change no figure of runs.
+export function knownCount(kind: Exclude<HookFilter['kind'], 'all' | 'event'>, count: number, rows: HookRow[], unreadable: LoadoutRows['unreadable'] = {}): number | null {
   const unread = Object.keys(unreadable).filter((id) => unreadable[id].includes('hook'))
-  const hides = kind === 'scriptMissing' ? unread.length > 0 : unread.some((id) => (id === 'claude') !== (kind === 'unmeasurable'))
-  return count === 0 && hides ? '?' : count
+  if (kind === 'scriptMissing' || kind === 'notRunning') return count === 0 && unread.length > 0 ? null : count
+  return measuredCount(count, rows.flatMap((r) => r.slots.filter(holds).map((s) => s.cell)), unread.includes('claude'))
 }
+
+export const hookSource = (row: HookRow): Source => (row.readOnly === 'plugin' ? 'plugin' : row.project ? 'project' : 'global')
+// Some agent's hook can go from the row.
+export const canRemoveHook = (row: HookRow) => row.slots.some((s) => holds(s) && s.toggle.does !== 'none')
 
 export function filterHooks(rows: HookRow[], filter: HookFilter, query: string, now: Date): HookRow[] {
   const q = query.trim().toLowerCase()
@@ -267,7 +341,7 @@ export function filterHooks(rows: HookRow[], filter: HookFilter, query: string, 
   )
 }
 
-// What `Remove N hooks…` takes: the hooks with a missing script that Winch may edit.
+// What `Remove N hooks…` takes: the hooks with a missing script that SpaceVibe may edit.
 export const removableDead = (rows: HookRow[]) => rows.filter((r) => r.missingScripts.length > 0 && !r.readOnly)
 
 const CHART_HEIGHT = 56

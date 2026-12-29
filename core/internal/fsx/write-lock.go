@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"sync"
 	"time"
 
 	"winch.spacevibe.dev/core/internal/coreerr"
@@ -28,9 +29,9 @@ const (
 // errLockTimeout is the cause of the wait deadline, to tell it from a cancel of the caller's context.
 var errLockTimeout = errors.New("write lock wait limit reached")
 
-// WithWriteLock runs fn while holding the one write lock around every write Winch makes to config,
+// WithWriteLock runs fn while holding the one write lock around every write SpaceVibe makes to config,
 // the journal and the trash: a process-wide lock, then an exclusive flock on <dataDir>/write.lock,
-// so a second Winch process (the Swift app, another core) is excluded too. fn's error is returned
+// so a second SpaceVibe process (the Swift app, another core) is excluded too. fn's error is returned
 // as is. If the lock cannot be taken within 30 s, fn does not run (fail closed) and the error is the fixed
 // "Could not lock" 500. WithWriteLockContext is the same for a caller that can be cancelled.
 // Ported from WriteLock.run (WriteLock.swift); the cross-process part is new (X-lock).
@@ -69,6 +70,38 @@ func WithWriteLockContext(ctx context.Context, dataDir string, fn func() error) 
 // WithWriteLockValueContext is WithWriteLockContext for a body that returns a value.
 func WithWriteLockValueContext[T any](ctx context.Context, dataDir string, fn func() (T, error)) (T, error) {
 	return withWriteLock(ctx, dataDir, lockWaitLimit, fn)
+}
+
+// tries makes the calls of TryWithWriteLock in this process take turns.
+var tries sync.Mutex
+
+// TryWithWriteLock runs fn under the write lock only when no write holds it, and says whether it ran. It never waits for
+// a write, so a read can use it to tell a write in progress from what a dead one left behind. It does wait for another
+// call of itself in this process, a recovery included: two reads at once must not take each other for a write. Two
+// processes still can. fn must not call it again.
+func TryWithWriteLock(dataDir string, fn func()) bool {
+	if checkWrite(dataDir) != nil {
+		return false
+	}
+	tries.Lock()
+	defer tries.Unlock()
+	select {
+	case processLock <- struct{}{}:
+	default:
+		return false
+	}
+	defer func() { <-processLock }()
+	f, err := os.OpenFile(filepath.Join(dataDir, LockFileName), os.O_RDWR|os.O_CREATE, 0o600)
+	if err != nil {
+		return false
+	}
+	defer f.Close()
+	if locked, err := tryLockFile(f); err != nil || !locked {
+		return false
+	}
+	defer unlockFile(f)
+	fn()
+	return true
 }
 
 // withWriteLock is the lock with the wait limit as a parameter (tests shorten it).
@@ -142,5 +175,5 @@ func waitFailure(parent context.Context) error {
 }
 
 func lockError() error {
-	return coreerr.NewStatus("Could not lock the Winch data folder, so nothing was changed.", coreerr.StatusInternalFailure)
+	return coreerr.NewStatus("Could not lock the SpaceVibe data folder, so nothing was changed.", coreerr.StatusInternalFailure)
 }

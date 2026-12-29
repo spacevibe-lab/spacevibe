@@ -2,7 +2,7 @@
 
 Record: Active task plan
 Started: 2026-11-07
-Status, checked 2026-11-20: active. Built and committed: the Go core, the protocol, the Swift shell's cut-over to it and the rename (phases P0, PR, G0 to G2, S, R1, R3 to R6, X1's workflow). Open, all the owner's: the Sparkle key (R2), the runtime checks A1 to A5, X2, F1 and the gates REL1, GH2 and WEB1 to WEB3 (D-1 was answered and GH1 ran on 2026-11-21); see "Next action" in the Handoff.
+Status, checked 2026-11-20: active. Built and committed: the Go core, the protocol, the Swift shell's cut-over to it and the rename (phases P0, PR, G0 to G2, S, R1, R3 to R6, X1's workflow). Open, all the owner's: the Sparkle key (R2), the runtime checks A1 to A5, X2, F1 and the gates REL1, GH2 and WEB3 (D-1 was answered and GH1 ran on 2026-11-21; WEB1 and WEB2 are done, the last on 2026-12-28); see "Next action" in the Handoff.
 Base revision: 39ff3f5 (main, clean at survey time)
 Open items of older plans that this plan now owns are listed in "What this plan takes over" and, for the launch plan, in the Handoff.
 
@@ -221,7 +221,7 @@ Outward-facing gates. Each needs the owner's explicit approval when it runs; non
 | REL1 | Notarized release and publish (tag, push, `gh release create`) |
 | GH2 | Mark the v0.1.0 release description deprecated (SV14) |
 | WEB1 | Vercel project and preview deploy for `site/` |
-| WEB2 | Repoint `winch.spacevibe.dev` |
+| WEB2 | Repoint `spacevibe.dev` (the domain since LR2-4) |
 | WEB3 | DNS check for the retired product subdomain |
 
 ## Tasks
@@ -629,8 +629,8 @@ The owner signs both CLIs in to that home; real sessions spend quota. H9: Claude
   - GH1: rename the GitHub repo (after D-1), then `git remote set-url`. Done 2026-11-21: `gh repo rename winch`; `gh repo view mxrsv/winch` → `PUBLIC`; the repository's earlier URL → `301` to the new URL, and the old `releases/latest/download/appcast.xml` still resolves to the `v0.1.0` asset.
   - REL1: a fresh notarization profile and key backup; `scripts/release.sh --notarize` on a clean `main`; then the printed tag, push and `gh release create` (feed asset name decided from the R2 H7 result).
   - GH2: `gh release edit v0.1.0` with the deprecation text and a link to the new download (SV14; after REL1).
-  - WEB1: Vercel project for `site/` and a preview deploy; `curl -sI <preview>/live/abc` → `308` with `location: https://active.spacevibe.dev/abc`; an old Hub route → `kyant.dev`. Done 2026-11-24 by the agent on the owner's word ("ok làm đi"): project `winch` in the team `mxrsv-dev` (Next.js preset, Root Directory `site`, Node 24.x, not connected to Git), one deployment of `a57a9a3` made with the CLI from an export of that commit. Through `vercel curl`: `/` → `200`, `/live/abc` → `308` to `https://active.spacevibe.dev/abc`, `/vi/live` → `308` to `https://active.spacevibe.dev/`, `/deck` → `308` to `https://kyant.dev/deck`, an unknown path → `404` with the page's own title. The CLI made that first deployment the production one and gave it a public `*.vercel.app` address for about two minutes; the address was removed from the project, so the deployment answers only behind Vercel login, and `winch.spacevibe.dev` still serves the Hub. The steps and that trap are in [site/README.md](../../site/README.md).
-  - WEB2: repoint `winch.spacevibe.dev`, only after the Hub session confirms `kyant.dev` is verified (SV16 order). Checked 2026-11-24: `kyant.dev` answers `404` for all 17 old Hub routes that `site/vercel.json` sends there without a wildcard (`/deck`, `/free-tier`, `/vote`, `/en`, `/vi` and their locale forms), so the redirects would land on a missing page today.
+  - WEB1: Vercel project for `site/` and a preview deploy; `curl -sI <preview>/live/abc` → `308` with `location: https://active.spacevibe.dev/abc`; `/deck` → `307` to `https://deck.spacevibe.dev/` (since LR2-5; `kyant.dev` before). Done 2026-11-24 by the agent on the owner's word ("ok làm đi"): project `winch` in the team `mxrsv-dev` (Next.js preset, Root Directory `site`, Node 24.x, not connected to Git), one deployment of `a57a9a3` made with the CLI from an export of that commit. Through `vercel curl`: `/` → `200`, `/live/abc` → `308` to `https://active.spacevibe.dev/abc`, `/vi/live` → `308` to `https://active.spacevibe.dev/`, `/deck` → `308` to `https://kyant.dev/deck`, an unknown path → `404` with the page's own title. The CLI made that first deployment the production one and gave it a public `*.vercel.app` address for about two minutes; the address was removed from the project, so the deployment answers only behind Vercel login, and `winch.spacevibe.dev` still serves the Hub. The steps and that trap are in [site/README.md](../../site/README.md).
+  - WEB2: repoint `spacevibe.dev` (the domain since LR2-4), on the owner's word. Done 2026-12-28 (LR2-6).
   - WEB3: `dig +short` on the retired product subdomain; a redirect is needed only if a record exists (SV16).
 
 ## Coverage ledger (filled during G tasks; it gates S.8)
@@ -675,7 +675,7 @@ Counts are exact (`grep -c @Test`: 298 across the 30 files). "Go ported" counts 
 - ActivityGoldenTests.swift › shared fixture HOME: sessions, failures and files match the Node report → activity TestGoldenActivityShared
 - ActivityGoldenTests.swift › section fixture HOME: ended, unknown, unpriced, compressed, child, hook and legacy cases match the Node report → activity TestGoldenActivityExtra
 - ActivityGoldenTests.swift › a compressed rollout is read once, and a tail cut is reported → activity TestCompressedRollouts
-- ActivityPricingTests.swift › the Swift price table equals core/internal/pricing/pricing.json → pricing TestEmbeddedTableEqualsSwiftLiteral
+- ActivityPricingTests.swift › the Swift price table equals core/internal/pricing/pricing.json → pricing TestEmbeddedTableEqualsLiteral
 - ActivityPricingTests.swift › estimate sums per model and says why when it cannot → pricing TestEstimateSimple
 - ActivitySafetyTests.swift › a confirmed threadless row cannot stop a replacement process with the same pid → activity TestSafetyReusedCodexPid
 - ActivitySafetyTests.swift › unknown and legacy bare pid rows never authorize Stop → activity TestSafetyMissingIdentity
@@ -1038,7 +1038,7 @@ Unmapped: none
 
 ## Out of this plan, hand off
 
-- `spacevibe-hub` session: build the Hub on `kyant.dev` and verify it before WEB2 (SV16); then retire `spacevibe-hub` (SV10).
+- `spacevibe-hub`: its pages are dropped (LR2-5), and WEB2 is done; the project and repository stay until the owner says otherwise.
 - Workspace session (SV17, X1):
   - the workspace `AGENTS.md` map and `docs/CONTEXT.md`/`docs/ARCHITECTURE.md` lines for this repo;
   - renaming the local folder `winch-workspace/spacevibe-reins`;
@@ -1089,7 +1089,7 @@ Checkout `main` at `a8bce31`, run 2026-11-08 on darwin/arm64, `go1.25.5`. Comman
   2. Create the Sparkle key pair for `dev.spacevibe.winch`, paste `SUPublicEDKey`, back it up, flip the two account constants; then the H7 check and AC7 (finish R2).
   3. Run A1 to A5 on the final identity build with both CLIs signed in; decide the Codex skills path from A1.
   4. Push so Linux CI can run `core.yml` (X1); run the Go tests on Windows hardware (X2).
-  5. F1 eye approval, then the gates (REL1, GH2, WEB1 to WEB3).
+  5. F1 eye approval, then the gates (REL1, GH2, WEB3; WEB1 and WEB2 are done).
 - Blockers:
 
 | Blocker | Blocks |
@@ -1099,7 +1099,7 @@ Checkout `main` at `a8bce31`, run 2026-11-08 on darwin/arm64, `go1.25.5`. Comman
 | X2 Windows hardware | X2 |
 | Push approval | the Linux CI result of X1 |
 | F1 eye approval | AC6, the end of the UI work |
-| Gates REL1, GH2, WEB1 to WEB3 | publishing |
+| Gates REL1, GH2, WEB3 | publishing |
 
 - Open owner decisions (each needs a spec or SV5 call; none is decided here):
   - The P1 "Owner" list above: Codex skills path, Secrets cell and `Write(path)` rules, usage "0 runs" hiding unreadable logs, undo of rule edits and `created`, trash pruning, statusline value over 100, "Push and deploy" rules, cancelled hooks, duplicate hook add, the stale Known-defect wording.
@@ -1109,7 +1109,7 @@ Checkout `main` at `a8bce31`, run 2026-11-08 on darwin/arm64, `go1.25.5`. Comman
   - Secrets cell `Read(./.env)` anchoring and `Write(path)` rules: a `rules.json` golden fix.
   - Usage "never ran" hides unreadable logs: a `UsageResult` shape change.
   - Hook duplicate add (golden `add-hook-duplicate-command`): a golden fix.
-  - `/api/auth` and `/vote` redirects in `site/vercel.json` go to `kyant.dev`; login may break. The Hub session decides before WEB2.
+  - `/api/auth` and `/vote` have no redirect any more (LR2-5): both answered 404 on the Hub on 2026-12-28.
   - Copy changes not checked by eye, including the new Codex "not readable" sentence; F1 covers them.
 - Taken over from the launch plan (record removed 2026-11-22, in git history) on 2026-11-20, when it was marked historical: its L6, L7 and L12 are R2 and REL1 here (steps in the [release runbook](../operations/release.md)), its L9 is A1 to A5, its L13 is WEB1 to WEB3. One item had no home: L8's licence. No `LICENSE` exists and `README.md` says none is chosen; the owner picks one before the repository is announced (GH1, REL1).
 - Process incident: an agent amended another session's commit and then reset it back. The reflog was checked and is intact; no commit was lost. Agents must not amend or reset commits they did not make (W11).

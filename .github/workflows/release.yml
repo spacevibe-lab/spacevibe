@@ -1,4 +1,4 @@
-# Builds a signed and notarized Winch from `main`, and only when a person starts it in the Actions tab. The files stay on
+# Builds a signed and notarized SpaceVibe from `main`, and only when a person starts it in the Actions tab. The files stay on
 # the run's page for 7 days, where anyone signed in to GitHub can fetch them. With "draft" ticked they also go on a draft
 # release, which only people with write access see; the owner publishes it by hand. Steps and secrets:
 # docs/operations/release.md.
@@ -25,7 +25,7 @@ permissions:
 
 jobs:
   build:
-    runs-on: macos-26 # Apple silicon, the only architecture Winch ships
+    runs-on: macos-26 # Apple silicon, the only architecture SpaceVibe ships
     timeout-minutes: 90
     environment: release # holds the secrets below; its settings can limit it to `main` and ask for an approval
     steps:
@@ -101,14 +101,14 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: winch-${{ inputs.version }}
+          name: spacevibe-${{ inputs.version }}
           if-no-files-found: error
           compression-level: 0
           retention-days: 7
           path: |
             build/electron/*.dmg
             build/electron/*.zip
-            build/electron/winch-mac-arm64.json
+            build/electron/spacevibe-mac-arm64.json
 
   # Its own job, so the token that can write releases is never on the machine that runs the build and its packages.
   draft:
@@ -121,7 +121,7 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: winch-${{ inputs.version }}
+          name: spacevibe-${{ inputs.version }}
           path: files
 
       - name: Create the draft release
@@ -133,5 +133,5 @@ jobs:
           if gh release view "v${VERSION}" >/dev/null 2>&1; then
             echo "::error::A release or draft v${VERSION} exists already. Delete that draft, then re-run this job."; exit 1
           fi
-          gh release create "v${VERSION}" files/* --draft --target "${GITHUB_SHA}" --title "Winch ${VERSION}" --generate-notes
+          gh release create "v${VERSION}" files/* --draft --target "${GITHUB_SHA}" --title "SpaceVibe ${VERSION}" --generate-notes
           echo "Draft created. Nobody can download it until you publish it: ${GITHUB_SERVER_URL}/${GH_REPO}/releases" >>"${GITHUB_STEP_SUMMARY}"

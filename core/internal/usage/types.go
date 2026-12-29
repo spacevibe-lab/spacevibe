@@ -1,4 +1,4 @@
-// Package usage counts real usage of skills, subagents and hooks from the session logs (Claude
+// Package usage counts real usage of skills, subagents, hooks and MCP servers from the session logs (Claude
 // projects/**.jsonl, Codex sessions/**.jsonl and .jsonl.zst). Logs are only read; the one file written is
 // the scan cache under the data folder. Per-file results are cached by size and mtime and stamped with
 // ScanVersion; the cache format is shared with the Swift engine while both exist.
@@ -55,7 +55,8 @@ type HookDay struct {
 // HookDays are the days of one hook, keyed by the day (YYYY-MM-DD, the date text of the log line, as NameUsage.Days).
 type HookDays map[string]HookDay
 
-// CLITotals are the totals of one CLI. Skill and Agent are keyed by the bare name; Hook and HookDays by the hook hash.
+// CLITotals are the totals of one CLI. Skill and Agent are keyed by the bare name; Hook and HookDays by the hook hash;
+// MCP by tool name, Codex namespace or "server:<name>" (read it through MCPLast).
 // The maps are never nil.
 type CLITotals struct {
 	Skill map[string]NameUsage  `json:"skill"`
@@ -64,10 +65,19 @@ type CLITotals struct {
 	// HookDays splits each hook's runs and errors by day, for "errors in the last 7 days" (RD26). It is not on the
 	// usage.scan wire, which keeps the frozen usage.json shape: loadout.rows reads it from the stored result.
 	HookDays map[string]HookDays `json:"-"`
+	// SkillUse is the use of each skill by session, for the names of which some use says where it was loaded from (SkillAt).
+	// Not on the usage.scan wire.
+	SkillUse map[string][]SkillUse `json:"-"`
+	// MCP is not on the usage.scan wire either.
+	MCP map[string]NameUsage `json:"-"`
 }
 
+// SkillUse is one session's use of one skill name: its days, and the folders the skill was loaded from where the log says
+// (a bare name for a use whose folder it does not say).
+type SkillUse struct{ Days, Dirs []string }
+
 func emptyTotals() CLITotals {
-	return CLITotals{Skill: map[string]NameUsage{}, Agent: map[string]NameUsage{}, Hook: map[string]HookTotals{}, HookDays: map[string]HookDays{}}
+	return CLITotals{Skill: map[string]NameUsage{}, Agent: map[string]NameUsage{}, Hook: map[string]HookTotals{}, HookDays: map[string]HookDays{}, MCP: map[string]NameUsage{}}
 }
 
 // Totals holds the totals of both CLIs.
@@ -122,6 +132,9 @@ type Result struct {
 	// Problems are fixed sentences about what the scan could not count, such as an unreadable usage archive (the logs
 	// Clean moved are then not counted). Omitted when empty, so the frozen usage.json shape is unchanged.
 	Problems []string `json:"problems,omitempty"`
+	// Unreadable lists the CLIs with a log, a log folder or an archive that could not be read, so their counts can be too
+	// low and a zero is not "never ran". Problems names what it was. Omitted when empty.
+	Unreadable []CLI `json:"unreadable,omitempty"`
 }
 
 // Input is the usage state inventory.AttachUsage reads. State is "ready" once Totals and Windows exist.
@@ -130,6 +143,8 @@ type Input struct {
 	State   string   `json:"state"`
 	Totals  *Totals  `json:"totals"`
 	Windows *Windows `json:"windows"`
+	// Unreadable is Result.Unreadable: a zero of these CLIs is not known.
+	Unreadable []CLI `json:"unreadable,omitempty"`
 }
 
 // Scanning is the state before the first scan of the process has finished.
@@ -138,7 +153,7 @@ var Scanning = Input{State: "scanning"}
 // Ready is the state after a scan.
 func Ready(r Result) Input {
 	totals, windows := r.Totals, r.Windows
-	return Input{State: "ready", Totals: &totals, Windows: &windows}
+	return Input{State: "ready", Totals: &totals, Windows: &windows, Unreadable: r.Unreadable}
 }
 
 // Progress is the progress of a running scan. It is passed to the callback of Scan; the usage/progress

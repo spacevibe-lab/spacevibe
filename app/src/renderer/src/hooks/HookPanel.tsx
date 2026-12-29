@@ -1,20 +1,21 @@
 import type { ReactNode } from 'react'
-import { Copy } from 'lucide-react'
+import { Plus } from 'lucide-react'
 import { cn } from 'cn'
 import { Button } from '@/components/ui/button'
 import type { HookDay } from '@shared/wire'
 import { AgentToggle } from '../equipment/AgentTile'
+import { LITERAL } from '../equipment/cells'
 import { holds } from '../equipment/item-rows'
 import { PanelFrame, readOnlyText } from '../equipment/PanelFrame'
 import { errorText } from './HookList'
-import { countedCell, isNew, matchesTools, CONFIG_READ_ONLY, weekBars, type HookRow, type HookSlot } from './hook-rows'
+import { countedCell, isNew, matchesTools, CONFIG_READ_ONLY, weekBars, whyOff, type HookRow, type HookSlot } from './hook-rows'
 
 const runText = (n: number) => `${n} ${n === 1 ? 'run' : 'runs'}`
 
 // A command or matcher that wraps between its words, or after a "|" or "/"; a flag's own dashes are no place to break,
 // and only a word longer than a line breaks inside.
 function Words({ text }: { text: string }) {
-  return text.split(/(\s+)|(?<=[|/])/).map((part, i) => part && (/^\s/.test(part) ? part : <span key={i} className="inline-block max-w-full">{part}</span>))
+  return text.split(/(\s+)|(?<=[|/])/).map((part, i) => part && (/^\s/.test(part) ? part : <span key={i} className={cn(LITERAL, 'inline-block max-w-full')}>{part}</span>))
 }
 
 function Field({ label, children }: { label: string; children: ReactNode }) {
@@ -60,7 +61,7 @@ function SlotLine({ slot, item, busy, short, onToggle }: { slot: HookSlot; item:
   const path = (p: string) => <span className="font-mono">{short(p)}</span>
   return (
     <li className="flex min-h-13 items-start gap-3 border-b py-2.5 last:border-b-0" data-agent={agent.id}>
-      {/* A missing agent's line has its own Copy button, so the logo is not a second stop for the Tab key. */}
+      {/* A missing agent's line has its own Add button, so the logo is not a second stop for the Tab key. */}
       <span className="mt-0.5 flex">
         <AgentToggle slot={slot} item={item} busy={busy} tabbable={!slot.copyTo} onToggle={onToggle} />
       </span>
@@ -68,18 +69,19 @@ function SlotLine({ slot, item, busy, short, onToggle }: { slot: HookSlot; item:
         <span className="font-medium">{agent.name}</span>
         <span className="text-xs break-words text-muted-foreground">
           {slot.file && path(slot.file)}
-          {slot.removable && slot.keeps && <span className="block">Also in config.toml, which Winch does not change</span>}
+          {slot.off && <span className="block text-warn-text">{whyOff(agent.name, slot.off, short)}</span>}
+          {slot.removable && slot.keeps && <span className="block">Also in config.toml, which SpaceVibe does not change</span>}
           {slot.copies > 1 && <span className="block">Written {slot.copies} times in this file</span>}
-          {slot.state === 'missing' && (slot.copyTo ? <>Missing · a copy goes to {path(slot.copyTo)}</> : slot.toggle.does === 'none' && agent.id !== 'claude' ? `Missing · Winch does not copy hooks into ${agent.name}` : 'Missing')}
+          {slot.state === 'missing' && (slot.copyTo ? <>Missing · goes into {path(slot.copyTo)}</> : slot.toggle.does === 'none' && agent.id !== 'claude' ? `Missing · SpaceVibe does not add hooks to ${agent.name}` : 'Missing')}
           {slot.copyTo && <span className="mt-0.5 block">Keeps the matcher, command and timeout. Other fields{slot.copyDrops && `, such as ${slot.copyDrops},`} are dropped.</span>}
           {slot.state === 'unknown' && 'Not known: some of its hook files could not be read'}
           {slot.state === 'notRead' && slot.title && slot.title[0].toUpperCase() + slot.title.slice(1)}
         </span>
       </span>
       {slot.copyTo && (
-        <Button variant="outline" className="self-center" disabled={busy} onClick={() => onToggle(slot)} aria-label={`Copy to ${agent.name}`}>
-          <Copy strokeWidth={1.75} />
-          Copy
+        <Button variant="outline" className="self-center" disabled={busy} onClick={() => onToggle(slot)} aria-label={`Add to ${agent.name}`}>
+          <Plus strokeWidth={1.75} />
+          Add
         </Button>
       )}
       {holds(slot) && (
@@ -119,6 +121,8 @@ export function HookPanel({ row, since, busy, short, onClose, onToggle, onRemove
         </Field>
         <Field label="Command">
           <dd className="font-mono text-xs wrap-anywhere whitespace-pre-wrap"><Words text={short(row.command)} /></dd>
+          {row.hides.includes('code') && <dd className="text-xs text-warn-text">SpaceVibe masked something that may run together with a password, where ⟨…⟩ stands. Read the whole command in {short(row.file)}.</dd>}
+          {row.hides.includes('chars') && <dd className="text-xs text-warn-text">It holds characters that do not show or that move the others. They are written as their codes, such as ⟨U+202E⟩.</dd>}
         </Field>
         {row.missingScripts.length > 0 && (
           <Field label="Script missing">

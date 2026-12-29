@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from 'react'
+import { TriangleAlert } from 'lucide-react'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -10,35 +11,36 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
 import { Checkbox } from '@/components/ui/checkbox'
-import { holds } from '../equipment/item-rows'
-import { UNDO_MS } from '../loadout'
-import { removalsByFile, runsText, whenText, type HookRow, type HookSlot, type Removal } from './hook-rows'
+import { LITERAL } from '../equipment/cells'
+import { StaysList } from '../equipment/RemoveManyDialog'
+import { UNDO_TEXT } from '../loadout'
+import { CONFIG_READ_ONLY, oneLine, removalsByFile, runsText, stoppedText, whenText, type HookRow, type HookSlot, type Removal } from './hook-rows'
 
 const list = new Intl.ListFormat('en', { type: 'conjunction' })
 
-const UNDO = `You can undo this for ${UNDO_MS / 1000} seconds.`
-
-// What a removal takes for good once Undo is gone: `gone` when no agent has the hook any more, else the agents Winch cannot
-// copy it back to (HK1: it copies hooks into Claude Code only).
-function undoText(it: string, gone: boolean, oneWay: string[] = []): string {
-  if (gone) return `${UNDO} After that, Winch cannot bring ${it} back.`
-  return oneWay.length === 0 ? UNDO : `${UNDO} After that, Winch cannot bring ${it} back to ${list.format(oneWay)}, because it does not copy hooks there.`
-}
-
-// The hook also stands in a file Winch only reads, so its agent goes on running it.
-const keepsText = (slot: HookSlot, it: string, short: (path: string) => string) => `${slot.agent.name} keeps ${it} in ${short(slot.keeps!)}, which Winch does not change.`
+// The hook also stands in a file SpaceVibe only reads, so its agent goes on running it.
+const keepsText = (slot: HookSlot, it: string, short: (path: string) => string) => `${slot.agent.name} keeps ${it} in ${short(slot.keeps!)}, which SpaceVibe does not change.`
 // Which agents stop running it. One whose hook files were not all read may have it there too. `it` names the hooks a slot
 // stands for: in a bulk removal the agents that stop and those that may not can lose different ones.
 function stopsText(slots: HookSlot[], stops: (own: HookSlot[]) => string, it: (own: HookSlot[]) => string): string {
   const named = (own: HookSlot[]) => list.format(new Set(own.map((s) => s.agent.name)))
   const [known, partly] = [slots.filter((s) => !s.keeps && !s.partlyRead), slots.filter((s) => !s.keeps && s.partlyRead)]
-  return sentences(known.length > 0 && `${named(known)} ${stops(known)}.`, partly.length > 0 && `${named(partly)} may still have ${it(partly)}, because some of its hook files could not be read.`)
+  const [runs, off] = [known.filter((s) => !s.off), known.filter((s) => s.off)]
+  return sentences(runs.length > 0 && `${named(runs)} ${stops(runs)}.`, off.length > 0 && `${named(off)} will no longer have ${it(off)}, and ${new Set(off.map((s) => s.agent.id)).size === 1 ? 'does' : 'do'} not run ${it(off)} now.`, partly.length > 0 && `${named(partly)} may still have ${it(partly)}, because some of its hook files could not be read.`)
+}
+// An agent that is turned off in SpaceVibe still runs its hooks, so it is named when it loses one.
+const offText = (slots: HookSlot[], it: string) => {
+  const names = [...new Set(slots.flatMap((s) => s.offToo))]
+  return names.length > 0 && `${list.format(names)}, turned off in SpaceVibe, ${names.length === 1 ? 'reads' : 'read'} the same file and will not run ${it} either.`
 }
 const sentences = (...parts: (string | false | undefined)[]) => parts.filter(Boolean).join(' ')
 
 // One light frame around the hooks of each file, so that they read as things that go and not as commands that will run.
 function RemovalList({ going, short }: { going: Removal[]; short: (path: string) => string }) {
   const hooks = new Set(going.map(({ row }) => row.key)).size
+  // Two hooks that read the same are told apart by their commands.
+  const alike = Map.groupBy(new Set(going.map(({ row }) => row)), (row) => JSON.stringify([row.name, whenText(row)]))
+  const twins = new Set([...alike.values()].filter((own) => own.length > 1).flat())
   return (
     <div className="flex min-w-0 flex-col gap-2 text-xs text-muted-foreground">
       <span id="hooks-to-remove">Hooks to remove ({hooks})</span>
@@ -48,8 +50,9 @@ function RemovalList({ going, short }: { going: Removal[]; short: (path: string)
             <ul className="rounded-lg border" aria-label={`From ${short(file)}`}>
               {own.map((removal) => (
                 <li key={removal.row.key} className="flex flex-col gap-0.5 border-b px-3 py-2 wrap-anywhere last:border-b-0">
-                  <span className="font-mono text-foreground">{removal.row.name}</span>
+                  <span className={`${LITERAL} font-mono text-foreground`}>{removal.row.name}</span>
                   <span>{runsText(removal)}</span>
+                  {twins.has(removal.row) && <span className={`${LITERAL} font-mono`}>{short(oneLine(removal.row.command))}</span>}
                 </li>
               ))}
             </ul>
@@ -63,7 +66,7 @@ function RemovalList({ going, short }: { going: Removal[]; short: (path: string)
   )
 }
 
-function Confirm({ title, text, going, short, ready, busy, onClose, onRemove, children }: {
+function Confirm({ title, text, going, short, ready, busy, onClose, onRemove, children, stays = [] }: {
   title: string
   text: string
   going: Removal[]
@@ -73,16 +76,27 @@ function Confirm({ title, text, going, short, ready, busy, onClose, onRemove, ch
   onClose: () => void
   onRemove: () => void
   children?: ReactNode
+  stays?: { row: HookRow; why: string }[]
 }) {
+  const stopped = stoppedText(going)
   return (
     <AlertDialog open onOpenChange={(open) => !open && onClose()}>
       <AlertDialogContent>
         <AlertDialogHeader className="min-w-0">
           <AlertDialogTitle className="max-w-full truncate" title={title}>{title}</AlertDialogTitle>
-          <AlertDialogDescription className="wrap-anywhere">{text}</AlertDialogDescription>
+          <AlertDialogDescription className="wrap-anywhere">
+            {text}
+            {stopped && (
+              <span className="mt-2 flex gap-2 text-foreground">
+                <TriangleAlert className="mt-0.5 size-3.5 shrink-0 text-warn" strokeWidth={1.75} aria-hidden />
+                <span className="min-w-0">{stopped}</span>
+              </span>
+            )}
+          </AlertDialogDescription>
         </AlertDialogHeader>
         {children}
         {going.length > 0 && <RemovalList going={going} short={short} />}
+        <StaysList stays={stays} />
         <AlertDialogFooter>
           <AlertDialogCancel size="lg">Cancel</AlertDialogCancel>
           <AlertDialogAction size="lg" disabled={busy || !ready} onClick={onRemove}>
@@ -110,15 +124,15 @@ export function RemoveHookDialog({ row, asked, busy, short, onClose, onRemove }:
   const going = choices.filter((s) => ticked.includes(s.agent.id))
   const ids = going.map((s) => s.agent.id)
   const kept = row.slots.find((s) => s.keeps)
-  const gone = row.slots.filter(holds).every((s) => !s.keeps && ids.includes(s.agent.id))
   const text =
     going.length === 0
-      ? `Choose where to remove it from. ${UNDO}`
+      ? `Choose where to remove it from. ${UNDO_TEXT}.`
       : sentences(
           stopsText(going, () => `will no longer run it on ${whenText(row)}`, () => 'it'),
           kept && keepsText(kept, 'it', short),
+          offText(going, 'it'),
           'No script is deleted.',
-          undoText('it', gone, going.filter((s) => s.agent.id !== 'claude' && !s.keeps).map((s) => s.agent.name)),
+          `${UNDO_TEXT}.`,
         )
   return (
     <Confirm
@@ -145,8 +159,82 @@ export function RemoveHookDialog({ row, asked, busy, short, onClose, onRemove }:
   )
 }
 
-export function RemoveDeadDialog({ rows, busy, short, onClose, onRemove }: {
+// Why a picked hook stays when these agents lose the others.
+function whyStays(row: HookRow, agents: HookSlot['agent'][]): string {
+  if (row.readOnly === 'plugin' || row.readOnly === 'project') return `Read-only: it belongs to a ${row.readOnly}`
+  const own = row.slots.filter((s) => agents.some((a) => a.id === s.agent.id))
+  if (own.some((s) => s.state === 'has')) return CONFIG_READ_ONLY
+  const unread = own.filter((s) => s.state === 'unknown').map((s) => s.agent.name)
+  if (unread.length > 0) return `Some files of ${list.format(unread)} could not be read`
+  return `Not in ${list.format(new Set(agents.map((a) => a.name)))}`
+}
+
+// Asks which agents lose the picked hooks, as RemoveHookDialog does for one.
+export function RemoveHooksDialog({ rows, busy, short, onClose, onRemove }: {
   rows: HookRow[]
+  busy: boolean
+  short: (path: string) => string
+  onClose: () => void
+  onRemove: (rows: HookRow[], agentIds: string[]) => void
+}) {
+  const removable = rows.flatMap((row) => row.slots.filter((s) => s.removable).map((slot) => ({ row, slot })))
+  const choices = [...Map.groupBy(removable, ({ slot }) => slot.agent.id).values()]
+  const [ticked, setTicked] = useState<string[]>(() => (choices.length === 1 ? [choices[0][0].slot.agent.id] : []))
+  const going = removable.filter(({ slot }) => ticked.includes(slot.agent.id))
+  const gone = [...new Set(going.map(({ row }) => row))]
+  const ids = [...new Set(going.map(({ slot }) => slot.agent.id))]
+  const kept = gone.flatMap((row) => row.slots.find((s) => s.keeps) ?? [])
+  const it = gone.length === 1 ? 'it' : 'them'
+  const some = (n: number) => (n === gone.length ? it : `${n} of them`)
+  const those = (own: HookSlot[]) => some(gone.filter((r) => r.slots.some((s) => own.includes(s))).length)
+  const stays = going.length > 0 ? rows.filter((r) => !gone.includes(r)).map((row) => ({ row, why: whyStays(row, going.map(({ slot }) => slot.agent)) })) : []
+  const count = going.length > 0 ? gone.length : new Set(removable.map(({ row }) => row)).size
+  return (
+    <Confirm
+      title={`Remove ${count} ${count === 1 ? 'hook' : 'hooks'}?`}
+      text={
+        going.length === 0
+          ? `Choose where to remove them from. ${UNDO_TEXT}.`
+          : sentences(
+              stopsText(going.map(({ slot }) => slot), (own) => `will no longer run ${those(own)}`, those),
+              kept.length > 0 && keepsText(kept[0], some(kept.length), short),
+              offText(going.map(({ slot }) => slot), it),
+              'No script is deleted.',
+              `${UNDO_TEXT}.`,
+            )
+      }
+      going={going}
+      stays={stays}
+      short={short}
+      ready={going.length > 0}
+      busy={busy}
+      onClose={onClose}
+      onRemove={() => onRemove(gone, ids)}
+    >
+      {choices.length > 1 && (
+        <div className="flex flex-col gap-2">
+          {choices.map((own) => {
+            const { agent } = own[0].slot
+            // An agent that reads one of the same files loses that hook too, so the two are ticked together.
+            const both = [agent.id, ...own.flatMap(({ slot }) => slot.sameFile)]
+            return (
+              <label key={agent.id} className="flex items-center gap-2">
+                <Checkbox checked={ids.includes(agent.id)} onCheckedChange={(on) => setTicked(on ? [...ids, ...both] : ids.filter((id) => !both.includes(id)))} />
+                {agent.name}
+                <span className="text-muted-foreground tabular-nums">has {rows.filter((r) => r.slots.some((s) => s.agent.id === agent.id && s.state === 'has')).length}</span>
+              </label>
+            )
+          })}
+        </div>
+      )}
+    </Confirm>
+  )
+}
+
+// `left`: how many hooks of the same script stay, because SpaceVibe only reads the files they stand in.
+export function RemoveDeadDialog({ rows, left = 0, busy, short, onClose, onRemove }: {
+  rows: HookRow[]
+  left?: number
   busy: boolean
   short: (path: string) => string
   onClose: () => void
@@ -164,7 +252,9 @@ export function RemoveDeadDialog({ rows, busy, short, onClose, onRemove }: {
         `${rows.length === 1 ? 'Its script is' : 'Their scripts are'} missing.`,
         stopsText(going.map(({ slot }) => slot), (own) => `will no longer try to run ${those(own)}`, those),
         kept.length > 0 && keepsText(kept[0], some(kept.length), short),
-        undoText(some(rows.length - kept.length), kept.length < rows.length),
+        left > 0 && `${left} more ${left === 1 ? 'stays' : 'stay'}, in files SpaceVibe does not change.`,
+        offText(going.map(({ slot }) => slot), it),
+        `${UNDO_TEXT}.`,
       )}
       going={going}
       short={short}
