@@ -44,11 +44,11 @@ describe('buildFiles', () => {
     expect(files.map((f) => f.key)).toEqual(['global:', 'local:/h'])
   })
 
-  it('counts a rule written twice once, and names the project in its problem', () => {
+  it('counts a rule written twice once, and names the whole path in its problem', () => {
     const [global, bad] = buildFiles([snapshot('global', null, [rule('global', 'allow', 'Read'), rule('global', 'allow', 'Read')]), snapshot('local', '/h/w/api', [], { problems: ['.claude/settings.local.json is not valid JSON.'] })], GLOBAL)
     expect(global.rows).toHaveLength(1)
     expect(bad.known).toBe(false)
-    expect(bad.problems).toEqual(['api/.claude/settings.local.json is not valid JSON.'])
+    expect(bad.problems).toEqual(['/h/w/api/.claude/settings.local.json is not valid JSON.'])
   })
 })
 

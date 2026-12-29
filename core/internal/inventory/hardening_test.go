@@ -19,7 +19,7 @@ func TestRegularReadSemantics(t *testing.T) {
 			t.Errorf("%s: readData = %q, %v", path, data, ok)
 		}
 		json, status := readJSON(path)
-		if status != jsonValue {
+		if status.kind != jsonValue {
 			t.Errorf("%s: regular JSON must remain readable, status %v", path, status)
 			continue
 		}
@@ -29,18 +29,18 @@ func TestRegularReadSemantics(t *testing.T) {
 			t.Errorf("%s: value = %v", path, b)
 		}
 	}
-	if _, status := readJSON(h.path("missing")); status != jsonMissing {
+	if _, status := readJSON(h.path("missing")); status.kind != jsonMissing {
 		t.Errorf("absent file status %v, want missing", status)
 	}
-	if _, status := readJSON(h.root); status != jsonUnreadable {
+	if _, status := readJSON(h.root); status.kind != jsonUnreadable {
 		t.Errorf("directory status %v, want unreadable", status)
 	}
 	invalid := h.write("invalid.json", "{")
-	if _, status := readJSON(invalid); status != jsonInvalid {
+	if _, status := readJSON(invalid); status.kind != jsonInvalid {
 		t.Errorf("malformed JSON status %v, want invalid", status)
 	}
 	oversized := h.write("large.json", []byte(strings.Repeat(" ", maxJSONBytes+1)))
-	if _, status := readJSON(oversized); status != jsonTooLarge {
+	if _, status := readJSON(oversized); status.kind != jsonTooLarge {
 		t.Errorf("oversized file status %v, want too large", status)
 	}
 }

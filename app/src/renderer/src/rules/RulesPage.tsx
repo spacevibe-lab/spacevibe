@@ -10,13 +10,14 @@ import type { Verdict } from '@shared/wire'
 import { rowNames } from '../equipment/batch'
 import { shortPath } from '../equipment/item-rows'
 import { MetricTabs, type Metric } from '../equipment/MetricTabs'
-import { NoMatch, Note, Notices } from '../equipment/page-parts'
+import { NoMatch, Note, Notices, problemsOf } from '../equipment/page-parts'
 import { ofTicked, RemoveButton, SelectChip, SelectionBar, useSelection } from '../equipment/selection'
 import { SourceIcon } from '../equipment/SourceIcon'
 import { useHands } from '../equipment/use-hands'
 import { GuideButton, useGuide } from '../guide/Guide'
 import type { Loadout } from '../loadout'
 import type { PageKey } from '../pages'
+import { alsoAbout } from '../problem-groups'
 import { CodexCard } from './CodexCard'
 import { FilePanel } from './FilePanel'
 import { AddRuleDialog, RemoveRulesDialog } from './RuleDialogs'
@@ -209,8 +210,8 @@ export function RulesPage({ start = null, loadout, home, onOpen }: { start?: Sel
                     </Button>
                   </div>
                 </div>
-                <Notices loadout={{ ...loadout, loadError: rules.error ?? loadout.loadError, scanError: null, reload: async () => void (await Promise.all([loadout.reload(), rules.reload()])) }} problems={problems} home={home} />
-                {problems.length > 0 && <p className="-mt-3 text-xs text-muted-foreground">SpaceVibe changes nothing in {problems.length === 1 ? 'that file' : 'those files'}. Fix {problems.length === 1 ? 'it' : 'them'} and come back to this window: SpaceVibe reads the files again.</p>}
+                <Notices loadout={{ ...loadout, loadError: rules.error ?? loadout.loadError, scanError: null, reload: async () => void (await Promise.all([loadout.reload(), rules.reload()])) }} problems={[...problems, ...alsoAbout(problems, problemsOf(loadout), home)]} home={home} />
+                {problems.length > 0 && <p className="-mt-3 text-xs text-muted-foreground">SpaceVibe changes nothing in {problems.length === 1 ? 'that file' : 'those files'}.</p>}
                 {mode && <ModeCard words={mode} />}
                 {totals.all > 0 && (
                   <>

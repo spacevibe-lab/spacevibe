@@ -74,7 +74,8 @@ export function buildFiles(snapshots: RulesSnapshot[], globalPath: string): Rule
       shownPath: s.dir && twins.length === 1 ? `${base(s.dir)}/${s.fileLabel}` : path,
       exists: s.exists,
       known: !s.notReadable && s.problems.length === 0,
-      problems: s.problems.map((p) => (s.dir && p.startsWith('.claude/') ? `${twins.length === 1 ? base(s.dir) : s.dir}/${p}` : p)),
+      // The core writes its label in place of the path; the whole path is what the other sentences about the file begin with.
+      problems: s.problems.map((p) => (p.startsWith(s.fileLabel) ? path + p.slice(s.fileLabel.length) : p)),
       rows: [],
       grid: s.grid,
       mode: s.mode,

@@ -276,7 +276,7 @@ test('says the Codex folder could not be read instead of calling its subagents m
     await open()
     await expect(row('architect').getByRole('img', { name: 'Codex: not known, some of its files could not be read' })).toBeVisible()
     await expect(page.getByRole('button', { name: 'Missing in Codex: not known' })).toBeDisabled()
-    await expect(page.getByRole('list', { name: 'Could not be read' })).toContainText('~/.codex/agents cannot be read, so its subagents cannot be shown.')
+    await expect(page.getByRole('list', { name: 'Could not be read' })).toContainText('SpaceVibe has no permission to read ~/.codex/agents')
     await expect(row('architect').getByRole('button', { name: /Codex/ })).toHaveCount(0)
     await shot('unreadable')
   } finally {

@@ -51,7 +51,7 @@ export const CORE_METHODS = [
 export type CoreMethod = (typeof CORE_METHODS)[number]
 
 // Reads are sent again on a new core after a restart; every other method counts as a write and is never resent,
-// because the dead core may have applied it.
+// because the dead core may have applied it. Subscribing changes nothing outside the core that died, so it counts as a read.
 export const READ_METHODS: ReadonlySet<string> = new Set([
   'clis.registry',
   'inventory.read',
@@ -59,6 +59,8 @@ export const READ_METHODS: ReadonlySet<string> = new Set([
   'loadout.rows',
   'activity.read',
   'activity.command',
+  'activity.subscribe',
+  'activity.unsubscribe',
   'journal.history',
   'rules.snapshot',
   'rules.preview',
@@ -70,6 +72,9 @@ export const READ_METHODS: ReadonlySet<string> = new Set([
   'clean.scan',
   'mcp.rows',
 ])
+
+// The writes that Changes in Settings does not list, or not when they are cut short: Storage tells of a move that was.
+export const UNLISTED_WRITES: ReadonlySet<string> = new Set(['activity.stop', 'clean.move', 'clean.putBack'])
 
 // Notifications the core sends and the shell forwards to the renderer.
 export const CORE_NOTIFICATIONS = ['usage/progress', 'tokens/progress', 'activity/report', 'clean/progress'] as const
@@ -84,6 +89,13 @@ export interface CoreFailure {
   code: number
   status?: number
   message: string
+}
+
+// `waiting`: a request has waited too long for its answer. `change`: one of those still open is a write that
+// Changes in Settings lists if it happened.
+export interface CoreWait {
+  waiting: boolean
+  change: boolean
 }
 
 export interface CoreIdentity {
@@ -102,6 +114,10 @@ export interface AppIdentity extends CoreIdentity {
 export interface WinchBridge {
   call<T = unknown>(method: CoreMethod, params?: Record<string, unknown>): Promise<T>
   identity(): Promise<AppIdentity>
+  onWait(listener: (wait: CoreWait) => void): () => void // called at once with how it is now
+  restartCore(): Promise<void>
+  showInFinder(path: string): Promise<void>
+  openPrivacySettings(): Promise<void>
   loginItem(): Promise<LoginItem>
   setLoginItem(on: boolean): Promise<LoginItem>
   on(name: CoreNotification, listener: (params: unknown) => void): () => void

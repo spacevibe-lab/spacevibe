@@ -34,9 +34,9 @@ func TestUnreadableSkillAndAgentAreReported(t *testing.T) {
 
 	inv := Read(h.roots())
 	for _, want := range []string{
-		skill + " cannot be read, so this skill is not shown.",
-		agent + " cannot be read, so this agent is not shown.",
-		tomlAgent + " cannot be read, so this agent is not shown.",
+		skill + " cannot be read (permission denied), so this skill is not shown.",
+		agent + " cannot be read (permission denied), so this agent is not shown.",
+		tomlAgent + " cannot be read (permission denied), so this agent is not shown.",
 	} {
 		if !hasProblem(inv, want) {
 			t.Errorf("missing %q in %q", want, inv.Problems)
