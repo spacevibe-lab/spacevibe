@@ -156,7 +156,7 @@ Many items were written for the SwiftUI shell, which was deleted on 2026-12-12 (
 - [ ] **BL-SKILLS-5** Figures follow the search · `P2` `bug` · from BL6
   - The figures count within the menu's choice (LB10). They still ignore the search: with a word typed, a figure is not the number of rows a click on it lists ([ItemPage.tsx](../app/src/renderer/src/equipment/ItemPage.tsx)). → Count within the search.
 - [ ] **BL-SKILLS-6** The log scan shows its progress · `P2` `ui` · from BL8
-  - The core sends `usage/progress`, but no page listens to it; the subtitle says only "Scanning session logs…" ([ItemPage.tsx](../app/src/renderer/src/equipment/ItemPage.tsx)). → Show `done / total` there.
+  - The core sends `usage/progress`, but no page listens to it; the line under the list says only "Scanning session logs…" ([ItemPage.tsx](../app/src/renderer/src/equipment/ItemPage.tsx)). → Show `done / total` there.
 - [x] **BL-SKILLS-7** `Never ran` names its evidence window · `P2` `ui` · from BL8
   - `FrameStore` discards `UsageResult` (`sessions`, `windows.oldest/newest`, `files`), so the user cannot see what `Never ran` was counted across. → Show a quiet footnote, for example "Counted across 1,240 sessions since Oct 2025". Shipped with the Electron page ([#22](https://github.com/spacevibe-lab/spacevibe/pull/22)): the subtitle says "Usage from logs since <day> · N sessions scanned".
 - [ ] **BL-SKILLS-8** Daily usage sparkline in the inspector · `P2` `ui` · from BL8
@@ -173,8 +173,8 @@ Many items were written for the SwiftUI shell, which was deleted on 2026-12-12 (
   - Read-only plugin and project rows stand in a group of their own at the end, but still count and show under `Never ran`, and the Where menu cannot be combined with that figure. → Add an optional toggle that hides them. Shipped 2026-12-27 without a toggle: the menu and the figure now add up (LB10), so Where = Global under `Never ran` leaves them out.
 - [x] **BL-SKILLS-14** Add or remove several rows at once · `P2` `M` `feature` · from the audit of 2026-12-25
   - 52 skills that never ran took over 100 clicks to remove. → Select on Skills, Subagents and Hooks: one write, one Undo ([selection.tsx](../app/src/renderer/src/equipment/selection.tsx)).
-- [ ] **BL-SKILLS-15** Add or remove several MCP servers at once · `P3` `feature` · from BL-SKILLS-14
-  - MCP servers have no Select: their writes (`mcp.copy`, `mcp.remove`) take one server each and edit `~/.claude.json` and `config.toml`. → Give the core one write for several, then use the shared selection.
+- [x] **BL-SKILLS-15** Add or remove several MCP servers at once · `P3` `feature` · from BL-SKILLS-14
+  - MCP servers had no Select: their writes (`mcp.copy`, `mcp.remove`) take one server each and edit `~/.claude.json` and `config.toml`. → `mcp.copyMany` and `mcp.removeMany` write several with one Undo, and the page has Select ([mcp-batch.ts](../app/src/renderer/src/mcp/mcp-batch.ts)).
 
 ## Hooks
 

@@ -19,21 +19,25 @@ type trails struct {
 }
 
 // item is nil when neither the item nor its file (a skill's SKILL.md) is a link: it stands on its real path alone.
-// Otherwise its own place comes first, then what the walk met, and last the file.
-func (t *trails) item(path, file string) []string {
-	path = filepath.Clean(path)
+// Otherwise its own place comes first, then what the walk met, and last the file. folder is the one its CLI reads it from,
+// so a linked subfolder on the way to a subagent counts too.
+func (t *trails) item(folder, path, file string) []string {
+	folder, path = filepath.Clean(folder), filepath.Clean(path)
+	entry, err := filepath.Rel(folder, path)
+	if err != nil {
+		return nil
+	}
 	inside, err := filepath.Rel(path, filepath.Clean(file))
 	if err != nil {
 		return nil
 	}
-	rest := append([]string{filepath.Base(path)}, strings.Split(inside, "/")...)
-	if !anyLink(filepath.Dir(path), rest) {
+	rest := append(strings.Split(entry, "/"), strings.Split(inside, "/")...)
+	if !anyLink(folder, rest) {
 		return nil
 	}
-	dir := roots.ResolvedPath(filepath.Dir(path))
-	own := filepath.Join(dir, rest[0])
+	own := filepath.Join(roots.ResolvedPath(filepath.Dir(path)), filepath.Base(path))
 	out := []string{own}
-	for _, place := range t.walk(dir, rest) {
+	for _, place := range t.walk(roots.ResolvedPath(folder), rest) {
 		if place != own {
 			out = append(out, place)
 		}

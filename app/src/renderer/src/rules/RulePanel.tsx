@@ -5,7 +5,7 @@ import type { Verdict } from '@shared/wire'
 import { LITERAL } from '../equipment/cells'
 import { PanelFrame } from '../equipment/PanelFrame'
 import { autoSkips } from './permission-mode'
-import { VERDICTS, type RuleRow } from './rule-rows'
+import { noEffect, VERDICTS, type RuleRow } from './rule-rows'
 import { ruleSentence } from './rule-sentence'
 
 export const ONE_FILE = 'This file only. Other files and managed settings can still change what Claude Code does.'
@@ -37,6 +37,7 @@ export function RulePanel({ row, busy, short, onClose, onVerdict, onRemove }: {
   return (
     <PanelFrame name={row.rule} mono busy={busy} onClose={onClose} onRemove={onRemove}>
       {sentence && <p>{sentence.map((part, i) => (typeof part === 'string' ? part : <span key={i} className={cn(LITERAL, 'font-mono text-xs wrap-anywhere')}>{part.code.length > SHORT_CODE ? `${part.code.slice(0, SHORT_CODE - 1)}…` : part.code}</span>))}</p>}
+      {row.useInstead && <p className="text-warn-text wrap-anywhere">{noEffect(row.useInstead)}</p>}
       <dl className="flex flex-col gap-3">
         {row.rule.length > FITS_THE_TITLE && (
           <Field label="Rule">
@@ -47,9 +48,11 @@ export function RulePanel({ row, busy, short, onClose, onVerdict, onRemove }: {
           <dd>{row.file.name}</dd>
           <dd className="font-mono text-xs wrap-anywhere text-muted-foreground">{short(row.file.path)}</dd>
         </Field>
-        <Field label="Covers">
-          <dd>{[...row.covers, ...(row.wide ? ['whole tool'] : [])].join(' · ')}</dd>
-        </Field>
+        {!row.useInstead && (
+          <Field label="Covers">
+            <dd>{[...row.covers, ...(row.wide ? ['whole tool'] : [])].join(' · ')}</dd>
+          </Field>
+        )}
       </dl>
       <section className="flex flex-col gap-2">
         <h3 className="text-2xs font-medium text-muted-foreground">Verdict</h3>

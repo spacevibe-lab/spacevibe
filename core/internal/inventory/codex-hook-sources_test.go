@@ -124,7 +124,7 @@ func TestCodexProjectHooksThatCannotBeRead(t *testing.T) {
 	h.write(".codex/config.toml", trust(h, "p", "trusted"))
 	file := h.write("p/.codex/hooks.json", "{")
 	inv := Read(h.roots())
-	if want := []string{file + " is not valid JSON, so its hooks cannot be shown."}; !reflect.DeepEqual(inv.Problems, want) {
+	if want := []string{file + " is not valid JSON (line 1, column 2), so its hooks cannot be shown."}; !reflect.DeepEqual(inv.Problems, want) {
 		t.Errorf("problems = %q, want %q", inv.Problems, want)
 	}
 	if inv.unreadable.has(Codex, KindHook) {
@@ -237,7 +237,7 @@ func TestCodexPluginHooksThatCannotBeRead(t *testing.T) {
 	h.write(".codex/plugins/cache/market/tool/1.0.0/.codex-plugin/plugin.json", `{}`)
 	file := h.write(".codex/plugins/cache/market/tool/1.0.0/hooks/hooks.json", "{")
 	inv := Read(h.roots())
-	if want := []string{file + " is not valid JSON, so the hooks of the plugin tool are not shown."}; !reflect.DeepEqual(inv.Problems, want) {
+	if want := []string{file + " is not valid JSON (line 1, column 2), so the hooks of the plugin tool are not shown."}; !reflect.DeepEqual(inv.Problems, want) {
 		t.Errorf("problems = %q, want %q", inv.Problems, want)
 	}
 	if !inv.unreadable.has(Codex, KindHook) {

@@ -20,6 +20,7 @@ import { ALL_PAGES, type PageKey } from './pages'
 import { RulesPage } from './rules/RulesPage'
 import { SettingsPage } from './settings/SettingsPage'
 import { UndoDialog } from './settings/UndoDialog'
+import { CoreWaiting } from './CoreWaiting'
 import { AppSidebar } from './Sidebar'
 import { StoragePage } from './storage/StoragePage'
 import { UsagePage } from './usage/UsagePage'
@@ -89,6 +90,7 @@ export function App() {
       <SidebarProvider className="h-full min-h-0">
         <AppSidebar active={page} onSelect={setPage} onKeys={() => openedBy('sidebar')} scan={loadout} findings={inbox.open.length} now={now} />
         <main className="flex min-w-0 flex-1 flex-col outline-none" data-page={page} data-core={core.kind}>
+          <CoreWaiting />
           {allOff && page !== 'agents' && page !== 'settings' && page !== 'how' ? (
             <>
               <PageHeader page={page} />
@@ -99,29 +101,29 @@ export function App() {
               </div>
             </>
           ) : page === 'inbox' ? (
-            <InboxPage inbox={inbox} loadout={loadout} now={now} home={core.kind === 'ready' ? core.identity.home : null} onOpen={openTarget} />
+            <InboxPage inbox={inbox} loadout={loadout} now={now} home={core.kind === 'ready' ? core.identity.home : null} onOpen={openTarget} onPage={setPage} />
           ) : page === 'skills' || page === 'subagents' ? (
-            <ItemPage key={page} start={target?.page === page ? target.filter : undefined} kind={page === 'skills' ? 'skill' : 'agent'} loadout={loadout} now={today} home={core.kind === 'ready' ? core.identity.home : null} />
+            <ItemPage key={page} start={target?.page === page ? target.filter : undefined} kind={page === 'skills' ? 'skill' : 'agent'} loadout={loadout} now={today} home={core.kind === 'ready' ? core.identity.home : null} onOpen={setPage} />
           ) : page === 'hooks' ? (
             <HooksPage start={target?.page === 'hooks' ? target.selected : undefined} loadout={loadout} now={today} home={core.kind === 'ready' ? core.identity.home : null} onOpen={setPage} />
           ) : page === 'mcp' ? (
-            <McpPage loadout={loadout} now={today} home={core.kind === 'ready' ? core.identity.home : null} onOpenRules={() => setPage('rules')} />
+            <McpPage loadout={loadout} now={today} home={core.kind === 'ready' ? core.identity.home : null} onOpen={setPage} />
           ) : page === 'limits' ? (
-            <LimitsPage start={target?.page === 'limits' ? target.filter : undefined} off={loadout.off} />
+            <LimitsPage start={target?.page === 'limits' ? target.filter : undefined} off={loadout.off} onOpen={setPage} />
           ) : page === 'usage' ? (
-            <UsagePage scan={tokenScan} registry={loadout.registry} off={loadout.off} now={now} home={core.kind === 'ready' ? core.identity.home : null} />
+            <UsagePage scan={tokenScan} registry={loadout.registry} off={loadout.off} now={now} home={core.kind === 'ready' ? core.identity.home : null} onOpen={setPage} />
           ) : page === 'rules' ? (
             <RulesPage start={target?.page === 'rules' ? target.selected : undefined} loadout={loadout} home={core.kind === 'ready' ? core.identity.home : null} onOpen={setPage} />
           ) : page === 'activity' ? (
-            <ActivityPage start={target?.page === 'activity' ? target.selected : undefined} agents={loadout.registry} off={loadout.off} hooks={loadout.rows?.hooks} now={now} home={core.kind === 'ready' ? core.identity.home : null} />
+            <ActivityPage start={target?.page === 'activity' ? target.selected : undefined} agents={loadout.registry} off={loadout.off} hooks={loadout.rows?.hooks} now={now} home={core.kind === 'ready' ? core.identity.home : null} onOpen={setPage} />
           ) : page === 'storage' ? (
-            <StoragePage loadout={loadout} home={core.kind === 'ready' ? core.identity.home : null} onOpenActivity={() => setPage('activity')} />
+            <StoragePage loadout={loadout} home={core.kind === 'ready' ? core.identity.home : null} onOpen={setPage} />
           ) : page === 'agents' ? (
             <AgentsPage loadout={loadout} home={core.kind === 'ready' ? core.identity.home : null} onOpen={setPage} />
           ) : page === 'how' ? (
             <HowPage loadout={loadout} findings={inbox.open.length} home={core.kind === 'ready' ? core.identity.home : null} onOpen={setPage} />
           ) : page === 'settings' ? (
-            <SettingsPage loadout={loadout} identity={core.kind === 'ready' ? core.identity : null} now={now} />
+            <SettingsPage loadout={loadout} identity={core.kind === 'ready' ? core.identity : null} now={now} onOpen={setPage} />
           ) : (
             <>
               <PageHeader page={page} />

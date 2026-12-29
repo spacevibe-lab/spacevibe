@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 
 	"winch.spacevibe.dev/core/internal/coreerr"
 	"winch.spacevibe.dev/core/internal/hashes"
@@ -45,6 +46,17 @@ type MCPRemoveParams struct {
 	Expect *MCPRemovalExpect `json:"expect,omitempty"`
 }
 
+// MCPCopyManyParams is the params of mcp.copyMany.
+type MCPCopyManyParams struct {
+	IDs []string  `json:"ids"`
+	To  usage.CLI `json:"to"`
+}
+
+// MCPRemoveManyParams is the params of mcp.removeMany: each server as mcp.remove takes it.
+type MCPRemoveManyParams struct {
+	Servers []MCPRemoveParams `json:"servers"`
+}
+
 // MCPRemovalExpect is what the person was shown before a removal: the agents that keep the server. The files change outside
 // SpaceVibe, so a removal that would leave it with others, or with none, is refused (409) instead of done unasked.
 type MCPRemovalExpect struct {
@@ -61,12 +73,42 @@ type MCPEnabledParams struct {
 
 // MCPCopy is mcp.copy.
 func (s *Service) MCPCopy(ctx context.Context, p MCPCopyParams) (EntryResult, error) {
-	return s.mcpWrite(ctx, []usage.CLI{p.To}, func(tx *Tx) (Entry, error) { return tx.copyMCP(ctx, p.ID, p.To) })
+	return s.mcpWrite(ctx, []usage.CLI{p.To}, func(tx *Tx) (Entry, error) { return tx.copyMCP(ctx, []string{p.ID}, p.To) })
+}
+
+// MCPCopyMany is mcp.copyMany (BL-SKILLS-15): one edit of the target's file and one entry, all or nothing.
+func (s *Service) MCPCopyMany(ctx context.Context, p MCPCopyManyParams) (EntryResult, error) {
+	if err := need(len(p.IDs) > 0, "Pick at least one MCP server to copy."); err != nil {
+		return EntryResult{}, err
+	}
+	return s.mcpWrite(ctx, []usage.CLI{p.To}, func(tx *Tx) (Entry, error) {
+		return tx.copyMCP(ctx, slices.Compact(slices.Sorted(slices.Values(p.IDs))), p.To)
+	})
 }
 
 // MCPRemove is mcp.remove.
 func (s *Service) MCPRemove(ctx context.Context, p MCPRemoveParams) (EntryResult, error) {
-	return s.mcpWrite(ctx, p.Agents, func(tx *Tx) (Entry, error) { return tx.removeMCP(ctx, p.ID, dedupe(p.Agents), p.Expect) })
+	return s.mcpWrite(ctx, p.Agents, func(tx *Tx) (Entry, error) { return tx.removeMCP(ctx, []MCPRemoveParams{p}) })
+}
+
+// MCPRemoveMany is mcp.removeMany (BL-SKILLS-15): one edit per agent's file and one entry, all or nothing.
+func (s *Service) MCPRemoveMany(ctx context.Context, p MCPRemoveManyParams) (EntryResult, error) {
+	if err := need(len(p.Servers) > 0, "Pick at least one MCP server to remove."); err != nil {
+		return EntryResult{}, err
+	}
+	var agents []usage.CLI
+	seen := map[string]bool{}
+	for _, server := range p.Servers {
+		if err := need(!seen[server.ID], "An MCP server was picked twice."); err != nil {
+			return EntryResult{}, err
+		}
+		seen[server.ID] = true
+		if err := requireMCPAgents(server.Agents); err != nil {
+			return EntryResult{}, err
+		}
+		agents = append(agents, server.Agents...)
+	}
+	return s.mcpWrite(ctx, agents, func(tx *Tx) (Entry, error) { return tx.removeMCP(ctx, p.Servers) })
 }
 
 // MCPSetEnabled is mcp.setEnabled.
@@ -79,17 +121,24 @@ func (s *Service) MCPSetEnabled(ctx context.Context, p MCPEnabledParams) (EntryR
 	})
 }
 
+func requireMCPAgents(agents []usage.CLI) error {
+	if err := requireCLIs(agents); err != nil {
+		return err
+	}
+	for _, agent := range agents {
+		if agent != usage.Claude && agent != usage.Codex {
+			return coreerr.New("An agent must be claude or codex.")
+		}
+	}
+	return nil
+}
+
 func (s *Service) mcpWrite(ctx context.Context, agents []usage.CLI, write func(tx *Tx) (Entry, error)) (EntryResult, error) {
 	if err := ctx.Err(); err != nil {
 		return EntryResult{}, err
 	}
-	if err := requireCLIs(agents); err != nil {
+	if err := requireMCPAgents(agents); err != nil {
 		return EntryResult{}, err
-	}
-	for _, agent := range agents {
-		if agent != usage.Claude && agent != usage.Codex {
-			return EntryResult{}, coreerr.New("An agent must be claude or codex.")
-		}
 	}
 	entry, err := lockedContext(ctx, s.roots, func(tx *Tx) (Entry, error) {
 		if err := tx.PrepareMutation(); err != nil {
@@ -112,55 +161,88 @@ func (tx *Tx) findMCP(ctx context.Context, id string) (mcp.Server, mcp.Snapshot,
 	return server, snap, nil
 }
 
-func (tx *Tx) copyMCP(ctx context.Context, id string, to usage.CLI) (Entry, error) {
-	server, snap, err := tx.findMCP(ctx, id)
+// mcpNamed is the label's word for the servers of a write.
+func mcpNamed(names []string) string {
+	if len(names) == 1 {
+		return "the MCP server " + names[0]
+	}
+	return itoa(len(names)) + " MCP servers"
+}
+
+// amongMany puts the server's name before a refusal when several were picked, which alone would not say whose it is.
+func amongMany(name string, many bool, err error) error {
+	if err == nil || !many {
+		return err
+	}
+	return fail(name+": "+err.Error(), statusOf(err))
+}
+
+// copyMCP copies the servers in one edit, so their ops share its restore. Each is checked before anything is written.
+func (tx *Tx) copyMCP(ctx context.Context, ids []string, to usage.CLI) (Entry, error) {
+	snap, err := mcp.Read(ctx, tx.r, nil)
 	if err != nil {
 		return Entry{}, err
 	}
-	source, target, understood := server.Claude, server.Codex, snap.CodexKnown
-	if to == usage.Claude {
-		source, target, understood = server.Codex, server.Claude, snap.ClaudeKnown
+	table := "mcpServers"
+	if to == usage.Codex {
+		table = "mcp_servers"
 	}
-	if server.Source != mcp.User || source == nil {
-		return Entry{}, fail("This MCP server cannot be copied.", coreerr.StatusForbidden)
+	names := make([]string, len(ids))
+	copies := make([]mcp.Conversion, len(ids))
+	for i, id := range ids {
+		server, ok := snap.Find(id)
+		if !ok {
+			return Entry{}, fail(mcpChangedMessage, coreerr.StatusConflict)
+		}
+		names[i] = server.Name
+		if copies[i], err = tx.mcpCopyOf(server, snap, to); err != nil {
+			return Entry{}, amongMany(server.Name, len(ids) > 1, err)
+		}
 	}
-	if target != nil {
-		return Entry{}, fail(label(to)+" already has an MCP server named "+server.Name+".", coreerr.StatusConflict)
+	wrote := make([]string, len(ids))
+	as := func(edit Op) []Op {
+		ops := make([]Op, len(ids))
+		for i, name := range names {
+			ops[i] = mcpOp(to, mcpAdded, []string{table, name}, edit, member("wrote", ojson.String(wrote[i])))
+		}
+		return ops
 	}
-	if !understood {
-		return Entry{}, fail("SpaceVibe could not read all MCP servers of "+label(to)+", so nothing was copied.", coreerr.StatusConflict)
-	}
-	if !slices.Contains(snap.Agents, to) || (to == usage.Claude && !pathExists(tx.r.ClaudeState)) {
-		return Entry{}, fail(label(to)+" has not been started on this Mac yet.", coreerr.StatusConflict)
-	}
-	converted := mcp.Convert(to.Other(), server.Name, source.Raw)
-	if converted.Refused != "" {
-		return Entry{}, fail(converted.Refused+", so it was not copied.", coreerr.StatusConflict)
-	}
-	path := []string{"mcpServers", server.Name}
-	var edit *Op
-	wrote := ""
-	as := func(edit Op) []Op { return []Op{mcpOp(to, mcpAdded, path, edit, member("wrote", ojson.String(wrote)))} }
-	text := "Copied the MCP server " + server.Name + " to " + label(to)
+	text := "Copied " + mcpNamed(names) + " to " + label(to)
 	tx.named(text)
+	var edit *Op
 	if to == usage.Claude {
-		wrote = valueHash(converted.JSON)
 		edit, err = tx.applyJSONAs(tx.r.ClaudeState, nil, func(doc *ojson.Document) (*ojson.Document, error) {
-			if _, there := doc.Get(steps(path)...); there {
-				return nil, fail(mcpChangedMessage, coreerr.StatusConflict)
+			for i, name := range names {
+				path := steps([]string{table, name})
+				if _, there := doc.Get(path...); there {
+					return nil, fail(mcpChangedMessage, coreerr.StatusConflict)
+				}
+				wrote[i] = valueHash(copies[i].JSON)
+				var err error
+				if doc, err = mcpLayout(doc.Set(path, copies[i].JSON)); err != nil {
+					return nil, err
+				}
 			}
-			return mcpLayout(doc.Set(steps(path), converted.JSON))
+			return doc, nil
 		}, as)
 	} else {
-		path[0] = "mcp_servers"
 		edit, err = tx.applyTOML(func(data []byte) ([]byte, error) {
-			next, err := toml.AppendTables(data, converted.Tables)
+			var tables []toml.NewTable
+			for _, c := range copies {
+				tables = append(tables, c.Tables...)
+			}
+			next, err := toml.AppendTables(data, tables)
 			if err != nil {
 				return nil, err
 			}
-			table, err := toml.ExtractTable(next, path)
-			wrote = hashes.SHA256Hex(table)
-			return next, err
+			for i, name := range names {
+				text, err := toml.ExtractTable(next, []string{table, name})
+				if err != nil {
+					return nil, err
+				}
+				wrote[i] = hashes.SHA256Hex(text)
+			}
+			return next, nil
 		}, as)
 	}
 	if err != nil {
@@ -170,6 +252,34 @@ func (tx *Tx) copyMCP(ctx context.Context, id string, to usage.CLI) (Entry, erro
 		return Entry{}, fail(mcpChangedMessage, coreerr.StatusConflict)
 	}
 	return tx.RecordMutation(text, as(*edit))
+}
+
+// mcpCopyOf is the server's definition for the agent, or why it cannot get one.
+func (tx *Tx) mcpCopyOf(server mcp.Server, snap mcp.Snapshot, to usage.CLI) (mcp.Conversion, error) {
+	refuse := func(message string) (mcp.Conversion, error) {
+		return mcp.Conversion{}, fail(message, coreerr.StatusConflict)
+	}
+	source, target, understood := server.Claude, server.Codex, snap.CodexKnown
+	if to == usage.Claude {
+		source, target, understood = server.Codex, server.Claude, snap.ClaudeKnown
+	}
+	if server.Source != mcp.User || source == nil {
+		return mcp.Conversion{}, fail("This MCP server cannot be copied.", coreerr.StatusForbidden)
+	}
+	if target != nil {
+		return refuse(label(to) + " already has an MCP server named " + server.Name + ".")
+	}
+	if !understood {
+		return refuse("SpaceVibe could not read all MCP servers of " + label(to) + ", so nothing was copied.")
+	}
+	if !slices.Contains(snap.Agents, to) || (to == usage.Claude && !pathExists(tx.r.ClaudeState)) {
+		return refuse(label(to) + " has not been started on this Mac yet.")
+	}
+	converted := mcp.Convert(to.Other(), server.Name, source.Raw)
+	if converted.Refused != "" {
+		return refuse(converted.Refused + ", so it was not copied.")
+	}
+	return converted, nil
 }
 
 // check refuses a removal that would leave the server with other agents than the person was shown.
@@ -190,60 +300,113 @@ func (e *MCPRemovalExpect) check(server mcp.Server, agents []usage.CLI) error {
 	return nil
 }
 
-func (tx *Tx) removeMCP(ctx context.Context, id string, agents []usage.CLI, expect *MCPRemovalExpect) (Entry, error) {
-	server, _, err := tx.findMCP(ctx, id)
+// mcpRemovals finds each picked server and refuses what cannot go.
+func mcpRemovals(snap mcp.Snapshot, picks []MCPRemoveParams) ([]mcp.Server, error) {
+	servers := make([]mcp.Server, len(picks))
+	for i, pick := range picks {
+		server, ok := snap.Find(pick.ID)
+		if !ok {
+			return nil, fail(mcpChangedMessage, coreerr.StatusConflict)
+		}
+		if server.Source != mcp.User && server.Source != mcp.Local {
+			return nil, amongMany(server.Name, len(picks) > 1, fail("SpaceVibe does not remove the MCP servers of a plugin or a shared project file.", coreerr.StatusForbidden))
+		}
+		if err := pick.Expect.check(server, pick.Agents); err != nil {
+			return nil, err // it names the server
+		}
+		if (server.Claude == nil && slices.Contains(pick.Agents, usage.Claude)) || (server.Codex == nil && slices.Contains(pick.Agents, usage.Codex)) {
+			return nil, amongMany(server.Name, len(picks) > 1, fail(mcpChangedMessage, coreerr.StatusConflict))
+		}
+		servers[i] = server
+	}
+	return servers, nil
+}
+
+// removeMCP takes the servers from their agents: one edit per file, whose ops share its restore. Claude Code's file goes
+// first, because its lock can take seconds: what the person was shown is checked again once it is held, and by then neither
+// file has lost anything.
+func (tx *Tx) removeMCP(ctx context.Context, picks []MCPRemoveParams) (Entry, error) {
+	find := func() ([]mcp.Server, error) {
+		snap, err := mcp.Read(ctx, tx.r, nil)
+		if err != nil {
+			return nil, err
+		}
+		return mcpRemovals(snap, picks)
+	}
+	servers, err := find()
 	if err != nil {
 		return Entry{}, err
 	}
-	if server.Source != mcp.User && server.Source != mcp.Local {
-		return Entry{}, fail("SpaceVibe does not remove the MCP servers of a plugin or a shared project file.", coreerr.StatusForbidden)
+	names := make([]string, len(servers))
+	var from []usage.CLI
+	shown := false
+	for i, pick := range picks {
+		names[i] = servers[i].Name
+		from = append(from, pick.Agents...)
+		shown = shown || pick.Expect != nil
 	}
-	if err := expect.check(server, agents); err != nil {
-		return Entry{}, err
+	from = dedupe(from)
+	if len(picks) > 1 {
+		slices.Sort(from) // Claude Code first, whichever server came first
 	}
-	text := "Removed the MCP server " + server.Name + " from " + labels(agents)
+	text := "Removed " + mcpNamed(names) + " from " + labels(from)
 	tx.named(text)
 	var ops []Op
-	for _, agent := range agents {
-		entry := server.Claude
-		if agent == usage.Codex {
-			entry = server.Codex
+	for _, agent := range []usage.CLI{usage.Claude, usage.Codex} {
+		var paths [][]string
+		for i, pick := range picks {
+			if !slices.Contains(pick.Agents, agent) {
+				continue
+			}
+			path := []string{"mcpServers", names[i]}
+			if agent == usage.Codex {
+				path[0] = "mcp_servers"
+			} else if servers[i].Source == mcp.Local {
+				path = append([]string{"projects", servers[i].Project}, path...)
+			}
+			paths = append(paths, path)
 		}
-		if entry == nil {
-			return Entry{}, tx.AfterRollback(ops, fail(mcpChangedMessage, coreerr.StatusConflict))
+		if len(paths) == 0 {
+			continue
 		}
-		path := []string{"mcpServers", server.Name}
-		as := func(edit Op) []Op { return []Op{mcpOp(agent, mcpRemoved, path, edit)} }
+		as := func(edit Op) []Op {
+			out := make([]Op, len(paths))
+			for i, path := range paths {
+				out[i] = mcpOp(agent, mcpRemoved, path, edit)
+			}
+			return out
+		}
 		var edit *Op
 		if agent == usage.Claude {
-			if server.Source == mcp.Local {
-				path = append([]string{"projects", server.Project}, path...)
-			}
 			edit, err = tx.applyJSONAs(tx.r.ClaudeState, nil, func(doc *ojson.Document) (*ojson.Document, error) {
-				// This edit may have waited seconds for Claude Code's own lock, and Codex's file can have changed meanwhile.
-				if expect != nil {
-					server, _, err := tx.findMCP(ctx, id)
-					if err != nil {
-						return nil, err
-					}
-					if err := expect.check(server, agents); err != nil {
+				if shown {
+					if _, err := find(); err != nil {
 						return nil, err
 					}
 				}
-				next, err := mcpLayout(doc.Remove(steps(path)))
-				if err != nil {
-					return nil, err
+				for _, path := range paths {
+					if _, there := doc.Get(steps(path)...); !there {
+						return nil, fail(mcpChangedMessage, coreerr.StatusConflict)
+					}
+					var err error
+					if doc, err = mcpLayout(doc.Remove(steps(path))); err != nil {
+						return nil, err
+					}
+					if _, twice := doc.Get(steps(path)...); twice {
+						return nil, fail("~/.claude.json has two MCP servers named "+path[len(path)-1]+". Take one out by hand first.", coreerr.StatusConflict)
+					}
 				}
-				if _, twice := next.Get(steps(path)...); twice {
-					return nil, fail("~/.claude.json has two MCP servers named "+server.Name+". Take one out by hand first.", coreerr.StatusConflict)
-				}
-				return next, nil
+				return doc, nil
 			}, as)
 		} else {
-			path[0] = "mcp_servers"
 			edit, err = tx.applyTOML(func(data []byte) ([]byte, error) {
-				next, _, err := toml.RemoveTable(data, path)
-				return next, err
+				for _, path := range paths {
+					var err error
+					if data, _, err = toml.RemoveTable(data, path); err != nil {
+						return nil, amongMany(path[len(path)-1], len(picks) > 1, unsafeTOMLError())
+					}
+				}
+				return data, nil
 			}, as)
 		}
 		if err == nil && edit == nil {
@@ -370,12 +533,20 @@ func mcpLayout(doc *ojson.Document, err error) (*ojson.Document, error) {
 	return doc, nil
 }
 
-// applyTOML edits Codex's config.toml. Whatever the editor cannot do safely is refused with one sentence.
+func unsafeTOMLError() error {
+	return fail("SpaceVibe cannot change this MCP server in Codex's config.toml safely, because of the way the file is written. Nothing was changed.", coreerr.StatusConflict)
+}
+
+// applyTOML edits Codex's config.toml. Whatever the editor cannot do safely is refused with one sentence; a refusal of this
+// package keeps its own.
 func (tx *Tx) applyTOML(change func(data []byte) ([]byte, error), as func(edit Op) []Op) (*Op, error) {
 	return tx.applyAs(inventory.CodexConfig(tx.r), nil, func(text *string) (*string, error) {
 		next, err := change([]byte(deref(text)))
 		if err != nil {
-			return nil, fail("SpaceVibe cannot change this MCP server in Codex's config.toml safely, because of the way the file is written. Nothing was changed.", coreerr.StatusConflict)
+			if _, ours := coreerr.As(err); ours {
+				return nil, err
+			}
+			return nil, unsafeTOMLError()
 		}
 		if text == nil && len(next) == 0 {
 			return nil, nil // no file, and nothing to put in one
@@ -406,27 +577,69 @@ func mcpOp(agent usage.CLI, change string, path []string, restore Op, more ...oj
 	return Op{ojson.Object(append(members, member("restore", restore.JSON))...)}
 }
 
-// undoMCP puts the file back byte for byte while it still holds what the edit wrote. Claude Code rewrites ~/.claude.json
-// all the time, so after that only this one change is reversed, and only when the server is still as the edit left it. Undo of
-// a copy never takes the last copy: Remove asks about that one first (AT3).
-func (tx *Tx) undoMCP(op Op) (putBack, error) {
-	restore, ok := op.restoreOp()
+// mcpChange is what an MCP op says it did.
+type mcpChange struct {
+	op     Op
+	change string
+	path   []string
+}
+
+func (c mcpChange) name() string { return c.path[len(c.path)-1] }
+
+// severalMCP: the ops are about more than one server. One server removed from both agents is two ops of one server.
+func severalMCP(ops []Op) bool {
+	first := ""
+	for _, op := range ops {
+		path, _ := op.JSON.Member("path")
+		keys, _ := path.ArrayValue()
+		if op.Type() != opMCP || len(keys) < 2 {
+			continue
+		}
+		name, _ := keys[len(keys)-1].StringValue()
+		id := "/" + name
+		if len(keys) == 4 { // a project's own server
+			project, _ := keys[1].StringValue()
+			id = project + id
+		}
+		if first != "" && id != first {
+			return true
+		}
+		first = id
+	}
+	return false
+}
+
+// undoMCP reverses the ops of one edit. It puts the file back byte for byte while it still holds what the edit wrote. Claude
+// Code rewrites ~/.claude.json all the time, so after that only these changes are reversed, and only when each server is still
+// as the edit left it. Undo of a copy never takes the last copy: Remove asks about that one first (AT3).
+// `many`: the entry is about several servers, so a refusal has to name its own.
+func (tx *Tx) undoMCP(ops []Op, many bool) (putBack, error) {
+	restore, ok := ops[0].restoreOp()
 	if !ok {
 		return nil, fail(unknownEntryMessage, coreerr.StatusBadRequest)
 	}
-	pathValue, _ := op.JSON.Member("path")
-	items, _ := pathValue.ArrayValue()
-	var path []string
-	for _, item := range items {
-		key, _ := item.StringValue()
-		path = append(path, key)
+	agent, _ := ops[0].str("agent")
+	changes := make([]mcpChange, len(ops))
+	var added []string
+	for i, op := range ops {
+		c := mcpChange{op: op}
+		pathValue, _ := op.JSON.Member("path")
+		items, _ := pathValue.ArrayValue()
+		for _, item := range items {
+			key, _ := item.StringValue()
+			c.path = append(c.path, key)
+		}
+		own, _ := op.str("agent")
+		c.change, _ = op.str("change")
+		if own != agent || !mcpPath(agent, c.change, c.path) {
+			return nil, fail(unknownEntryMessage, coreerr.StatusBadRequest)
+		}
+		if c.change == mcpAdded {
+			added = append(added, c.name())
+		}
+		changes[i] = c
 	}
-	agent, _ := op.str("agent")
-	change, _ := op.str("change")
 	backup, _ := restore.str("backup")
-	if !mcpPath(agent, change, path) {
-		return nil, fail(unknownEntryMessage, coreerr.StatusBadRequest)
-	}
 	edited, err := opField(restore, "file")
 	if err != nil {
 		return nil, err
@@ -435,8 +648,8 @@ func (tx *Tx) undoMCP(op Op) (putBack, error) {
 	var last error
 	// Asked once the lock is held, because the other agent's file can change during the wait for it.
 	notLast := func() error {
-		if change == mcpAdded {
-			last = tx.refuseLastMCP(agent, path[1])
+		if len(added) > 0 {
+			last = tx.refuseLastMCP(agent, added)
 		}
 		return last
 	}
@@ -450,40 +663,59 @@ func (tx *Tx) undoMCP(op Op) (putBack, error) {
 	if err == nil || last != nil || statusOf(err) != coreerr.StatusConflict || tx.stateBusy {
 		return back, err
 	}
-	savedCopy := func() ([]byte, error) {
+	savedCopy := sync.OnceValues(func() ([]byte, error) {
 		data, err := readRegular(backup, -1)
 		if err != nil {
 			return nil, fail("The saved copy of the MCP server is gone, so it was left alone.", coreerr.StatusConflict)
 		}
 		return data, nil
-	}
-	file := tx.r.ClaudeState
-	if agent == string(usage.Codex) {
-		file = inventory.CodexConfig(tx.r)
-	}
+	})
+	// Parsed once for all of them: Claude Code's lock is held meanwhile, and its file can be large.
+	savedState := sync.OnceValues(func() (*ojson.Document, error) {
+		data, err := savedCopy()
+		if err != nil {
+			return nil, err
+		}
+		return ParseObject(strings.ToValidUTF8(string(data), ""), "The saved copy")
+	})
 	return tx.reversible(func() (*Op, error) {
 		if agent == string(usage.Codex) {
 			if err := notLast(); err != nil {
 				return nil, err
 			}
-			return tx.applyTOMLUndo(op, change, path, savedCopy)
+			return tx.applyTOMLUndo(changes, many, savedCopy)
 		}
-		return tx.ApplyJSON(file, nil, func(doc *ojson.Document) (*ojson.Document, error) {
+		return tx.ApplyJSON(tx.r.ClaudeState, nil, func(doc *ojson.Document) (*ojson.Document, error) {
 			if err := notLast(); err != nil {
 				return nil, err
 			}
-			return undoMCPJSON(doc, op, change, path, savedCopy)
+			for _, c := range changes {
+				var err error
+				if doc, err = undoMCPJSON(doc, c, savedState); err != nil {
+					return nil, amongMany(c.name(), many, err)
+				}
+			}
+			return doc, nil
 		})
 	})
 }
 
-// refuseLastMCP refuses when the agent has the server and the other one does not. A file that cannot be read may hold it or
+// refuseLastMCP refuses when the agent has one of the servers and the other one does not. A file that cannot be read may hold it or
 // not, so it counts as the worse case: Undo has no limit on the size of a file, the read of the servers has one.
-func (tx *Tx) refuseLastMCP(agent, name string) error {
+func (tx *Tx) refuseLastMCP(agent string, names []string) error {
 	snap, err := mcp.Read(context.Background(), tx.r, nil)
 	if err != nil {
 		return err
 	}
+	for _, name := range names {
+		if err := refuseLast(snap, agent, name); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func refuseLast(snap mcp.Snapshot, agent, name string) error {
 	server, _ := snap.Find(mcp.Server{Source: mcp.User, Name: name}.ID())
 	cli := usage.CLI(agent)
 	own, ownRead, other, otherRead := server.Claude, snap.ClaudeKnown, server.Codex, snap.CodexKnown
@@ -522,7 +754,8 @@ func mcpPath(agent, change string, path []string) bool {
 	return false
 }
 
-func undoMCPJSON(doc *ojson.Document, op Op, change string, path []string, savedCopy func() ([]byte, error)) (*ojson.Document, error) {
+func undoMCPJSON(doc *ojson.Document, c mcpChange, savedState func() (*ojson.Document, error)) (*ojson.Document, error) {
+	op, change, path := c.op, c.change, c.path
 	at := steps(path)
 	now, there := doc.Get(at...)
 	switch change {
@@ -538,11 +771,7 @@ func undoMCPJSON(doc *ojson.Document, op Op, change string, path []string, saved
 		if there {
 			return nil, mcpBackError()
 		}
-		data, err := savedCopy()
-		if err != nil {
-			return nil, err
-		}
-		old, err := ParseObject(strings.ToValidUTF8(string(data), ""), "The saved copy")
+		old, err := savedState()
 		if err != nil {
 			return nil, err
 		}
@@ -559,53 +788,62 @@ func undoMCPJSON(doc *ojson.Document, op Op, change string, path []string, saved
 	return listed(doc, path, token, change == mcpOn)
 }
 
-func (tx *Tx) applyTOMLUndo(op Op, change string, path []string, savedCopy func() ([]byte, error)) (*Op, error) {
-	var refusal error
-	edit, err := tx.applyTOML(func(data []byte) ([]byte, error) {
-		table, tableErr := toml.ExtractTable(data, path)
-		switch change {
-		case mcpAdded:
-			if tableErr == toml.ErrTableMissing {
-				return data, nil
+func (tx *Tx) applyTOMLUndo(changes []mcpChange, many bool, savedCopy func() ([]byte, error)) (*Op, error) {
+	return tx.applyTOML(func(data []byte) ([]byte, error) {
+		for _, c := range changes {
+			next, refusal, err := undoMCPTOML(data, c, savedCopy)
+			if refusal == nil && err != nil {
+				refusal = unsafeTOMLError()
 			}
-			if wrote, _ := op.str("wrote"); tableErr == nil && wrote != hashes.SHA256Hex(table) {
-				refusal = mcpSinceError()
-				return nil, refusal
+			if refusal != nil {
+				return nil, amongMany(c.name(), many, refusal)
 			}
-			next, _, err := toml.RemoveTable(data, path)
-			return next, err
-		case mcpRemoved:
-			if tableErr == nil {
-				refusal = mcpBackError()
-				return nil, refusal
-			}
-			old, err := savedCopy()
-			if err != nil {
-				refusal = err
-				return nil, err
-			}
-			raw, err := toml.ExtractTable(old, path)
-			if err != nil {
-				return nil, err
-			}
-			return toml.AppendRaw(data, path, raw)
+			data = next
 		}
-		nowValue, _ := op.JSON.Member("now")
-		wrote, _ := nowValue.BoolValue()
-		if current, ok := toml.Read(strings.TrimPrefix(string(data), "\ufeff")).Value(path, "enabled"); !ok || current.Kind != toml.KindBool || current.Bool != wrote {
-			refusal = mcpSinceError()
-			return nil, refusal
-		}
-		had, _ := op.JSON.Member("had")
-		if on, isBool := had.BoolValue(); isBool {
-			return toml.SetBool(data, path, "enabled", on)
-		}
-		return toml.RemoveKey(data, path, "enabled")
+		return data, nil
 	}, nil)
-	if err != nil && refusal != nil {
-		return nil, refusal
+}
+
+// undoMCPTOML reverses one change. A refusal has its own sentence; any other error is the editor's.
+func undoMCPTOML(data []byte, c mcpChange, savedCopy func() ([]byte, error)) (next []byte, refusal, err error) {
+	table, tableErr := toml.ExtractTable(data, c.path)
+	switch c.change {
+	case mcpAdded:
+		if tableErr == toml.ErrTableMissing {
+			return data, nil, nil
+		}
+		if wrote, _ := c.op.str("wrote"); tableErr == nil && wrote != hashes.SHA256Hex(table) {
+			return nil, mcpSinceError(), nil
+		}
+		next, _, err = toml.RemoveTable(data, c.path)
+		return next, nil, err
+	case mcpRemoved:
+		if tableErr == nil {
+			return nil, mcpBackError(), nil
+		}
+		old, err := savedCopy()
+		if err != nil {
+			return nil, err, nil
+		}
+		raw, err := toml.ExtractTable(old, c.path)
+		if err != nil {
+			return nil, nil, err
+		}
+		next, err = toml.AppendRaw(data, c.path, raw)
+		return next, nil, err
 	}
-	return edit, err
+	nowValue, _ := c.op.JSON.Member("now")
+	wrote, _ := nowValue.BoolValue()
+	if current, ok := toml.Read(strings.TrimPrefix(string(data), "\ufeff")).Value(c.path, "enabled"); !ok || current.Kind != toml.KindBool || current.Bool != wrote {
+		return nil, mcpSinceError(), nil
+	}
+	had, _ := c.op.JSON.Member("had")
+	if on, isBool := had.BoolValue(); isBool {
+		next, err = toml.SetBool(data, c.path, "enabled", on)
+	} else {
+		next, err = toml.RemoveKey(data, c.path, "enabled")
+	}
+	return next, nil, err
 }
 
 func mcpSinceError() error {

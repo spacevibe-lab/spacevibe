@@ -120,6 +120,36 @@ var specifierTools = map[string]bool{
 // replaces.
 func coversWholeTool(rule ParsedRule) bool { return specifierTools[rule.Tool] && isWide(rule) }
 
+// pathRuleTools are the file tools Claude Code takes a path for in a rule and then never matches it, with the tool whose
+// rule covers them (https://code.claude.com/docs/en/permissions, "Write(path), Glob(path), and Grep(path) rules don't
+// match", read on 2026-12-28).
+var pathRuleTools = map[string]string{"Write": "Edit", "NotebookEdit": "Edit", "MultiEdit": "Edit", "Glob": "Read", "Grep": "Read",
+	// These two match a path, but not one written as a parameter.
+	"Edit": "Edit", "Read": "Read"}
+
+// parameterSpecifier is Tool(parameter:value), which matches an input of the tool and not a path. pathParameter is the one
+// input that is the path: Claude Code ignores a rule for it too.
+var (
+	parameterSpecifier = regexp.MustCompile(`^\s*\w+\s*:`)
+	pathParameter      = regexp.MustCompile(`^\s*(?:file_path|notebook_path|path)\s*:\s*(.+)$`)
+)
+
+// useInstead is the rule to write in place of one that has no effect, because Claude Code does not match a path for its
+// tool; "" for every other rule. A whole-tool rule (Write, Write(*)) does count, and so can a parameter rule.
+func useInstead(rule ParsedRule) string {
+	tool, ok := pathRuleTools[rule.Tool]
+	if !ok || isWide(rule) {
+		return ""
+	}
+	if m := pathParameter.FindStringSubmatch(*rule.Specifier); m != nil {
+		return tool + "(" + m[1] + ")"
+	}
+	if tool == rule.Tool || parameterSpecifier.MatchString(*rule.Specifier) {
+		return ""
+	}
+	return tool + "(" + *rule.Specifier + ")"
+}
+
 // namesEnvFile: the specifier names a .env file, that is ".env" at the start or right after a "/" or "*". Tested on
 // the untrimmed specifier.
 func namesEnvFile(specifier string) bool {

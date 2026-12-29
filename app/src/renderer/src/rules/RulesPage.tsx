@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { ChevronDown, Plus, Search } from 'lucide-react'
+import { ChevronDown, Plus, Search, TriangleAlert } from 'lucide-react'
 import { PageHeader } from '@/components/page-header'
 import { Button } from '@/components/ui/button'
 import { Chip } from '@/components/ui/chip'
@@ -10,13 +10,14 @@ import type { Verdict } from '@shared/wire'
 import { rowNames } from '../equipment/batch'
 import { shortPath } from '../equipment/item-rows'
 import { MetricTabs, type Metric } from '../equipment/MetricTabs'
-import { NoMatch, Note, Notices } from '../equipment/page-parts'
+import { NoMatch, Note, Notices, problemsOf } from '../equipment/page-parts'
 import { ofTicked, RemoveButton, SelectChip, SelectionBar, useSelection } from '../equipment/selection'
 import { SourceIcon } from '../equipment/SourceIcon'
 import { useHands } from '../equipment/use-hands'
 import { GuideButton, useGuide } from '../guide/Guide'
 import type { Loadout } from '../loadout'
 import type { PageKey } from '../pages'
+import { alsoAbout } from '../problem-groups'
 import { CodexCard } from './CodexCard'
 import { FilePanel } from './FilePanel'
 import { AddRuleDialog, RemoveRulesDialog } from './RuleDialogs'
@@ -153,11 +154,13 @@ export function RulesPage({ start = null, loadout, home, onOpen }: { start?: Sel
   }
 
   // A file SpaceVibe could not read may hold what is behind a 0.
-  const known = (kind: 'all' | 'open' | Verdict) => (counts.unknown && counts[kind] === 0 ? null : counts[kind])
+  const known = (kind: 'all' | 'open' | 'noEffect' | Verdict) => (counts.unknown && counts[kind] === 0 ? null : counts[kind])
   const metrics: Metric[] = [
     { key: 'all', label: 'All rules', value: known('all'), hint: fileKey ? `of ${totals.all}` : `in ${counts.files} ${counts.files === 1 ? 'file' : 'files'}` },
     { key: 'open', label: 'Whole tool', value: known('open'), hint: 'no prompt', icon: <VerdictIcon verdict="open" /> },
     ...VERDICTS.map(({ value, label }) => ({ key: value, label, value: known(value), icon: <VerdictIcon verdict={value} /> })),
+    // Rare, so the figure stands there only when it says something.
+    ...(totals.noEffect > 0 || filter.kind === 'noEffect' ? [{ key: 'noEffect', label: 'No effect', short: 'No-op', value: known('noEffect'), icon: <TriangleAlert className="size-3.5 shrink-0 text-warn" strokeWidth={1.75} aria-hidden /> }] : []),
   ]
   const askRemove = (r: RuleRow) => setRemoving({ file: r.file.key, rule: r.rule, verdict: r.verdict })
   const inMenu = shownFiles(files)
@@ -209,8 +212,8 @@ export function RulesPage({ start = null, loadout, home, onOpen }: { start?: Sel
                     </Button>
                   </div>
                 </div>
-                <Notices loadout={{ ...loadout, loadError: rules.error ?? loadout.loadError, scanError: null, reload: async () => void (await Promise.all([loadout.reload(), rules.reload()])) }} problems={problems} home={home} />
-                {problems.length > 0 && <p className="-mt-3 text-xs text-muted-foreground">SpaceVibe changes nothing in {problems.length === 1 ? 'that file' : 'those files'}. Fix {problems.length === 1 ? 'it' : 'them'} and come back to this window: SpaceVibe reads the files again.</p>}
+                <Notices loadout={{ ...loadout, loadError: rules.error ?? loadout.loadError, scanError: null, reload: async () => void (await Promise.all([loadout.reload(), rules.reload()])) }} problems={[...problems, ...alsoAbout(problems, problemsOf(loadout), home)]} home={home} />
+                {problems.length > 0 && <p className="-mt-3 text-xs text-muted-foreground">SpaceVibe changes nothing in {problems.length === 1 ? 'that file' : 'those files'}.</p>}
                 {mode && <ModeCard words={mode} />}
                 {totals.all > 0 && (
                   <>

@@ -64,7 +64,7 @@ func TestRejectFIFO(t *testing.T) {
 			}
 		})
 		withFIFORescue(t, fifo, func() {
-			if _, status := readJSON(path); status != jsonUnreadable {
+			if _, status := readJSON(path); status.kind != jsonUnreadable {
 				t.Errorf("linked=%v: FIFO status %v, want unreadable (not valid JSON, not missing)", linked, status)
 			}
 		})

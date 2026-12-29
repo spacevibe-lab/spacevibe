@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { CapabilityPreview, CodexPermissions, Rule, RulesSnapshot, RuleScope, Verdict } from '../../src/shared/wire'
-import { buildFiles, changesNothing, codexFacts, countRules, dropped, fileMoves, filterFiles, findRow, holdSections, nextVerdict, skippedAllow, tightened } from '../../src/renderer/src/rules/rule-rows'
+import { buildFiles, changesNothing, codexFacts, countRules, dropped, fileMoves, filterFiles, findRow, holdSections, nextVerdict, noEffect, skippedAllow, tightened } from '../../src/renderer/src/rules/rule-rows'
 import { readAll } from '../../src/renderer/src/rules/use-rules'
 
 const HOME = '/h'
@@ -44,11 +44,11 @@ describe('buildFiles', () => {
     expect(files.map((f) => f.key)).toEqual(['global:', 'local:/h'])
   })
 
-  it('counts a rule written twice once, and names the project in its problem', () => {
+  it('counts a rule written twice once, and names the whole path in its problem', () => {
     const [global, bad] = buildFiles([snapshot('global', null, [rule('global', 'allow', 'Read'), rule('global', 'allow', 'Read')]), snapshot('local', '/h/w/api', [], { problems: ['.claude/settings.local.json is not valid JSON.'] })], GLOBAL)
     expect(global.rows).toHaveLength(1)
     expect(bad.known).toBe(false)
-    expect(bad.problems).toEqual(['api/.claude/settings.local.json is not valid JSON.'])
+    expect(bad.problems).toEqual(['/h/w/api/.claude/settings.local.json is not valid JSON.'])
   })
 })
 
@@ -120,6 +120,14 @@ describe('a cell write', () => {
   it('never starts on a looser verdict', () => {
     expect((['allow', 'ask', 'deny', 'none'] as const).map(nextVerdict)).toEqual(['ask', 'deny', 'deny', 'ask'])
   })
+})
+
+it('marks a rule without effect, counts it and lists it alone', () => {
+  const all = buildFiles([snapshot('global', null, [{ ...rule('global', 'deny', 'Write(docs/**)'), useInstead: 'Edit(docs/**)' }, rule('global', 'deny', 'Read(docs/**)')])], GLOBAL)
+  expect(all[0].rows.map((r) => [r.covers, r.useInstead])).toEqual([[['No effect'], 'Edit(docs/**)'], [['Read files', 'Secrets (.env)'], null]])
+  expect(countRules(all).noEffect).toBe(1)
+  expect(filterFiles(all, { kind: 'noEffect' }, '')[0].rows.map((r) => r.rule)).toEqual(['Write(docs/**)'])
+  expect(noEffect('Edit(docs/**)')).toBe('Claude Code never matches this rule, so it has no effect. Use Edit(docs/**) instead.')
 })
 
 it('knows the MCP allow rules Claude Code skips', () => {

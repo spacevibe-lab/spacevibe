@@ -45,6 +45,9 @@ func (r Rule) masked() Rule {
 	if parsed, ok := ParseRule(text); ok {
 		tool := parsed.Tool
 		r.Tool, r.Specifier = &tool, parsed.Specifier
+		if r.UseInstead != "" {
+			r.UseInstead = useInstead(parsed)
+		}
 	}
 	return r
 }

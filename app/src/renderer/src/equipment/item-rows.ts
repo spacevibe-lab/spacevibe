@@ -43,6 +43,7 @@ export interface Member {
   writable: boolean
   scope: 'global' | 'project'
   readers: string[]
+  behindLink: boolean // in a linked subfolder of the agents folder: the core does not remove a file of somewhere else
 }
 
 export interface ItemRow {
@@ -123,6 +124,7 @@ export interface Copies {
 
 export function allCopies(loadout: Rows): Copies {
   const readers = new Map<string, string[]>()
+  const realFolder = new Map(loadout.folders.map((f) => [f.path, f.realPath]))
   const readersOf = (item: InventoryItem) => {
     const id = `${item.kind}:${item.folder}`
     if (!readers.has(id)) {
@@ -144,6 +146,7 @@ export function allCopies(loadout: Rows): Copies {
     writable: item.removable || shared.has(item.id),
     scope: item.scope,
     readers: readersOf(item),
+    behindLink: item.entry.includes('/') && (item.trail?.[0] ?? item.realPath) !== `${realFolder.get(item.folder)}/${item.entry}`,
   }))
   const on = new Map<string, Member[]>()
   for (const m of members) {
@@ -178,7 +181,7 @@ export function buildItemRows(loadout: Rows, registry: RegistryAgent[], kind: It
     const members = every.filter(shows)
     // Two copies can share a name; the one whose folder has that name too is the likelier original.
     const writable = members.filter((m) => m.writable)
-    const source = writable.find((m) => items.get(m.id)!.entry.replace(kind === 'agent' ? /\.(md|toml)$/ : '', '') === m.name) ?? writable[0]
+    const source = writable.find((m) => items.get(m.id)!.entry.replace(kind === 'agent' ? /^.*\/|\.(md|toml)$/g : '', '') === m.name) ?? writable[0]
     const first = items.get((source ?? members[0]).id)!
     const readOnly = source ? null : first.scope === 'project' ? 'project' : 'plugin'
     const copyName = kind === 'skill' ? first.entry : first.name
@@ -193,7 +196,7 @@ export function buildItemRows(loadout: Rows, registry: RegistryAgent[], kind: It
       if (read.length > 0) {
         const folderOf = (m: Member) => items.get(m.id)!.folder
         const own = read.some((m) => folders.find((f) => f.path === folderOf(m))?.ownedBy === agent.id)
-        return { ...base, state: own ? 'has' : 'via', folders: read.length === 1 ? [folderOf(read[0])] : read.map((m) => m.path) }
+        return { ...base, state: own ? 'has' : 'via', folders: read.length === 1 ? [read[0].path.slice(0, read[0].path.lastIndexOf('/'))] : read.map((m) => m.path) }
       }
       if (cell.state === 'unknown') return { ...base, state: 'unknown' }
       if (first.scope === 'project') return { ...base, state: 'notRead' }
@@ -444,7 +447,7 @@ export function planRemoval(row: PlainRow, copies: Copies, agentIds: string[]): 
   for (;;) {
     const chosen = row.members.filter((m) => m.readers.some((r) => agents.has(r)))
     const taken = new Set(chosen)
-    for (const gone of taken) for (const m of copies.on.get(gone.trail[0]) ?? []) taken.add(m) // grows as it goes
+    for (const gone of taken) if (!gone.behindLink) for (const m of copies.on.get(gone.trail[0]) ?? []) taken.add(m) // grows as it goes
     const going = [...taken]
     const lost = row.slots
       .filter((s) => holds(s) && row.members.every((m) => !m.readers.includes(s.agent.id) || going.some((g) => g.id === m.id)))
@@ -465,6 +468,9 @@ export function planRemoval(row: PlainRow, copies: Copies, agentIds: string[]): 
     })
     const kept = going.find((m) => !m.writable)
     if (kept) return plan(kept.scope === 'project' ? 'a project uses it too' : 'a plugin provides it')
+    // One whose file goes with another copy, such as the skill its folder leads into, has nothing of its own to remove.
+    const along = new Set(going.filter((m) => !m.behindLink).flatMap((m) => copies.on.get(m.trail[0]) ?? []))
+    if (going.some((m) => m.behindLink && !along.has(m))) return plan('its file is in a linked folder')
     if (going.some((m) => copies.folders.has(m.trail[0]))) return plan('a whole folder of an agent is reached through it')
     const more = going.flatMap((m) => m.readers).filter((r) => !agents.has(r))
     if (more.length === 0) return plan(null)

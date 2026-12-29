@@ -43,15 +43,15 @@ func codexProjectHooks(ctx context.Context, root string, config codexConfig, pro
 		}
 		seen[real] = struct{}{}
 		if fsx.PathPresence(dir) == fsx.Unknown || isUnreadableFolder(dir) {
-			*problems = append(*problems, dir+" cannot be read, so its hooks cannot be shown.")
+			*problems = append(*problems, cannotRead(dir)+", so its hooks cannot be shown.")
 			continue
 		}
 		file := textjs.JoinPath(dir, "hooks.json")
 		content, status := readJSON(file)
 		var fromFile []Hook
-		if status == jsonValue {
+		if status.kind == jsonValue {
 			fromFile = codexHookFile(content, nil, file, &project, problems, otherTypes)
-		} else if reason := unusableReason(status); reason != "" {
+		} else if reason := status.reason; reason != "" {
 			*problems = append(*problems, file+" "+reason+", so its hooks cannot be shown.")
 		}
 		own := readCodexConfig(dir)
@@ -227,7 +227,7 @@ func codexPluginHooks(root string, config codexConfig, problems *[]string, other
 		name := entry.Key[:at]
 		base := textjs.JoinPath(root, "plugins", "cache", entry.Key[at+1:], name)
 		if isUnreadableFolder(base) {
-			*problems = append(*problems, base+" cannot be read, so the hooks of the plugin "+name+" are not shown.")
+			*problems = append(*problems, cannotRead(base)+", so the hooks of the plugin "+name+" are not shown.")
 			complete = false
 			continue
 		}
@@ -244,14 +244,14 @@ func codexPluginHooks(root string, config codexConfig, problems *[]string, other
 			out = append(out, hooks...)
 		}
 		unusable := func(file string, status jsonStatus) {
-			if reason := unusableReason(status); reason != "" {
+			if reason := status.reason; reason != "" {
 				*problems = append(*problems, file+" "+reason+", so the hooks of the plugin "+name+" are not shown.")
 				complete = false
 			}
 		}
 		dir := textjs.JoinPath(base, version)
 		manifest, agentFormat, manifestFile, status := codexPluginManifest(dir)
-		if status != jsonValue {
+		if status.kind != jsonValue {
 			unusable(manifestFile, status)
 			continue
 		}
@@ -265,7 +265,7 @@ func codexPluginHooks(root string, config codexConfig, problems *[]string, other
 		for _, rel := range files {
 			file := textjs.JoinPath(dir, rel)
 			found, status := readJSON(file)
-			if status == jsonValue {
+			if status.kind == jsonValue {
 				add(found, file, entry.Key+":"+rel)
 			}
 			unusable(file, status)
@@ -358,24 +358,24 @@ const (
 // it is an Agent Plugins manifest, which has hooks only where it names them for Codex. The status is jsonMissing when there is none: Codex does not load such a plugin.
 func codexPluginManifest(dir string) (manifest ojson.Value, agentFormat bool, file string, status jsonStatus) {
 	file = textjs.JoinPath(dir, "plugin.json")
-	if found, status := readJSON(file); status == jsonValue {
+	if found, status := readJSON(file); status.kind == jsonValue {
 		schema, _ := found.Member("$schema")
 		if text, ok := schema.StringValue(); ok && strings.HasPrefix(text, agentPluginSchemas) {
 			if text != agentPluginSchema {
-				return ojson.Value{}, true, file, jsonMissing
+				return ojson.Value{}, true, file, jsonStatus{kind: jsonMissing}
 			}
 			extensions, _ := found.Member("extensions")
 			openai, _ := extensions.Member("com.openai")
-			return openai, true, file, jsonValue
+			return openai, true, file, jsonStatus{kind: jsonValue}
 		}
 	}
 	for _, folder := range []string{".codex-plugin", ".claude-plugin", ".cursor-plugin"} {
 		file = textjs.JoinPath(dir, folder, "plugin.json")
-		if manifest, status = readJSON(file); status != jsonMissing {
+		if manifest, status = readJSON(file); status.kind != jsonMissing {
 			return manifest, false, file, status
 		}
 	}
-	return ojson.Value{}, false, file, jsonMissing
+	return ojson.Value{}, false, file, jsonStatus{kind: jsonMissing}
 }
 
 // manifestHooks are the hooks a manifest names: files inside the plugin, or hooks written in the manifest itself. Paths Codex

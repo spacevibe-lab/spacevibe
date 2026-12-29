@@ -23,26 +23,49 @@ func held(text string) string {
 
 // maskMemo keeps the masked texts of the current report and of the one before it. The zero value is ready; a nil one
 // masks each time. Not safe for concurrent use: Engine.Read holds its mutex.
-type maskMemo struct{ now, last map[string]string }
+type maskMemo struct{ now, last map[memoKey]shownText }
+
+type memoKey struct {
+	hook bool
+	text string
+}
+
+// shownText is a masked text and what it says in signs, as in an inventory hook (redact.Shown).
+type shownText struct {
+	text  string
+	hides []string
+}
 
 // turn starts a report: what the last one did not show is forgotten.
-func (m *maskMemo) turn() { m.last, m.now = m.now, map[string]string{} }
+func (m *maskMemo) turn() { m.last, m.now = m.now, map[memoKey]shownText{} }
 
 // command is redact.Command(text).
 func (m *maskMemo) command(text string) string {
+	return m.get(memoKey{false, text}, func() shownText { return shownText{text: redact.Command(text)} }).text
+}
+
+// hook is the command of a hook, written as the Hooks page writes it.
+func (m *maskMemo) hook(text string) shownText {
+	return m.get(memoKey{true, text}, func() shownText {
+		shown, hides := redact.Shown(text)
+		return shownText{shown, hides}
+	})
+}
+
+func (m *maskMemo) get(key memoKey, mask func() shownText) shownText {
 	if m == nil {
-		return redact.Command(text)
+		return mask()
 	}
-	if shown, ok := m.now[text]; ok {
+	if shown, ok := m.now[key]; ok {
 		return shown
 	}
-	shown, ok := m.last[text]
+	shown, ok := m.last[key]
 	if !ok {
-		shown = redact.Command(text)
+		shown = mask()
 	}
 	if m.now == nil {
-		m.now = map[string]string{}
+		m.now = map[memoKey]shownText{}
 	}
-	m.now[text] = shown
+	m.now[key] = shown
 	return shown
 }

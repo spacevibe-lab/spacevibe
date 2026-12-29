@@ -104,7 +104,7 @@ func TestCLICellsUnknownWhenAgentsSkillsCannotBeRead(t *testing.T) {
 	if got := agent.CLICells["codex"].State; got != CLICellMissing {
 		t.Errorf("agent codex = %s, want missing", got)
 	}
-	want := h.path(".agents/skills") + " cannot be read, so its skills cannot be shown."
+	want := h.path(".agents/skills") + " cannot be read (permission denied), so its skills cannot be shown."
 	if !slices.Equal(rows.ExtraProblems, []string{want}) {
 		t.Errorf("extraProblems = %v, want %q", rows.ExtraProblems, want)
 	}
@@ -139,5 +139,19 @@ func TestRowsNameTheKindsThatCouldNotBeRead(t *testing.T) {
 				t.Errorf("unreadable = %v, want codex: skill", rows.Unreadable)
 			}
 		})
+	}
+}
+
+// A closed folder inside an agents folder says who refuses, as the agents folder itself does.
+func TestAClosedAgentSubfolderSaysWhy(t *testing.T) {
+	h := newTempHome(t)
+	h.write(".claude/agents/team/lead.md", "---\nname: lead\n---\n")
+	if os.Geteuid() == 0 {
+		t.Skip("root ignores file permissions")
+	}
+	denyFolder(t, h.path(".claude/agents/team"))
+	want := h.path(".claude/agents/team") + " cannot be read (permission denied), so its agents cannot be shown."
+	if problems := Read(h.roots()).Problems; len(problems) != 1 || problems[0] != want {
+		t.Errorf("problems = %q, want %q", problems, want)
 	}
 }

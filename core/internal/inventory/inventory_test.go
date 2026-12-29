@@ -296,7 +296,7 @@ func TestInvalidJSON(t *testing.T) {
 	}
 	// Two lines since G-fix.13 (Swift has one): the hooks line, and what else hangs on the file (plugins, overrides).
 	if len(inv.Problems) != 2 || !strings.Contains(inv.Problems[0], "settings.json") || !strings.Contains(inv.Problems[0], "not valid JSON") ||
-		!strings.Contains(inv.Problems[1], "settings.json is not valid JSON, so enabled plugins and skill overrides are not known.") {
+		!strings.Contains(inv.Problems[1], "settings.json is not valid JSON (line 1, column 3), so enabled plugins and skill overrides are not known.") {
 		t.Errorf("problems = %q", inv.Problems)
 	}
 }

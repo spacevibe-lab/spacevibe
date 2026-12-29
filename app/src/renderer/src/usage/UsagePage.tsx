@@ -8,8 +8,11 @@ import { Segmented } from '@/components/ui/segmented'
 import type { RegistryAgent, TokensProgress, UsageRow } from '@shared/wire'
 import { shortPath } from '../equipment/item-rows'
 import { MetricTabs, type Metric } from '../equipment/MetricTabs'
-import { NoMatch, Note } from '../equipment/page-parts'
+import { NoMatch, Note, PageTitle } from '../equipment/page-parts'
+import { GuideButton, GuidedPage, useGuide, type GuideState } from '../guide/Guide'
+import type { PageKey } from '../pages'
 import { UsageChart } from './UsageChart'
+import { UsageGuide } from './UsageGuide'
 import { UsageList, type Group } from './UsageList'
 import { amount, dayName, matching, money, nameOf, type Measure } from './usage-rows'
 import { useUsage, type TokenScan } from './use-usage'
@@ -24,11 +27,12 @@ const GROUPS: { value: Group; label: string; noun: string }[] = [
 
 // The Usage page (US1): what the agents used in the last days and what it would cost at API rates, from the token history
 // the core keeps (docs/internals/tokens.md).
-export function UsagePage({ scan, registry, off, now, home }: { scan: TokenScan; registry: RegistryAgent[]; off: RegistryAgent[]; now: Date; home: string | null }) {
+export function UsagePage({ scan, registry, off, now, home, onOpen }: { scan: TokenScan; registry: RegistryAgent[]; off: RegistryAgent[]; now: Date; home: string | null; onOpen: (page: PageKey) => void }) {
   const [period, setPeriod] = useState<Period>('30')
   const [measure, setMeasure] = useState<Measure>('cost')
   const [group, setGroup] = useState<Group>('projects')
   const [text, setText] = useState('')
+  const guide = useGuide()
   const usage = useUsage(Number(period), now.toDateString(), scan.done, off.map((a) => a.id).join(' '))
   const { result } = usage
 
@@ -80,9 +84,9 @@ export function UsagePage({ scan, registry, off, now, home }: { scan: TokenScan;
     result.undatedTokens > 0 && `${amount(result.undatedTokens)} tokens are left out, because their records name no time.`,
   ].filter((n) => n !== false)
 
-  const about = notes.length > 0 && (
+  const about = (lines: string[]) => lines.length > 0 && (
     <ul aria-label="About these figures" className="flex flex-col gap-1 px-3 text-xs text-muted-foreground">
-      {notes.map((n) => (
+      {lines.map((n) => (
         <li key={n}>{n}</li>
       ))}
     </ul>
@@ -91,68 +95,64 @@ export function UsagePage({ scan, registry, off, now, home }: { scan: TokenScan;
   // Nothing is known of any day, so there is no figure to show, not even a zero.
   if (result.since === null) {
     return (
-      <Frame>
+      <Frame guide={guide} onOpen={onOpen}>
         {error ? (
           <Note title="Usage could not be read" text={error} action={{ label: 'Try Again', run: () => void tryAgain() }} />
         ) : (
-          <Note title="No usage yet" text={notes.length > 0 ? 'SpaceVibe has no use it can show yet.' : 'SpaceVibe found no session logs with token counts. Use an agent, and its cost and tokens appear here.'} />
+          <div className="flex items-start justify-between gap-6">
+            <Note title="No usage yet" text={notes.length > 0 ? 'SpaceVibe has no use it can show yet.' : 'SpaceVibe found no session logs with token counts. Use an agent, and its cost and tokens appear here.'} />
+            <GuideButton guide={guide} />
+          </div>
         )}
-        {about}
+        {about(notes)}
       </Frame>
     )
   }
 
   return (
-    <Frame>
-      <div className="flex flex-col gap-5">
-        <div className="flex items-end justify-between gap-4">
-          <div className="flex min-w-0 flex-col gap-1">
-            <h1 className="text-xl font-medium">Usage</h1>
-            <p className="text-muted-foreground">
-              {dayName(result.from)} to {dayName(result.to)}, from session logs · cost is an estimate at API rates
-            </p>
-          </div>
-          <Segmented label="Period" className="w-60 shrink-0" options={PERIODS} value={period} onChange={setPeriod} />
+    <Frame guide={guide} onOpen={onOpen}>
+      <PageTitle title="Usage" text="What your agents used, with an estimated cost">
+        <GuideButton guide={guide} />
+        <Segmented label="Period" className="w-60" options={PERIODS} value={period} onChange={setPeriod} />
+      </PageTitle>
+      {error && (
+        <div className="flex items-center gap-3">
+          <p className="text-destructive-text">These figures may be out of date. {error}</p>
+          <Button variant="outline" onClick={() => void tryAgain()}>
+            Try Again
+          </Button>
         </div>
-        {error && (
-          <div className="flex items-center gap-3">
-            <p className="text-destructive-text">These figures may be out of date. {error}</p>
-            <Button variant="outline" onClick={() => void tryAgain()}>
-              Try Again
-            </Button>
-          </div>
-        )}
-        <div className="overflow-hidden rounded-xl border bg-card [&_[aria-label=Summary]]:rounded-none [&_[aria-label=Summary]]:border-0 [&_[aria-label=Summary]]:border-b">
-          <MetricTabs metrics={metrics} selected={measure} onSelect={(key) => setMeasure(key as Measure)} />
-          <UsageChart days={result.days} since={result.since} measure={measure} label={metrics.find((m) => m.key === measure)!.label} agents={agents} />
-        </div>
-        <div className="flex items-center gap-2">
-          <InputGroup size="lg" className="w-auto min-w-0 flex-1">
-            <InputGroupAddon>
-              <Search strokeWidth={1.75} />
-            </InputGroupAddon>
-            <InputGroupInput aria-label={`Filter ${label.toLowerCase()}`} placeholder={`Filter ${label.toLowerCase()}`} value={text} onChange={(e) => setText(e.target.value)} />
-          </InputGroup>
-          <Segmented
-            label="Group by"
-            className="w-60 shrink-0"
-            options={GROUPS}
-            value={group}
-            onChange={(next) => {
-              setGroup(next)
-              setText('')
-            }}
-          />
-        </div>
-        {all.length === 0 ? (
-          <p className="px-3 text-muted-foreground">Nothing used in these days.</p>
-        ) : shown.length === 0 ? (
-          <NoMatch noun={noun} onClear={() => setText('')} />
-        ) : (
-          <UsageList group={group} rows={shown} agents={agents} now={now} write={write} />
-        )}
-        {about}
+      )}
+      <div className="overflow-hidden rounded-xl border bg-card [&_[aria-label=Summary]]:rounded-none [&_[aria-label=Summary]]:border-0 [&_[aria-label=Summary]]:border-b">
+        <MetricTabs metrics={metrics} selected={measure} onSelect={(key) => setMeasure(key as Measure)} />
+        <UsageChart days={result.days} since={result.since} measure={measure} label={metrics.find((m) => m.key === measure)!.label} agents={agents} />
       </div>
+      <div className="flex items-center gap-2">
+        <InputGroup size="lg" className="w-auto min-w-0 flex-1">
+          <InputGroupAddon>
+            <Search strokeWidth={1.75} />
+          </InputGroupAddon>
+          <InputGroupInput aria-label={`Filter ${label.toLowerCase()}`} placeholder={`Filter ${label.toLowerCase()}`} value={text} onChange={(e) => setText(e.target.value)} />
+        </InputGroup>
+        <Segmented
+          label="Group by"
+          className="w-60 shrink-0"
+          options={GROUPS}
+          value={group}
+          onChange={(next) => {
+            setGroup(next)
+            setText('')
+          }}
+        />
+      </div>
+      {all.length === 0 ? (
+        <p className="px-3 text-muted-foreground">Nothing used in these days.</p>
+      ) : shown.length === 0 ? (
+        <NoMatch noun={noun} onClear={() => setText('')} />
+      ) : (
+        <UsageList group={group} rows={shown} agents={agents} now={now} write={write} />
+      )}
+      {about([`${dayName(result.from)} to ${dayName(result.to)}, from session logs. Cost is an estimate at API rates.`, ...notes])}
     </Frame>
   )
 }
@@ -173,13 +173,11 @@ function Reading({ progress }: { progress: TokensProgress | null }) {
 
 const logsRead = ({ done, total }: TokensProgress) => `${done.toLocaleString('en')} of ${total.toLocaleString('en')} logs`
 
-function Frame({ children }: { children: React.ReactNode }) {
+function Frame({ guide, onOpen, children }: { guide?: GuideState; onOpen?: (page: PageKey) => void; children: React.ReactNode }) {
   return (
     <>
       <PageHeader page="usage" />
-      <div className="min-h-0 flex-1 overflow-y-auto px-6 pt-6 pb-8">
-        <div className="mx-auto w-full max-w-260">{children}</div>
-      </div>
+      <GuidedPage panel={guide?.open && onOpen && <UsageGuide guide={guide} onOpen={onOpen} />}>{children}</GuidedPage>
     </>
   )
 }

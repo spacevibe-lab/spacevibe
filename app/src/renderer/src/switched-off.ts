@@ -58,10 +58,11 @@ export const storageWithout = (scan: CleanScan, off: string[], roots: Record<str
 const HIDDEN: McpCell = { state: 'missing', removable: false, switchable: false }
 
 // `offHas`: an agent that is off has the server too, with the same settings or with others. `offKeep` names those whose file
-// holds it: a removal on the page leaves it there, and the core has to be told so.
+// holds it: a removal on the page leaves it there, and the core has to be told so. `offUnsure`: one that is off may have it too.
 export interface ShownServer extends McpServer {
   offHas?: 'same' | 'other'
   offKeep?: string[]
+  offUnsure?: boolean
 }
 export interface ShownMcp extends McpRows {
   servers: ShownServer[]
@@ -85,7 +86,8 @@ export function mcpWithout(data: McpRows, off: string[], roots: Record<string, s
       if (!Object.values(cells).some(has)) return []
       const offHas = off.some((id) => id in server.cells && has(server.cells[id as McpAgent])) ? (server.differs ? 'other' : 'same') : undefined
       const offKeep = off.filter((id) => server.cells[id as McpAgent]?.definition)
-      return [{ ...server, cells, differs: false, offHas, offKeep, ...(claude && { rules: [], runsWithoutAsking: [] }) }]
+      const offUnsure = off.some((id) => ['unknown', 'notRead'].includes(server.cells[id as McpAgent]?.state))
+      return [{ ...server, cells, differs: false, offHas, offKeep, offUnsure, ...(claude && { rules: [], runsWithoutAsking: [] }) }]
     }),
   }
 }

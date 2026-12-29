@@ -160,8 +160,8 @@ const list = new Intl.ListFormat('en', { type: 'conjunction' })
 // "3 of 5" where some of the ticked rows cannot take part.
 export const ofTicked = (n: number, all: number) => (n === all ? String(n) : `${n} of ${all}`)
 
-const noteOf = ({ ids, also, drops, note }: AddChoice) =>
-  ids.length === 0 ? note : [also.length > 0 && `${list.format(also)} ${also.length === 1 ? 'reads' : 'read'} it too`, drops && `Drops some fields, such as ${drops}`].filter(Boolean).join(' · ')
+const noteOf = ({ ids, also, drops, carries, note }: AddChoice) =>
+  ids.length === 0 ? note : [also.length > 0 && `${list.format(also)} ${also.length === 1 ? 'reads' : 'read'} it too`, drops && `Drops some fields, such as ${drops}`, carries].filter(Boolean).join(' · ')
 
 // Gives the ticked rows to an agent at once, as the "+" on a logo does. The menu opens also when nothing can be added, because
 // it says why.

@@ -4,6 +4,7 @@ import { chmodSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { FixtureHome } from '../fixture'
 import { addInlineHooks, addMockHooks } from '../hooks-home'
+import { guideStates } from './guide'
 import type { PageStates } from './states'
 
 const row = (page: Page, name: string) => page.locator(`[role="option"][data-name="${name}"]`)
@@ -49,8 +50,6 @@ function notAsItLooks(home: FixtureHome) {
   })
 }
 
-const guide = (page: Page) => page.getByRole('button', { name: 'How It Works' }).click()
-
 export const hooksStates: PageStates = {
   label: 'Hooks',
   ready: async (page) => {
@@ -59,8 +58,7 @@ export const hooksStates: PageStates = {
   },
   moving: (page) => [page.getByText(/^Runs from Claude Code logs since/), page.getByText(/^Runs since/), page.getByRole('img', { name: /^Runs per day/ })],
   states: [
-    { name: 'guide', about: 'How It Works open', go: guide },
-    { name: 'guide-small', about: 'the same over the list in the smallest window', size: [960, 600], go: guide },
+    ...guideStates(),
     { name: 'list', about: 'the list, nothing selected', mock: 'hooks-b-closed.html', home: addMockHooks },
     { name: 'panel', about: 'a hook with errors selected, its panel open', mock: 'hooks-b.html', home: addMockHooks, go: select('block-env-edit.sh') },
     { name: 'missing', about: 'the Script missing filter', mock: 'hooks-b-dead.html', home: addMockHooks, go: missing },

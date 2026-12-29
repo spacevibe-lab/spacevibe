@@ -2,7 +2,7 @@
 // API (EL-R2, EL-R3); the main process checks the list again.
 import { contextBridge, ipcRenderer } from 'electron'
 import { isMenuCommand } from '../shared/menu'
-import { CORE_NOTIFICATIONS, isCoreMethod, type CoreFailure, type WinchBridge } from '../shared/methods'
+import { CORE_NOTIFICATIONS, isCoreMethod, type CoreFailure, type CoreWait, type WinchBridge } from '../shared/methods'
 
 type Reply = { ok: true; result: unknown } | { ok: false; failure: CoreFailure }
 
@@ -18,6 +18,21 @@ const bridge: WinchBridge = {
   },
   async identity() {
     return unwrap(await ipcRenderer.invoke('core:identity'))
+  },
+  onWait(listener) {
+    const handler = (_event: unknown, wait: CoreWait) => listener(wait)
+    ipcRenderer.on('core:wait', handler)
+    void ipcRenderer.invoke('core:wait').then(listener)
+    return () => ipcRenderer.removeListener('core:wait', handler)
+  },
+  async restartCore() {
+    await ipcRenderer.invoke('core:restart')
+  },
+  async showInFinder(path) {
+    await ipcRenderer.invoke('file:show', path)
+  },
+  async openPrivacySettings() {
+    await ipcRenderer.invoke('privacy:open')
   },
   async loginItem() {
     return unwrap(await ipcRenderer.invoke('login-item:read'))

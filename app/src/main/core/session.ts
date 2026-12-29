@@ -27,6 +27,7 @@ export class CoreSession {
     env: NodeJS.ProcessEnv,
     private readonly onNotification: (method: string, params: unknown) => void,
     private readonly onExit: (session: CoreSession) => void,
+    private readonly onHeard: () => void = () => {}, // the core said something, whatever it was
   ) {
     this.child = spawn(binary, ['rpc'], { env, stdio: ['pipe', 'pipe', 'pipe'] })
     this.child.stdout.on('data', (chunk: Buffer) => this.read(chunk))
@@ -60,6 +61,12 @@ export class CoreSession {
     if (!this.dead && this.pending.has(id)) this.write({ jsonrpc: '2.0', method: '$/cancelRequest', params: { id } })
   }
 
+  // Asks for a sign of life. The core has no such method and answers at once that it does not know it, also while it is busy
+  // with other requests; nobody waits for that answer, `onHeard` is enough.
+  probe(id: number): void {
+    if (!this.dead) this.write({ jsonrpc: '2.0', id, method: 'core.probe' })
+  }
+
   // Closing stdin is the core's shutdown signal: it cancels reads and lets a write inside the lock finish.
   close(): void {
     if (!this.dead) this.child.stdin.end()
@@ -67,6 +74,12 @@ export class CoreSession {
 
   kill(): void {
     this.child.kill('SIGKILL')
+  }
+
+  // Kills the core and fails what it had not answered now: a process stuck in the kernel can outlive its SIGKILL.
+  abandon(): void {
+    this.kill()
+    this.fail()
   }
 
   private write(message: object): void {
@@ -78,12 +91,13 @@ export class CoreSession {
   }
 
   private read(chunk: Buffer): void {
+    if (this.dead) return
+    this.onHeard()
     let lines: string[]
     try {
       lines = this.framer.push(chunk)
     } catch {
-      this.kill()
-      this.fail()
+      this.abandon()
       return
     }
     for (const line of lines) {
