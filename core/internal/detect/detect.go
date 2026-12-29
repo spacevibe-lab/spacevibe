@@ -40,6 +40,9 @@ type Agent struct {
 	State   State          `json:"state"`
 	Program string         `json:"program,omitempty"`
 	Folder  string         `json:"folder,omitempty"`
+	// StateFile is Claude Code's .claude.json where its folder is gone and the file is not: it still names projects and
+	// MCP servers, so there is something to read. It is no sign that the agent is here, so State ignores it.
+	StateFile string `json:"stateFile,omitempty"`
 }
 
 // known is how one agent is recognised. Sources, read 2026-12-25: the `bin` of each npm package, the install scripts
@@ -96,6 +99,9 @@ func Read(cfg config.Config, r roots.Roots) Result {
 		// Claude Code's and Codex's folders have passed the guard of roots.Resolve.
 		if (filepath.IsAbs(k.folder) || s.allowed(folder)) && fsx.PathPresence(filepath.Join(folder, k.marker)) != fsx.Missing {
 			a.Folder, a.State = folder, FolderOnly
+		}
+		if k.id == cliregistry.Claude && a.Folder == "" && fsx.PathPresence(r.ClaudeState) != fsx.Missing {
+			a.StateFile = r.ClaudeState
 		}
 		if a.Program = s.program(dirs, k); a.Program != "" {
 			a.State = Program
