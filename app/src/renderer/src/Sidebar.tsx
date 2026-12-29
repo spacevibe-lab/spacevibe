@@ -1,4 +1,4 @@
-import { Terminal } from 'lucide-react'
+import { BrandMark } from '@/components/brand-mark'
 import {
   Sidebar,
   SidebarContent,
@@ -61,8 +61,8 @@ export function AppSidebar({ active, onSelect, onKeys, scan, findings, now }: {
       <SidebarHeader className="gap-0 p-0">
         <div className="h-7" data-drag />
         <div className="flex items-center gap-2 px-2 pt-1">
-          <span className="grid size-7 place-items-center rounded-lg border bg-card text-foreground">
-            <Terminal className="size-4" strokeWidth={1.75} aria-hidden />
+          <span className="grid size-7 place-items-center">
+            <BrandMark className="w-6" />
           </span>
           <span className="font-medium text-foreground">SpaceVibe</span>
         </div>
