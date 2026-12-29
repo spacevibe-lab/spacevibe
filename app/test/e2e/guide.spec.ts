@@ -104,6 +104,7 @@ test('every page says what it is for and explains itself', async () => {
     await expect(page.locator('main h1 + p')).toHaveText(purpose, { timeout: 20_000 })
     await howItWorks().click()
     await expect(panel(name)).toBeFocused()
+    if (label === 'Inbox') await expect(panel(name).locator('section, div').filter({ hasText: 'The colours' }).last().getByRole('listitem')).toHaveText(['Hook', 'Rule', 'Skill', 'Subagent'])
     await page.keyboard.press('Escape')
     await expect(howItWorks()).toBeFocused()
     if (WITH_ROW_PANEL.includes(label)) {

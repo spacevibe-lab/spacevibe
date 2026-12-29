@@ -46,6 +46,14 @@ test('is the first page, and lists every finding by job', async () => {
   await expect(row('Weekly limit')).toContainText('18% left, resets in 3d 2h')
   await expect(row('Old logs and caches').getByRole('img', { name: 'Codex' })).toBeVisible()
 
+  // A tile says its kind in words too (LB11), and a click on it is a click on the row.
+  for (const [text, kind] of [['notify.sh', 'Hook'], ['Read(*)', 'Rule'], ['Skills missing in Codex', 'Skill'], ['Subagents missing in Codex', 'Subagent'], ['Weekly limit', 'Limit']]) {
+    await expect(row(text).getByRole('img', { name: kind, exact: true })).toBeVisible()
+  }
+  await row('notify.sh').getByRole('img', { name: 'Hook', exact: true }).click()
+  await expect(page.locator('main h1')).toHaveText('Hooks')
+  await goTo('Inbox')
+
   await metric(/^Watch/).click()
   await expect(page.getByRole('main').getByRole('listitem')).toHaveCount(2)
 })
@@ -167,7 +175,10 @@ test('keeps a missing script with every hook that calls it, or one hook of it al
   addRepeatedHooks(home)
   await open()
   const all = await page.getByRole('main').getByRole('listitem').count()
-  await button(REPEATED).click()
+  // On the tile too, and the row then has the focus.
+  await row(REPEATED).getByRole('img', { name: 'Hook', exact: true }).click()
+  await expect(button(REPEATED)).toHaveAttribute('aria-expanded', 'true')
+  await expect(button(REPEATED)).toBeFocused()
   const hooks = page.getByRole('list', { name: `Hooks that call ${REPEATED}` }).getByRole('listitem')
   await hooks.first().hover()
   await hooks.first().getByRole('button', { name: /^Keep / }).click()
