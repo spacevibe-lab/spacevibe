@@ -58,7 +58,7 @@ export function RulesPage({ start = null, loadout, home, onOpen }: { start?: Sel
   const counts = useMemo(() => countRules(within), [within])
   // A write or a scan moves no rule while a hand is on the list, because the next click would change another rule than the
   // one aimed at. Only what the person picked moves them.
-  const { track, left, holding } = useHands({ enterSelects: true })
+  const { track, left, holding } = useHands()
   const view = JSON.stringify([filter, fileKey, query])
   const shown = useRef<{ view: string; sections: Section[] } | null>(null)
   const sections = useMemo(() => {

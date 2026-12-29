@@ -1,13 +1,13 @@
 import { useCallback, useRef, useState } from 'react'
 
 const MOVES = ['ArrowDown', 'ArrowUp', 'Home', 'End']
+const SELECTS = ['Enter', ' '] // on the list itself; on a button in a row they press the button
 
 // Whether a person is on a list: the pointer is on it, or the arrow keys go through it. Until neither holds it no scan or
 // write may move its rows, because the next click would land on another row than the one aimed at, and the next key would
 // skip the rows that moved past the selected one. The keys hold it until the focus leaves, a click takes over or Escape.
 // `track` is the ref of the element around the list, and `left` changes when a hand lets go, to draw the list anew.
-// `enterSelects` says that Enter and Space select a row of this list too.
-export function useHands({ enterSelects = false } = {}) {
+export function useHands() {
   const list = useRef<HTMLDivElement>(null)
   const byKeys = useRef(false)
   const [left, setLeft] = useState(0)
@@ -23,7 +23,7 @@ export function useHands({ enterSelects = false } = {}) {
     const onKey = (e: KeyboardEvent) => {
       const target = e.target as Element
       if (!target.closest('[role="listbox"]')) return // a header's keys move no selection
-      if (MOVES.includes(e.key) || (enterSelects && ['Enter', ' '].includes(e.key) && target.role === 'listbox')) byKeys.current = true
+      if (MOVES.includes(e.key) || (SELECTS.includes(e.key) && target.role === 'listbox')) byKeys.current = true
       else if (e.key === 'Escape') letGo()
     }
     list.current = el
@@ -39,7 +39,7 @@ export function useHands({ enterSelects = false } = {}) {
       el.removeEventListener('focusout', letGo)
       el.removeEventListener('pointerdown', letGo)
     }
-  }, [enterSelects])
+  }, [])
   const holding = useCallback(() => byKeys.current || (list.current?.matches(':hover') ?? false), [])
   return { track, left, holding }
 }

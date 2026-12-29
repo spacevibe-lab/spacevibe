@@ -55,6 +55,7 @@ test('⌘F goes to the filter of each page that has one', async () => {
   await filter('skills').fill('tdd')
   await page.getByRole('listbox', { name: 'Skills' }).focus()
   await press('find')
+  await expect(filter('skills')).toBeFocused()
   await page.keyboard.type('exp')
   await expect(filter('skills')).toHaveValue('exp')
   await goTo('Settings')

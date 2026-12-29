@@ -22,6 +22,7 @@ export interface Selection<R> {
   clear: () => void
   drop: (rows: R[]) => void // unticks the rows a write took; the others stay ticked
   any: boolean // the page shows a row that can be ticked
+  at: string | null // the row the keys or a click were on last, null until then
   onClick: (row: R, e: MouseEvent) => void
   onKeyDown: (e: KeyboardEvent<HTMLElement>) => void
 }
@@ -61,6 +62,7 @@ export function useSelection<R extends { key: string }>(shown: R[], all: R[], ca
     rows,
     hidden: all.filter((r) => ticked.has(r.key) && can(r)).length - rows.length,
     cursor,
+    at,
     can,
     has: (row) => ticked.has(row.key) && can(row),
     every,

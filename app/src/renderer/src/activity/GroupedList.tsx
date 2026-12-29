@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
+import { useEffect, useRef, type KeyboardEvent, type ReactNode } from 'react'
 import { cn } from 'cn'
 import { GROUP_TITLE, ROW } from '../equipment/cells'
+import { useCursor } from '../equipment/use-cursor'
 
 export interface ListGroup<R> {
   title: string
@@ -20,10 +21,7 @@ export function GroupedList<R extends { key: string }>({ label, head, groups, se
   const box = useRef<HTMLDivElement>(null)
   const rows = groups.flatMap((g) => g.rows)
   const at = rows.findIndex((r) => r.key === selected)
-  // With nothing selected the row that was selected last holds the keyboard's place, else the first.
-  const [last, setLast] = useState<string | null>(null)
-  if (at >= 0 && last !== selected) setLast(selected)
-  const cursor = Math.max(at >= 0 ? at : rows.findIndex((r) => r.key === last), 0)
+  const cursor = useCursor(rows.map((r) => r.key), selected)
 
   useEffect(() => {
     box.current?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest' })

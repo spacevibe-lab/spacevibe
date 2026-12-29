@@ -5,7 +5,7 @@ import { useHands } from '../equipment/use-hands'
 // changes what a row says but moves none, because the next click would write to another row than the one aimed at. Only
 // `view`, what the person picked, moves them. `all` has every row as it is now; one that is gone leaves, a new one waits.
 export function useHeldRows<R extends { key: string }>(rows: R[], all: R[], view: string) {
-  const { track, left, holding } = useHands({ enterSelects: true })
+  const { track, left, holding } = useHands()
   const shown = useRef<{ view: string; keys: string[] } | null>(null)
   const held = useMemo(() => {
     if (shown.current?.view !== view || !holding()) return rows

@@ -24,6 +24,7 @@ import { AppSidebar } from './Sidebar'
 import { StoragePage } from './storage/StoragePage'
 import { UsagePage } from './usage/UsagePage'
 import { useTokenScan } from './usage/use-usage'
+import { focusList, useFocus } from './use-focus'
 import { useMenu } from './use-menu'
 
 type CoreState = { kind: 'starting' } | { kind: 'ready'; identity: AppIdentity } | { kind: 'failed'; message: string }
@@ -44,6 +45,7 @@ export function App() {
     setTarget(null)
     setOpenPage(next)
   }, [])
+  const openedBy = useFocus(page)
   const openTarget = (next: Target) => {
     setTarget(next)
     setOpenPage(next.page)
@@ -64,27 +66,29 @@ export function App() {
     )
   }, [reached])
 
-  // ⌘1…⌘9 open the pages in sidebar order.
+  // ⌘1…⌘9 open the pages in sidebar order, and take the keyboard to the list of the one that is open already.
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (!event.metaKey || event.altKey || event.ctrlKey) return
       const n = Number(event.key)
       if (n >= 1 && n <= 9 && ALL_PAGES[n - 1]) {
         event.preventDefault()
+        if (ALL_PAGES[n - 1].key === page) focusList(true)
+        else openedBy('shortcut')
         setPage(ALL_PAGES[n - 1].key)
       }
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [setPage])
+  }, [page, setPage, openedBy])
 
   const allOff = loadout.registry.length === 0 && loadout.off.length > 0
   const current = ALL_PAGES.find((p) => p.key === page) ?? ALL_PAGES[0]
   return (
     <TooltipProvider>
       <SidebarProvider className="h-full min-h-0">
-        <AppSidebar active={page} onSelect={setPage} scan={loadout} findings={inbox.open.length} now={now} />
-        <main className="flex min-w-0 flex-1 flex-col" data-page={page} data-core={core.kind}>
+        <AppSidebar active={page} onSelect={setPage} onKeys={() => openedBy('sidebar')} scan={loadout} findings={inbox.open.length} now={now} />
+        <main className="flex min-w-0 flex-1 flex-col outline-none" data-page={page} data-core={core.kind}>
           {allOff && page !== 'agents' && page !== 'settings' && page !== 'how' ? (
             <>
               <PageHeader page={page} />

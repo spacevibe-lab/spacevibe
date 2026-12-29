@@ -52,8 +52,8 @@ Many items were written for the SwiftUI shell, which was deleted on 2026-12-12 (
   - Superseded 2026-12-05 by the dark mock's skeleton (PT-R3): the toolbar is gone; the page header sits in the main column and the panel starts under it in `AppFrame.swift`.
 - [x] **BL-FRAME-2** Inspector button has its own glyph · `P1` `ui` · from BL1
   - Superseded 2026-12-05 by PT-R3: the inspector button is gone; the panel is docked from 1100 pt and a sheet with its own close button below.
-- [ ] **BL-FRAME-3** List keeps keyboard focus after a page switch or a closed overlay · `P1` `bug` · from BL3
-  - No page takes the focus when it opens ([App.tsx](../app/src/renderer/src/App.tsx)), so after `⌘1` to `⌘9` or a click in the sidebar `↑/↓` do nothing until the list has the focus. → Give the focus to the list of the page that opens, and check that a closed dialog gives it back.
+- [x] **BL-FRAME-3** List keeps keyboard focus after a page switch or a closed overlay · `P1` `bug` · from BL3
+  - No page takes the focus when it opens ([App.tsx](../app/src/renderer/src/App.tsx)), so after `⌘1` to `⌘9` or a click in the sidebar `↑/↓` do nothing until the list has the focus. → Give the focus to the list of the page that opens, and check that a closed dialog gives it back. Shipped 2026-12-28, also after Escape in a panel, Remove and Undo.
 - [x] **BL-FRAME-4** Selected row scrolls into view · `P1` `bug` · from BL3
   - None of the 8 redesign pages wraps its list in `ScrollViewReader`, so arrow traversal and glance widget deep links never bring the selected row into view. → Add `ScrollViewReader` with `scrollTo(selection)` to all 8 lists. Shipped with the Electron pages ([#22](https://github.com/spacevibe-lab/spacevibe/pull/22), [#28](https://github.com/spacevibe-lab/spacevibe/pull/28), [#36](https://github.com/spacevibe-lab/spacevibe/pull/36), [#42](https://github.com/spacevibe-lab/spacevibe/pull/42), [#49](https://github.com/spacevibe-lab/spacevibe/pull/49)): the lists of Skills, Subagents, Hooks, Rules, Activity and MCP servers scroll the selected row into view.
 - [x] **BL-FRAME-5** Glass sidebar cutout animates with the sidebar on `⌃⌘S` · `P1` `ui` · from BL2

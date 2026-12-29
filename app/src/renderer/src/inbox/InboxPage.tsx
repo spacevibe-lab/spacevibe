@@ -102,7 +102,7 @@ export function InboxPage({ inbox, loadout, now, home, onOpen }: { inbox: Inbox;
   return (
     <>
       <PageHeader page="inbox" />
-      <div ref={content} className="min-h-0 flex-1 overflow-y-auto px-6 pt-6 pb-8">
+      <div ref={content} aria-busy={inbox.busy} className="min-h-0 flex-1 overflow-y-auto px-6 pt-6 pb-8">
         <div className="mx-auto flex w-full max-w-260 flex-col gap-5">
           {!loadout.rows ? (
             loadout.loadError ? <Note title="Inbox could not be read" text={loadout.loadError} action={{ label: 'Try Again', run: () => void loadout.reload() }} /> : <Note title="Reading your agents…" />
