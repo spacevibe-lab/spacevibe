@@ -1,142 +1,43 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024" role="img" aria-label="SpaceVibe">
 <!-- The app icon on the macOS grid: an 824 squircle on a 1024 canvas. scripts/render-icon.mjs renders it. -->
 <defs>
-<linearGradient id="a0" gradientUnits="userSpaceOnUse" x1="-40" y1="-106" x2="70" y2="-53">
-<stop stop-color="#ffc3a0"/>
-<stop offset="1" stop-color="#ff9a78"/>
+<linearGradient id="t" x2="0" y2="1">
+<stop stop-color="#23201b"/>
+<stop offset="1" stop-color="#080706"/>
 </linearGradient>
-<radialGradient id="b0" gradientUnits="userSpaceOnUse" cx="-22" cy="-52" r="150">
-<stop stop-color="#fff" stop-opacity="0.5"/>
-<stop offset=".45" stop-color="#fff" stop-opacity=".08"/>
-<stop offset="1" stop-color="#fff" stop-opacity="0"/>
+<linearGradient id="a" gradientUnits="userSpaceOnUse" x1="-30" y1="-90" x2="30" y2="88">
+<stop stop-color="#f7ead0"/>
+<stop offset="1" stop-color="#c39a5b"/>
+</linearGradient>
+<linearGradient id="v" x2="0" y2="1">
+<stop stop-color="#1d1913"/>
+<stop offset="1" stop-color="#070605"/>
+</linearGradient>
+<linearGradient id="r" x2="0" y2="1">
+<stop stop-color="#fff" stop-opacity=".34"/>
+<stop offset=".5" stop-color="#fff" stop-opacity=".05"/>
+</linearGradient>
+<radialGradient id="g" cx=".5" cy=".42" r=".5">
+<stop stop-color="#d9b77c" stop-opacity=".3"/>
+<stop offset="1" stop-color="#d9b77c" stop-opacity="0"/>
 </radialGradient>
-<radialGradient id="c0" gradientUnits="userSpaceOnUse" cx="-10" cy="-34" r="150">
-<stop offset=".55" stop-color="#050318" stop-opacity="0"/>
-<stop offset="1" stop-color="#050318" stop-opacity="0.36"/>
-</radialGradient>
-<linearGradient id="e0" gradientUnits="userSpaceOnUse" x1="0" y1="-100" x2="0" y2="-59">
-<stop stop-color="#fff" stop-opacity=".85"/>
-<stop offset=".12" stop-color="#fff" stop-opacity=".12"/>
-<stop offset=".5" stop-color="#fff" stop-opacity="0"/>
-</linearGradient>
-<clipPath id="k0">
-<path d="M20 -100H20A100 100 0 0 1 100.74 -59H-60.74A100 100 0 0 1 20 -100Z"/>
-</clipPath>
-<linearGradient id="a1" gradientUnits="userSpaceOnUse" x1="-80" y1="-53" x2="30" y2="0">
-<stop stop-color="#ff7d6b"/>
-<stop offset="1" stop-color="#fb5570"/>
-</linearGradient>
-<radialGradient id="b1" gradientUnits="userSpaceOnUse" cx="-62" cy="-52" r="150">
-<stop stop-color="#fff" stop-opacity="0.5"/>
-<stop offset=".45" stop-color="#fff" stop-opacity=".08"/>
-<stop offset="1" stop-color="#fff" stop-opacity="0"/>
-</radialGradient>
-<radialGradient id="c1" gradientUnits="userSpaceOnUse" cx="-50" cy="-34" r="150">
-<stop offset=".55" stop-color="#050318" stop-opacity="0"/>
-<stop offset="1" stop-color="#050318" stop-opacity="0.36"/>
-</radialGradient>
-<linearGradient id="e1" gradientUnits="userSpaceOnUse" x1="0" y1="-47" x2="0" y2="-6">
-<stop stop-color="#fff" stop-opacity=".85"/>
-<stop offset=".12" stop-color="#fff" stop-opacity=".12"/>
-<stop offset=".5" stop-color="#fff" stop-opacity="0"/>
-</linearGradient>
-<clipPath id="k1">
-<path d="M-108.27 -47H68.27A100 100 0 0 1 79.82 -6H-119.82A100 100 0 0 1 -108.27 -47Z"/>
-</clipPath>
-<linearGradient id="a2" gradientUnits="userSpaceOnUse" x1="-40" y1="0" x2="70" y2="53">
-<stop stop-color="#e8468a"/>
-<stop offset="1" stop-color="#b839a6"/>
-</linearGradient>
-<radialGradient id="b2" gradientUnits="userSpaceOnUse" cx="-22" cy="-52" r="150">
-<stop stop-color="#fff" stop-opacity="0.5"/>
-<stop offset=".45" stop-color="#fff" stop-opacity=".08"/>
-<stop offset="1" stop-color="#fff" stop-opacity="0"/>
-</radialGradient>
-<radialGradient id="c2" gradientUnits="userSpaceOnUse" cx="-10" cy="-34" r="150">
-<stop offset=".55" stop-color="#050318" stop-opacity="0"/>
-<stop offset="1" stop-color="#050318" stop-opacity="0.36"/>
-</radialGradient>
-<linearGradient id="e2" gradientUnits="userSpaceOnUse" x1="0" y1="6" x2="0" y2="47">
-<stop stop-color="#fff" stop-opacity=".85"/>
-<stop offset=".12" stop-color="#fff" stop-opacity=".12"/>
-<stop offset=".5" stop-color="#fff" stop-opacity="0"/>
-</linearGradient>
-<clipPath id="k2">
-<path d="M-79.82 6H119.82A100 100 0 0 1 108.27 47H-68.27A100 100 0 0 1 -79.82 6Z"/>
-</clipPath>
-<linearGradient id="a3" gradientUnits="userSpaceOnUse" x1="-80" y1="53" x2="30" y2="106">
-<stop stop-color="#a552e0"/>
-<stop offset="1" stop-color="#6a3fc4"/>
-</linearGradient>
-<radialGradient id="b3" gradientUnits="userSpaceOnUse" cx="-62" cy="-52" r="150">
-<stop stop-color="#fff" stop-opacity="0.5"/>
-<stop offset=".45" stop-color="#fff" stop-opacity=".08"/>
-<stop offset="1" stop-color="#fff" stop-opacity="0"/>
-</radialGradient>
-<radialGradient id="c3" gradientUnits="userSpaceOnUse" cx="-50" cy="-34" r="150">
-<stop offset=".55" stop-color="#050318" stop-opacity="0"/>
-<stop offset="1" stop-color="#050318" stop-opacity="0.36"/>
-</radialGradient>
-<linearGradient id="e3" gradientUnits="userSpaceOnUse" x1="0" y1="59" x2="0" y2="100">
-<stop stop-color="#fff" stop-opacity=".85"/>
-<stop offset=".12" stop-color="#fff" stop-opacity=".12"/>
-<stop offset=".5" stop-color="#fff" stop-opacity="0"/>
-</linearGradient>
-<clipPath id="k3">
-<path d="M-100.74 59H60.74A100 100 0 0 1 -20 100H-20A100 100 0 0 1 -100.74 59Z"/>
-</clipPath>
-<linearGradient id="t" x1="0" y1="0" x2="0" y2="1">
-<stop stop-color="#2b1a3a"/>
-<stop offset="1" stop-color="#0b0713"/>
-</linearGradient>
-<radialGradient id="g">
-<stop stop-color="#e0457f" stop-opacity=".55"/>
-<stop offset="1" stop-color="#e0457f" stop-opacity="0"/>
-</radialGradient>
-<linearGradient id="r" x1="0" y1="0" x2="0" y2="1">
-<stop stop-color="#fff" stop-opacity=".38"/>
-<stop offset=".35" stop-color="#fff" stop-opacity=".07"/>
-<stop offset="1" stop-color="#fff" stop-opacity=".1"/>
-</linearGradient>
-<filter color-interpolation-filters="sRGB" id="s" x="-30%" y="-60%" width="160%" height="260%">
-<feDropShadow dx="0" dy="5" stdDeviation="5" flood-color="#000" flood-opacity="0.5"/>
+<filter id="s" x="-30%" y="-30%" width="160%" height="170%" color-interpolation-filters="sRGB">
+<feDropShadow dx="0" dy="9" stdDeviation="9" flood-opacity=".32"/>
 </filter>
-<filter color-interpolation-filters="sRGB" id="d" x="-20%" y="-20%" width="140%" height="150%">
-<feDropShadow dx="0" dy="12" stdDeviation="12" flood-color="#000" flood-opacity=".32"/>
+<filter id="d" x="-20%" y="-20%" width="140%" height="150%" color-interpolation-filters="sRGB">
+<feDropShadow dx="0" dy="12" stdDeviation="12" flood-opacity=".32"/>
 </filter>
-<clipPath id="q">
-<rect x="100" y="100" width="824" height="824" rx="185"/>
-</clipPath>
 </defs>
 <rect x="100" y="100" width="824" height="824" rx="185" fill="url(#t)" filter="url(#d)"/>
-<g clip-path="url(#q)">
-<circle cx="512" cy="540" r="470" fill="url(#g)"/>
-</g>
-<rect x="102" y="102" width="820" height="820" rx="183" fill="none" stroke="url(#r)" stroke-width="4"/>
-<g transform="translate(512 512) scale(2.3346666666666667)">
-<g filter="url(#s)">
-<path d="M20 -100H20A100 100 0 0 1 100.74 -59H-60.74A100 100 0 0 1 20 -100Z" fill="url(#a0)"/>
-<path d="M20 -100H20A100 100 0 0 1 100.74 -59H-60.74A100 100 0 0 1 20 -100Z" fill="url(#b0)"/>
-<path d="M20 -100H20A100 100 0 0 1 100.74 -59H-60.74A100 100 0 0 1 20 -100Z" fill="url(#c0)"/>
-<path d="M20 -100H20A100 100 0 0 1 100.74 -59H-60.74A100 100 0 0 1 20 -100Z" clip-path="url(#k0)" fill="none" stroke="url(#e0)" stroke-width="3"/>
-</g>
-<g filter="url(#s)">
-<path d="M-108.27 -47H68.27A100 100 0 0 1 79.82 -6H-119.82A100 100 0 0 1 -108.27 -47Z" fill="url(#a1)"/>
-<path d="M-108.27 -47H68.27A100 100 0 0 1 79.82 -6H-119.82A100 100 0 0 1 -108.27 -47Z" fill="url(#b1)"/>
-<path d="M-108.27 -47H68.27A100 100 0 0 1 79.82 -6H-119.82A100 100 0 0 1 -108.27 -47Z" fill="url(#c1)"/>
-<path d="M-108.27 -47H68.27A100 100 0 0 1 79.82 -6H-119.82A100 100 0 0 1 -108.27 -47Z" clip-path="url(#k1)" fill="none" stroke="url(#e1)" stroke-width="3"/>
-</g>
-<g filter="url(#s)">
-<path d="M-79.82 6H119.82A100 100 0 0 1 108.27 47H-68.27A100 100 0 0 1 -79.82 6Z" fill="url(#a2)"/>
-<path d="M-79.82 6H119.82A100 100 0 0 1 108.27 47H-68.27A100 100 0 0 1 -79.82 6Z" fill="url(#b2)"/>
-<path d="M-79.82 6H119.82A100 100 0 0 1 108.27 47H-68.27A100 100 0 0 1 -79.82 6Z" fill="url(#c2)"/>
-<path d="M-79.82 6H119.82A100 100 0 0 1 108.27 47H-68.27A100 100 0 0 1 -79.82 6Z" clip-path="url(#k2)" fill="none" stroke="url(#e2)" stroke-width="3"/>
-</g>
-<g filter="url(#s)">
-<path d="M-100.74 59H60.74A100 100 0 0 1 -20 100H-20A100 100 0 0 1 -100.74 59Z" fill="url(#a3)"/>
-<path d="M-100.74 59H60.74A100 100 0 0 1 -20 100H-20A100 100 0 0 1 -100.74 59Z" fill="url(#b3)"/>
-<path d="M-100.74 59H60.74A100 100 0 0 1 -20 100H-20A100 100 0 0 1 -100.74 59Z" fill="url(#c3)"/>
-<path d="M-100.74 59H60.74A100 100 0 0 1 -20 100H-20A100 100 0 0 1 -100.74 59Z" clip-path="url(#k3)" fill="none" stroke="url(#e3)" stroke-width="3"/>
-</g>
+<rect x="100" y="100" width="824" height="824" rx="185" fill="url(#g)"/>
+<rect x="102.5" y="102.5" width="819" height="819" rx="182.5" fill="none" stroke="url(#r)" stroke-width="5"/>
+<g transform="translate(512 514) scale(2.75)" filter="url(#s)">
+<rect x="-101" y="-27" width="34" height="62" rx="15" fill="url(#a)"/>
+<rect x="67" y="-27" width="34" height="62" rx="15" fill="url(#a)"/>
+<path d="M0-90C56-90 86-54 86 0C86 58 54 88 0 88C-54 88-86 58-86 0C-86-54-56-90 0-90Z" fill="url(#a)"/>
+<rect x="-62" y="-44" width="124" height="88" rx="42" fill="url(#v)"/>
+<rect x="-60.75" y="-42.75" width="121.5" height="85.5" rx="40.75" fill="none" stroke="#fff" stroke-opacity=".13" stroke-width="2.5"/>
+<rect x="-33" y="-20" width="19" height="40" rx="9.5" fill="#f2dcae"/>
+<rect x="14" y="-20" width="19" height="40" rx="9.5" fill="#f2dcae"/>
 </g>
 </svg>
