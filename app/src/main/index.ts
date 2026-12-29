@@ -2,10 +2,11 @@
 import { join } from 'node:path'
 import { existsSync } from 'node:fs'
 import { homedir } from 'node:os'
-import { app, BrowserWindow, ipcMain, Menu, shell, session } from 'electron'
+import { app, BrowserWindow, ipcMain, Menu, session } from 'electron'
 import { CoreConnection } from './core/connection'
 import { readLoginItem, setLoginItem } from './login-item'
 import { menuTemplate } from './menu'
+import { PAGE_URL, registerPageScheme, servePage } from './page-files'
 import { isCoreMethod, CORE_NOTIFICATIONS, type CoreFailure } from '../shared/methods'
 import type { LoginItem } from '../shared/login-item'
 import { isUndoTarget, type MenuCommand, type UndoTarget } from '../shared/menu'
@@ -22,6 +23,8 @@ function coreBinary(): string {
 // Runs on a synthetic home keep Chromium's files there: macOS does not find that folder through HOME, and apps that
 // share one folder replace each other's caches while they are in use. Honored only in an unpackaged run.
 if (!app.isPackaged && process.env.WINCH_USER_DATA) app.setPath('userData', process.env.WINCH_USER_DATA)
+
+registerPageScheme()
 
 const connection = new CoreConnection({
   binary: coreBinary(),
@@ -109,14 +112,11 @@ function createWindow(): BrowserWindow {
     },
   })
 
-  // No navigation away from the app and no windows opened by content (EL-R3); a web link goes to the browser.
+  // No navigation away from the app and no windows or links opened by content (EL-R3).
   win.webContents.on('will-navigate', (event, url) => {
     if (url !== win.webContents.getURL()) event.preventDefault()
   })
-  win.webContents.setWindowOpenHandler(({ url }) => {
-    if (url.startsWith('https://')) void shell.openExternal(url)
-    return { action: 'deny' }
-  })
+  win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
 
   win.once('ready-to-show', () => {
     if (process.env.WINCH_HEADLESS !== '1') win.show()
@@ -133,7 +133,7 @@ function createWindow(): BrowserWindow {
 
   const devUrl = process.env.ELECTRON_RENDERER_URL
   if (!app.isPackaged && devUrl) void win.loadURL(devUrl)
-  else void win.loadFile(join(__dirname, '../renderer/index.html'))
+  else void win.loadURL(PAGE_URL)
   return win
 }
 
@@ -143,11 +143,19 @@ app.whenReady().then(() => {
   const connect = devUrl ? ` ${devUrl} ${devUrl.replace(/^http/, 'ws')}` : ''
   const script = devUrl ? "'self' 'unsafe-inline'" : "'self'"
   const csp = `default-src 'self'; script-src ${script}; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; connect-src 'self'${connect}; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`
-  session.defaultSession.webRequest.onHeadersReceived((details, callback) => {
-    callback({ responseHeaders: { ...details.responseHeaders, 'Content-Security-Policy': [csp] } })
-  })
-  // The app asks for no permission (camera, notifications, …).
-  session.defaultSession.setPermissionRequestHandler((_wc, _permission, callback) => callback(false))
+  const ses = session.defaultSession
+  servePage(ses.protocol, join(__dirname, '../renderer'), csp)
+  if (devUrl) {
+    ses.webRequest.onHeadersReceived((details, callback) => {
+      callback({ responseHeaders: { ...details.responseHeaders, 'Content-Security-Policy': [csp] } })
+    })
+  }
+  // The app asks for no permission (camera, notifications, …), and a page that looks is told it has none.
+  ses.setPermissionRequestHandler((_wc, _permission, callback) => callback(false))
+  ses.setPermissionCheckHandler(() => false)
+  // Chromium downloads a spelling dictionary from Google at the start even with `spellcheck` off in every window. With
+  // no language it does not (S-R5); macOS brings its own and ignores this.
+  ses.setSpellCheckerLanguages([])
 
   setMenu(null)
   createWindow()
