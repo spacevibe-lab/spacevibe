@@ -1,20 +1,20 @@
-import { useState, type ReactNode } from 'react'
-import { Activity, Bot, Check, ChevronDown, ChevronRight, Clock, FileX, Gauge, HardDrive, MessageCircleQuestion, Scale, ShieldAlert, Trash2, TriangleAlert, Undo2, Webhook, Zap, type LucideIcon } from 'lucide-react'
+import { useState, type MouseEvent, type ReactNode } from 'react'
+import { Check, ChevronDown, ChevronRight, Clock, FileX, Gauge, HardDrive, MessageCircleQuestion, ShieldAlert, Trash2, TriangleAlert, Undo2, type LucideIcon } from 'lucide-react'
 import { cn } from 'cn'
 import { AgentMark } from '@/components/agent-mark'
+import { kindIcon, KindTile } from '@/components/kind-tile'
 import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { GROUP_TITLE, ROW, Short } from '../equipment/cells'
 import { SourceIcon } from '../equipment/SourceIcon'
 import { canRemoveHook } from '../hooks/hook-rows'
-import { JOBS, saidName, type Finding, type FindingKind } from './inbox-rows'
+import { JOBS, saidName, type Finding } from './inbox-rows'
 
 const AGENT = 'hidden w-16 shrink-0 @[520px]/list:flex'
 const STATE = 'w-22 shrink-0'
 const WHERE = 'hidden w-52 shrink-0 @[760px]/list:flex'
 const ACTS = 'w-20 shrink-0'
 
-const KIND_ICON: Record<FindingKind, LucideIcon> = { hook: Webhook, rule: Scale, skill: Zap, agent: Bot, session: Activity, limit: Gauge, storage: HardDrive }
 const STATE_ICON: Record<Exclude<Finding['state']['icon'], 'count'>, LucideIcon> = { missing: FileX, errors: TriangleAlert, open: ShieldAlert, waiting: MessageCircleQuestion, limit: Gauge, never: Clock, size: HardDrive }
 const TONE = { warn: 'text-warn', bad: 'text-destructive' }
 
@@ -67,16 +67,17 @@ interface RowProps {
 // `member`: a hook in the opened row of its missing script, which says once what is wrong with all of them.
 function Row({ finding: f, member = false, open = false, onToggle, ...rest }: RowProps & { finding: Finding; member?: boolean; open?: boolean; onToggle?: () => void }) {
   const { kept, agentName, busy, canKeep, short, onOpen, onKeep, onRemove } = rest
-  const Kind = KIND_ICON[f.kind]
-  const State = f.state.icon === 'count' ? Kind : STATE_ICON[f.state.icon]
+  const State = f.state.icon === 'count' ? kindIcon(f.kind) : STATE_ICON[f.state.icon]
   const said = member ? `${saidName(f)} on ${f.name}` : f.name
+  // The second click of a double click on Keep can land on the next row.
+  const click = (e: MouseEvent) => {
+    if (e.detail < 2) f.members ? onToggle?.() : onOpen(f)
+  }
   return (
     <li data-finding={f.id}>
       <div className={cn(ROW, member && 'h-12')}>
         <span className="flex min-w-0 flex-1 items-center gap-3">
-          <span className={cn('grid size-8 shrink-0 place-items-center rounded-lg text-muted-foreground', !member && 'bg-tile')} aria-hidden>
-            {!member && <Kind className="size-4" strokeWidth={1.75} />}
-          </span>
+          {member ? <span className="size-8 shrink-0" aria-hidden /> : <KindTile kind={f.kind} className="relative z-10" onClick={click} />}
           <span className="flex min-w-0 flex-col">
             <span className="flex min-w-0 items-center gap-2">
               {/* The whole row is this button's, so that a click anywhere on it opens the finding's page, or the hooks of a script. */}
@@ -86,7 +87,7 @@ function Row({ finding: f, member = false, open = false, onToggle, ...rest }: Ro
                 aria-expanded={f.members && open}
                 title={f.name}
                 className={cn('truncate text-left outline-none after:absolute after:inset-0 after:rounded-xl focus-visible:after:ring-2 focus-visible:after:ring-ring focus-visible:after:ring-inset', f.mono ? 'font-mono text-xs' : 'font-medium')}
-                onClick={(e) => e.detail < 2 && (f.members ? onToggle?.() : onOpen(f))} // the second click of a double click on Keep can land on the next row
+                onClick={click}
               >
                 {f.name}
               </button>

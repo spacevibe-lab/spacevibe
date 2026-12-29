@@ -41,7 +41,7 @@ Neutral (PD10). SpaceVibe reports facts and figures and leaves the decision to t
 - **Nothing is executed.** A hook, a bundled script or an MCP server command is shown and written, never run by SpaceVibe.
 - **Fixes appear on demand.** A row reports state. Its fix (Remove, Add, Change to Ask) shows when the person hovers or clicks that row, never as a standing call to action (PD11). Every write has Undo. Stop in Activity is the one action without Undo, and its confirmation names the pid and the consequence; Put Files Back in Storage has none either, because it only finishes a move that was cut short.
 - **One word, one meaning.** Terms are fixed in [GLOSSARY.md](GLOSSARY.md); never a generic "item" in a label.
-- **Colour, one meaning** (FE-C2, FE-C4). Green, amber and red are only for state: fine, needs attention, danger. Agent identity colours and the blue accent use other hue families.
+- **Colour, one meaning** (FE-C2, FE-C4). Green, amber and red are only for state: fine, needs attention, danger. Agent identity colours, the colours of kinds and the blue accent are never one of these.
 - **One primary datum per card.** It is 20px and answers the card's question. Everything else is 13px or smaller. A number shows once, where it answers a question. Comparisons are read on bars (D56, D61, D71).
 - The owner's front-end rules apply (`~/.claude/rules/frontend.md`, skill `kyant-ui-rules`). Where they differ from this file or the [design language](docs/DESIGN-LANGUAGE.md), this repository wins.
 

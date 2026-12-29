@@ -1,8 +1,9 @@
-import { ChevronRight, CircleCheck, CircleHelp, Clock, MessagesSquare, Repeat, SquareTerminal, TriangleAlert, Webhook } from 'lucide-react'
+import { ChevronRight, CircleCheck, CircleHelp, Clock, MessagesSquare, Repeat, TriangleAlert } from 'lucide-react'
 import { cn } from 'cn'
 import { ACTIONS, compact, ROW_ACTIONS, Short } from '../equipment/cells'
 import { longSpan, msSince, shortSpan, type FailureRow } from './activity-rows'
 import { GroupedList } from './GroupedList'
+import { KindTile } from '@/components/kind-tile'
 import { AgentLogo } from './SessionList'
 
 const AGENT = 'w-10 shrink-0'
@@ -44,14 +45,11 @@ export function FailureList({ rows, selected, agentName, now, onSelect }: {
     <GroupedList label="Failures" head={head} groups={groups} selected={selected} onSelect={onSelect}>
       {(row) => {
         const f = row.failure
-        const Icon = f.kind === 'hook' ? Webhook : SquareTerminal
         const passed = f.laterPass === null ? null : msSince(f.laterPass, now)
         return (
           <>
             <span className="flex min-w-0 flex-1 items-center gap-3">
-              <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-tile text-muted-foreground" role="img" aria-label={f.kind === 'hook' ? 'Hook' : 'Command'}>
-                <Icon className="size-4" strokeWidth={1.75} />
-              </span>
+              <KindTile kind={f.kind === 'hook' ? 'hook' : 'command'} />
               <span className="flex min-w-0 flex-col gap-0.5">
                 <span className="truncate font-mono text-xs" title={row.name}>{row.name}</span>
                 <span className="truncate text-xs text-muted-foreground" title={row.reason}>{row.reason}</span>

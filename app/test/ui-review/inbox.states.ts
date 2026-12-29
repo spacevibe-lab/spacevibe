@@ -38,6 +38,10 @@ export const inboxStates: PageStates = {
       await row(page, 'its script is missing').hover()
       await row(page, 'its script is missing').getByRole('button', { name: /^Keep / }).hover()
     } },
+    { name: 'kind-hover', about: 'the pointer on the tile that says what kind a row is about', home: addFindings, pointer: true, go: async (page) => {
+      await row(page, 'its script is missing').getByRole('img', { name: 'Hook', exact: true }).hover()
+      await expect(page.locator('[data-slot="tooltip-content"]')).toHaveText('Hook')
+    } },
     { name: 'focus-row', about: 'keyboard focus on a row', home: addFindings, go: async (page) => {
       await page.getByRole('button', { name: /^Clean up: / }).focus()
       await page.keyboard.press('Tab')
