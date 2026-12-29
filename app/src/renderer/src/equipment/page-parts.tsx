@@ -1,4 +1,5 @@
 // What every equipment page says around its list: a title alone, what could not be read, and an empty filter.
+import type { ReactNode } from 'react'
 import { Button } from '@/components/ui/button'
 import { coreText } from '../core-text'
 import type { Loadout } from '../loadout'
@@ -19,6 +20,22 @@ export function Note({ title, text, action }: { title: string; text?: string; ac
     </div>
   )
 }
+
+// The head of a page: its name over what it is for (GD2), and its buttons beside them.
+export function PageTitle({ title, text, children }: { title: string; text: ReactNode; children?: ReactNode }) {
+  return (
+    <div className="flex items-start justify-between gap-6">
+      <div className="flex min-w-0 flex-col gap-1">
+        <h1 className="text-xl font-medium">{title}</h1>
+        <p className="text-muted-foreground">{text}</p>
+      </div>
+      {children && <div className="flex shrink-0 items-center gap-2">{children}</div>}
+    </div>
+  )
+}
+
+// Under the list: where its figures come from, because the line under the title says what the page is for (GD2).
+export const Origin = ({ children }: { children: ReactNode }) => <p className="px-3 text-xs text-muted-foreground tabular-nums">{children}</p>
 
 export const problemsOf = ({ rows, usage }: Loadout): string[] => [...(rows ? [...rows.problems, ...rows.extraProblems] : []), ...(usage?.problems ?? [])]
 

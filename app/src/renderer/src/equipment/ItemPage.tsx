@@ -6,25 +6,29 @@ import { Chip } from '@/components/ui/chip'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { InputGroup, InputGroupAddon, InputGroupInput } from '@/components/ui/input-group'
 import type { ItemKind } from '@shared/wire'
+import { GuideButton, useGuide } from '../guide/Guide'
 import type { Loadout } from '../loadout'
+import type { PageKey } from '../pages'
 import { addChoices, rowNames, type BatchRemoval } from './batch'
 import { DetailPanel } from './DetailPanel'
 import { ItemList } from './ItemList'
 import { MetricTabs, type Metric } from './MetricTabs'
-import { dayText, NoMatch, Note, Notices, problemsOf } from './page-parts'
+import { dayText, NoMatch, Note, Notices, Origin, PageTitle, problemsOf } from './page-parts'
 import { RemoveDialog } from './RemoveDialog'
 import { RemoveManyDialog } from './RemoveManyDialog'
 import { AddMenu, RemoveButton, SelectChip, SelectionBar, useSelection } from './selection'
 import { allCopies, buildItemRows, canRemove, countFilters, filterRows, groupRows, holdGroups, holds, measuredCount, planRemoval, shortPath, sortRows, type Copies, type Filter, type Group, type ItemRow, type Slot, type Sort, type Source } from './item-rows'
 import { KIND_WORDS } from './kind-words'
 import { SOURCES, SourceIcon } from './SourceIcon'
+import { SkillsGuide } from './SkillsGuide'
+import { SubagentsGuide } from './SubagentsGuide'
 import { useHands } from './use-hands'
 
 const NO_COPIES: Copies = { members: [], on: new Map(), folders: new Set(), off: new Map() }
 
 // The page of one kind of equipment: its list, filters, detail panel and writes. App gives each kind its own `key`, so a
 // filter or a selection never carries over from one page to the other.
-export function ItemPage({ kind, start, loadout, now, home }: { kind: ItemKind; start?: Filter; loadout: Loadout; now: Date; home: string | null }) {
+export function ItemPage({ kind, start, loadout, now, home, onOpen }: { kind: ItemKind; start?: Filter; loadout: Loadout; now: Date; home: string | null; onOpen: (page: PageKey) => void }) {
   const words = KIND_WORDS[kind]
   const [filter, setFilter] = useState<Filter>(start ?? { kind: 'all' })
   const [source, setSource] = useState<Source | null>(null)
@@ -72,6 +76,8 @@ export function ItemPage({ kind, start, loadout, now, home }: { kind: ItemKind; 
     else if (seenIn.current !== filtered) seenIn.current = null // back in the first filter, it must not open by itself
   }, [listed, filtered])
   const row = (listed || seenIn.current === filtered ? all.find((r) => r.key === selected) : null) ?? null
+  const guide = useGuide(row !== null, () => setSelected(null))
+  const Guide = kind === 'skill' ? SkillsGuide : SubagentsGuide
   const removals = row?.slots.filter(holds).map((s) => planRemoval(row, copies, [s.agent.id]).blocked) ?? []
   const removeBlocked = removals.includes(null) ? null : (removals[0] ?? 'no agent has it')
   // The item can go away under an open dialog; the dialog must not come back later, or for another item. A row that only
@@ -97,7 +103,7 @@ export function ItemPage({ kind, start, loadout, now, home }: { kind: ItemKind; 
   const oldest = windows.map((w) => w.oldest).filter((d) => d !== null).sort()[0]
   const since = oldest ? dayText(oldest) : null
   const sessions = Object.values(loadout.usage?.sessions ?? {}).reduce((a, b) => a + b, 0)
-  const subtitle = !loadout.usage
+  const origin = !loadout.usage
     ? loadout.scanError ? 'Usage is not known: the session logs could not be scanned' : 'Scanning session logs…'
     : since ? `Usage from logs since ${since} · ${sessions} ${sessions === 1 ? 'session' : 'sessions'} scanned` : 'No session logs found'
 
@@ -166,12 +172,14 @@ export function ItemPage({ kind, start, loadout, now, home }: { kind: ItemKind; 
             ) : (
               <div className="flex flex-1 flex-col gap-5">
                 {all.length === 0 ? (
-                  problems.length > 0 ? <Note title={`No ${words.many} found`} /> : <Note title={`No ${words.many} yet`} text={words.empty} />
-                ) : (
-                  <div className="flex flex-col gap-1 tabular-nums">
-                    <h1 className="text-xl font-medium">{words.column}s</h1>
-                    <p className="text-muted-foreground">{subtitle}</p>
+                  <div className="flex items-start justify-between gap-6">
+                    {problems.length > 0 ? <Note title={`No ${words.many} found`} /> : <Note title={`No ${words.many} yet`} text={words.empty} />}
+                    <GuideButton guide={guide} />
                   </div>
+                ) : (
+                  <PageTitle title={`${words.column}s`} text={words.purpose}>
+                    <GuideButton guide={guide} />
+                  </PageTitle>
                 )}
                 <Notices loadout={loadout} problems={problems} home={home} />
                 {all.length > 0 && (
@@ -232,6 +240,7 @@ export function ItemPage({ kind, start, loadout, now, home }: { kind: ItemKind; 
                         }}
                       />
                     )}
+                    <Origin>{origin}</Origin>
                     {selection.on && (
                       <SelectionBar selection={selection} noun={words.one}>
                         {adds.length > 1 && (
@@ -251,6 +260,7 @@ export function ItemPage({ kind, start, loadout, now, home }: { kind: ItemKind; 
             )}
           </div>
         </div>
+        {guide.open && <Guide guide={guide} onOpen={onOpen} />}
         {row && (
           <>
             <div className="absolute inset-0 z-20 bg-scrim @[920px]:hidden" aria-hidden onClick={(e) => e.detail < 2 && setSelected(null)} />

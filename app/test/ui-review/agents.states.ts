@@ -3,6 +3,7 @@ import { expect } from '@playwright/test'
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { addProgram, type FixtureHome } from '../fixture'
+import { guideStates } from './guide'
 import type { PageStates } from './states'
 
 // A file where the folder should be cannot be listed, and unlike a folder without permission it can be removed afterwards.
@@ -20,6 +21,7 @@ export const agentsStates: PageStates = {
   },
   moving: () => [],
   states: [
+    ...guideStates(),
     { name: 'agents', about: 'both agents on this Mac' },
     { name: 'agents-small', about: 'the smallest window', size: [960, 600] },
     { name: 'agents-wide', about: 'a wide window', size: [1728, 1000] },

@@ -8,8 +8,11 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import { AgentLogo } from '../activity/SessionList'
 import { compact, GROUP_TITLE, ROW } from '../equipment/cells'
 import { shortPath } from '../equipment/item-rows'
-import { Note, Notices, problemsOf } from '../equipment/page-parts'
+import { Note, Notices, Origin, PageTitle, problemsOf } from '../equipment/page-parts'
+import { GuideButton, GuidedPage, useGuide } from '../guide/Guide'
 import type { Loadout } from '../loadout'
+import type { PageKey } from '../pages'
+import { AgentsGuide } from './AgentsGuide'
 import { notRead, withOff, type ListedAgent, type Figure, type FigureKey } from './agent-rows'
 
 const GRID = 'grid grid-cols-[minmax(0,1fr)_repeat(4,72px)_32px] gap-2 @[760px]/list:grid-cols-[minmax(0,1fr)_repeat(4,96px)_32px]'
@@ -51,8 +54,9 @@ function Group({ title, note, children }: { title: string; note?: string; childr
 
 // The Agents page (LB7) as far as the core goes: the agents found on this Mac, those SpaceVibe reads with their figures and a
 // switch that hides one from every other page (MC3). Pinning is not drawn until the core can do it (EP-R1).
-export function AgentsPage({ loadout, home, onOpen }: { loadout: Loadout; home: string | null; onOpen: (page: FigureKey) => void }) {
+export function AgentsPage({ loadout, home, onOpen }: { loadout: Loadout; home: string | null; onOpen: (page: PageKey) => void }) {
   const { rows, registry, off, found, usage, scanning } = loadout
+  const guide = useGuide()
   const list = useMemo(() => (rows ? withOff(rows, registry, off, found, usage, scanning) : []), [rows, registry, off, found, usage, scanning])
   const later = useMemo(() => notRead(found, [...registry, ...off]), [found, registry, off])
   const here = list.filter((r) => r.place === 'here')
@@ -94,59 +98,55 @@ export function AgentsPage({ loadout, home, onOpen }: { loadout: Loadout; home: 
   return (
     <>
       <PageHeader page="agents" />
-      <div className="min-h-0 flex-1 overflow-y-auto px-6 pt-6 pb-8">
-        <div className="mx-auto flex w-full max-w-260 flex-col gap-5">
-          {!rows ? (
-            loadout.loadError ? <Note title="Agents could not be read" text={loadout.loadError} action={{ label: 'Try Again', run: () => void loadout.reload() }} /> : <Note title="Reading agents…" />
-          ) : (
-            <>
-              <div className="flex flex-col gap-1">
-                <h1 className="text-xl font-medium">Agents</h1>
-                <p className="text-muted-foreground">
-                  {count === 0 ? 'No agent program' : `${count} agent ${count === 1 ? 'program' : 'programs'}`} found on this Mac
-                </p>
+      <GuidedPage panel={guide.open && <AgentsGuide guide={guide} onOpen={onOpen} />}>
+        {!rows ? (
+          loadout.loadError ? <Note title="Agents could not be read" text={loadout.loadError} action={{ label: 'Try Again', run: () => void loadout.reload() }} /> : <Note title="Reading agents…" />
+        ) : (
+          <>
+            <PageTitle title="Agents" text="The coding agents on this Mac, and which of them SpaceVibe shows">
+              <GuideButton guide={guide} />
+            </PageTitle>
+            <Notices loadout={loadout} problems={[...(loadout.offProblem ? [loadout.offProblem] : []), ...loadout.foundProblems, ...problemsOf(loadout)]} home={home} />
+            <div className="@container/list">
+              <div className={cn(GRID, 'border-b px-3 pb-2 text-xs text-muted-foreground')}>
+                <span>Agent</span>
+                {FIGURES.map((f) => (
+                  <span key={f.key}>{f.label}</span>
+                ))}
+                <span>On</span>
               </div>
-              <Notices loadout={loadout} problems={[...(loadout.offProblem ? [loadout.offProblem] : []), ...loadout.foundProblems, ...problemsOf(loadout)]} home={home} />
-              <div className="@container/list">
-                <div className={cn(GRID, 'border-b px-3 pb-2 text-xs text-muted-foreground')}>
-                  <span>Agent</span>
-                  {FIGURES.map((f) => (
-                    <span key={f.key}>{f.label}</span>
-                  ))}
-                  <span>On</span>
-                </div>
-                {here.length > 0 && <Group title="On this Mac">{here.map(row)}</Group>}
-                {laterHere.length > 0 && (
-                  <Group title="On this Mac, not read yet" note="SpaceVibe does not read the files of these agents">
-                    {laterHere.map((r) => row({ agent: r, path: r.path }))}
-                  </Group>
-                )}
-                {folder.length + laterFolder.length > 0 && (
-                  <Group title="Only a folder found" note="No program found: left over, or installed where SpaceVibe does not look">
-                    {folder.map(row)}
-                    {laterFolder.map((r) => row({ agent: r, path: r.path }))}
-                  </Group>
-                )}
-                {command.length > 0 && (
-                  <Group title="Only a command found" note="Another tool has a command of the same name, so this may not be the agent">
-                    {command.map((r) => row({ agent: r, path: r.path }))}
-                  </Group>
-                )}
-                {absent.length + absentOff.length > 0 && (
-                  <Group title="Not found">
-                    {absentOff.map(row)}
-                    <ul className="flex flex-wrap gap-x-6 gap-y-3 px-3 pt-2 text-muted-foreground">
-                      {absent.map((agent) => (
-                        <li key={agent.id}>{agent.name}</li>
-                      ))}
-                    </ul>
-                  </Group>
-                )}
-              </div>
-            </>
-          )}
-        </div>
-      </div>
+              {here.length > 0 && <Group title="On this Mac">{here.map(row)}</Group>}
+              {laterHere.length > 0 && (
+                <Group title="On this Mac, not read yet" note="SpaceVibe does not read the files of these agents">
+                  {laterHere.map((r) => row({ agent: r, path: r.path }))}
+                </Group>
+              )}
+              {folder.length + laterFolder.length > 0 && (
+                <Group title="Only a folder found" note="No program found: left over, or installed where SpaceVibe does not look">
+                  {folder.map(row)}
+                  {laterFolder.map((r) => row({ agent: r, path: r.path }))}
+                </Group>
+              )}
+              {command.length > 0 && (
+                <Group title="Only a command found" note="Another tool has a command of the same name, so this may not be the agent">
+                  {command.map((r) => row({ agent: r, path: r.path }))}
+                </Group>
+              )}
+              {absent.length + absentOff.length > 0 && (
+                <Group title="Not found">
+                  {absentOff.map(row)}
+                  <ul className="flex flex-wrap gap-x-6 gap-y-3 px-3 pt-2 text-muted-foreground">
+                    {absent.map((agent) => (
+                      <li key={agent.id}>{agent.name}</li>
+                    ))}
+                  </ul>
+                </Group>
+              )}
+            </div>
+            <Origin>{count === 0 ? 'No agent program' : `${count} agent ${count === 1 ? 'program' : 'programs'}`} found on this Mac</Origin>
+          </>
+        )}
+      </GuidedPage>
     </>
   )
 }

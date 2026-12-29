@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { editProcesses, noSessions } from '../activity-home'
 import type { FixtureHome } from '../fixture'
 import { addStorage, freeStorage, interruptMove } from '../storage-home'
+import { guideStates } from './guide'
 import type { PageStates } from './states'
 
 const tick = (page: Page, name: string) => page.getByRole('checkbox', { name, exact: true }).click()
@@ -31,6 +32,7 @@ export const storageStates: PageStates = {
   },
   moving: () => [],
   states: [
+    ...guideStates(),
     { name: 'free', about: 'nothing is in use and nothing is ticked', home: freeStorage },
     { name: 'picked', about: 'an age and a cache ticked', home: freeStorage, go: pickSome },
     { name: 'locked', about: 'both agents have open sessions', home: addStorage },

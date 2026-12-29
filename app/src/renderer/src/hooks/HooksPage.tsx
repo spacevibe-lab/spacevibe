@@ -8,7 +8,7 @@ import { InputGroup, InputGroupAddon, InputGroupInput } from '@/components/ui/in
 import { MetricTabs, type Metric } from '../equipment/MetricTabs'
 import { AddMenu, RemoveButton, SelectChip, SelectionBar, useSelection } from '../equipment/selection'
 import { shortPath } from '../equipment/item-rows'
-import { dayText, NoMatch, Note, Notices, problemsOf } from '../equipment/page-parts'
+import { dayText, NoMatch, Note, Notices, Origin, problemsOf } from '../equipment/page-parts'
 import { GuideButton, useGuide } from '../guide/Guide'
 import type { Loadout } from '../loadout'
 import { useHeldRows } from '../mcp/use-held-rows'
@@ -211,7 +211,7 @@ export function HooksPage({ start = null, loadout, now, home, onOpen }: { start?
                         }}
                       />
                     )}
-                    <p className="px-3 text-xs text-muted-foreground tabular-nums">{source}</p>
+                    <Origin>{source}</Origin>
                     {selection.on && (
                       <SelectionBar selection={selection} noun="hook">
                         {target && (

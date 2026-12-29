@@ -158,6 +158,7 @@ test('says why nothing was stopped when the process cannot be verified', async (
 test('lists the failures, and says of a hook only what the logs hold', async () => {
   await open()
   await page.getByRole('button', { name: 'Failures 5' }).click()
+  await expect(page.locator('main h1 + p')).toContainText('Commands and hooks that failed in the last 14 days')
   await expect(metric('All failures: 5')).toBeVisible()
   await expect(metric('Hooks: 2, Claude Code only')).toBeVisible()
   await expect(group('Still failing').getByRole('option')).toHaveCount(2)

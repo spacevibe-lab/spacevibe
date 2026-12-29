@@ -3,6 +3,7 @@ import { expect } from '@playwright/test'
 import { fiveAgentsCore } from '../five-agents-core'
 import { slowScanCore } from '../slow-scan-core'
 import { clearLogs, writeEdgeUsage, writeTypicalUsage } from '../usage-home'
+import { guideStates } from './guide'
 import type { PageStates } from './states'
 
 export const usageStates: PageStates = {
@@ -10,6 +11,7 @@ export const usageStates: PageStates = {
   ready: (page) => expect(page.locator('main h1')).toHaveText(/^(Usage|No usage yet|Reading the session logs…)$/),
   moving: (page) => [page.locator('main')],
   states: [
+    ...guideStates(),
     { name: 'list', about: 'thirty days of two agents, by project, with one model that has no price', home: writeTypicalUsage },
     { name: 'list-small', about: 'the same in the smallest window', size: [960, 600], home: writeTypicalUsage },
     { name: 'list-wide', about: 'the same in a wide window', size: [1728, 1000], home: writeTypicalUsage },

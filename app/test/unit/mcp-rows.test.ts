@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  buildMcpRows, countServers, countText, differsUnseen, figure, filterServers, groupServers, lastUsedOf, mayBeMore, projectName, rowLastUsed, rowLine, runsIn, runsWhere, sortServers, subtitle,
+  buildMcpRows, countServers, countText, differsUnseen, figure, filterServers, groupServers, lastUsedOf, mayBeMore, projectName, rowLastUsed, rowLine, runsIn, runsWhere, serverOrigin, sortServers,
 } from '../../src/renderer/src/mcp/mcp-rows'
 import type { McpCell, McpDefinition, McpRows, McpRule, McpServer, RegistryAgent } from '../../src/shared/wire'
 
@@ -73,9 +73,9 @@ describe('figures', () => {
   })
 })
 
-it('counts remote and local in the subtitle', () => {
+it('counts remote and local in the line under the list', () => {
   const rows = rowsOf(server('a', has({ definition: def({ transport: 'sse' }) })), server('b', has()))
-  expect(subtitle(rows, ['claude', 'codex'], 'usage since Nov 14')).toBe('1 remote, 1 local · prompts checked in Claude Code only · env and header values hidden · usage since Nov 14')
+  expect(serverOrigin(rows, ['claude', 'codex'], 'usage since Nov 14')).toBe('1 remote, 1 local · prompts checked in Claude Code only · env and header values hidden · usage since Nov 14')
 })
 
 describe('slots', () => {

@@ -9,9 +9,13 @@ import { Button } from '@/components/ui/button'
 import { Switch } from '@/components/ui/switch'
 import { Short } from '../equipment/cells'
 import { shortPath } from '../equipment/item-rows'
+import { Origin, PageTitle } from '../equipment/page-parts'
 import { longSpan } from '../activity/activity-rows'
+import { GuideButton, GuidedPage, useGuide } from '../guide/Guide'
 import type { Loadout } from '../loadout'
+import type { PageKey } from '../pages'
 import { copyText } from './copy-text'
+import { SettingsGuide } from './SettingsGuide'
 import { changeRows, readingAge, removeCommand, type ChangeKind, type ChangeRow } from './settings-rows'
 import { UndoDialog } from './UndoDialog'
 import { useLoginItem, type LoginItemState } from './use-login-item'
@@ -130,9 +134,10 @@ function Change({ row, now, busy, onUndo }: { row: ChangeRow; now: Date; busy: b
 
 // The Settings page (LB7): what SpaceVibe changed, with an Undo for each change, and the few facts about its own set-up. It
 // shows no control for what is not built yet: updates, the session widget and the countdown lead.
-export function SettingsPage({ loadout, identity, now }: { loadout: Loadout; identity: AppIdentity | null; now: Date }) {
+export function SettingsPage({ loadout, identity, now, onOpen }: { loadout: Loadout; identity: AppIdentity | null; now: Date; onOpen: (page: PageKey) => void }) {
   const { changes, reading, refresh } = useSettings(loadout.busy)
   const login = useLoginItem()
+  const guide = useGuide()
   const [all, setAll] = useState(false)
   const [asking, setAsking] = useState<ChangeRow | null>(null)
   const rows = changeRows(changes.value ?? [], now)
@@ -146,12 +151,11 @@ export function SettingsPage({ loadout, identity, now }: { loadout: Loadout; ide
   return (
     <>
       <PageHeader page="settings" />
-      <div className="min-h-0 flex-1 overflow-y-auto px-6 pt-6 pb-8">
-        <div className="@container/settings mx-auto flex w-full max-w-260 flex-col gap-5">
-          <div className="flex flex-col gap-1">
-            <h1 className="text-xl font-medium">Settings</h1>
-            <p className="text-muted-foreground">{identity ? `SpaceVibe ${identity.core.version} · ` : ''}no account, no telemetry</p>
-          </div>
+      <GuidedPage panel={guide.open && <SettingsGuide guide={guide} onOpen={onOpen} />}>
+        <div className="@container/settings flex flex-col gap-5">
+          <PageTitle title="Settings" text="What SpaceVibe changed, with Undo, and how SpaceVibe itself is set up">
+            <GuideButton guide={guide} />
+          </PageTitle>
           <div className="grid items-start gap-6 @[860px]/settings:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
             <div className="flex min-w-0 flex-col gap-6">
               <Section title="Limits">
@@ -201,8 +205,9 @@ export function SettingsPage({ loadout, identity, now }: { loadout: Loadout; ide
               <p className="px-4 py-3 text-xs text-muted-foreground">Kept for 200 changes or 30 days</p>
             </Section>
           </div>
+          <Origin>{identity ? `SpaceVibe ${identity.core.version} · ` : ''}no account, no telemetry</Origin>
         </div>
-      </div>
+      </GuidedPage>
       {asking && <UndoDialog row={asking} onClose={() => setAsking(null)} onUndo={() => void loadout.undo(asking.entry)} />}
     </>
   )
