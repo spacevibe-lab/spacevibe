@@ -21,11 +21,11 @@ Every page in the sidebar is built ([decisions](docs/specs/2026-12-22-equipment-
 - shows how much of each subscription usage limit window is left and a history of tokens with their estimated cost, from local data only;
 - moves old session logs and caches to the Trash, with Undo.
 
-Not built yet: installing equipment from a folder or a GitHub link, choosing which agents to track and pin, the session glance widget and the update check.
+Not built yet: installing equipment from a folder or a GitHub link, choosing which agents to track and pin, and the session glance widget.
 
 ## What it does not do
 
-- It opens no network listener and today makes no network request. Once built, its only requests will be checking for and downloading updates, and downloading a GitHub link you paste to install equipment ([S-R5](AGENTS.md)). No account, no telemetry.
+- It opens no network listener. A release build asks GitHub once a day whether there is a newer version, which you can turn off in the SpaceVibe menu, and downloads one only when you click. The only other request planned is downloading a GitHub link you paste to install equipment ([S-R5](AGENTS.md)). No account, no telemetry.
 - It never executes a hook or a recorded command ([S-R4](AGENTS.md)).
 - Today it writes only to the skills, subagents, hooks and MCP servers of Claude Code and Codex, to Claude Code's permission rules and status line entry, and to its own data folder ([where each write lands](docs/internals/mutations.md#where-each-write-lands)). The one other change is Storage, which moves old session logs and caches to the Trash. It never writes the model, `CLAUDE.md` or `AGENTS.md`, and never shows or logs the env and header values of an MCP server; in commands and rules it masks the credentials it recognises ([S-R3](AGENTS.md)).
 
@@ -40,7 +40,7 @@ Requirements: macOS 13 or later, git (it comes with Apple's Command Line Tools),
 | [`scripts/dev-fixture.sh`](scripts/dev-fixture.sh) | The same app on a synthetic home, safe for trying a write |
 | [`scripts/build-app.sh`](scripts/build-app.sh) | Packaged app into `build/electron/mac-arm64/SpaceVibe.app` |
 
-Every other command and the toolchain rules are in [AGENTS.md](AGENTS.md); why there is no release yet is in the [release runbook](docs/operations/release.md).
+Every other command and the toolchain rules are in [AGENTS.md](AGENTS.md); how a release is made is in the [release runbook](docs/operations/release.md).
 
 ## Repository
 

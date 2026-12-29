@@ -2,13 +2,14 @@
 import { join } from 'node:path'
 import { existsSync } from 'node:fs'
 import { homedir } from 'node:os'
-import { app, BrowserWindow, ipcMain, Menu, shell, session } from 'electron'
+import { app, BrowserWindow, ipcMain, Menu, shell, session, type MenuItemConstructorOptions } from 'electron'
 import { CoreConnection } from './core/connection'
 import { closedSwitch } from './closed-switches'
 import { readLoginItem, setLoginItem } from './login-item'
 import { menuTemplate } from './menu'
 import { PAGE_URL, registerPageScheme, servePage } from './page-files'
 import { nearestThere, PRIVACY_SETTINGS } from './places'
+import { isAsking, startUpdates } from './updater'
 import { isCoreMethod, CORE_NOTIFICATIONS, type CoreFailure, type CoreWait } from '../shared/methods'
 import type { LoginItem } from '../shared/login-item'
 import { isUndoTarget, type MenuCommand, type UndoTarget } from '../shared/menu'
@@ -103,10 +104,20 @@ ipcMain.handle('login-item:set', (_event, on: unknown): Reply => {
   return loginItemReply(() => setLoginItem(app, on))
 })
 
-// A menu item's label cannot change once it is built, so the bar is built again when what Undo would do changes.
+// A menu item's label cannot change once it is built, so the bar is built again when what Undo would do, or an update, changes.
+let undoTarget: UndoTarget = null
+let updateItems: () => MenuItemConstructorOptions[] = () => []
+function showMenu() {
+  const send = (command: MenuCommand) => {
+    if (isAsking()) return
+    const win = BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows()[0]
+    win?.webContents.send('menu:command', command)
+  }
+  Menu.setApplicationMenu(Menu.buildFromTemplate(menuTemplate(undoTarget, send, updateItems())))
+}
 function setMenu(undo: UndoTarget) {
-  const send = (command: MenuCommand) => (BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows()[0])?.webContents.send('menu:command', command)
-  Menu.setApplicationMenu(Menu.buildFromTemplate(menuTemplate(undo, send)))
+  undoTarget = undo
+  showMenu()
 }
 ipcMain.on('menu:undo', (_event, undo: unknown) => {
   if (isUndoTarget(undo)) setMenu(undo)
@@ -178,6 +189,7 @@ app.whenReady().then(() => {
   // no language it does not (S-R5); macOS brings its own and ignores this.
   ses.setSpellCheckerLanguages([])
 
+  updateItems = startUpdates(showMenu)
   setMenu(null)
   createWindow()
   app.on('activate', () => {

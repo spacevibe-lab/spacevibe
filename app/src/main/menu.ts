@@ -1,5 +1,6 @@
 // The menu bar: Electron's standard menus, with an Edit menu whose Undo also undoes what SpaceVibe wrote and names it, and
-// which has Find. Both only send the command to the page.
+// which has Find. Both only send the command to the page. The update items come from updater.ts and sit where each system
+// looks for them: under About in the app menu on macOS, in Help elsewhere.
 import type { MenuItemConstructorOptions } from 'electron'
 import type { MenuCommand, UndoTarget } from '../shared/menu'
 
@@ -13,10 +14,33 @@ function undoLabel(target: UndoTarget): string {
   return `Undo: ${label}`.replaceAll('&', '&&')
 }
 
-export function menuTemplate(undo: UndoTarget, send: (command: MenuCommand) => void, platform = process.platform): MenuItemConstructorOptions[] {
+export function menuTemplate(
+  undo: UndoTarget,
+  send: (command: MenuCommand) => void,
+  updates: MenuItemConstructorOptions[],
+  platform = process.platform,
+): MenuItemConstructorOptions[] {
   const isMac = platform === 'darwin'
   return [
-    ...(isMac ? [{ role: 'appMenu' as const }] : []),
+    ...(isMac
+      ? [
+          {
+            role: 'appMenu' as const,
+            submenu: [
+              { role: 'about' as const },
+              ...updates,
+              { type: 'separator' as const },
+              { role: 'services' as const },
+              { type: 'separator' as const },
+              { role: 'hide' as const },
+              { role: 'hideOthers' as const },
+              { role: 'unhide' as const },
+              { type: 'separator' as const },
+              { role: 'quit' as const },
+            ],
+          },
+        ]
+      : []),
     { role: 'fileMenu' },
     {
       label: 'Edit',
@@ -37,6 +61,6 @@ export function menuTemplate(undo: UndoTarget, send: (command: MenuCommand) => v
     },
     { role: 'viewMenu' },
     { role: 'windowMenu' },
-    ...(isMac ? [{ role: 'help' as const, submenu: [] }] : []), // macOS puts its search of the menus there
+    { role: 'help', submenu: isMac ? [] : updates }, // macOS puts its search of the menus there
   ]
 }

@@ -61,7 +61,7 @@ On an arrow key, a typed letter or a tick of the clock, a long list draws only t
 
 How Agents Work is [`HowPage.tsx`](../../app/src/renderer/src/guide/HowPage.tsx). It keeps no state of its own: it reads `mcp.rows` and the settings files through the hooks of those pages, and [`how-counts.ts`](../../app/src/renderer/src/guide/how-counts.ts) counts with the functions the pages list with, so a figure there is the page's own.
 
-The glance widget and the update check are not built yet. Every write a page makes goes through the core and, except `clean.putBack`, its journal; the renderer never edits a file.
+The glance widget is not built yet. The update check lives in the main process alone ([updates.md](updates.md)). Every write a page makes goes through the core and, except `clean.putBack`, its journal; the renderer never edits a file.
 
 ## Agents that are turned off
 

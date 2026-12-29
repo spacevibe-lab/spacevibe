@@ -4,7 +4,7 @@ import { menuTemplate } from '../../src/main/menu'
 import { isMenuCommand, isUndoTarget, type UndoTarget } from '../../src/shared/menu'
 
 const edit = (undo: UndoTarget, send = vi.fn(), platform: NodeJS.Platform = 'darwin') =>
-  menuTemplate(undo, send, platform).find((m) => m.label === 'Edit')!.submenu as MenuItemConstructorOptions[]
+  menuTemplate(undo, send, [], platform).find((m) => m.label === 'Edit')!.submenu as MenuItemConstructorOptions[]
 const item = (id: string, items: MenuItemConstructorOptions[]) => items.find((i) => i.id === id)!
 
 describe('the menu bar', () => {
@@ -28,10 +28,20 @@ describe('the menu bar', () => {
     expect(items.map((i) => i.role).filter(Boolean)).toEqual(['redo', 'cut', 'copy', 'paste', 'pasteAndMatchStyle', 'delete', 'selectAll'])
   })
 
-  it('has the app menu and Help on macOS only', () => {
-    const roles = (platform: NodeJS.Platform) => menuTemplate(null, vi.fn(), platform).map((m) => m.role ?? m.label)
+  it('has the app menu on macOS only', () => {
+    const roles = (platform: NodeJS.Platform) => menuTemplate(null, vi.fn(), [], platform).map((m) => m.role ?? m.label)
     expect(roles('darwin')).toEqual(['appMenu', 'fileMenu', 'Edit', 'viewMenu', 'windowMenu', 'help'])
-    expect(roles('linux')).toEqual(['fileMenu', 'Edit', 'viewMenu', 'windowMenu'])
+    expect(roles('linux')).toEqual(['fileMenu', 'Edit', 'viewMenu', 'windowMenu', 'help'])
+  })
+
+  it('puts the update items under About on macOS and in Help elsewhere', () => {
+    const update = { id: 'update-action', label: 'Check for Updates…' }
+    const items = (platform: NodeJS.Platform, role: string) =>
+      menuTemplate(null, vi.fn(), [update], platform).find((m) => m.role === role)!.submenu as MenuItemConstructorOptions[]
+    expect(items('darwin', 'appMenu').slice(0, 2)).toEqual([{ role: 'about' }, update])
+    expect(items('darwin', 'appMenu').at(-1)).toEqual({ role: 'quit' })
+    expect(items('darwin', 'help')).toEqual([])
+    expect(items('linux', 'help')).toEqual([update])
   })
 
   it('takes nothing else over the bridge', () => {
