@@ -21,7 +21,7 @@ export interface FirstRun {
   others: string[] // agents that are here and that SpaceVibe does not read yet
 }
 
-// Null as soon as one agent, turned off or not, has a settings folder or anything else SpaceVibe lists, or could not be read:
+// Null as soon as one agent, turned off or not, has a settings folder, a `.claude.json` or anything else SpaceVibe lists, or could not be read:
 // the pages have something to say then.
 export function firstRun({ rows, registry, off, found }: Pick<Loadout, 'rows' | 'registry' | 'off' | 'found'>): FirstRun | null {
   if (!rows) return null
@@ -30,7 +30,7 @@ export function firstRun({ rows, registry, off, found }: Pick<Loadout, 'rows' | 
   const listed = agentRows({ ...rows, off: undefined }, all, found, null, false)
   const agents = listed.map(({ agent, place, figures }) => {
     const installed = place === 'here'
-    const empty = !found.some((f) => f.id === agent.id && f.folder) && [figures.skills, figures.subagents, figures.hooks].every((f) => !f.partial && !f.value)
+    const empty = !found.some((f) => f.id === agent.id && (f.folder || f.stateFile)) && [figures.skills, figures.subagents, figures.hooks].every((f) => !f.partial && !f.value)
     return { empty: empty && place !== 'folder', id: agent.id, name: agent.name, installed, command: (installed ? START : INSTALL)[agent.id] ?? null }
   })
   if (agents.length === 0 || agents.some((a) => !a.empty)) return null

@@ -12,6 +12,7 @@ const run = (change: Partial<Parameters<typeof firstRun>[0]> = {}) => firstRun({
 test('is there only while no agent has a settings folder', () => {
   expect(run()?.agents.map((a) => a.installed)).toEqual([false, false])
   expect(run({ rows: null })).toBeNull()
+  expect(run({ found: [{ ...absent[0], stateFile: '/h/.claude.json' }, absent[1]] })).toBeNull()
   expect(run({ found: [absent[0], { ...absent[1], state: 'folderOnly', folder: '/h/.codex' }] })).toBeNull()
   expect(run({ found: [{ ...absent[0], state: 'program', program: '/b/claude', folder: '/h/.claude' }, absent[1]] })).toBeNull()
 })

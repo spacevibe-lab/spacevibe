@@ -95,14 +95,14 @@ export function InboxPage({ inbox, loadout, now, home, onOpen, onPage }: { inbox
       return { key, label: title, value: figure(count[key], unknown[key]), hint: jobHint(all, key), icon: <Icon className="size-3.5 shrink-0" strokeWidth={1.75} aria-hidden /> }
     }),
   ]
-  const noSession = loadout.usage !== null && Object.values(loadout.usage.sessions).every((n) => n === 0)
+  const noSession = loadout.off.length === 0 && loadout.usage !== null && Object.values(loadout.usage.sessions).every((n) => n === 0)
   const nothing =
     view === 'kept' && !inbox.canKeep ? 'What you kept is not known.'
     : view === 'kept' && inbox.keptIds.length > 0 ? (reading.length > 0 || anyUnknown ? 'Nothing you kept was found so far.' : 'Nothing you kept is on the list now.')
     : view === 'kept' ? 'Nothing is kept. Keep takes a finding off the open list without changing anything else.'
     : reading.length > 0 ? 'Nothing found so far.'
     : anyUnknown ? 'Nothing found in what SpaceVibe could read.'
-    : noSession ? 'Nothing needs you. No agent has recorded a session yet, so there is little to find.'
+    : noSession ? 'Nothing needs you. The logs hold no session, so there is little to find.'
     : 'Nothing needs you.'
 
   return (

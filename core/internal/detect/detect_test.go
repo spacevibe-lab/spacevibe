@@ -218,3 +218,19 @@ func TestSaysWhichFolderCouldNotBeLookedInto(t *testing.T) {
 		t.Fatalf("problems %q, want %q", got, want)
 	}
 }
+
+// Without ~/.claude, a .claude.json still holds projects and MCP servers. It says nothing about the agent being here.
+func TestNamesAStateFileLeftWithoutItsFolder(t *testing.T) {
+	m := newMachine(t)
+	if a := m.read()["claude"]; a.StateFile != "" {
+		t.Errorf("state file %q on an empty home", a.StateFile)
+	}
+	m.file(".claude.json", 0o644)
+	if a := m.read()["claude"]; a.State != Absent || a.StateFile != filepath.Join(m.home, ".claude.json") {
+		t.Errorf("state %q, state file %q", a.State, a.StateFile)
+	}
+	m.folder(".claude")
+	if a := m.read()["claude"]; a.State != FolderOnly || a.StateFile != "" {
+		t.Errorf("with the folder: state %q, state file %q", a.State, a.StateFile)
+	}
+}

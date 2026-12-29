@@ -76,7 +76,7 @@ export const inboxStates: PageStates = {
       addProgram(home.dir, 'opencode')
     }, go: async (page) => {
       await page.getByRole('button', { name: 'Look Again' }).click({ timeout: 20_000 })
-      await expect(page.getByText(/^Looked at/)).toBeVisible()
+      await expect(page.getByText(/^Last looked at/)).toBeVisible()
     } },
     { name: 'unreadable', about: 'the settings file with the hooks and rules cannot be read', home: (home) => writeFileSync(join(home.dir, '.claude', 'settings.json'), '{broken') },
     { name: 'keep-list-broken', about: 'the Keep list cannot be read', home: (home) => writeFileSync(join(home.dir, '.spacevibe', 'kept-findings.json'), '{broken') },

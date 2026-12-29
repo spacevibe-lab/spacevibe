@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Activity, ClipboardCopy, HardDrive, Scale, Zap, type LucideIcon } from 'lucide-react'
+import { Activity, BookOpen, ClipboardCopy, HardDrive, Scale, Zap, type LucideIcon } from 'lucide-react'
 import { toast } from 'sonner'
 import { PageHeader } from '@/components/page-header'
 import { Button } from '@/components/ui/button'
@@ -20,7 +20,8 @@ const JOBS: { icon: LucideIcon; title: string; text: string }[] = [
   { icon: HardDrive, title: 'Clean up', text: 'What never ran, and old logs and caches' },
 ]
 
-function AgentLine({ agent }: { agent: FirstAgent }) {
+// `unsure`: a folder where the program can be was closed to SpaceVibe, so not found is not the same as not here.
+function AgentLine({ agent, unsure }: { agent: FirstAgent; unsure: boolean }) {
   const { command } = agent
   return (
     <li className="flex items-center justify-between gap-4 px-4 py-3" aria-label={agent.name}>
@@ -29,7 +30,7 @@ function AgentLine({ agent }: { agent: FirstAgent }) {
         <span className="flex min-w-0 flex-col gap-0.5">
           <span className="flex items-baseline gap-2">
             <span className="font-medium">{agent.name}</span>
-            <span className="text-xs text-muted-foreground">{agent.installed ? 'Installed. Start it in a project folder' : 'Not found. Install it with'}</span>
+            <span className="text-xs text-muted-foreground">{agent.installed ? 'Installed. Start it in a project folder' : unsure ? 'Not found, but not every folder could be read. To install it' : 'Not found. Install it with'}</span>
           </span>
           {command && <code className="font-mono text-xs break-words select-text">{command}</code>}
         </span>
@@ -77,23 +78,28 @@ export function FirstRunPage({ page, first, loadout, home, onOpen }: { page: Pag
           <Notices loadout={loadout} problems={[...(loadout.offProblem ? [loadout.offProblem] : []), ...loadout.foundProblems, ...problemsOf(loadout)]} home={home} />
           <ul className="divide-y rounded-xl border bg-card" aria-label="Agents to start with">
             {agents.map((agent) => (
-              <AgentLine key={agent.id} agent={agent} />
+              <AgentLine key={agent.id} agent={agent} unsure={loadout.foundProblems.length > 0} />
             ))}
           </ul>
           <div className="flex flex-col gap-3">
             <p className="text-muted-foreground">
               Paste a command into Terminal, then come back to this window: SpaceVibe looks again each time you do. It never runs a command itself.
-              {others.length > 0 && ` ${list.format(others)} ${others.length === 1 ? 'is' : 'are'} on this Mac too, but SpaceVibe does not read ${others.length === 1 ? 'it' : 'them'} yet.`}
             </p>
+            {others.length > 0 && (
+              <p className="text-muted-foreground">
+                {list.format(others)} {others.length === 1 ? 'is' : 'are'} on this Mac too, but SpaceVibe does not read {others.length === 1 ? 'it' : 'them'} yet.
+              </p>
+            )}
             <div className="flex items-center gap-3">
               <Button variant="outline" disabled={looking} onClick={() => void lookAgain()}>
                 Look Again
               </Button>
-              <Button variant="ghost" onClick={() => onOpen('how')}>
+              <Button variant="outline" onClick={() => onOpen('how')}>
+                <BookOpen strokeWidth={1.75} />
                 How Agents Work
               </Button>
               <span role="status" className="text-xs text-muted-foreground tabular-nums">
-                {looked && !looking && !loadout.loadError && `Looked at ${looked.toLocaleTimeString('en-US')}, nothing new`}
+                {looked && !looking && !loadout.loadError && `Last looked at ${looked.toLocaleTimeString('en-US')}`}
               </span>
             </div>
           </div>
@@ -112,7 +118,7 @@ export function FirstRunPage({ page, first, loadout, home, onOpen }: { page: Pag
             </ul>
           </section>
           <p className="text-xs text-muted-foreground">
-            Looked for the programs in the usual install folders{folders.length > 0 && ` and for the settings in ${list.format(folders)}`}. Nothing you have here is sent anywhere.
+            Looked for the programs in the usual install folders{folders.length > 0 && ` and for the settings in ${list.format(folders)}`}. Settings kept in another folder are not found. Nothing you have here is sent anywhere.
           </p>
         </div>
       </div>

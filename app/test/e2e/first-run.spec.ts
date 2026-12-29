@@ -54,7 +54,7 @@ test('every page says that no agent was found and how to get one', async () => {
   await expect(page.locator('[data-sonner-toast]')).toContainText('Command copied')
   expect(await page.evaluate(() => (window as unknown as { copied: string }).copied)).toBe('curl -fsSL https://claude.ai/install.sh | bash')
   await page.getByRole('button', { name: 'Look Again' }).click()
-  await expect(page.getByRole('status').filter({ hasText: 'nothing new' })).toBeVisible()
+  await expect(page.getByRole('status').filter({ hasText: 'Last looked at' })).toBeVisible()
   await page.getByRole('main').getByRole('button', { name: 'How Agents Work' }).click()
   await expect(title()).toHaveText('What happens when you give an agent a task')
   await goTo('Agents')
@@ -76,7 +76,23 @@ test('follows an agent from installed to its first settings when the window come
   mkdirSync(join(home.dir, '.claude'))
   await comeBack()
   await expect(title()).toHaveText('Inbox')
-  await expect(page.getByText('No agent has recorded a session yet')).toBeVisible()
+  await expect(page.getByText('The logs hold no session')).toBeVisible()
+})
+
+test('shows the pages while a .claude.json is left without its folder', async () => {
+  delete home.env.CLAUDE_CONFIG_DIR // with it the file is inside the folder
+  writeFileSync(join(home.dir, '.claude.json'), JSON.stringify({ mcpServers: { left: { command: 'npx', args: ['left-server'] } } }))
+  await open()
+  await goTo('MCP servers')
+  await expect(page.getByRole('option')).toHaveCount(1)
+})
+
+test('does not say that an agent is missing where it could not look', async () => {
+  mkdirSync(join(home.dir, '.nvm', 'versions'), { recursive: true })
+  writeFileSync(join(home.dir, '.nvm', 'versions', 'node'), '') // no folder, so it cannot be listed
+  await open()
+  await expect(line('Codex')).toContainText('not every folder could be read')
+  await expect(page.getByRole('list', { name: 'Could not be read' })).toContainText('~/.nvm/versions/node')
 })
 
 test('does not stand in front of what an agent has, on or off', async () => {

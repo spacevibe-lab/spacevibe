@@ -15,6 +15,7 @@ export interface FoundAgent {
   state: 'program' | 'folderOnly' | 'commandOnly' | 'absent'
   program?: string
   folder?: string
+  stateFile?: string // Claude Code's .claude.json, only where its folder is gone
 }
 
 export interface Registry {
