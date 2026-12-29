@@ -53,7 +53,8 @@ export const CORE_METHODS = [
 export type CoreMethod = (typeof CORE_METHODS)[number]
 
 // Reads are sent again on a new core after a restart; every other method counts as a write and is never resent,
-// because the dead core may have applied it. Subscribing changes nothing outside the core that died, so it counts as a read.
+// because the dead core may have applied it. Subscribing changes nothing outside the core that died, so it counts as a read;
+// an unsubscribe is not sent again, because the subscription died with its core.
 export const READ_METHODS: ReadonlySet<string> = new Set([
   'clis.registry',
   'inventory.read',
@@ -62,7 +63,6 @@ export const READ_METHODS: ReadonlySet<string> = new Set([
   'activity.read',
   'activity.command',
   'activity.subscribe',
-  'activity.unsubscribe',
   'journal.history',
   'rules.snapshot',
   'rules.preview',
@@ -76,7 +76,7 @@ export const READ_METHODS: ReadonlySet<string> = new Set([
 ])
 
 // The writes that Changes in Settings does not list, or not when they are cut short: Storage tells of a move that was.
-export const UNLISTED_WRITES: ReadonlySet<string> = new Set(['activity.stop', 'clean.move', 'clean.putBack'])
+export const UNLISTED_WRITES: ReadonlySet<string> = new Set(['activity.unsubscribe', 'activity.stop', 'clean.move', 'clean.putBack'])
 
 // Notifications the core sends and the shell forwards to the renderer.
 export const CORE_NOTIFICATIONS = ['usage/progress', 'tokens/progress', 'activity/report', 'clean/progress'] as const

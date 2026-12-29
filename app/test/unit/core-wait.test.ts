@@ -100,7 +100,8 @@ require('node:readline').createInterface({ input: process.stdin }).on('line', (l
   writeFileSync(log, '')
   conn.restart()
   await closed
-  expect(logged()).toEqual(['initialize', 'activity.unsubscribe'])
+  await conn.call('clis.registry')
+  expect(logged()).toEqual(['initialize', 'clis.registry'])
 })
 
 it('lets go of the subscription on a new core when the page closed before it was answered', async () => {

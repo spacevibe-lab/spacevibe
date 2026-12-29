@@ -175,11 +175,18 @@ export class CoreConnection extends EventEmitter {
     return report
   }
 
-  // Forgotten first, so a core that dies on this request is not given the subscription back. No core is started for it.
+  // Forgotten first, so a core that dies on this request is not given the subscription back. No core is started for it: a core
+  // that died took the subscription with it.
   private async unsubscribe(): Promise<unknown> {
     this.activityParams = null
     const running = this.starting !== null || (this.session !== null && !this.session.isDead)
-    return this.closed || !running ? {} : this.send('activity.unsubscribe')
+    if (this.closed || !running) return {}
+    try {
+      return await this.send('activity.unsubscribe')
+    } catch (failure) {
+      if (failure === RESTARTED) return {}
+      throw failure
+    }
   }
 
   private async reach(): Promise<CoreSession> {

@@ -316,7 +316,7 @@ func readAgents(dir string, cli CLI, owner, project *string, roles map[string]co
 	}
 	entries, unreadable, cut := agentEntries(dir, cli)
 	for _, sub := range unreadable {
-		*problems = append(*problems, sub+" cannot be read, so its agents cannot be shown.")
+		*problems = append(*problems, cannotRead(sub)+", so its agents cannot be shown.")
 	}
 	if cut {
 		*problems = append(*problems, dir+" holds more than "+strconv.Itoa(maxAgentFolders)+" folders, so some of its agents are not shown.")
