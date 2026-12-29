@@ -24,6 +24,9 @@ func registerDebugMethods(reg *rpc.Registry) {
 		fmt.Println("stray-println")
 		os.Stdout.WriteString("stray-os-stdout\n")
 		if runtime.GOOS == "darwin" { // only darwin redirects fd 1 itself
+			// A collected os.File closes its fd on a goroutine of its own, so give a guard that dropped one time to lose fd 1.
+			runtime.GC()
+			time.Sleep(20 * time.Millisecond)
 			fd1.WriteString("stray-fd1\n")
 		}
 		return map[string]bool{"printed": true}, nil
