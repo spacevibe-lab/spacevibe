@@ -29,6 +29,12 @@ export function clearHome(home: FixtureHome): void {
   writeFileSync(join(home.dir, '.claude', 'settings.json'), '{}')
 }
 
+// A Mac that never had an agent: no program and no settings.
+export function noAgentHome(home: FixtureHome): void {
+  noSessions(home)
+  for (const path of ['.claude', '.claude.json', '.codex', '.agents', join('.local', 'bin')]) rmSync(join(home.dir, path), { recursive: true, force: true })
+}
+
 export const REPEATED = 'deck-codex-hook.sh'
 // One missing script that Codex calls on four events, `times` on each, and that two projects have a missing copy of:
 // 4 x times + 4 hooks. Those of the projects are read-only.

@@ -6,6 +6,8 @@ import { TooltipProvider } from '@/components/ui/tooltip'
 import { PageHeader } from '@/components/page-header'
 import { ActivityPage } from './activity/ActivityPage'
 import { AgentsPage } from './agents/AgentsPage'
+import { firstRun } from './agents/first-run'
+import { FirstRunPage } from './agents/FirstRunPage'
 import { ItemPage } from './equipment/ItemPage'
 import { Note } from './equipment/page-parts'
 import { HowPage } from './guide/HowPage'
@@ -84,6 +86,9 @@ export function App() {
   }, [page, setPage, openedBy])
 
   const allOff = loadout.registry.length === 0 && loadout.off.length > 0
+  // Agents, Settings and How Agents Work have something to say without an agent.
+  const needsAgent = page !== 'agents' && page !== 'settings' && page !== 'how'
+  const first = useMemo(() => firstRun(loadout), [loadout.rows, loadout.registry, loadout.off, loadout.found])
   const current = ALL_PAGES.find((p) => p.key === page) ?? ALL_PAGES[0]
   return (
     <TooltipProvider>
@@ -91,7 +96,9 @@ export function App() {
         <AppSidebar active={page} onSelect={setPage} onKeys={() => openedBy('sidebar')} scan={loadout} findings={inbox.open.length} now={now} />
         <main className="flex min-w-0 flex-1 flex-col outline-none" data-page={page} data-core={core.kind}>
           <CoreWaiting />
-          {allOff && page !== 'agents' && page !== 'settings' && page !== 'how' ? (
+          {first && needsAgent ? (
+            <FirstRunPage page={page} first={first} loadout={loadout} home={core.kind === 'ready' ? core.identity.home : null} onOpen={setPage} />
+          ) : allOff && needsAgent ? (
             <>
               <PageHeader page={page} />
               <div className="min-h-0 flex-1 overflow-y-auto px-6 pt-6 pb-8">

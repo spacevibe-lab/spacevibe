@@ -1,6 +1,6 @@
 // The Limits page of the built app on a synthetic home (LM1): the core's own reading of Claude Code's cache and a Codex log.
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
-import { rmSync } from 'node:fs'
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { makeFixtureHome, type FixtureHome } from '../fixture'
 import { launchApp } from '../launch'
@@ -69,6 +69,11 @@ test('says when an agent has recorded nothing, and when there is no agent', asyn
   await expect(metric(/^Claude Code: not known/)).toBeDisabled()
   await app.close()
   rmSync(join(home.dir, '.claude'), { recursive: true })
-  rmSync(join(home.dir, '.codex'), { recursive: true })
+  mkdirSync(join(home.dir, '.spacevibe'), { recursive: true })
+  writeFileSync(join(home.dir, '.spacevibe', 'clis-off.json'), '{"version":1,"off":["codex"]}\n')
   await open('No limits yet')
+  await app.close()
+  // With no settings of any agent, every page says how to get one (first-run.spec.ts).
+  rmSync(join(home.dir, '.codex'), { recursive: true })
+  await open('Claude Code and Codex have nothing to show yet')
 })

@@ -2,8 +2,8 @@
 import { expect, type Page } from '@playwright/test'
 import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import type { FixtureHome } from '../fixture'
-import { addFindings, addRepeatedHooks, clearHome, REPEATED } from '../inbox-home'
+import { addProgram, type FixtureHome } from '../fixture'
+import { addFindings, addRepeatedHooks, clearHome, noAgentHome, REPEATED } from '../inbox-home'
 import { writeEdgeLimits } from '../limits-home'
 import { guideStates } from './guide'
 import type { PageStates } from './states'
@@ -18,6 +18,7 @@ const manyHooks = (home: FixtureHome) => {
   addFindings(home)
   addRepeatedHooks(home, 57)
 }
+const firstRunReady = (page: Page) => expect(page.getByRole('button', { name: 'Look Again' })).toBeVisible({ timeout: 20_000 })
 const openScript = (page: Page) => page.getByRole('button', { name: REPEATED, exact: true }).click()
 
 export const inboxStates: PageStates = {
@@ -67,6 +68,16 @@ export const inboxStates: PageStates = {
     { name: 'kept-empty', about: 'nothing is kept', home: addFindings, go: (page) => page.getByRole('button', { name: 'Kept', exact: true }).click() },
     { name: 'limits', about: 'a limit that is nearly used up and one that is over', home: writeEdgeLimits },
     { name: 'clear', about: 'nothing needs a decision', home: clearHome },
+    { name: 'first-run', about: 'SpaceVibe opens on a Mac with no agent', home: noAgentHome, open: false, go: firstRunReady },
+    { name: 'first-run-small', about: 'the same in the smallest window', size: [960, 600], home: noAgentHome, open: false, go: firstRunReady },
+    { name: 'first-run-installed', about: 'Claude Code is installed and was never started, and an agent SpaceVibe does not read is there', open: false, home: (home) => {
+      noAgentHome(home)
+      addProgram(home.dir, 'claude')
+      addProgram(home.dir, 'opencode')
+    }, go: async (page) => {
+      await page.getByRole('button', { name: 'Look Again' }).click({ timeout: 20_000 })
+      await expect(page.getByText(/^Looked at/)).toBeVisible()
+    } },
     { name: 'unreadable', about: 'the settings file with the hooks and rules cannot be read', home: (home) => writeFileSync(join(home.dir, '.claude', 'settings.json'), '{broken') },
     { name: 'keep-list-broken', about: 'the Keep list cannot be read', home: (home) => writeFileSync(join(home.dir, '.spacevibe', 'kept-findings.json'), '{broken') },
     { name: 'reading', about: 'the core has not answered yet', core: '#!/bin/sh\nexec cat >/dev/null\n', open: false },
