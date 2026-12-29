@@ -70,8 +70,11 @@ function Row({ finding: f, member = false, open = false, onToggle, ...rest }: Ro
   const State = f.state.icon === 'count' ? kindIcon(f.kind) : STATE_ICON[f.state.icon]
   const said = member ? `${saidName(f)} on ${f.name}` : f.name
   // The second click of a double click on Keep can land on the next row.
-  const click = (e: MouseEvent) => {
-    if (e.detail < 2) f.members ? onToggle?.() : onOpen(f)
+  const click = (e: MouseEvent<HTMLElement>) => {
+    if (e.detail >= 2) return
+    e.currentTarget.closest('[data-finding]')?.querySelector<HTMLElement>('[data-open]')?.focus() // after a click on the tile
+    if (f.members) onToggle?.()
+    else onOpen(f)
   }
   return (
     <li data-finding={f.id}>

@@ -175,7 +175,10 @@ test('keeps a missing script with every hook that calls it, or one hook of it al
   addRepeatedHooks(home)
   await open()
   const all = await page.getByRole('main').getByRole('listitem').count()
-  await button(REPEATED).click()
+  // On the tile too, and the row then has the focus.
+  await row(REPEATED).getByRole('img', { name: 'Hook', exact: true }).click()
+  await expect(button(REPEATED)).toHaveAttribute('aria-expanded', 'true')
+  await expect(button(REPEATED)).toBeFocused()
   const hooks = page.getByRole('list', { name: `Hooks that call ${REPEATED}` }).getByRole('listitem')
   await hooks.first().hover()
   await hooks.first().getByRole('button', { name: /^Keep / }).click()

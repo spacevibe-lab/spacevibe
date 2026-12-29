@@ -165,7 +165,8 @@ test('lists the failures, and says of a hook only what the logs hold', async () 
   await expect(group('Hooks').getByRole('option')).toHaveCount(2)
   await expect(group('Passed since').getByRole('option')).toHaveText([/pnpm tsc --noEmit/])
   // Named as on the Hooks page, once the hooks have been read.
-  await expect(row('block-env-edit.sh')).toBeVisible()
+  await expect(row('block-env-edit.sh').getByRole('img', { name: 'Hook', exact: true })).toBeVisible()
+  await expect(row('curl -s localhost:3000/health').getByRole('img', { name: 'Command', exact: true })).toBeVisible()
   await expect(page.locator('main')).not.toContainText(home.dir)
 
   await row('curl -s localhost:3000/health').click()

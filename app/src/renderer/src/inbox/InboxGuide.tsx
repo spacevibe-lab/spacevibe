@@ -1,4 +1,5 @@
 import { Activity, Check, ChevronRight, FileX, Plug, Trash2 } from 'lucide-react'
+import { KindKey } from '@/components/kind-tile'
 import { Elsewhere, GuidePanel, Mono, Part, Pieces, Quiet, Stop, StopIcon, type GuideProps } from '../guide/Guide'
 
 export function InboxGuide({ guide, onOpen }: GuideProps) {
@@ -17,6 +18,9 @@ export function InboxGuide({ guide, onOpen }: GuideProps) {
       <Part title="The four groups">
         <Pieces pieces={[['Control', 'hooks, rules'], ['Balance', 'what an agent lacks']]} />
         <Pieces pieces={[['Watch', 'sessions, limits'], ['Clean up', 'never ran, old logs']]} />
+      </Part>
+      <Part title="The colours">
+        <KindKey />
       </Part>
       <Part title="Not on this page">
         <Elsewhere icon={Plug} title="MCP servers" text="Have no findings here. Their own page marks them." onOpen={() => onOpen('mcp')} />
