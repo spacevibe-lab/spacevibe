@@ -10,8 +10,8 @@ request that goes against one cannot be merged however good the code is.
 
 ## Set up
 
-macOS 13 or later, Go 1.26 and Node.js with npm. The Xcode Command Line Tools are needed only to
-package the app (Xcode itself is not needed).
+macOS 13 or later, git (it comes with Apple's Command Line Tools), Go 1.26 and Node.js with npm. Xcode itself
+is not needed.
 
 ```bash
 scripts/test.sh          # Go tests, then the app's typecheck, unit tests and Playwright tests

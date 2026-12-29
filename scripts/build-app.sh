@@ -29,13 +29,10 @@ VERSION="$(node -p 'require("./app/package.json").version')"
 # The core goes in as an extra resource (app/electron-builder.yml), stamped with the app's version.
 scripts/build-core.sh .build/app-core/winch "${VERSION}"
 
-# The app icon, rendered from the mark on every build so the artwork has one source.
+# The app icon: the pictures are in the repository (scripts/render-icon.mjs draws them when the artwork changes).
 echo "==> icon"
-ICON_WORK_DIR="$(mktemp -d "${TMPDIR:-/tmp}/winch-icon.XXXXXX")"
-trap 'rm -rf "${ICON_WORK_DIR}"' EXIT
-swift scripts/build-icon.swift Resources/AppIcon.svg "${ICON_WORK_DIR}/AppIcon.iconset"
 mkdir -p .build/app-icon
-iconutil -c icns "${ICON_WORK_DIR}/AppIcon.iconset" -o .build/app-icon/AppIcon.icns
+iconutil -c icns Resources/AppIcon.iconset -o .build/app-icon/AppIcon.icns
 
 echo "==> electron-vite build"
 (cd app && npm run --silent build)

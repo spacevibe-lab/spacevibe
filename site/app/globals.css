@@ -9,6 +9,11 @@
   --soft: light-dark(#5f5f66, #a4a4ab);
   --blue: #0a6ae6;
   --link: light-dark(#0a5fd0, #59a8ff);
+  /* the slices of the logo, for the logo only (LR2-8) */
+  --slice-1: light-dark(#ff8a66, #ffa586);
+  --slice-2: light-dark(#f5505f, #ff6570);
+  --slice-3: light-dark(#c8398c, #d8469a);
+  --slice-4: light-dark(#7436bd, #8a45d0);
 }
 :root:has(#theme-light:checked) { color-scheme: light; }
 :root:has(#theme-dark:checked) { color-scheme: dark; }

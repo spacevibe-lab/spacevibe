@@ -31,7 +31,7 @@ Not built yet: installing equipment from a folder or a GitHub link, choosing whi
 
 ## Build from source
 
-Requirements: macOS 13 or later, Go 1.26, Node.js with npm, and the Xcode Command Line Tools for `scripts/build-app.sh` (it renders the app icon; Xcode itself is not needed).
+Requirements: macOS 13 or later, git (it comes with Apple's Command Line Tools), Go 1.26 and Node.js with npm. Xcode itself is not needed.
 
 | Command | Purpose |
 | --- | --- |
