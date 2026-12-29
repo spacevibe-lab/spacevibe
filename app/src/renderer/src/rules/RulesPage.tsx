@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { ChevronDown, Plus, Search } from 'lucide-react'
+import { ChevronDown, Plus, Search, TriangleAlert } from 'lucide-react'
 import { PageHeader } from '@/components/page-header'
 import { Button } from '@/components/ui/button'
 import { Chip } from '@/components/ui/chip'
@@ -154,11 +154,13 @@ export function RulesPage({ start = null, loadout, home, onOpen }: { start?: Sel
   }
 
   // A file SpaceVibe could not read may hold what is behind a 0.
-  const known = (kind: 'all' | 'open' | Verdict) => (counts.unknown && counts[kind] === 0 ? null : counts[kind])
+  const known = (kind: 'all' | 'open' | 'noEffect' | Verdict) => (counts.unknown && counts[kind] === 0 ? null : counts[kind])
   const metrics: Metric[] = [
     { key: 'all', label: 'All rules', value: known('all'), hint: fileKey ? `of ${totals.all}` : `in ${counts.files} ${counts.files === 1 ? 'file' : 'files'}` },
     { key: 'open', label: 'Whole tool', value: known('open'), hint: 'no prompt', icon: <VerdictIcon verdict="open" /> },
     ...VERDICTS.map(({ value, label }) => ({ key: value, label, value: known(value), icon: <VerdictIcon verdict={value} /> })),
+    // Rare, so the figure stands there only when it says something.
+    ...(totals.noEffect > 0 || filter.kind === 'noEffect' ? [{ key: 'noEffect', label: 'No effect', short: 'No-op', value: known('noEffect'), icon: <TriangleAlert className="size-3.5 shrink-0 text-warn" strokeWidth={1.75} aria-hidden /> }] : []),
   ]
   const askRemove = (r: RuleRow) => setRemoving({ file: r.file.key, rule: r.rule, verdict: r.verdict })
   const inMenu = shownFiles(files)

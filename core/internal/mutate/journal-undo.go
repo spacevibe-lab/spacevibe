@@ -4,13 +4,16 @@ import (
 	"context"
 	"errors"
 	"os"
+	"path/filepath"
 	"slices"
+	"strings"
 
 	"winch.spacevibe.dev/core/internal/coreerr"
 	"winch.spacevibe.dev/core/internal/fsx"
 	"winch.spacevibe.dev/core/internal/hashes"
 	"winch.spacevibe.dev/core/internal/ojson"
 	"winch.spacevibe.dev/core/internal/roots"
+	"winch.spacevibe.dev/core/internal/textjs"
 )
 
 // undoable are the op kinds Undo can reverse. The two hook kinds are written by this package (see hooks.go).
@@ -224,6 +227,16 @@ func opField(op Op, key string) (string, error) {
 
 func nothingToPutBack() error { return nil }
 
+// remakeAgentFolder makes the subfolder a subagent was in when it is gone: git, for one, drops a folder left empty.
+// Never through a link that took the place of a folder above it.
+func (tx *Tx) remakeAgentFolder(path string) error {
+	folder, agents := filepath.Dir(textjs.Normalize(path)), textjs.Normalize(tx.r.Claude.Agents)
+	if !within(folder, agents) || pathExists(folder) || roots.ResolvedPath(folder) != roots.ResolvedPath(agents)+strings.TrimPrefix(folder, agents) {
+		return nil
+	}
+	return fsx.MkdirAll(folder, 0o755)
+}
+
 // undoOp reverses one op and returns what puts things back, used when a later op refuses.
 func (tx *Tx) undoOp(op Op) (putBack, error) {
 	switch op.Type() {
@@ -257,6 +270,9 @@ func (tx *Tx) undoOp(op Op) (putBack, error) {
 		if !pathExists(to) {
 			return nil, fail("The saved copy of "+from+" is gone, so it was left alone.", coreerr.StatusConflict)
 		}
+		if err := tx.remakeAgentFolder(from); err != nil {
+			return nil, err
+		}
 		if err := moveFile(to, from); err != nil {
 			return nil, err
 		}
@@ -273,6 +289,9 @@ func (tx *Tx) undoOp(op Op) (putBack, error) {
 		}
 		if pathExists(path) {
 			return nil, existsAgain(path)
+		}
+		if err := tx.remakeAgentFolder(path); err != nil {
+			return nil, err
 		}
 		if err := fsx.Symlink(target, path); err != nil {
 			if statusOf(err) == coreerr.StatusConflict {

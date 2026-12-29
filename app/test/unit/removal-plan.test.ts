@@ -76,6 +76,24 @@ const LAYOUTS: Record<string, () => void> = {
     rmSync(at('.codex', 'skills'), { recursive: true })
     symlinkSync(claude(), at('.codex', 'skills'))
   },
+  'a linked subfolder of subagents leads into it': () => {
+    skill(claude())
+    subagent(join(claude(), 'agents', 'ops.md'))
+    link(join(claude(), 'agents'), at('.claude', 'agents', 'pack'))
+  },
+  'a linked subfolder of subagents leads through its link': () => {
+    skill(at('dotfiles', 'foo'))
+    subagent(at('dotfiles', 'foo', 'agents', 'ops.md'))
+    link(at('dotfiles', 'foo'), claude())
+    link(join(claude(), 'agents'), at('.claude', 'agents', 'pack'))
+  },
+  'a subagent links past the link that a linked subfolder leads through': () => {
+    skill(at('dotfiles', 'foo'))
+    subagent(at('dotfiles', 'foo', 'agents', 'ops.md'))
+    link(at('dotfiles', 'foo'), claude())
+    link(join(claude(), 'agents'), at('.claude', 'agents', 'pack'))
+    link(at('dotfiles', 'foo', 'agents', 'ops.md'), at('.claude', 'agents', 'ops.md'))
+  },
   'a subagent of each agent links into it': () => {
     skill(claude())
     skill(codex())
@@ -116,6 +134,9 @@ const AGENT_LAYOUTS: Record<string, () => void> = {
   'Claude Code links to the Codex file': () => (subagent(codexAgent()), link(codexAgent(), claudeAgent('foo.toml'))),
   'both link to a folder no agent reads': () => (subagent(at('dotfiles', 'foo.md')), link(at('dotfiles', 'foo.md'), claudeAgent()), link(at('dotfiles', 'foo.md'), codexAgent('foo.md'))),
   'two files of Claude Code share a name': () => (subagent(claudeAgent()), subagent(claudeAgent('a-foo-old.md'))),
+  'one is in a subfolder': () => (subagent(claudeAgent('review/foo.md')), subagent(codexAgent())),
+  'one is behind a linked subfolder': () => (subagent(at('dotfiles', 'foo.md')), link(at('dotfiles'), claudeAgent('team')), subagent(codexAgent())),
+  'a copy of it is behind a linked subfolder': () => (subagent(claudeAgent()), subagent(at('dotfiles', 'foo.md')), link(at('dotfiles'), claudeAgent('team'))),
   'Codex has a file it ignores under the same name': () => (subagent(claudeAgent()), subagent(codexAgent('foo.md'))),
   'a project links to it': () => (subagent(claudeAgent()), link(claudeAgent(), at('work', 'spacevibe-bench', '.claude', 'agents', 'foo.md'))),
   'Codex links to the Claude Code link': () => (subagent(at('dotfiles', 'foo.md')), link(at('dotfiles', 'foo.md'), claudeAgent()), link(claudeAgent(), codexAgent('foo.md'))),
@@ -165,6 +186,7 @@ describe('planRemoval says what loadout.removeFrom does', () => {
         expect([...plan.lost].sort()).toEqual([...lost].sort())
         expect(plan.paths.filter(present)).toEqual([])
         expect([...plan.stillHave].sort()).toEqual([...stillHave].sort())
+        if (name.startsWith('a subagent links past')) expect(existsSync(at('.claude', 'agents', 'ops.md'))).toBe(true)
         // Every other copy, in any row, still leads to its file.
         const broken = copies.members.filter((m) => !plan.paths.includes(m.path) && !existsSync(m.id.includes(':agent:') ? m.path : join(m.path, 'SKILL.md')))
         expect(broken.map((m) => m.path)).toEqual([])

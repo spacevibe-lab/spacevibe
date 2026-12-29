@@ -17,7 +17,7 @@ import { Segmented } from '@/components/ui/segmented'
 import type { RuleCheck, Verdict } from '@shared/wire'
 import { UNDO_TEXT } from '../loadout'
 import { RuleText } from './RulePanel'
-import { skippedAllow, STATE_LABEL, VERDICTS, type RuleFile, type RuleRow } from './rule-rows'
+import { noEffect, skippedAllow, STATE_LABEL, VERDICTS, type RuleFile, type RuleRow } from './rule-rows'
 
 // Unlike a hook or a server, a rule goes back only with its whole file, so any later edit of the file ends its Undo.
 export function RemoveRulesDialog({ rows, busy, short, onClose, onRemove }: {
@@ -112,8 +112,9 @@ export function AddRuleDialog({ files, first, busy, short, onClose, onAdd }: {
   const checked = text && check?.of === text ? check.result : null
   const twin = file?.rows.find((r) => r.rule === text)
   const skipped = verdict === 'allow' && skippedAllow(text) && "Claude Code skips an allow rule with * in the server's name. Use Ask or Deny, or name the server."
-  const problem = checked?.message ?? (skipped || undefined) ?? (twin && `This file already has that rule under ${STATE_LABEL[twin.verdict]}.`)
-  const ready = !!file && !!checked?.valid && !twin && !skipped
+  const idle = checked?.useInstead && noEffect(checked.useInstead)
+  const problem = checked?.message ?? (skipped || idle || undefined) ?? (twin && `This file already has that rule under ${STATE_LABEL[twin.verdict]}.`)
+  const ready = !!file && !!checked?.valid && !twin && !skipped && !idle
   return (
     <AlertDialog open onOpenChange={(open) => !open && onClose()}>
       <AlertDialogContent

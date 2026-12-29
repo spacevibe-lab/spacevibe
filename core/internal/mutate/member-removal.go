@@ -106,6 +106,10 @@ func expandRemoval(all, chosen []inventory.Item) []inventory.Item {
 		gone := next[0]
 		next = next[1:]
 		take[gone.ID] = true
+		// Nothing is removed at its own path, and what its file holds up stands on the member that takes the file too.
+		if behindLinkedFolder(gone, gone.Folder) {
+			continue
+		}
 		for _, item := range all {
 			if !take[item.ID] && standsOn(item.Trail, item.RealPath, gone) {
 				take[item.ID] = true
@@ -169,9 +173,33 @@ func requireMemberRemovable(item inventory.Item) error {
 	return fail(label(item.CLI)+" also reads "+hashes.Bare(item.Name)+" from a plugin, so SpaceVibe cannot take it away. Remove the plugin instead.", coreerr.StatusForbidden)
 }
 
-// memberBase is the CLI folder the member sits directly in: the CLI's own skills or agents folder, or for a Codex skill
-// also the shared ~/.agents/skills. The path must be a direct child of that folder lexically, and its parent must be
-// that folder once links are followed, so a link in the middle of the path cannot send the removal anywhere else. The
+// folderIn is the path from base to the folder that holds the item, "" for base itself. False when the item is not in base:
+// a skill is a direct child of it, a subagent can be in a subfolder.
+func folderIn(item inventory.Item, base string) (string, bool) {
+	rel, found := strings.CutPrefix(filepath.Dir(textjs.Normalize(item.Path))+"/", textjs.Normalize(base)+"/")
+	return rel, found && (rel == "" || item.Kind == inventory.KindAgent)
+}
+
+// directlyIn is true when the item is in base and no link stands between the two.
+func directlyIn(item inventory.Item, base string) bool {
+	rel, ok := folderIn(item, base)
+	return ok && roots.ResolvedPath(filepath.Dir(textjs.Normalize(item.Path))) == filepath.Join(roots.ResolvedPath(base), rel)
+}
+
+// behindLinkedFolder is true for a subagent Claude Code reads through a linked subfolder: its file is somewhere else, so
+// it is not SpaceVibe's to remove.
+func behindLinkedFolder(item inventory.Item, base string) bool {
+	rel, ok := folderIn(item, base)
+	return ok && rel != "" && !directlyIn(item, base)
+}
+
+func linkedFolderRefusal(item inventory.Item) error {
+	return fail(item.Path+" is reached through a linked folder, so SpaceVibe does not remove it. Nothing was changed.", coreerr.StatusForbidden)
+}
+
+// memberBase checks that the member sits in a folder of its CLI: the CLI's own skills or agents folder, or for a Codex
+// skill also the shared ~/.agents/skills. The path must be in that folder lexically (directly, or for a subagent in a
+// subfolder), and still once links are followed, so a link in the middle of the path cannot send the removal anywhere else. The
 // member itself may be a link (it is unlinked, never followed).
 func (tx *Tx) memberBase(item inventory.Item) error {
 	cli := tx.cliRoots(item.CLI)
@@ -182,23 +210,35 @@ func (tx *Tx) memberBase(item inventory.Item) error {
 			bases = append(bases, tx.r.AgentsSkills)
 		}
 	}
-	path := textjs.Normalize(item.Path)
 	for _, base := range bases {
 		if base == "" {
 			continue
 		}
-		if filepath.Dir(path) == textjs.Normalize(base) && strings.HasPrefix(path, textjs.Normalize(base)+"/") &&
-			roots.ResolvedPath(filepath.Dir(path)) == roots.ResolvedPath(base) {
+		if directlyIn(item, base) {
 			return nil
+		}
+		if behindLinkedFolder(item, base) {
+			return linkedFolderRefusal(item)
 		}
 	}
 	return fail("Refusing a path outside the CLI folder.", coreerr.StatusForbidden)
 }
 
-// removeMembers removes the members, every check first: each path must pass memberBase. Then every place goes once, the
+// goesAlong is true for a subagent behind a linked subfolder whose file goes with another of the members, such as a skill
+// the link leads into: nothing is removed at its own path.
+func (tx *Tx) goesAlong(item inventory.Item, members []inventory.Item) bool {
+	linked := func(m inventory.Item) bool { return behindLinkedFolder(m, tx.cliRoots(m.CLI).Agents) }
+	return linked(item) && slices.ContainsFunc(members, func(m inventory.Item) bool {
+		return !linked(m) && standsOn(item.Trail, item.RealPath, m)
+	})
+}
+
+// removeMembers removes the members, every check first: each path must pass memberBase, but for one that goesAlong. Then every place goes once, the
 // links first (unlinked, their text kept), then the files and folders (to the trash). Other spellings of a place
 // go along. A failed step puts back what this call already removed.
 func (tx *Tx) removeMembers(members []inventory.Item) ([]Op, error) {
+	all := members
+	members = slices.DeleteFunc(slices.Clone(all), func(item inventory.Item) bool { return tx.goesAlong(item, all) })
 	for _, item := range members {
 		if err := tx.memberBase(item); err != nil {
 			return nil, err
