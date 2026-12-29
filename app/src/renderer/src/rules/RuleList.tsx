@@ -6,6 +6,7 @@ import { ACTIONS, GROUP_TITLE, pickRow, ROW, ROW_ACTIONS, RowAction, Short } fro
 import { AllTick, RowTick, type Selection } from '../equipment/selection'
 import { SourceIcon } from '../equipment/SourceIcon'
 import { useSteady } from '../equipment/use-steady'
+import { modeWords } from './permission-mode'
 import { STATE_LABEL, WHOLE_TOOL, type RuleFile, type RuleRow, type Section } from './rule-rows'
 import { VerdictTile } from './VerdictIcon'
 
@@ -109,7 +110,9 @@ export function RuleList({ sections, selectedRow, selectedFile, selection, busy,
               <h2 className={cn(GROUP_TITLE, 'max-w-3/5 shrink-0 truncate')} title={file.name}>{file.name}</h2>
               {file.known && <span className="shrink-0 text-muted-foreground tabular-nums">{own.length}</span>}
               <span className="min-w-0 truncate font-mono text-xs text-muted-foreground" title={short(file.path)}>{short(file.shownPath)}</span>
-              <span className="ml-auto flex shrink-0 items-center pl-2 text-xs text-muted-foreground">
+              <span className="ml-auto flex shrink-0 items-center gap-3 pl-2 text-xs text-muted-foreground">
+                {/* Hidden where the path needs the room; the file's panel says it too. */}
+                {modeWords(file)?.tag && <span className="hidden @[760px]/list:inline">{modeWords(file)!.tag}</span>}
                 {file.known ? (
                   <Button variant="ghost" size="xs" className="-mr-1.5 px-1.5 font-normal aria-expanded:bg-transparent aria-expanded:text-muted-foreground" aria-label={`Capabilities of ${file.name}`} aria-expanded={file.key === selectedFile} onClick={() => onSelectFile(file)}>
                     Capabilities

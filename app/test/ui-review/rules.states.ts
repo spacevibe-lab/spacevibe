@@ -157,6 +157,33 @@ export const rulesStates: PageStates = {
         chmodSync(codexConfig(home), 0o000)
       },
     },
+    ...(['bypassPermissions', 'auto'] as const).map((mode) => ({
+      name: `mode-${mode}`,
+      about: `the global file starts Claude Code in ${mode}, a project's names bypassPermissions too`,
+      home: (home: FixtureHome) => {
+        editPermissions(globalSettings(home), (p) => Object.assign(p, { defaultMode: mode }))
+        editPermissions(projectSettings(home, 'spacevibe-academy'), (p) => Object.assign(p, { defaultMode: 'bypassPermissions' }))
+      },
+      go: openFile('spacevibe-academy · shared'),
+    })),
+    {
+      name: 'mode-projects-small',
+      about: "projects that set a mode, turn auto mode off and name an ignored one, in the smallest window",
+      size: [960, 600],
+      home: (home) => {
+        editPermissions(globalSettings(home), (p) => Object.assign(p, { defaultMode: 'bypassPermissions', allow: ['Bash(*)'], ask: [], deny: [] }))
+        editPermissions(projectSettings(home, 'spacevibe-academy'), (p) => Object.assign(p, { defaultMode: 'bypassPermissions', allow: [], ask: [], deny: [] }))
+        editPermissions(projectSettings(home, 'spacevibe-api'), (p) => Object.assign(p, { defaultMode: 'plan', allow: [] }))
+        editPermissions(projectSettings(home, 'spacevibe-bench'), (p) => Object.assign(p, { disableAutoMode: 'disable', allow: [] }))
+      },
+      go: (page) => page.getByRole('region', { name: 'spacevibe-bench · shared' }).scrollIntoViewIfNeeded(),
+    },
+    {
+      name: 'panel-bash',
+      about: 'an Allow for all of Bash selected, which auto mode sets aside',
+      home: (home) => editPermissions(globalSettings(home), (p) => (p.allow = ['Bash(*)'])),
+      go: select('Bash(*)'),
+    },
     {
       name: 'codex-open',
       about: 'Codex runs with no sandbox and names a permission profile too',

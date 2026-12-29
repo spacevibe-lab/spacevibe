@@ -42,7 +42,7 @@ test('lists the rules of each file on its own, and Codex as a read-only summary'
   await expect(page.getByText('What Claude Code may do alone, must ask you about, or may never do')).toBeVisible()
   await expect(metric('All rules: 21, in 5 files')).toHaveAttribute('aria-pressed', 'true')
   await expect(metric('Whole tool: 3, no prompt')).toBeVisible()
-  await expect(page.locator('main h2')).toHaveText(['Global', 'spacevibe-academy · shared', 'spacevibe-academy · local', 'spacevibe-api · shared', 'spacevibe-bench · shared', 'spacevibe-bench · local', 'Codex'])
+  await expect(page.locator('main h2')).toHaveText(['Claude Code chooses its permission mode', 'Global', 'spacevibe-academy · shared', 'spacevibe-academy · local', 'spacevibe-api · shared', 'spacevibe-bench · shared', 'spacevibe-bench · local', 'Codex'])
   await expect(section('Global')).toContainText('~/.claude/settings.json')
   await expect(section('spacevibe-api · shared')).toContainText('spacevibe-api/.claude/settings.json')
   await expect(row('Read(*)')).toContainText('AllowAllow, whole tool, no promptRead(*)Read files')
@@ -245,6 +245,24 @@ test('says what a rule is when there is none', async () => {
   await button('Capabilities of Global').click()
   await panel('Global').getByRole('button', { name: /^Run commands: No rule/ }).click()
   await expect(panel('Global')).toContainText('Replaces nothing')
+})
+
+test('warns when Claude Code starts without asking, and says when a project cannot choose that', async () => {
+  const setMode = (file: string, mode: string) => {
+    const json = JSON.parse(readFileSync(file, 'utf8'))
+    writeFileSync(file, JSON.stringify({ ...json, permissions: { ...json.permissions, defaultMode: mode } }))
+  }
+  await open()
+  const card = page.getByRole('region', { name: 'Permission mode' })
+  await expect(card).toContainText('Claude Code chooses its permission mode')
+  setMode(globalSettings(home), 'bypassPermissions')
+  setMode(projectSettings(home, 'spacevibe-api'), 'bypassPermissions')
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')))
+  await expect(card).toContainText('Claude Code starts in bypassPermissions')
+  await expect(card).toContainText('Allow rules change nothing here')
+  await expect(section('spacevibe-api · shared')).toContainText('bypassPermissions ignored')
+  await button('Capabilities of spacevibe-api · shared').click()
+  await expect(panel('spacevibe-api · shared')).toContainText('Sets bypassPermissions but it is ignored')
 })
 
 test('warns when a Codex permission profile takes the sandbox away', async () => {

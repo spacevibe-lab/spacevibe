@@ -309,6 +309,7 @@ test('changes and removes picked rules of several files as one change', async ()
   await expect(page.getByRole('menuitem')).toHaveText([`Ask${n}`, `Deny${n}`])
   await shot('rules-change-menu')
   await page.getByRole('menuitem', { name: /^Ask/ }).click()
+  await page.mouse.move(5, 5) // the menu was over the list, which holds its rows while the pointer is on it
   await expect(toast(new RegExp(`Changed ${n} rules to Ask in \\d files`))).toBeVisible()
   await expect(page.getByText('No rule matches this filter.')).toBeVisible()
   await expect(inBar('Change to…')).toBeFocused()

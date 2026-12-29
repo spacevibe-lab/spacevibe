@@ -4,6 +4,7 @@ import { Segmented } from '@/components/ui/segmented'
 import type { Verdict } from '@shared/wire'
 import { LITERAL } from '../equipment/cells'
 import { PanelFrame } from '../equipment/PanelFrame'
+import { autoSkips } from './permission-mode'
 import { VERDICTS, type RuleRow } from './rule-rows'
 import { ruleSentence } from './rule-sentence'
 
@@ -54,6 +55,7 @@ export function RulePanel({ row, busy, short, onClose, onVerdict, onRemove }: {
         <h3 className="text-2xs font-medium text-muted-foreground">Verdict</h3>
         <Segmented label="Verdict" options={VERDICTS} value={row.verdict} disabled={busy} onChange={onVerdict} />
         {row.open && <p className="text-xs text-warn-text">Whole tool, no prompt.</p>}
+        {autoSkips(row) && <p className="text-xs text-muted-foreground">Auto mode sets this rule aside: Claude Code checks each command itself there.</p>}
         <p className="text-xs text-muted-foreground">{ONE_FILE}</p>
       </section>
     </PanelFrame>

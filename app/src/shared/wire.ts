@@ -259,6 +259,13 @@ export interface CodexPermissions {
   notReadable: boolean // every setting is unknown, not the defaults
 }
 
+// What one settings file says about the permission mode a session starts in.
+export interface PermissionMode {
+  default: 'default' | 'acceptEdits' | 'plan' | 'auto' | 'dontAsk' | 'bypassPermissions' | 'unknown' | null // null: not set
+  bypassOff: boolean // the file keeps sessions out of bypassPermissions
+  autoOff: boolean // or out of auto mode
+}
+
 export interface RulesSnapshot {
   projectDirs: string[]
   scope: RuleScope // the file that was read: "global" when the asked project is not known
@@ -269,6 +276,7 @@ export interface RulesSnapshot {
   rules: Rule[]
   grid: CapabilityCell[]
   codex: CodexPermissions
+  mode: PermissionMode
   notReadable: boolean // rules and grid are unknown, not empty
 }
 

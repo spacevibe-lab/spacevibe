@@ -197,6 +197,8 @@ type Listing struct {
 	// NotReadable is true when a file or project folder could not be looked at, so its rules are unknown. It is not
 	// "no rules" (G-fix.1). Outside the golden projection.
 	NotReadable bool `json:"notReadable"`
+	// Mode is the permission mode of the last file that could be read; ask for one scope to know whose it is.
+	Mode PermissionMode `json:"-"`
 }
 
 // Cell is one capability of the grid.
