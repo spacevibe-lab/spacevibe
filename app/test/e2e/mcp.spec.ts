@@ -6,6 +6,7 @@ import { join } from 'node:path'
 import { coreBinary, makeFixtureHome, type FixtureHome } from '../fixture'
 import { launchApp } from '../launch'
 import { addMockMcp, addSentry, mcpPaths } from '../mcp-home'
+import { spreadToasts } from '../toasts'
 
 let home: FixtureHome
 let app: ElectronApplication
@@ -229,7 +230,7 @@ test('keeps the last copy when the Undo of an Add would take it, and says why', 
   await row('linear').getByRole('button', { name: 'Remove linear from Claude Code', exact: true }).click()
   await expect(toast('Removed the MCP server linear from Claude Code')).toBeVisible()
   const { codex } = mcpPaths(home)
-  await toast('Removed the MCP server linear from Claude Code').hover() // spreads the toasts: the older one is under it
+  await spreadToasts(toast('Removed the MCP server linear from Claude Code')) // the older one is under it
   await toast('Added the MCP server linear to Codex').getByRole('button', { name: 'Undo' }).click()
   await expect(page.locator('[data-sonner-toast]').filter({ hasText: 'Not undone: Added the MCP server linear to Codex' })).toContainText('Only Codex has linear now, so Undo would take its last copy.')
   expect(readFileSync(codex, 'utf8')).toContain('[mcp_servers.linear]')
