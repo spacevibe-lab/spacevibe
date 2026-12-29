@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import { existsSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { app, BrowserWindow, ipcMain, Menu, shell, session } from 'electron'
+import { closedSwitch } from './closed-switches'
 import { CoreConnection } from './core/connection'
 import { readLoginItem, setLoginItem } from './login-item'
 import { menuTemplate } from './menu'
@@ -11,6 +12,9 @@ import { nearestThere, PRIVACY_SETTINGS } from './places'
 import { isCoreMethod, CORE_NOTIFICATIONS, type CoreFailure, type CoreWait } from '../shared/methods'
 import type { LoginItem } from '../shared/login-item'
 import { isUndoTarget, type MenuCommand, type UndoTarget } from '../shared/menu'
+
+// Before anything else: Chromium opens its debugger, and starts its helpers, only after this file has run.
+if (app.isPackaged && closedSwitch((name) => app.commandLine.hasSwitch(name))) process.exit(1)
 
 // The core sits in the app's resources when packaged (EL-R7). SPACEVIBE_CORE_BINARY is honored only in an unpackaged
 // development run, as the Swift shell honored it only in a development build.
