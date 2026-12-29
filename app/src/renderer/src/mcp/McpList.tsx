@@ -1,4 +1,4 @@
-import { memo, useEffect, useRef, useState, type KeyboardEvent } from 'react'
+import { memo, useEffect, useRef, type KeyboardEvent } from 'react'
 import { ChevronRight, Trash2 } from 'lucide-react'
 import { cn } from 'cn'
 import { AgentStrip } from '../equipment/AgentTile'
@@ -6,6 +6,7 @@ import { ACTIONS, COLUMN, GROUP_TITLE, LastUsedCell, ReadOnlyLock, ROW, ROW_ACTI
 import { SortHeader } from '../equipment/ItemList'
 import { logoPlaces, type Sort } from '../equipment/item-rows'
 import { SourceIcon, SOURCES } from '../equipment/SourceIcon'
+import { useCursor } from '../equipment/use-cursor'
 import { useSteady } from '../equipment/use-steady'
 import { canRemoveServer, groupServers, rowLastUsed, rowLine, sourceOf, type McpRow, type McpSlot } from './mcp-rows'
 
@@ -74,12 +75,9 @@ export function McpList({ rows: sorted, projects, selected, sort, now, busy, sho
   const groups = groupServers(sorted)
   const rows = groups.flatMap((g) => g.rows)
   const at = rows.findIndex((r) => r.key === selected)
-  // Where the keyboard is: the selected row, else the one selected last, else the first.
-  const [lastSelected, setLastSelected] = useState(selected)
-  const cursor = at >= 0 ? at : Math.max(rows.findIndex((r) => r.key === lastSelected), 0)
+  const cursor = useCursor(rows.map((r) => r.key), selected)
 
   useEffect(() => {
-    if (selected) setLastSelected(selected)
     listRef.current?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest' })
   }, [selected])
 

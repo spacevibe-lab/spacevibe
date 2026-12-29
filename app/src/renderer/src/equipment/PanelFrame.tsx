@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, type ReactNode } from 'react'
 import { X } from 'lucide-react'
 import { cn } from 'cn'
 import { Button } from '@/components/ui/button'
+import { focusList } from '../use-focus'
 import { LITERAL } from './cells'
 
 export const readOnlyText = (readOnly: 'plugin' | 'project' | null, why: string) =>
@@ -21,10 +22,22 @@ export function PanelFrame({ name, mono = false, removeBlocked, busy, onClose, o
   // A write disables or removes the button that had the focus; keep the focus in the panel so Escape still closes it.
   // A button that was turned off loses the focus only when the browser next draws a frame, which can be after a quick write
   // has ended: the panel takes it before that frame, so where the focus ends does not depend on it.
+  // A write that began elsewhere, and a panel an Undo opens again, leave the focus to the list.
+  const inPanel = useRef(false)
   useLayoutEffect(() => {
     const at = document.activeElement
-    if (at?.matches(':disabled') ? panel.current?.contains(at) : !busy && at === document.body) panel.current?.focus({ preventScroll: true })
+    if (busy) inPanel.current = panel.current?.contains(at) ?? false
+    const lost = at?.matches(':disabled') ? panel.current?.contains(at) : !busy && at === document.body
+    if (lost && (inPanel.current || !focusList())) panel.current?.focus({ preventScroll: true })
   }, [busy])
+  // However the panel closes (Escape, its button, a click beside it, a row that is gone), the keyboard goes on in the list.
+  useLayoutEffect(() => {
+    const own = panel.current
+    return () => {
+      const at = document.activeElement
+      if (own?.contains(at) || at === document.body) queueMicrotask(() => document.activeElement === document.body && focusList())
+    }
+  }, [])
   // A toast that closes takes the focus with it, to the page itself; Escape has to work from there too.
   useEffect(() => {
     const onKey = (e: globalThis.KeyboardEvent) => e.key === 'Escape' && document.activeElement === document.body && onClose()

@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button'
 import { ACTIONS, GROUP_TITLE, pickRow, ROW, ROW_ACTIONS, RowAction, Short } from '../equipment/cells'
 import { AllTick, RowTick, type Selection } from '../equipment/selection'
 import { SourceIcon } from '../equipment/SourceIcon'
+import { useCursor } from '../equipment/use-cursor'
 import { useSteady } from '../equipment/use-steady'
 import { modeWords } from './permission-mode'
 import { STATE_LABEL, WHOLE_TOOL, type RuleFile, type RuleRow, type Section } from './rule-rows'
@@ -68,7 +69,8 @@ export function RuleList({ sections, selectedRow, selectedFile, selection, busy,
   const box = useRef<HTMLDivElement>(null)
   const rows = sections.flatMap((s) => s.rows)
   const picking = selection.on
-  const current = picking ? selection.cursor : selectedRow
+  const place = rows[useCursor(rows.map((r) => r.key), picking ? selection.at : selectedRow)]?.key
+  const current = picking ? selection.cursor : place
   const indexOf = new Map(rows.map((row, i) => [row.key, i]))
 
   useEffect(() => {
@@ -80,7 +82,8 @@ export function RuleList({ sections, selectedRow, selectedFile, selection, busy,
   const onKeyDown = (own: RuleRow[]) => (e: KeyboardEvent) => {
     if (e.key === 'Escape') return onSelectRow(null)
     const at = own.findIndex((r) => r.key === selectedRow)
-    const i = indexOf.get(own[Math.max(at, 0)].key)!
+    // A file the keys came to by Tab starts at its own first rule.
+    const i = indexOf.get((own.find((r) => r.key === current) ?? own[0]).key)!
     const to = { ArrowDown: at < 0 ? i : i + 1, ArrowUp: at < 0 ? i : i - 1, Enter: i, ' ': i, Home: 0, End: rows.length - 1 }[e.key]
     if (to === undefined) return
     e.preventDefault()
@@ -128,6 +131,7 @@ export function RuleList({ sections, selectedRow, selectedFile, selection, busy,
                 role="listbox"
                 aria-label={`Rules in ${file.name}`}
                 data-file={file.key}
+                data-here={own.some((r) => r.key === current)}
                 aria-multiselectable={picking || undefined}
                 tabIndex={0}
                 aria-activedescendant={`rule-${indexOf.get((own.find((r) => r.key === current) ?? own[0]).key)}`}
