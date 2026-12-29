@@ -75,7 +75,8 @@ for (const [key, label] of LISTS.slice(0, 5)) {
     await remove.focus()
     await press('Enter')
     const dialog = page.getByRole('alertdialog')
-    await expect(dialog).toBeVisible()
+    // Until the dialog holds the focus, a key still goes to the panel behind it, and Escape would close that instead.
+    await expect(dialog.locator(':focus')).toHaveCount(1)
     await press('Escape')
     await expect(remove).toBeFocused() // a dialog that is called off gives the focus back
     await press('Enter')
