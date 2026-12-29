@@ -63,6 +63,7 @@ func leakCases(t *testing.T) {
 		calls := []call{
 			{"loadout.rows", `{}`}, {"usage.scan", `{}`}, {"activity.read", `{}`}, {"limits.read", `{}`}, {"mcp.rows", `{}`},
 			{"mcp.copy", `{"id":"mcp:user:nothing","to":"codex"}`}, {"mcp.remove", `{"id":"mcp:user:nothing","agents":["claude","codex"]}`},
+			{"mcp.copyMany", `{"ids":["mcp:user:nothing"],"to":"codex"}`}, {"mcp.removeMany", `{"servers":[{"id":"mcp:user:nothing","agents":["claude"]}]}`},
 			{"mcp.setEnabled", `{"id":"mcp:user:nothing","agent":"codex","enabled":false}`},
 			{"rules.snapshot", `{"scope":"project","dir":` + project + `}`},
 			{"rules.snapshot", `{"scope":"local","dir":` + project + `}`},

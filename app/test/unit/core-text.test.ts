@@ -37,6 +37,8 @@ describe('coreText', () => {
   it.each([
     ['Copied 2 skills, 1 agent and 2 hooks to Claude Code', 'Added 2 skills, 1 subagent and 2 hooks to Claude Code'],
     ['Removed 3 agents from Claude Code and Codex', 'Removed 3 subagents from Claude Code and Codex'],
+    ['Copied 3 MCP servers to Codex', 'Added 3 MCP servers to Codex'],
+    ['linear: This MCP server cannot be copied.', 'linear: This MCP server cannot be added.'],
     ['Changed 3 rules to ask in 2 files', 'Changed 3 rules to Ask in 2 files'],
     ['Changed 1 rule to deny (project /h/my work/api)', 'Changed 1 rule to Deny (api · shared)'],
     ['Removed 2 rules (global)', 'Removed 2 rules (Global)'],

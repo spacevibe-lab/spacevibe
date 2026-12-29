@@ -6,16 +6,19 @@ import { Chip } from '@/components/ui/chip'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { InputGroup, InputGroupAddon, InputGroupInput } from '@/components/ui/input-group'
 import { MetricTabs, type Metric } from '../equipment/MetricTabs'
+import { rowNames } from '../equipment/batch'
 import type { Sort } from '../equipment/item-rows'
 import { dayText, NoMatch, Note, Notices, Origin, PageTitle } from '../equipment/page-parts'
 import { GuideButton, useGuide } from '../guide/Guide'
+import { AddMenu, RemoveButton, SelectChip, SelectionBar, useSelection } from '../equipment/selection'
 import type { Loadout } from '../loadout'
 import type { PageKey } from '../pages'
 import { McpGuide } from './McpGuide'
 import { McpList } from './McpList'
 import { McpPanel } from './McpPanel'
-import { RemoveMcpDialog } from './RemoveMcpDialog'
-import { buildMcpRows, countServers, countText, figure, filterServers, mayBeMore, runsWhere, serverOrigin, sortServers, type FigureKind, type McpFilter, type McpRow, type McpSlot } from './mcp-rows'
+import { RemoveManyMcpDialog, RemoveMcpDialog } from './RemoveMcpDialog'
+import { mcpAddChoices, stillHave, type McpBatch } from './mcp-batch'
+import { buildMcpRows, canRemoveServer, countServers, countText, figure, filterServers, groupServers, mayBeMore, runsWhere, serverOrigin, sortServers, type FigureKind, type McpFilter, type McpRow, type McpSlot } from './mcp-rows'
 import { useHeldRows } from './use-held-rows'
 import { useMcp } from './use-mcp'
 
@@ -54,6 +57,15 @@ export function McpPage({ loadout, now, home, onOpen }: { loadout: Loadout; now:
     if (removing && !dialogRow) setRemoving(null)
   }, [removing, dialogRow])
 
+  const [removingMany, setRemovingMany] = useState(false)
+  const inOrder = useMemo(() => groupServers(rows).flatMap((g) => g.rows), [rows]) // as the list shows them
+  const selection = useSelection(inOrder, all, (r) => canRemoveServer(r) || r.slots.some((s) => s.toggle.does === 'copy'), () => setSelected(null))
+  const removable = selection.rows.filter(canRemoveServer)
+  const askMany = removingMany && removable.length > 0
+  useEffect(() => {
+    if (removingMany && !askMany) setRemovingMany(false)
+  }, [removingMany, askMany])
+
   const { busy } = mcp
   const problems = [...new Set([...(mcp.data?.problems ?? []), ...(loadout.usage?.problems ?? [])])]
   const reload = async () => {
@@ -84,6 +96,7 @@ export function McpPage({ loadout, now, home, onOpen }: { loadout: Loadout; now:
     return text ?? value ?? '?'
   }
   const agents = all[0]?.slots.map((s) => s.agent) ?? []
+  const adds = mcpAddChoices(selection.rows, agents)
 
   const icon = { runs: ShieldAlert, scriptMissing: FileX, off: Power, neverRan: Clock }
   const metric = (key: keyof typeof icon, label: string, hint?: string, shortLabel?: string): Metric => {
@@ -110,11 +123,12 @@ export function McpPage({ loadout, now, home, onOpen }: { loadout: Loadout; now:
 
   const remove = (r: McpRow, agentIds: string[]) => {
     setRemoving(null)
-    // The files change outside SpaceVibe: the core refuses when other agents keep the server by now than the list says, so the
-    // last one never loses it unasked.
-    const shown = Object.entries(r.server.cells).flatMap(([id, cell]) => (cell.definition && !agentIds.includes(id) ? id : []))
-    const stillHave = [...shown, ...(r.server.offKeep ?? [])]
-    void loadout.write('mcp.remove', { id: r.key, agents: agentIds, expect: { stillHave } })
+    void loadout.write('mcp.remove', { id: r.key, agents: agentIds, expect: { stillHave: stillHave(r, agentIds) } })
+  }
+  const removeMany = async ({ servers, going }: McpBatch) => {
+    setRemovingMany(false)
+    const gone = going.map((g) => g.row)
+    if (await loadout.write('mcp.removeMany', { servers }, rowNames(gone))) selection.drop(gone)
   }
   const toggle = (r: McpRow, { agent, toggle }: McpSlot) => {
     if (toggle.does === 'copy') void loadout.write('mcp.copy', { id: r.key, to: agent.id })
@@ -128,8 +142,8 @@ export function McpPage({ loadout, now, home, onOpen }: { loadout: Loadout; now:
     <>
       <PageHeader page="mcp" />
       <div className="@container relative flex min-h-0 flex-1">
-        <div className="min-w-0 flex-1 overflow-y-auto px-6 pt-6 pb-8">
-          <div className="mx-auto w-full max-w-260">
+        <div className="flex min-w-0 flex-1 flex-col overflow-y-auto px-6 pt-6 pb-8">
+          <div className="mx-auto flex w-full max-w-260 flex-[1_0_auto] flex-col">
             {!mcp.data ? (
               mcp.error ? (
                 <Note title="MCP servers could not be read" text={mcp.error} action={{ label: 'Try Again', run: () => void reload() }} />
@@ -137,7 +151,7 @@ export function McpPage({ loadout, now, home, onOpen }: { loadout: Loadout; now:
                 <Note title="Reading MCP servers…" />
               )
             ) : (
-              <div className="flex flex-col gap-5">
+              <div className="flex flex-1 flex-col gap-5">
                 {all.length === 0 ? (
                   <div className="flex items-start justify-between gap-6">
                     {problems.length > 0 ? (
@@ -184,6 +198,7 @@ export function McpPage({ loadout, now, home, onOpen }: { loadout: Loadout; now:
                           ))}
                         </DropdownMenuContent>
                       </DropdownMenu>
+                      <SelectChip selection={selection} />
                     </div>
                     {rows.length > 0 ? (
                       <div ref={track}>
@@ -191,6 +206,7 @@ export function McpPage({ loadout, now, home, onOpen }: { loadout: Loadout; now:
                           rows={rows}
                           projects={projects}
                           selected={selected}
+                          selection={selection}
                           sort={sort}
                           now={now}
                           busy={busy}
@@ -212,6 +228,19 @@ export function McpPage({ loadout, now, home, onOpen }: { loadout: Loadout; now:
                       />
                     )}
                     <Origin>{serverOrigin(all, mcp.data.agents, usage)}</Origin>
+                    {selection.on && (
+                      <SelectionBar selection={selection} noun="server">
+                        {adds.length > 1 && (
+                          <AddMenu
+                            choices={adds}
+                            all={selection.rows.length}
+                            busy={busy}
+                            onAdd={async (to) => (await loadout.write('mcp.copyMany', { ids: to.ids, to: to.agent.id }, rowNames(to.rows))) && selection.drop(selection.rows.filter((r) => to.ids.includes(r.key)))}
+                          />
+                        )}
+                        <RemoveButton count={removable.length} all={selection.rows.length} busy={busy} onClick={() => setRemovingMany(true)} />
+                      </SelectionBar>
+                    )}
                   </>
                 )}
               </div>
@@ -236,6 +265,7 @@ export function McpPage({ loadout, now, home, onOpen }: { loadout: Loadout; now:
             />
           </>
         )}
+        {askMany && <RemoveManyMcpDialog rows={selection.rows} projects={projects} busy={busy} short={short} onClose={() => setRemovingMany(false)} onRemove={(batch) => void removeMany(batch)} />}
         {dialogRow && (
           <RemoveMcpDialog
             row={dialogRow}

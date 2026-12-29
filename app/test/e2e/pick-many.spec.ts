@@ -1,5 +1,5 @@
-// Picking several rows on Skills, Subagents, Hooks and Rules of the built app and changing them in one write
-// (BL-SKILLS-14, BL-RULES-7): what is offered, that the write reaches the disk, and that one Undo takes all of it back.
+// Picking several rows on Skills, Subagents, Hooks, Rules and MCP servers of the built app and changing them in one write
+// (BL-SKILLS-14, BL-SKILLS-15, BL-RULES-7): what is offered, that the write reaches the disk, and that one Undo takes all of it back.
 // WINCH_SHOT_DIR also writes a picture of each state.
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
 import { existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, readlinkSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
@@ -7,6 +7,7 @@ import { join, relative } from 'node:path'
 import { makeFixtureHome, type FixtureHome } from '../fixture'
 import { addInlineHooks, addMockHooks, reviewCodexHooks } from '../hooks-home'
 import { launchApp } from '../launch'
+import { addMockMcp, mcpPaths } from '../mcp-home'
 import { addOddRules, editPermissions, globalSettings, projectSettings } from '../rules-home'
 
 let home: FixtureHome
@@ -50,7 +51,7 @@ async function shot(name: string) {
   await page.screenshot({ path: join(dir, `${name}.png`) })
 }
 
-async function open(label: 'Skills' | 'Subagents' | 'Hooks' | 'Rules') {
+async function open(label: 'Skills' | 'Subagents' | 'Hooks' | 'Rules' | 'MCP servers') {
   app = await launchApp(home.env)
   page = await app.firstWindow()
   await page.setViewportSize({ width: 1280, height: 900 })
@@ -387,6 +388,141 @@ test('fits the smallest window', async () => {
   await page.getByRole('option').first().click()
   await page.getByRole('option').nth(1).click()
   await shot('rules-small')
+  const box = (await bar().boundingBox())!
+  expect(box.y + box.height).toBeLessThanOrEqual(600)
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(960)
+})
+
+test('adds picked MCP servers to an agent at once, and one Undo takes them away', async () => {
+  addMockMcp(home)
+  const before = disk()
+  await open('MCP servers')
+  await select().click()
+  await expect(bar()).toContainText('Click a server to select it')
+  await shot('mcp-picking')
+  // asana speaks SSE, which Codex cannot use; Codex has github already.
+  for (const name of ['linear', 'jira', 'asana', 'github']) await row(name).click()
+  await expect(bar()).toContainText('4 selected')
+  await shot('mcp-picked')
+  await inBar('Add to…').click()
+  await expect(page.getByRole('menuitem', { name: /^Claude Code/ })).toContainText('Already has them')
+  await expect(page.getByRole('menuitem', { name: /^Codex/ })).toHaveText(/Carries 2 hidden values.*2 of 4$/)
+  await shot('mcp-add-menu')
+  await page.getByRole('menuitem', { name: /^Codex/ }).click()
+  await expect(toast('Added 2 MCP servers to Codex')).toContainText('jira, linear')
+  const config = readFileSync(mcpPaths(home).codex, 'utf8')
+  for (const name of ['linear', 'jira']) expect(config).toContain(`[mcp_servers.${name}]`)
+  await expect(ticked()).toHaveCount(2) // only what was written loses its tick
+  await shot('mcp-added')
+  await undo('Added 2 MCP servers')
+  await expect(toast('Undone: Added 2 MCP servers to Codex')).toBeVisible()
+  expect(disk()).toEqual(before)
+})
+
+test('removes picked MCP servers from the ticked agents, says which are then in none, and one Undo brings all back', async () => {
+  addMockMcp(home)
+  const { claude, bench } = mcpPaths(home)
+  const json = JSON.parse(readFileSync(claude, 'utf8'))
+  json.projects[bench].mcpServers = { mine: { type: 'stdio', command: 'mine-mcp' } }
+  writeFileSync(claude, JSON.stringify(json, null, 2))
+  const before = disk()
+  await open('MCP servers')
+  await select().click()
+  await page.getByRole('checkbox', { name: 'Select every server shown' }).click()
+  await expect(ticked()).toHaveCount(10) // the plugin's and the two shared ones stay out
+  await expect(page.locator('[role="option"][aria-disabled="true"]')).toHaveCount(3)
+  await inBar('Clear').click()
+  for (const name of ['github', 'exa', 'mine']) await row(name).click()
+  await inBar('Remove…').click()
+  await expect(dialog()).toContainText('Remove 3 servers?')
+  await expect(dialog()).toContainText('Choose where to remove them from.')
+  await expect(confirm()).toBeDisabled()
+  await dialog().getByRole('checkbox', { name: /^Codex/ }).click()
+  await expect(dialog()).toContainText('Remove 2 servers?')
+  await expect(dialog()).toContainText('1 of them is then in no agent.')
+  await expect(dialog().getByRole('list', { name: /^Not removed/ })).toContainText('mine')
+  await shot('mcp-remove-one-agent')
+  await dialog().getByRole('checkbox', { name: /^Claude Code/ }).click()
+  await expect(dialog()).toContainText('Remove 3 servers?')
+  await expect(dialog()).toContainText('Claude Code and Codex will no longer have them. 2 of them are then in no agent. Their hidden values go with them.')
+  await expect(dialog().getByRole('list', { name: /^Servers to remove/ })).toContainText('Only in spacevibe-bench')
+  await expect(dialog()).not.toContainText('fixture-secret')
+  await shot('mcp-remove-both')
+  await confirm().click()
+  await expect(toast('Removed 3 MCP servers from Claude Code and Codex')).toBeVisible()
+  await expect(row('github')).toHaveCount(0)
+  await shot('mcp-removed')
+  await undo('Removed 3 MCP servers')
+  await expect(row('github')).toBeVisible()
+  await expect(row('mine')).toBeVisible()
+  expect(disk()).toEqual(before)
+})
+
+test('keeps every picked MCP server when one of them would lose its last copy unasked', async () => {
+  addMockMcp(home)
+  await open('MCP servers')
+  await select().click()
+  for (const name of ['linear', 'memory']) await row(name).click()
+  await inBar('Remove…').click()
+  await dialog().getByRole('checkbox', { name: /^Claude Code/ }).click()
+  await expect(dialog()).toContainText('1 of them is then in no agent.')
+  // Codex loses its memory server behind SpaceVibe's back, so Claude Code's is the last one by now.
+  const { codex } = mcpPaths(home)
+  writeFileSync(codex, readFileSync(codex, 'utf8').replace('[mcp_servers.memory]', '[mcp_servers.other]'))
+  const before = disk()
+  await confirm().click()
+  await expect(toast('memory changed since the list was read, so nothing was removed')).toBeVisible()
+  expect(disk()).toEqual(before)
+  await expect(ticked()).toHaveCount(2)
+})
+
+test('never ticks an agent for the person when the ticked one lost the MCP servers meanwhile', async () => {
+  addMockMcp(home)
+  await open('MCP servers')
+  await select().click()
+  await row('memory').click()
+  await inBar('Remove…').click()
+  await dialog().getByRole('checkbox', { name: /^Codex/ }).click()
+  await expect(confirm()).toBeEnabled()
+  const { codex } = mcpPaths(home)
+  writeFileSync(codex, readFileSync(codex, 'utf8').replace('[mcp_servers.memory]', '[mcp_servers.other]'))
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')))
+  await expect(dialog()).toContainText('Choose where to remove them from.')
+  await expect(dialog().getByRole('checkbox')).toHaveCount(1)
+  await expect(dialog().getByRole('checkbox', { name: /^Claude Code/ })).not.toBeChecked()
+  await expect(confirm()).toBeDisabled()
+})
+
+test('picks MCP servers with the keyboard in the order of the list', async () => {
+  addMockMcp(home)
+  await open('MCP servers')
+  await row('linear').click({ position: { x: 40, y: 20 } })
+  await expect(page.getByRole('complementary', { name: 'linear' })).toBeVisible()
+  await select().click()
+  await expect(page.getByRole('complementary', { name: 'linear' })).toHaveCount(0)
+  const list = page.getByRole('listbox', { name: 'MCP servers' })
+  await list.focus()
+  await page.keyboard.press('Space')
+  await page.keyboard.press('ArrowDown')
+  await page.keyboard.press('ArrowDown')
+  await page.keyboard.press('Enter')
+  await expect(ticked()).toHaveCount(2)
+  await expect(page.getByRole('option').nth(0)).toHaveAttribute('aria-selected', 'true')
+  await expect(page.getByRole('option').nth(2)).toHaveAttribute('aria-selected', 'true')
+  await page.keyboard.press('End') // a plugin's server: no tick
+  await page.keyboard.press('Space')
+  await expect(ticked()).toHaveCount(2)
+  await page.keyboard.press('Escape')
+  await expect(bar()).toHaveCount(0)
+})
+
+test('MCP servers fits the smallest window while rows are picked', async () => {
+  addMockMcp(home)
+  await open('MCP servers')
+  await page.setViewportSize({ width: 960, height: 600 })
+  await select().click()
+  await page.getByRole('option').first().click()
+  await shot('mcp-small')
   const box = (await bar().boundingBox())!
   expect(box.y + box.height).toBeLessThanOrEqual(600)
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(960)

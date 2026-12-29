@@ -45,7 +45,7 @@ func (tx *Tx) AfterRollback(ops []Op, cause error) error {
 
 // rollbackMutation rolls back every completed op even if one fails. Hooks use their exact backup, never the user
 // Undo fallback: reversing a failed transaction must not silently keep a partial write or overwrite a concurrent
-// change. A dead-hook batch shares one restore op; that file is restored once. It returns every step failure joined
+// change. The ops of one edit share its restore; that file is restored once. It returns every step failure joined
 // (nil when all steps worked), so the caller can keep them behind its fixed sentence.
 func (tx *Tx) rollbackMutation(ops []Op) error {
 	var restored []Op
@@ -60,15 +60,7 @@ func (tx *Tx) rollbackMutation(ops []Op) error {
 }
 
 func (tx *Tx) rollbackOp(op Op, restored *[]Op) error {
-	if op.Type() == opMCP {
-		restore, ok := op.restoreOp()
-		if !ok {
-			return fail(RollbackFailureMessage, coreerr.StatusInternalFailure)
-		}
-		_, err := tx.undoFileEdit(restore)
-		return err
-	}
-	if op.Type() == "hook-added" || op.Type() == "hook-removed" {
+	if sharesEdit(op) {
 		restore, ok := op.JSON.Member("restore")
 		if !ok || restore.Kind() != ojson.KindObject {
 			return fail(RollbackFailureMessage, coreerr.StatusInternalFailure)
@@ -144,12 +136,15 @@ func (tx *Tx) Undo(id string) (string, error) {
 			}
 			rollbacks = append(rollbacks, back)
 		} else {
-			// Hook ops that share one restore are one edit of one file (loadout.removeMany edits each hook file
-			// once): they are undone together, once, at the place of the last of them, never one by one (the second
-			// would find the file restored already and add its hook a second time).
+			// Hook or MCP ops that share one restore are one edit of one file (loadout.removeMany and mcp.removeMany
+			// edit each file once): they are undone together, once, at the place of the last of them, never one by one (the second
+			// would find the file restored already and add its hook a second time, or refuse).
 			var restored []ojson.Value
 			for _, op := range slices.Backward(entry.Ops) {
-				group := hookEditGroup(entry.Ops, op)
+				group := editGroup(entry.Ops, op)
+				if group == nil && op.Type() == opMCP {
+					group = []Op{op}
+				}
 				if group == nil {
 					back, err := tx.undoOp(op)
 					if err != nil {
@@ -163,7 +158,11 @@ func (tx *Tx) Undo(id string) (string, error) {
 					continue
 				}
 				restored = append(restored, restore)
-				back, err := tx.undoHooks(group)
+				undoGroup := tx.undoHooks
+				if op.Type() == opMCP {
+					undoGroup = func(ops []Op) (putBack, error) { return tx.undoMCP(ops, severalMCP(entry.Ops)) }
+				}
+				back, err := undoGroup(group)
 				if err != nil {
 					return err
 				}
@@ -191,11 +190,17 @@ func (tx *Tx) Undo(id string) (string, error) {
 	return entry.Label, nil
 }
 
-// hookEditGroup is every hook op of ops whose restore equals op's, in entry order, when op is a hook op with a
-// restore object and at least one other op shares it; nil otherwise, so a lone hook op, an op of another kind and
+// sharesEdit: an op of these kinds is a part of one edit of one file, its restore, which other ops can share.
+func sharesEdit(op Op) bool {
+	t := op.Type()
+	return t == "hook-added" || t == "hook-removed" || t == opMCP
+}
+
+// editGroup is every op of ops whose restore equals op's, in entry order, when op is a hook or MCP op with a
+// restore object and at least one other op of its family shares it; nil otherwise, so a lone op, an op of another kind and
 // an op without a restore (a Node journal) are undone one by one as before.
-func hookEditGroup(ops []Op, op Op) []Op {
-	if op.Type() != "hook-added" && op.Type() != "hook-removed" {
+func editGroup(ops []Op, op Op) []Op {
+	if !sharesEdit(op) {
 		return nil
 	}
 	restore, ok := op.JSON.Member("restore")
@@ -204,7 +209,7 @@ func hookEditGroup(ops []Op, op Op) []Op {
 	}
 	var group []Op
 	for _, other := range ops {
-		if other.Type() != "hook-added" && other.Type() != "hook-removed" {
+		if !sharesEdit(other) || (other.Type() == opMCP) != (op.Type() == opMCP) {
 			continue
 		}
 		if r, ok := other.JSON.Member("restore"); ok && r.Equal(restore) {
@@ -308,7 +313,7 @@ func (tx *Tx) undoOp(op Op) (putBack, error) {
 		return tx.undoHooks([]Op{op})
 
 	case opMCP:
-		return tx.undoMCP(op)
+		return tx.undoMCP([]Op{op}, false)
 
 	case opUsageArchived:
 		return tx.undoUsageArchived(op)
