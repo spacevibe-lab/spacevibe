@@ -35,7 +35,7 @@ export function MetricTabs({ metrics, selected, onSelect }: { metrics: Metric[];
               {short && <span className="truncate @[760px]/metrics:hidden">{short}</span>}
             </span>
             <span className="flex w-full items-baseline gap-2">
-              <span className={cn('text-xl font-medium tabular-nums', !value && 'text-muted-foreground')}>{text ?? value ?? '?'}</span>
+              <span className={cn('text-xl font-medium whitespace-nowrap tabular-nums', !value && 'text-muted-foreground')}>{text ?? value ?? '?'}</span>
               {hint && <span className="hidden truncate text-xs text-muted-foreground @[760px]/metrics:inline">{hint}</span>}
             </span>
           </button>

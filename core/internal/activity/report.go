@@ -154,7 +154,9 @@ type Failure struct {
 	// Key is, for a command, the sha of the normalized command; for a hook, the inventory hash sha(event|command).
 	Key string `json:"key"`
 	// Title is the command, one form for every failure (a long one is cut at 120 characters).
-	Title    string   `json:"title"`
+	Title string `json:"title"`
+	// Hides is what the title of a hook says in signs, as InventoryHook.hides does. Left out when there is nothing.
+	Hides    []string `json:"hides,omitempty"`
 	Count    int      `json:"count"`
 	Exit     *int     `json:"exit"`
 	Reason   string   `json:"reason"`

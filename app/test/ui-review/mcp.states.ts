@@ -4,12 +4,18 @@ import { chmodSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { FixtureHome } from '../fixture'
 import { addMockMcp, mcpPaths } from '../mcp-home'
+import { guideStates } from './guide'
 import type { PageStates } from './states'
 
 const row = (page: Page, name: string) => page.locator(`[role="option"][data-name="${name}"]`)
 const select = (name: string) => async (page: Page) => {
   await row(page, name).first().click({ position: { x: 40, y: 20 } }) // its middle can be a logo, which is a switch
   await expect(page.getByRole('complementary', { name })).toBeVisible()
+}
+const pick = async (page: Page, names: string[]) => {
+  await page.getByRole('button', { name: 'Select', exact: true }).click()
+  for (const name of names) await row(page, name).click()
+  await expect(page.locator('[role="option"][aria-selected="true"]')).toHaveCount(names.length)
 }
 const edit = (file: string, change: (json: any) => void) => {
   const json = JSON.parse(readFileSync(file, 'utf8'))
@@ -69,6 +75,7 @@ export const mcpStates: PageStates = {
   },
   moving: (page) => [page.getByText(/usage since/), page.getByRole('option').getByText(/^(Today|\d+(d|mo|y)|Last used .*)$/)],
   states: [
+    ...guideStates(),
     { name: 'list', about: 'the list, nothing selected', mock: 'mcp-b-closed.html', home: addMockMcp },
     { name: 'panel', about: 'linear selected, its panel open', mock: 'mcp-b.html', home: addMockMcp, go: select('linear') },
     { name: 'list-small', about: 'the list in the smallest window', size: [960, 600], mock: 'mcp-b-closed.html', home: addMockMcp },
@@ -101,6 +108,29 @@ export const mcpStates: PageStates = {
       },
     },
     { name: 'missing-menu', about: 'the Show menu open', home: addMockMcp, go: (page) => page.getByRole('button', { name: 'Show', exact: true }).click() },
+    { name: 'picking', about: 'Select pressed, nothing ticked yet', home: addMockMcp, go: (page) => pick(page, []) },
+    { name: 'picked', about: 'two servers ticked with the pointer', home: addMockMcp, go: (page) => pick(page, ['linear', 'github']) },
+    { name: 'picked-small', about: 'the same in the smallest window', size: [960, 600], home: addMockMcp, go: (page) => pick(page, ['linear', 'github']) },
+    {
+      name: 'picked-add-menu',
+      about: 'which agent gets the ticked servers',
+      home: addMockMcp,
+      go: async (page) => {
+        await pick(page, ['linear', 'github'])
+        await page.getByRole('button', { name: 'Add to…' }).click()
+        await expect(page.getByRole('menuitem', { name: /^Codex/ })).toBeVisible()
+      },
+    },
+    {
+      name: 'picked-remove',
+      about: 'the dialog for two ticked servers, Codex ticked: one goes, one stays',
+      home: addMockMcp,
+      go: async (page) => {
+        await pick(page, ['linear', 'github'])
+        await page.getByRole('region', { name: 'Selection' }).getByRole('button', { name: /^Remove/ }).click()
+        await page.getByRole('alertdialog').getByRole('checkbox', { name: /^Codex/ }).click()
+      },
+    },
     { name: 'no-match', about: 'a filter nothing matches', home: addMockMcp, go: (page) => page.getByRole('textbox', { name: 'Filter servers' }).fill('zzz') },
     {
       name: 'focus-list',

@@ -233,7 +233,8 @@ export function runsIn(server: McpServer, rule: McpRule): string[] | null {
 export const differsUnseen = (row: McpRow): boolean =>
   row.differs && new Set(row.slots.flatMap((s) => (s.cell.definition ? JSON.stringify(s.cell.definition) : []))).size === 1
 
-export function subtitle(rows: McpRow[], agents: McpAgent[], usage: string): string {
+// What the list holds and where its figures come from, for the line under it.
+export function serverOrigin(rows: McpRow[], agents: McpAgent[], usage: string): string {
   const remote = rows.filter((r) => isRemote(r.definition)).length
   const local = rows.filter((r) => r.definition?.transport === 'stdio').length
   const other = rows.length - remote - local

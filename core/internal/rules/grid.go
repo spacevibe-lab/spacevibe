@@ -7,7 +7,8 @@ package rules
 //	Read(<path>)                                       Read files   narrow
 //	Read(<path>) naming .env (Read(./.env*))           Secrets      own
 //	Edit | Write | MultiEdit (bare or *)               Edit files   wide
-//	Edit | Write | MultiEdit (<path>)                  Edit files   narrow
+//	Edit(<path>)                                       Edit files   narrow
+//	Write | MultiEdit (<path>)                         no cell: Claude Code never matches it (useInstead)
 //	Bash (bare, Bash(*))                               Run commands wide        (also Push and deploy, wide)
 //	Bash(<command>) except push and deploy prefixes    Run commands narrow
 //	Bash(git push ..) Bash(vercel ..) and the other    Push+deploy  own
@@ -158,7 +159,7 @@ func CapabilityGrid(rules []Rule) []Cell {
 	cells := map[Capability]*bucket{}
 	for _, item := range rules {
 		parsed, ok := ParseRule(item.Rule)
-		if !ok {
+		if !ok || useInstead(parsed) != "" {
 			continue
 		}
 		for _, p := range placements(parsed) {

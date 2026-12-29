@@ -4,11 +4,14 @@ import { PageHeader } from '@/components/page-header'
 import { Button } from '@/components/ui/button'
 import { Segmented } from '@/components/ui/segmented'
 import { MetricTabs, type Metric } from '../equipment/MetricTabs'
-import { Note, Notices, sentence } from '../equipment/page-parts'
+import { Note, Notices, Origin, PageTitle, sentence } from '../equipment/page-parts'
+import { GuideButton, GuidedPage, useGuide } from '../guide/Guide'
 import { RemoveDeadDialog, RemoveHookDialog } from '../hooks/HookDialogs'
 import { hookNames, idsOf, removableDead, type HookRow } from '../hooks/hook-rows'
 import type { Loadout } from '../loadout'
+import type { PageKey } from '../pages'
 import { countJobs, JOBS, jobHint, keptAs, saidName, storedId, type Finding, type Job, type Target } from './inbox-rows'
+import { InboxGuide } from './InboxGuide'
 import { InboxList } from './InboxList'
 import type { Inbox } from './use-inbox'
 
@@ -22,10 +25,11 @@ function readText(readAt: number | null, now: Date): string {
 
 // The Inbox (LB7): what the other pages know that needs a decision. A row opens the page it comes from; Keep takes it off
 // the list, and Remove is offered for a hook whose script is missing.
-export function InboxPage({ inbox, loadout, now, home, onOpen }: { inbox: Inbox; loadout: Loadout; now: Date; home: string | null; onOpen: (target: Target) => void }) {
+export function InboxPage({ inbox, loadout, now, home, onOpen, onPage }: { inbox: Inbox; loadout: Loadout; now: Date; home: string | null; onOpen: (target: Target) => void; onPage: (page: PageKey) => void }) {
   const [view, setView] = useState<'open' | 'kept'>('open')
   const [job, setJob] = useState<Job | 'all'>('all')
   const [removing, setRemoving] = useState<string | null>(null) // the finding the dialog was opened for
+  const guide = useGuide()
   const content = useRef<HTMLDivElement>(null)
 
   const { unknown, reading } = inbox
@@ -102,17 +106,14 @@ export function InboxPage({ inbox, loadout, now, home, onOpen }: { inbox: Inbox;
   return (
     <>
       <PageHeader page="inbox" />
-      <div ref={content} aria-busy={inbox.busy} className="min-h-0 flex-1 overflow-y-auto px-6 pt-6 pb-8">
-        <div className="mx-auto flex w-full max-w-260 flex-col gap-5">
+      <GuidedPage panel={guide.open && <InboxGuide guide={guide} onOpen={onPage} />}>
+        <div ref={content} aria-busy={inbox.busy} className="contents">
           {!loadout.rows ? (
             loadout.loadError ? <Note title="Inbox could not be read" text={loadout.loadError} action={{ label: 'Try Again', run: () => void loadout.reload() }} /> : <Note title="Reading your agents…" />
           ) : (
             <>
-              <div className="flex items-start justify-between gap-6">
-                <div className="flex flex-col gap-1">
-                  <h1 className="text-xl font-medium">Inbox</h1>
-                  <p className="text-muted-foreground tabular-nums">{reading.length > 0 ? `Still reading ${list.format(reading)}…` : `From your agents' files and logs · ${readText(inbox.readAt, now)}`}</p>
-                </div>
+              <PageTitle title="Inbox" text={reading.length > 0 ? `Still reading ${list.format(reading)}…` : 'What needs a look on the other pages'}>
+                <GuideButton guide={guide} />
                 <Segmented
                   label="Show"
                   className="w-44 shrink-0 tabular-nums"
@@ -123,7 +124,7 @@ export function InboxPage({ inbox, loadout, now, home, onOpen }: { inbox: Inbox;
                     { value: 'kept', label: inbox.kept.length > 0 ? `Kept ${inbox.kept.length}` : 'Kept' },
                   ]}
                 />
-              </div>
+              </PageTitle>
               <Notices loadout={loadout} problems={inbox.problems} home={home} />
               {inbox.errors.length > 0 && (
                 <div className="flex items-center gap-3">
@@ -157,10 +158,11 @@ export function InboxPage({ inbox, loadout, now, home, onOpen }: { inbox: Inbox;
               ) : (
                 <p className="text-muted-foreground">{nothing}</p>
               )}
+              {reading.length === 0 && <Origin>From your agents' files and logs · {readText(inbox.readAt, now)}</Origin>}
             </>
           )}
         </div>
-      </div>
+      </GuidedPage>
       {going && <RemoveHookDialog row={going} asked={[]} busy={inbox.busy} short={short} onClose={() => setRemoving(null)} onRemove={(ids) => remove(going, ids)} />}
       {goingAll.length > 0 && <RemoveDeadDialog rows={goingAll} left={asked!.members!.length - goingAll.length} busy={inbox.busy} short={short} onClose={() => setRemoving(null)} onRemove={() => removeAll(goingAll, asked!.name)} />}
     </>

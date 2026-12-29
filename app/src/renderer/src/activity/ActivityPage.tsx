@@ -10,7 +10,9 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { InputGroup, InputGroupAddon, InputGroupInput } from '@/components/ui/input-group'
 import { Segmented } from '@/components/ui/segmented'
 import { MetricTabs, type Metric } from '../equipment/MetricTabs'
-import { NoMatch, Note } from '../equipment/page-parts'
+import { NoMatch, Note, Origin, PageTitle } from '../equipment/page-parts'
+import { GuideButton, useGuide } from '../guide/Guide'
+import type { PageKey } from '../pages'
 import {
   costSummary,
   countFailures,
@@ -28,6 +30,7 @@ import {
   type SessionFilter,
   type SessionRow,
 } from './activity-rows'
+import { ActivityGuide } from './ActivityGuide'
 import { FailurePanel, SessionPanel } from './ActivityPanels'
 import { FailureList } from './FailureList'
 import { SessionList } from './SessionList'
@@ -46,7 +49,7 @@ type View = 'sessions' | 'failures'
 
 // The Activity page (LB7): which sessions are open and what each one does, and which commands and hooks failed. Its
 // one action is Stop.
-export function ActivityPage({ start = null, agents, off, hooks = NO_HOOKS, now, home }: { start?: string | null; agents: RegistryAgent[]; off: RegistryAgent[]; hooks?: InventoryHook[]; now: Date; home: string | null }) {
+export function ActivityPage({ start = null, agents, off, hooks = NO_HOOKS, now, home, onOpen }: { start?: string | null; agents: RegistryAgent[]; off: RegistryAgent[]; hooks?: InventoryHook[]; now: Date; home: string | null; onOpen: (page: PageKey) => void }) {
   const { report: whole, error, refresh } = useActivity()
   const report = useMemo(() => whole && activityWithout(whole, idsOf(off)), [whole, off])
   const [view, setView] = useState<View>('sessions')
@@ -67,6 +70,7 @@ export function ActivityPage({ start = null, agents, off, hooks = NO_HOOKS, now,
   const shownFailures = filterFailures(failures, failureFilter, project, query)
   const session = view === 'sessions' ? shownSessions.find((r) => r.key === selected) : undefined
   const failure = view === 'failures' ? shownFailures.find((r) => r.key === selected) : undefined
+  const guide = useGuide(Boolean(session || failure), () => setSelected(null))
   const toStop = sessions.find((r) => r.key === asking && r.stopBlocked === null)
   // A session can end under an open dialog, or be opened in a second process; the dialog must not come back later.
   useEffect(() => {
@@ -197,11 +201,8 @@ export function ActivityPage({ start = null, agents, off, hooks = NO_HOOKS, now,
               )
             ) : (
               <div className="flex flex-col gap-5">
-                <div className="flex items-start justify-between gap-4">
-                  <div className="flex min-w-0 flex-col gap-1 tabular-nums">
-                    <h1 className="text-xl font-medium">Activity</h1>
-                    <p className="text-muted-foreground">{view === 'sessions' ? costSummary(sessions) : `Failed commands and hooks in the logs of the last 14 days${older && `. ${older}`}`}</p>
-                  </div>
+                <PageTitle title="Activity" text={view === 'sessions' ? 'What your agents are doing now' : `Commands and hooks that failed in the last 14 days${older && `. ${older}`}`}>
+                  <GuideButton guide={guide} />
                   <Segmented
                     label="View"
                     className="w-56 shrink-0 tabular-nums"
@@ -212,7 +213,7 @@ export function ActivityPage({ start = null, agents, off, hooks = NO_HOOKS, now,
                       { value: 'failures', label: `Failures ${f.all}` },
                     ]}
                   />
-                </div>
+                </PageTitle>
                 {error && (
                   <div className="flex items-center gap-3">
                     <p className="text-destructive-text">This list may be out of date. {error}</p>
@@ -223,10 +224,12 @@ export function ActivityPage({ start = null, agents, off, hooks = NO_HOOKS, now,
                 )}
                 {view === 'sessions' && unseen && <p className="text-warn-text">Codex sessions may be missing here. {unseen}</p>}
                 {body}
+                {total > 0 && <Origin>{view === 'sessions' ? costSummary(sessions) : 'From the session logs'}</Origin>}
               </div>
             )}
           </div>
         </div>
+        {guide.open && <ActivityGuide guide={guide} onOpen={onOpen} />}
         {(session || failure) && <div className="absolute inset-0 z-20 bg-scrim @[920px]:hidden" aria-hidden onClick={(e) => e.detail < 2 && setSelected(null)} />}
         {session && <SessionPanel row={session} agent={agentName(session.session.cli)} short={short} busy={stopping} onClose={() => setSelected(null)} onStop={() => setAsking(session.key)} />}
         {failure && <FailurePanel row={failure} agent={agentName(failure.failure.cli)} now={now} short={short} onClose={() => setSelected(null)} />}

@@ -273,10 +273,14 @@ func (tx *Tx) removeFile(item inventory.Item) (Entry, error) {
 	if !strings.HasPrefix(textjs.Normalize(item.Path), textjs.Normalize(base)+"/") {
 		return Entry{}, outside
 	}
-	// The check above is lexical. The item's parent must also be the CLI folder itself once links are followed, so a
+	// The check above is lexical. The item's parent must also be the CLI folder itself (or for a
+	// subagent a subfolder of it) once links are followed, so a
 	// link in the middle of the path cannot send the removal to some other folder. The CLI folder may be a link (a
 	// dotfiles setup); the item itself may be one too, which is why only its parent is resolved.
-	if roots.ResolvedPath(filepath.Dir(textjs.Normalize(item.Path))) != roots.ResolvedPath(base) {
+	if !directlyIn(item, base) {
+		if behindLinkedFolder(item, base) {
+			return Entry{}, linkedFolderRefusal(item)
+		}
 		return Entry{}, outside
 	}
 	text := "Removed " + string(item.Kind) + " " + item.Name + " from " + label(item.CLI)

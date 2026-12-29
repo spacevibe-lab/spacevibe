@@ -4,7 +4,7 @@ import { expect, test, type ElectronApplication, type Page } from '@playwright/t
 import { cpSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { activityLogCore } from '../activity-log-core'
-import { addOddActivity, editProcesses, editStatus, makeStoppable, noSessions } from '../activity-home'
+import { addOddActivity, addOddHookFailure, editProcesses, editStatus, makeStoppable, noSessions } from '../activity-home'
 import { makeFixtureHome, type FixtureHome } from '../fixture'
 import { launchApp } from '../launch'
 
@@ -158,6 +158,7 @@ test('says why nothing was stopped when the process cannot be verified', async (
 test('lists the failures, and says of a hook only what the logs hold', async () => {
   await open()
   await page.getByRole('button', { name: 'Failures 5' }).click()
+  await expect(page.locator('main h1 + p')).toContainText('Commands and hooks that failed in the last 14 days')
   await expect(metric('All failures: 5')).toBeVisible()
   await expect(metric('Hooks: 2, Claude Code only')).toBeVisible()
   await expect(group('Still failing').getByRole('option')).toHaveCount(2)
@@ -198,6 +199,18 @@ test('copies the whole command, and says when it left a password out', async () 
   await page.getByRole('button', { name: 'Copy Command' }).click()
   await expect(toast('Command copied').filter({ hasNotText: 'without' })).toBeVisible()
   expect(await copied()).toContain('curl -s localhost:3000/health')
+})
+
+test('says of a failing hook what its command does not show', async () => {
+  addOddHookFailure(home)
+  await open()
+  await page.getByRole('button', { name: 'Failures 6' }).click()
+  await row('it failed').click()
+  const shown = page.getByRole('complementary')
+  await expect(shown).toContainText("TOKEN=•••⟨…⟩ sh -c '$TOKEN' ⟨U+2067⟩# ok⟨U+2069⟩")
+  await expect(shown).toContainText('masked something that may run together with a password.')
+  await expect(shown).toContainText('It holds characters that do not show')
+  await expect(page.locator('main')).not.toContainText('run this now')
 })
 
 test('the real copy still works after the core has answered', async () => {

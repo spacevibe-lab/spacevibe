@@ -373,6 +373,18 @@ describe('subagents', () => {
     expect(row).toMatchObject({ writeId: 'claude:agent:local:rev.md', copyFrom: '/h/.claude/agents/rev.md' })
   })
 
+  it('shows the subfolder a subagent is in, and removes no file behind a linked one', () => {
+    const [plain] = agentRows([file('rev', 'claude', 'review/rev.md')])
+    expect(plain.slots[0]).toMatchObject({ folders: ['/h/.claude/agents/review'], toggle: { does: 'ask' } })
+    const [linked] = agentRows([file('rev', 'claude', 'team/rev.md', { realPath: '/h/shared/rev.md' })])
+    expect(linked.slots[0].toggle).toEqual({ does: 'none', why: 'Cannot be removed: its file is in a linked folder' })
+    expect(linked.slots[1].copyTo).toBe('/h/.codex/agents')
+  })
+  it('copies the file named like the subagent in a subfolder too', () => {
+    const [row] = agentRows([file('rev', 'claude', 'a-old.md', { description: 'Old' }), file('rev', 'claude', 'review/rev.md')])
+    expect(row.copyFrom).toBe('/h/.claude/agents/review/rev.md')
+  })
+
   const removal = (items: InventoryItem[], agent = 0) => agentRows(items).find((r) => r.name === 'rev')!.slots[agent].toggle
   it('says that only Undo brings a version back, because a copy is made from the other agent\'s', () => {
     const why = (name: string) => `only Undo brings this version back, adding it again uses ${name}'s`

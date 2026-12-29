@@ -2,6 +2,7 @@ package activity
 
 import (
 	"encoding/json"
+	"slices"
 	"strings"
 	"testing"
 
@@ -141,5 +142,30 @@ func TestMaskMemo(t *testing.T) {
 	m.turn()
 	if len(m.now)+len(m.last) != 0 {
 		t.Errorf("a text no report shows is still kept: %v %v", m.now, m.last)
+	}
+}
+
+// A failing hook reads as on the Hooks page: what was masked with a password and what does not show are both told.
+func TestHookFailureShowsWhatRuns(t *testing.T) {
+	sb := newSandbox(t)
+	m := activityMinutes
+	c := claudeRecords{cwd: "/work/app", session: activitySid(92)}
+	const code, chars = `TOKEN="a $(evil)" ./lint.sh`, ": \u2067lint-ok.sh #\u2069; evil"
+	sb.claudeLog("/work/app", activitySid(92), []obj{
+		c.user("go", m(30)),
+		c.hookFail(1, "Stop", code, m(12)),
+		c.hookFail(2, "Stop", chars, m(10)),
+		c.hookFail(3, "Stop", "./plain.sh", m(8)),
+	}, 2000)
+	report := sb.read(newFakeProc(nil, nil, nil))
+	for command, want := range map[string]Failure{
+		code:         {Title: "TOKEN=•••⟨…⟩ ./lint.sh", Hides: []string{"code"}},
+		chars:        {Title: ": ⟨U+2067⟩lint-ok.sh #⟨U+2069⟩; evil", Hides: []string{"chars"}},
+		"./plain.sh": {Title: "./plain.sh"},
+	} {
+		got, ok := findFailure(report, func(f Failure) bool { return f.Key == hashes.HookHash("Stop", command) })
+		if !ok || got.Title != want.Title || !slices.Equal(got.Hides, want.Hides) {
+			t.Errorf("%q: title %q, hides %v, want %q, %v", command, got.Title, got.Hides, want.Title, want.Hides)
+		}
 	}
 }

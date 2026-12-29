@@ -5,6 +5,7 @@ import { BookOpen, ChevronRight, type LucideIcon } from 'lucide-react'
 import { cn } from 'cn'
 import { Button } from '@/components/ui/button'
 import { PanelFrame } from '../equipment/PanelFrame'
+import type { PageKey } from '../pages'
 
 export interface GuideState {
   open: boolean
@@ -14,7 +15,7 @@ export interface GuideState {
 }
 
 // One panel at a time: a selected row closes the guide, and opening the guide lets go of the row.
-export function useGuide(rowOpen: boolean, closeRow: () => void): GuideState {
+export function useGuide(rowOpen = false, closeRow: () => void = () => {}): GuideState {
   const [wanted, setWanted] = useState(false)
   const button = useRef<HTMLButtonElement>(null)
   useEffect(() => {
@@ -58,6 +59,24 @@ export function GuidePanel({ guide, name, children }: { guide: GuideState; name:
   )
 }
 
+// The body of a page that has no row panel: its content, and the guide beside it.
+export function GuidedPage({ panel, children }: { panel: ReactNode; children: ReactNode }) {
+  return (
+    <div className="@container relative flex min-h-0 flex-1">
+      <div className="min-w-0 flex-1 overflow-y-auto px-6 pt-6 pb-8">
+        <div className="mx-auto flex w-full max-w-260 flex-col gap-5">{children}</div>
+      </div>
+      {panel}
+    </div>
+  )
+}
+
+// What each page's guide is given.
+export interface GuideProps {
+  guide: GuideState
+  onOpen: (page: PageKey) => void
+}
+
 export const Part = ({ title, children }: { title: string; children: ReactNode }) => (
   <section className="flex flex-col gap-2.5">
     <h3 className="font-medium">{title}</h3>
@@ -68,6 +87,13 @@ export const Part = ({ title, children }: { title: string; children: ReactNode }
 export const Quiet = ({ children }: { children: ReactNode }) => <p className="text-xs text-muted-foreground">{children}</p>
 
 export const Mono = ({ children, className }: { children: ReactNode; className?: string }) => <span className={cn('font-mono text-xs', className)}>{children}</span>
+
+// The icon of a stop: solid where the page's own item acts, plain where something else happens.
+export const StopIcon = ({ icon: Icon, solid = false, className }: { icon: LucideIcon; solid?: boolean; className?: string }) => (
+  <span className={cn('grid size-6 place-items-center rounded-md', solid ? 'bg-foreground text-background' : 'text-muted-foreground')}>
+    <Icon className={cn('size-3.5', className)} strokeWidth={1.75} />
+  </span>
+)
 
 // One stop of an example, on a line drawn from top to bottom. The example ends at the `current` one; the `skipped` ones
 // are not reached.

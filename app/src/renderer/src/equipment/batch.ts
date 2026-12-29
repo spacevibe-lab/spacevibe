@@ -17,6 +17,7 @@ export interface AddChoice {
   ids: string[]
   rows: { name: string }[]
   drops: string | null // examples of the fields
+  carries?: string // what goes along unseen
   note?: string // why it can be given none
   also: string[]
 }

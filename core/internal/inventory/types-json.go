@@ -3,6 +3,7 @@ package inventory
 import (
 	"encoding/json"
 	"errors"
+	"slices"
 
 	"winch.spacevibe.dev/core/internal/redact"
 )
@@ -95,12 +96,6 @@ type hookWire struct {
 	Usage     *HookUsage         `json:"usage"`
 }
 
-// What the text on the wire says in signs, because the file says it in a way the screen would not show.
-const (
-	hidesCode  = "code"  // something that may run was masked with a credential
-	hidesChars = "chars" // characters that do not show, or that move others, are written as codes
-)
-
 // MarshalJSON adds kind and key, masks recognisable credentials in the command and writes characters that do not show as
 // their codes. The item itself keeps the raw text: a copy or a removal finds the hook by it.
 func (h Hook) MarshalJSON() ([]byte, error) {
@@ -108,18 +103,14 @@ func (h Hook) MarshalJSON() ([]byte, error) {
 	if paths == nil {
 		paths = []string{}
 	}
-	var hides []string
-	masked, code := redact.ShownCommand(h.Command)
-	if code {
-		hides = append(hides, hidesCode)
-	}
+	command, hides := redact.Shown(h.Command)
 	changed := false
 	visible := func(text string) string {
 		shown, had := redact.Visible(text)
 		changed = changed || had
 		return shown
 	}
-	command, event, owner := visible(masked), visible(h.Event), visible(h.Owner)
+	event, owner := visible(h.Event), visible(h.Owner)
 	matcher := h.Matcher
 	if matcher != nil {
 		text := visible(*matcher)
@@ -129,8 +120,8 @@ func (h Hook) MarshalJSON() ([]byte, error) {
 	for i, path := range paths {
 		shownPaths[i] = visible(path)
 	}
-	if changed {
-		hides = append(hides, hidesChars)
+	if changed && !slices.Contains(hides, redact.HidesChars) {
+		hides = append(hides, redact.HidesChars)
 	}
 	return json.Marshal(hookWire{h.ID, h.CLI, KindHook, event, matcher, command, h.Timeout, h.Async, owner, h.Removable,
 		h.Dead, shownPaths, h.Hash, h.File, h.Scope, h.Project, h.Key(), h.Cells, h.CLICells, h.Folder, h.FirstSeen, h.Off, h.Place, hides, h.Usage})

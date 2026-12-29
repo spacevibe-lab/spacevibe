@@ -144,8 +144,8 @@ type plugin struct{ name, path string }
 func plugins(r roots.Roots, settings ojson.Value, settingsStatus jsonStatus, problems *[]string) (out []plugin, known bool) {
 	file := textjs.JoinPath(r.Claude.Root, "plugins", "installed_plugins.json")
 	installed, status := readJSON(file)
-	if status != jsonValue {
-		if reason := unusableReason(status); reason != "" {
+	if status.kind != jsonValue {
+		if reason := status.reason; reason != "" {
 			*problems = append(*problems, file+" "+reason+", so plugin skills, agents and hooks are not shown.")
 			return nil, false
 		}
@@ -159,10 +159,10 @@ func plugins(r roots.Roots, settings ojson.Value, settingsStatus jsonStatus, pro
 	if !ok {
 		return nil, true
 	}
-	known = len(entries) == 0 || unusableReason(settingsStatus) == ""
+	known = len(entries) == 0 || settingsStatus.reason == ""
 	var enabled ojson.Value
 	haveEnabled := false
-	if settingsStatus == jsonValue {
+	if settingsStatus.kind == jsonValue {
 		enabled, haveEnabled = settings.Member("enabledPlugins")
 	}
 	seen := map[string]struct{}{}

@@ -29,7 +29,7 @@ func readCodexConfig(root string) codexConfig {
 	data, ok := readData(c.file, maxJSONBytes+1)
 	switch {
 	case !ok && fsx.PathPresence(c.file) != fsx.Missing:
-		c.reason = "cannot be read"
+		c.reason = "cannot be read" + fsx.WhyClosed(c.file)
 	case len(data) > maxJSONBytes:
 		c.reason = "is too large to read"
 	case ok:

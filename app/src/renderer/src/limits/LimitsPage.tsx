@@ -4,9 +4,12 @@ import { AgentMark } from '@/components/agent-mark'
 import { PageHeader } from '@/components/page-header'
 import { Button } from '@/components/ui/button'
 import { MetricTabs, type Metric } from '../equipment/MetricTabs'
-import { Note } from '../equipment/page-parts'
+import { Note, Origin, PageTitle } from '../equipment/page-parts'
+import { GuideButton, GuidedPage, useGuide } from '../guide/Guide'
+import type { PageKey } from '../pages'
 import type { RegistryAgent } from '@shared/wire'
 import { idsOf } from '../switched-off'
+import { LimitsGuide } from './LimitsGuide'
 import { LimitList } from './LimitList'
 import { NextResets } from './NextResets'
 import { ALL_MODELS, buildLimits, needsSeconds, shareText, tightest } from './limit-rows'
@@ -16,10 +19,11 @@ const names = new Intl.ListFormat('en', { type: 'conjunction' })
 const seconds = () => Date.now() / 1000
 
 // The Limits page (LM1): the share left of every usage window, how it compares with the time left, and what is reset when.
-export function LimitsPage({ start = 'all', off }: { start?: string; off: RegistryAgent[] }) {
+export function LimitsPage({ start = 'all', off, onOpen }: { start?: string; off: RegistryAgent[]; onOpen: (page: PageKey) => void }) {
   const limits = useLimits(idsOf(off).join(' '))
   const [now, setNow] = useState(seconds)
   const [filter, setFilter] = useState(start)
+  const guide = useGuide()
   const agents = useMemo(() => buildLimits(limits.entries ?? [], limits.registry, now), [limits.entries, limits.registry, now])
 
   // Only a running countdown needs every second.
@@ -64,37 +68,38 @@ export function LimitsPage({ start = 'all', off }: { start?: string; off: Regist
   return (
     <>
       <PageHeader page="limits" />
-      <div className="min-h-0 flex-1 overflow-y-auto px-6 pt-6 pb-8">
-        <div className="mx-auto w-full max-w-260">
-          {!limits.entries ? (
-            limits.error ? (
-              <Note title="Limits could not be read" text={limits.error} action={{ label: 'Try Again', run: () => void limits.reload() }} />
-            ) : (
-              <Note title="Reading limits…" />
-            )
-          ) : agents.length === 0 ? (
-            <Note title="No limits yet" text={`SpaceVibe shows how much of each usage window is left for ${names.format(limits.registry.map((a) => a.name))}. It found ${limits.registry.length === 1 ? 'it not' : 'neither'} on this Mac.`} />
+      <GuidedPage panel={guide.open && <LimitsGuide guide={guide} onOpen={onOpen} />}>
+        {!limits.entries ? (
+          limits.error ? (
+            <Note title="Limits could not be read" text={limits.error} action={{ label: 'Try Again', run: () => void limits.reload() }} />
           ) : (
-            <div className="flex flex-col gap-5">
-              <div className="flex flex-col gap-1">
-                <h1 className="text-xl font-medium">Limits</h1>
-                <p className="text-muted-foreground">Share left of each usage window, from the agents’ own files</p>
+            <Note title="Reading limits…" />
+          )
+        ) : agents.length === 0 ? (
+          <div className="flex items-start justify-between gap-6">
+            <Note title="No limits yet" text={`SpaceVibe shows how much of each usage window is left for ${names.format(limits.registry.map((a) => a.name))}. It found ${limits.registry.length === 1 ? 'it not' : 'neither'} on this Mac.`} />
+            <GuideButton guide={guide} />
+          </div>
+        ) : (
+          <>
+            <PageTitle title="Limits" text="How much of each usage window your agents have left">
+              <GuideButton guide={guide} />
+            </PageTitle>
+            {limits.error && (
+              <div className="flex items-center gap-3">
+                <p className="text-destructive-text">These figures may be out of date. {limits.error}</p>
+                <Button variant="outline" onClick={() => void limits.reload()}>
+                  Try Again
+                </Button>
               </div>
-              {limits.error && (
-                <div className="flex items-center gap-3">
-                  <p className="text-destructive-text">These figures may be out of date. {limits.error}</p>
-                  <Button variant="outline" onClick={() => void limits.reload()}>
-                    Try Again
-                  </Button>
-                </div>
-              )}
-              <MetricTabs metrics={metrics} selected={picked} onSelect={setFilter} />
-              <LimitList agents={shown} now={now} />
-              <NextResets agents={shown} now={now} />
-            </div>
-          )}
-        </div>
-      </div>
+            )}
+            <MetricTabs metrics={metrics} selected={picked} onSelect={setFilter} />
+            <LimitList agents={shown} now={now} />
+            <NextResets agents={shown} now={now} />
+            <Origin>As each agent last reported it</Origin>
+          </>
+        )}
+      </GuidedPage>
     </>
   )
 }

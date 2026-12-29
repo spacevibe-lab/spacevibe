@@ -235,6 +235,7 @@ export interface Rule {
   tool: string | null // null when the text is not a rule
   specifier: string | null
   wide: boolean // it covers a whole tool, under any verdict
+  useInstead?: string // only on a rule that has no effect, because Claude Code never matches a path for its tool: the rule that works
 }
 
 export interface CapabilityCell {
@@ -296,6 +297,7 @@ export interface RuleCheck {
   valid: boolean
   message: string | null // the sentence a write would refuse with
   wide: boolean
+  useInstead?: string // as in Rule
 }
 
 export type SessionState = 'running' | 'waiting' | 'idle' | 'ended' | 'unmeasurable'
@@ -321,6 +323,7 @@ export interface ActivityFailure {
   cli: string
   key: string
   title: string // the command: credentials masked, cut at 120 characters
+  hides?: ('code' | 'chars')[] // of a hook's command, as InventoryHook.hides
   count: number
   exit: number | null
   reason: string

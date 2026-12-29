@@ -1,6 +1,7 @@
 // The Limits page (LM1) in every state a person can meet.
 import { expect } from '@playwright/test'
 import { writeEdgeLimits, writeTypicalLimits } from '../limits-home'
+import { guideStates } from './guide'
 import type { PageStates } from './states'
 
 export const limitsStates: PageStates = {
@@ -11,6 +12,7 @@ export const limitsStates: PageStates = {
   },
   moving: (page) => [page.locator('main')],
   states: [
+    ...guideStates(writeTypicalLimits),
     { name: 'list', about: 'five windows of two agents, one used faster than time', home: writeTypicalLimits },
     { name: 'list-small', about: 'the same in the smallest window', size: [960, 600], home: writeTypicalLimits },
     { name: 'list-wide', about: 'the same in a wide window', size: [1728, 1000], home: writeTypicalLimits },

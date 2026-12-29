@@ -20,7 +20,7 @@ import (
 // "<file> …" when it is there and cannot be used, and value is then empty. It never quotes the file.
 func ReadConfig(path string) (value ojson.Value, there bool, reason string) {
 	value, status := readJSON(path)
-	return value, status != jsonMissing, unusableReason(status)
+	return value, status.kind != jsonMissing, status.reason
 }
 
 // Plugin is an enabled Claude Code plugin and its install folder.
@@ -45,7 +45,7 @@ func CodexTable(r roots.Roots, name string) (table ojson.Value, complete bool, r
 		if fsx.PathPresence(file) == fsx.Missing {
 			return ojson.Object(), true, ""
 		}
-		return ojson.Object(), false, "cannot be read"
+		return ojson.Object(), false, "cannot be read" + fsx.WhyClosed(file)
 	}
 	if len(data) > maxJSONBytes {
 		return ojson.Object(), false, "is too large to read"
