@@ -33,6 +33,26 @@ func Visible(text string) (shown string, changed bool) {
 	return b.String(), true
 }
 
+// What a text says in signs, because the text itself says it in a way the screen would not show.
+const (
+	HidesCode  = "code"  // something that may run was masked with a credential
+	HidesChars = "chars" // characters that do not show, or that move others, are written as codes
+)
+
+// Shown is the command of a hook as a person reads it: ShownCommand, then Visible. Every page shows a hook through it, so
+// that one hook reads the same everywhere.
+func Shown(command string) (shown string, hides []string) {
+	masked, code := ShownCommand(command)
+	if code {
+		hides = append(hides, HidesCode)
+	}
+	shown, chars := Visible(masked)
+	if chars {
+		hides = append(hides, HidesChars)
+	}
+	return shown, hides
+}
+
 const (
 	joiner   = 0x200D
 	selector = 0xFE0F // asks for the coloured form of the character before it

@@ -2,7 +2,7 @@
 import { expect, type Page } from '@playwright/test'
 import { rmSync } from 'node:fs'
 import { join } from 'node:path'
-import { addOddActivity, makeStoppable, noSessions, ODD_TITLE } from '../activity-home'
+import { addOddActivity, addOddHookFailure, makeStoppable, noSessions, ODD_TITLE } from '../activity-home'
 import type { FixtureHome } from '../fixture'
 import { guideStates } from './guide'
 import type { PageStates } from './states'
@@ -75,6 +75,7 @@ export const activityStates: PageStates = {
     } },
     { name: 'odd', about: 'a very long title, project and tool target', home: addOddActivity, go: select(ODD_TITLE) },
     { name: 'odd-failure', about: 'a failed command that was cut and holds a hidden credential', home: addOddActivity, go: failure('curl -H') },
+    { name: 'hidden-hook', about: 'a failed hook whose command hides what runs', home: addOddHookFailure, go: failure('it failed') },
     { name: 'copied-masked', about: 'just after a command with a hidden credential was copied', home: addOddActivity, go: async (page) => {
       await failure('curl -H')(page)
       await page.getByRole('button', { name: 'Copy Command' }).click()

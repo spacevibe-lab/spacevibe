@@ -321,6 +321,7 @@ export interface ActivityFailure {
   cli: string
   key: string
   title: string // the command: credentials masked, cut at 120 characters
+  hides?: ('code' | 'chars')[] // of a hook's command, as InventoryHook.hides
   count: number
   exit: number | null
   reason: string
