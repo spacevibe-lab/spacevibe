@@ -45,7 +45,7 @@ if [[ "${MODE}" == release ]]; then
     echo "A release build needs notarization credentials: see the top of scripts/build-app.sh" >&2; exit 1
   fi
   # electron-builder picks for the app by itself and looks at these first; the disk image must use the same credentials.
-  unset APPLE_ID APPLE_APP_SPECIFIC_PASSWORD APPLE_TEAM_ID
+  unset APPLE_ID APPLE_APP_SPECIFIC_PASSWORD APPLE_TEAM_ID APPLE_KEYCHAIN
   if [[ -n "$(git status --porcelain)" ]]; then
     echo "A release build comes from one commit: commit or remove the changes first" >&2; exit 1
   fi
