@@ -60,5 +60,6 @@ echo "==> verify ${APP_BUNDLE}"
 codesign --verify --deep --strict --verbose=2 "${APP_BUNDLE}"
 codesign -dv "${APP_BUNDLE}" 2>&1 | grep -E '^(Identifier|Authority|TeamIdentifier)=' | head -3
 test -x "${APP_BUNDLE}/Contents/Resources/core/winch"
+node scripts/check-fuses.mjs "${APP_BUNDLE}"
 ls "${APP_BUNDLE}/Contents/Resources/Licenses"
 echo "==> built ${APP_BUNDLE}"
