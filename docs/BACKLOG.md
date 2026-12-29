@@ -215,6 +215,8 @@ Many items were written for the SwiftUI shell, which was deleted on 2026-12-12 (
   - [codex.go](../core/internal/rules/codex.go) returns `profiles`, `granular`, `writableRoots` and `projects`; [CodexCard.tsx](../app/src/renderer/src/rules/CodexCard.tsx) shows the default profile, two counts and no writable folder. → Render them in full.
 - [x] **BL-RULES-9** `toggleAll` keeps ticks outside the search · `P4` `bug` · from housekeeping
   - `toggleAll` dropped the ticks the search hid. → It went with the old rule table; `RulesPageState.swift` ticks one rule at a time.
+- [x] **BL-RULES-10** The page says which permission mode Claude Code starts in, and warns about `bypassPermissions` · `P2` `M` `feature` · from the audit of 2026-12-25
+  - `permissions.defaultMode` was not read, so `bypassPermissions`, which makes every Allow rule moot, went unsaid. → A card above the figures names the global file's mode, amber for `bypassPermissions`; a project's file shows its own ([permission-mode.ts](../app/src/renderer/src/rules/permission-mode.ts)).
 
 ## Clean
 

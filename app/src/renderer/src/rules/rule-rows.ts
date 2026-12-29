@@ -1,6 +1,6 @@
 // What the Rules page shows (RL1), worked out from one `rules.snapshot` per settings file. Each file stands on its own:
 // nothing here says what Claude Code will do once it has read them all.
-import type { CapabilityCell, CapabilityPreview, CapabilityState, CodexPermissions, Rule, RuleScope, RulesSnapshot, Verdict, VerdictRule } from '@shared/wire'
+import type { CapabilityCell, CapabilityPreview, CapabilityState, CodexPermissions, PermissionMode, Rule, RuleScope, RulesSnapshot, Verdict, VerdictRule } from '@shared/wire'
 
 export const VERDICTS: { value: Verdict; label: string }[] = [
   { value: 'allow', label: 'Allow' },
@@ -34,6 +34,7 @@ export interface RuleFile {
   problems: string[]
   rows: RuleRow[]
   grid: CapabilityCell[]
+  mode: PermissionMode
 }
 
 const base = (dir: string) => dir.split('/').at(-1) ?? dir
@@ -76,6 +77,7 @@ export function buildFiles(snapshots: RulesSnapshot[], globalPath: string): Rule
       problems: s.problems.map((p) => (s.dir && p.startsWith('.claude/') ? `${twins.length === 1 ? base(s.dir) : s.dir}/${p}` : p)),
       rows: [],
       grid: s.grid,
+      mode: s.mode,
     }
     // A rule written twice under one verdict is one rule: a write takes both.
     const own = [...new Map(s.rules.map((r) => [r.id, r])).values()]

@@ -215,6 +215,7 @@ func (s *Store) ListRules(scopes ...Scope) (Listing, error) {
 			out.Problems = append(out.Problems, strings.ReplaceAll(e.Message, notNothingChanged, ""))
 			continue
 		}
+		out.Mode = modeOf(doc.Root(), permissions, present)
 		for _, verdict := range Verdicts {
 			for _, rule := range rulesOf(permissions, present, verdict) {
 				out.Rules = append(out.Rules, newRule(scope, file, verdict, rule))
