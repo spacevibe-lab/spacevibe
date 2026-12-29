@@ -16,6 +16,17 @@ extraResources:
   - from: ../Resources/Licenses
     to: Licenses
 asar: true
+# Electron's switches, set in the binary before it is signed. They close the ways to run other code as SpaceVibe, with
+# the folder consent macOS gave it: Node mode, NODE_OPTIONS, the debugger, and a changed or added app folder.
+# scripts/check-fuses.mjs holds the same list and fails the build when the packaged app differs.
+electronFuses:
+  runAsNode: false
+  enableNodeOptionsEnvironmentVariable: false
+  enableNodeCliInspectArguments: false
+  enableEmbeddedAsarIntegrityValidation: true
+  onlyLoadAppFromAsar: true
+  grantFileProtocolExtraPrivileges: false # the page is served from app://ui/
+  enableCookieEncryption: false # the app keeps no cookie, and this one asks for the Keychain
 mac:
   category: public.app-category.developer-tools
   icon: ../.build/app-icon/AppIcon.icns
